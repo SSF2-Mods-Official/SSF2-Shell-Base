@@ -1,6 +1,5 @@
 package
 {
-	import flash.display.DisplayObject;
 	import flash.display.MovieClip;
 	import flash.media.Sound;
 	import flash.system.ApplicationDomain;
@@ -28,7 +27,7 @@ package
 			};
 			if (name == "camera")
 			{
-				return camera(mc.cameraParameters);
+				return loggedCamera(mc);
 			};
 			if (name == "musicLoop")
 			{
@@ -55,6 +54,7 @@ package
 			{
 				return null;
 			};
+			settle(mc);
 			loop = ("loopLoc" in mc && mc.loopLoc != null) ? Number(mc.loopLoc) : 0;
 			if (mc.v09b_stage_music is Class)
 			{
@@ -175,90 +175,32 @@ package
 			return out;
 		}
 
-		/** Puts the camera art on the stage clip. The first child is named background. */
-		public static function dress(resource:*, clip:MovieClip):void
+		/**
+		 * cameraParameters is assigned in the frame script, after Security.allowDomain.
+		 * That call throws Error #3207 in AIR, so the assignment never runs.
+		 * Returns true when the record was read from the file.
+		 */
+		public static function settle(mc:Object):Boolean
 		{
-			var mc:*;
-			var names:Array;
-			var i:int;
-			var art:DisplayObject;
-			var first:DisplayObject;
-			var placed:int;
-			if (!resource || !clip || !resource.MC || clip.getChildByName("background"))
+			if (!mc || !(mc is MovieClip))
 			{
-				return;
+				return false;
 			};
-			mc = resource.MC;
-			if (!("cameraParameters" in mc) || !mc.cameraParameters)
+			if (("cameraParameters" in mc) && mc.cameraParameters)
 			{
-				return;
+				return false;
 			};
-			names = artLinkages(mc.cameraParameters);
-			i = 0;
-			placed = 0;
-			while (i < names.length)
-			{
-				art = artFrom(mc, String(names[i]));
-				if (art)
-				{
-					if (!first)
-					{
-						first = art;
-					};
-					clip.addChildAt(art, 0);
-					placed++;
-				};
-				i++;
-			};
-			if (first && !clip.getChildByName("background"))
-			{
-				first.name = "background";
-			};
-			if (names.length > 0)
-			{
-				EngineRefs.gameLog("[v09b] stage art id=" + resource.ID + " n=" + placed);
-			};
+			return V09bFrame.read(mc);
 		}
 
-		private static function artFrom(mc:Object, linkage:String):DisplayObject
+		/** Runs the frame script. The picture itself is drawn by Vcam from the camera record. */
+		public static function dress(resource:*, clip:MovieClip):void
 		{
-			var domain:ApplicationDomain;
-			var cls:Class;
-			var obj:*;
-			var wrap:MovieClip;
-			if (!mc || !mc.loaderInfo || !linkage)
+			if (!resource || !resource.MC)
 			{
-				return null;
+				return;
 			};
-			domain = mc.loaderInfo.applicationDomain;
-			if (!domain || !domain.hasDefinition(linkage))
-			{
-				return null;
-			};
-			try
-			{
-				cls = domain.getDefinition(linkage) as Class;
-			}
-			catch (defErr:*)
-			{
-				return null;
-			};
-			if (!cls)
-			{
-				return null;
-			};
-			obj = new cls();
-			if (obj is MovieClip)
-			{
-				return obj as MovieClip;
-			};
-			if (obj is DisplayObject)
-			{
-				wrap = new MovieClip();
-				wrap.addChild(obj as DisplayObject);
-				return wrap;
-			};
-			return null;
+			settle(resource.MC);
 		}
 
 		/** The current match's embedded song, or null when that stage has none. */
@@ -304,6 +246,7 @@ package
 		{
 			var key:String;
 			var out:Object;
+			var layers:Array;
 			if (!raw)
 			{
 				return null;
@@ -321,11 +264,112 @@ package
 			{
 				out.height = raw.height_override;
 			};
-			if (raw.bg is String)
+			layers = backgroundLayers(raw);
+			if (layers.length > 0)
 			{
-				out.backgrounds = [{"linkage_id": String(raw.bg)}];
+				out.backgrounds = layers;
 			};
 			return out;
+		}
+
+		private static function loggedCamera(mc:Object):Object
+		{
+			var ran:Boolean;
+			var cam:Object;
+			var n:int;
+			var id:String;
+			ran = settle(mc);
+			cam = camera(mc.cameraParameters);
+			try
+			{
+				if (mc.v09b_camera_logged)
+				{
+					return cam;
+				};
+				mc.v09b_camera_logged = true;
+			}
+			catch (flagErr:*)
+			{
+			};
+			n = (cam && cam.backgrounds is Array) ? cam.backgrounds.length : 0;
+			id = "";
+			try
+			{
+				if (mc.v09b_frame_settled)
+				{
+					ran = true;
+				};
+			}
+			catch (settledErr:*)
+			{
+			};
+			try
+			{
+				if (("getID" in mc) && (mc.getID is Function))
+				{
+					id = String((mc.getID as Function)());
+				};
+			}
+			catch (idErr:*)
+			{
+			};
+			EngineRefs.gameLog("[v09b] stage camera id=" + id + " layers=" + n + " settled=" + (ran ? "1" : "0"));
+			return cam;
+		}
+
+		/** bg, bg2 through bg5, and fg. Pan keys are xPanMultiplier_bg and the same for each name. */
+		private static function backgroundLayers(raw:Object):Array
+		{
+			var keys:Array;
+			var out:Array;
+			var i:int;
+			var entry:Object;
+			keys = ["bg", "bg2", "bg3", "bg4", "bg5", "fg"];
+			out = [];
+			i = 0;
+			while (i < keys.length)
+			{
+				entry = backgroundLayer(raw, String(keys[i]));
+				if (entry)
+				{
+					out.push(entry);
+				};
+				i++;
+			};
+			return out;
+		}
+
+		private static function backgroundLayer(raw:Object, key:String):Object
+		{
+			var id:*;
+			var entry:Object;
+			var fields:Array;
+			var i:int;
+			var field:String;
+			var suffixed:String;
+			id = raw[key];
+			if (!(id is String) || String(id).length == 0)
+			{
+				return null;
+			};
+			entry = {"linkage_id": String(id)};
+			if (key == "fg")
+			{
+				entry.foreground = true;
+			};
+			fields = ["autoPanMultiplier", "xPanMultiplier", "yPanMultiplier", "horizontalPanLock", "verticalPanLock", "horizontalScroll", "verticalScroll", "x_start", "y_start", "width_override", "height_override", "mode"];
+			i = 0;
+			while (i < fields.length)
+			{
+				field = String(fields[i]);
+				suffixed = field + "_" + key;
+				if (raw[suffixed] !== undefined)
+				{
+					entry[field] = raw[suffixed];
+				};
+				i++;
+			};
+			return entry;
 		}
 	}
 }

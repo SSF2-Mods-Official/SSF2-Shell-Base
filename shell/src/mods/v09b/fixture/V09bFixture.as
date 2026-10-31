@@ -5,6 +5,7 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
+	import flash.utils.ByteArray;
 
 	public class V09bFixture extends Sprite
 	{
@@ -58,6 +59,17 @@ package
 			expect("camera height", cam.height === 650);
 			expect("camera bg", cam.backgrounds[0].linkage_id === "battlefield_bg");
 			expect("camera x", cam.x_start === 590);
+			var layers:Object = V09bStage.camera({
+				bg: "fourside2_bg",
+				bg2: "building6",
+				xPanMultiplier_bg: 0.0046875,
+				yPanMultiplier_bg: 0.0078125,
+				autoPanMultiplier_bg: false,
+				xPanMultiplier_bg2: 0.009375
+			});
+			expect("bg layers", layers.backgrounds.length == 2 && layers.backgrounds[1].linkage_id == "building6");
+			expect("bg pan", layers.backgrounds[0].xPanMultiplier === 0.0046875 && layers.backgrounds[0].autoPanMultiplier === false);
+			expect("bg2 pan", layers.backgrounds[1].xPanMultiplier === 0.009375);
 			expect("stage script", V09bStage.prop("stage", {}) != null);
 			expect("unknown prop", V09bStage.prop("music", {}) == null);
 			var named:Object = V09bStage.musicName({stageMusic: "fourside2_bgm", loopLoc: 4});
@@ -70,6 +82,17 @@ package
 			expect("music stash", stashed != null && stashed.name == "v09b_stage_music" && stashed.loop == 2);
 			var links:Array = V09bStage.artLinkages({bg: "fourside2_bg", bg2: "fourside2_bg2", width: 1, bg3: 4});
 			expect("art linkages", links.length == 2 && links[0] == "fourside2_bg" && links[1] == "fourside2_bg2");
+			var stageFile:File = new File("C:/Users/glwex/Documents/GitHub/SSF2 Shell Base/Build/expansions/stages/fourside2/fourside2.swf");
+			var stageBytes:ByteArray = new ByteArray();
+			var stageIn:FileStream = new FileStream();
+			stageIn.open(stageFile, FileMode.READ);
+			stageIn.readBytes(stageBytes);
+			stageIn.close();
+			var stageDoc:Object = {};
+			expect("frame read", V09bFrame.readBytes(stageDoc, stageBytes));
+			expect("frame bg", stageDoc.cameraParameters.bg == "fourside2_bg" && stageDoc.cameraParameters.bg2 == "building6");
+			expect("frame loop", stageDoc.loopLoc == 3560 && stageDoc.stageMusic == "fourside2_bgm");
+			expect("frame pan", stageDoc.cameraParameters.xPanMultiplier_bg == 0.0046875);
 		}
 
 		private function expect(name:String, ok:Boolean):void
