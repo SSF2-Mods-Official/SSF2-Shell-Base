@@ -178,6 +178,10 @@ package com.mcleodgaming.ssf2.util
          var stream:FileStream = null;
          var payload:Object = null;
          var existing:Object = null;
+         var id:String = "?";
+         try
+         {
+         id = res ? String(res.ID) : "?";
          folder = expansionPackFolder(res);
          if(!folder || !stats)
          {
@@ -246,6 +250,17 @@ package com.mcleodgaming.ssf2.util
          {
             GameLog.write("[ResourceManager] series_icon.svg write failed for " + res.ID + ": " + svgErr);
          }
+         }
+         catch(sidecarErr:*)
+         {
+            try
+            {
+               GameLog.write("[ResourceManager] css sidecar id=" + id + " err=" + sidecarErr);
+            }
+            catch(logErr:*)
+            {
+            }
+         }
       }
 
       public static function captureAndDisposeExpansionCss(res:Resource) : void
@@ -256,9 +271,17 @@ package com.mcleodgaming.ssf2.util
          var icon:DisplayObject = null;
          var captured:Object = null;
          var domain:* = undefined;
+         var id:String = "?";
          if(!res)
          {
             return;
+         }
+         try
+         {
+            id = String(res.ID);
+         }
+         catch(idErr:*)
+         {
          }
          try
          {
@@ -279,8 +302,10 @@ package com.mcleodgaming.ssf2.util
             stats = null;
             GameLog.write("[ResourceManager] expansion stats skip id=" + res.ID + " err=" + statsErr);
          }
+         try
+         {
          iconName = Boolean(stats) && Boolean(stats.SeriesIcon) ? stats.SeriesIcon : null;
-         if(Boolean(iconName && iconName != "smash_symbol") && Boolean(iconName != res.ID) && !ResourceManager.m_rosterSeriesIconSvg[res.ID])
+         if(Boolean(iconName && iconName != "smash_symbol") && Boolean(iconName != id) && !ResourceManager.m_rosterSeriesIconSvg[id])
          {
             try
             {
@@ -318,11 +343,22 @@ package com.mcleodgaming.ssf2.util
                GameLog.write("[ResourceManager] series SVG capture failed for " + res.ID + ": " + snapErr);
             }
          }
-         writeExpansionCssSidecars(res,stats,String(ResourceManager.m_rosterSeriesIconSvg[res.ID] || ""));
+         writeExpansionCssSidecars(res,stats,String(ResourceManager.m_rosterSeriesIconSvg[id] || ""));
          if(res.Loaded)
          {
             ResourceManager.unloadResource(res);
-            GameLog.write("[ResourceManager] Disposed expansion fighter after CSS capture: " + res.ID);
+            GameLog.write("[ResourceManager] Disposed expansion fighter after CSS capture: " + id);
+         }
+         }
+         catch(capErr:*)
+         {
+            try
+            {
+               GameLog.write("[ResourceManager] css capture id=" + id + " err=" + capErr);
+            }
+            catch(logErr:*)
+            {
+            }
          }
       }
 
