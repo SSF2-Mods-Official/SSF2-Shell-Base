@@ -60,6 +60,12 @@ package
 			expect("camera x", cam.x_start === 590);
 			expect("stage script", V09bStage.prop("stage", {}) != null);
 			expect("unknown prop", V09bStage.prop("music", {}) == null);
+			var named:Object = V09bStage.musicName({stageMusic: "fourside2_bgm", loopLoc: 4});
+			expect("music string", named != null && named.name == "fourside2_bgm" && named.loop == 4);
+			var clip:Object = {stageMusic: V09bStageScript};
+			var classed:Object = V09bStage.musicName(clip);
+			expect("music class", classed != null && classed.name == "v09b_stage_music" && clip.v09b_stage_music === V09bStageScript);
+			expect("music empty", V09bStage.musicName({}) == null);
 		}
 
 		private function expect(name:String, ok:Boolean):void

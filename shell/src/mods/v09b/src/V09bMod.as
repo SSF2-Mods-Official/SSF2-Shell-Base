@@ -20,6 +20,7 @@ package
 			host.patch("v09b.characters", V09bLoad.characters);
 			host.patch("v09b.prepareStage", V09bLoad.prepareStage);
 			host.patch("v09b.clankDamage", V09bClank.damage);
+			host.patch("v09b.stageMusic", V09bStage.currentMusic);
 		}
 
 		public function onBootEnd():void
@@ -31,6 +32,7 @@ package
 			m_host["unpatch"]("v09b.characters");
 			m_host["unpatch"]("v09b.prepareStage");
 			m_host["unpatch"]("v09b.clankDamage");
+			m_host["unpatch"]("v09b.stageMusic");
 		}
 	}
 }

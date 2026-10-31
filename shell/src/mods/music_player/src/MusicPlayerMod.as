@@ -437,9 +437,25 @@ package
 			var SQ:*;
 			var path:String;
 			var loop:Number;
-			if ((!soundName || soundName == "null") && m_armUploadId)
+			var embedded:*;
+			if (!soundName || soundName == "null")
 			{
-				soundName = m_armUploadId;
+				if (m_armUploadId)
+				{
+					soundName = m_armUploadId;
+				}
+				else if (EngineRefs.ModHost)
+				{
+					embedded = EngineRefs.ModHost.door("v09b.stageMusic", [], null);
+					if (embedded && embedded.name)
+					{
+						soundName = String(embedded.name);
+						if (!(loopLoc > 0) && embedded.loop > 0)
+						{
+							loopLoc = Number(embedded.loop);
+						};
+					};
+				};
 			};
 			if (isMenuBgm(soundName) && playMenuPlaylist())
 			{
