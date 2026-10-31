@@ -89,7 +89,7 @@ package com.mcleodgaming.ssf2.util
          }
          settingsFile = folder.resolvePath("settings.json");
          announcerFile = folder.resolvePath("announcer.mp3");
-         isRealExpansionFolder = relativeDir != "expansions" && Boolean(folder.resolvePath("assets.swf").exists);
+         isRealExpansionFolder = relativeDir != "expansions" && folderHasFighter(folder);
          i = 0;
          while(i < listing.length)
          {
@@ -115,6 +115,33 @@ package com.mcleodgaming.ssf2.util
             }
             i++;
          }
+      }
+
+      /** A character folder owns its fighter file. Loose discovery must not load that file as xp_*. */
+      public static function folderHasFighter(folder:File) : Boolean
+      {
+         var listing:Array = null;
+         var file:File = null;
+         var i:int = 0;
+         if(!folder || !folder.exists)
+         {
+            return false;
+         }
+         if(folder.resolvePath("assets.swf").exists)
+         {
+            return true;
+         }
+         listing = folder.getDirectoryListing();
+         while(i < listing.length)
+         {
+            file = listing[i] as File;
+            if(Boolean(file) && !file.isDirectory && isExpansionPackFileName(file.name))
+            {
+               return true;
+            }
+            i++;
+         }
+         return false;
       }
 
       public static function isExpansionPackFileName(name:String) : Boolean

@@ -3,6 +3,8 @@ package
 	import flash.utils.Proxy;
 	import flash.utils.flash_proxy;
 
+	import ssf2mm.shared.EngineRefs;
+
 	use namespace flash_proxy;
 
 	/**
@@ -12,6 +14,7 @@ package
 	 */
 	public dynamic class V09bActor extends Proxy
 	{
+		private static var s_seen:Object = {};
 		private var m_wrap:*;
 
 		public function V09bActor(wrap:*)
@@ -104,9 +107,12 @@ package
 		{
 			var key:String;
 			var fn:Function;
+			var padded:Array;
+			var i:int;
 			key = String(name);
 			if (!m_wrap || !(key in m_wrap))
 			{
+				note(key, rest.length, -1, "absent");
 				return null;
 			};
 			fn = m_wrap[key] as Function;
@@ -114,7 +120,46 @@ package
 			{
 				return m_wrap[key];
 			};
-			return fn.apply(m_wrap, rest);
+			try
+			{
+				return fn.apply(m_wrap, rest);
+			}
+			catch (err:ArgumentError)
+			{
+				note(key, rest.length, fn.length, "argc");
+				padded = [];
+				i = 0;
+				while (i < rest.length)
+				{
+					padded.push(rest[i]);
+					i++;
+				};
+				while (padded.length < fn.length)
+				{
+					padded.push(0);
+				};
+				try
+				{
+					return fn.apply(m_wrap, padded);
+				}
+				catch (retryErr:*)
+				{
+					note(key, rest.length, fn.length, "retry");
+					return null;
+				};
+			};
+		}
+
+		private static function note(key:String, got:int, need:int, branch:String):void
+		{
+			var id:String;
+			id = key + ":" + branch;
+			if (s_seen[id])
+			{
+				return;
+			};
+			s_seen[id] = true;
+			EngineRefs.gameLog("[v09b] call name=" + key + " argc=" + got + " need=" + need + " branch=" + branch);
 		}
 
 		override flash_proxy function getProperty(name:*):*

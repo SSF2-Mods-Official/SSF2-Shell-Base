@@ -462,7 +462,7 @@ package com.mcleodgaming.ssf2.util
             clip = ResourceManager.getLibraryMC(linkage);
             if(clip)
             {
-               return clip;
+               return dressClip(res, clip);
             }
          }
          catch(firstErr:*)
@@ -507,7 +507,7 @@ package com.mcleodgaming.ssf2.util
                      clip = new cls() as MovieClip;
                      if(clip)
                      {
-                        return clip;
+                        return dressClip(res, clip);
                      }
                   }
                }
@@ -524,7 +524,7 @@ package com.mcleodgaming.ssf2.util
                clip = ResourceManager.getLibraryMC(linkage);
                if(clip)
                {
-                  return clip;
+                  return dressClip(res, clip);
                }
             }
             catch(retryErr:*)
@@ -536,11 +536,26 @@ package com.mcleodgaming.ssf2.util
             clip = nineBStageClip(res);
             if(clip)
             {
-               return clip;
+               return dressClip(res, clip);
             }
          }
          ExpansionResourceLog.rmLog("[GameController] startMatch: using empty stage clip for " + id);
          return new MovieClip();
+      }
+
+      private static function dressClip(res:Resource, clip:MovieClip) : MovieClip
+      {
+         if(clip && res)
+         {
+            try
+            {
+               ModHost.door("v09b.dressStage",[res,clip],null);
+            }
+            catch(dressErr:*)
+            {
+            }
+         }
+         return clip;
       }
 
       /** A 0.9b stage keeps its stage_ clip name from getID, which can differ from the folder id. */

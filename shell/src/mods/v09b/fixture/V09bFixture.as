@@ -66,6 +66,10 @@ package
 			var classed:Object = V09bStage.musicName(clip);
 			expect("music class", classed != null && classed.name == "v09b_stage_music" && clip.v09b_stage_music === V09bStageScript);
 			expect("music empty", V09bStage.musicName({}) == null);
+			var stashed:Object = V09bStage.musicName({v09b_stage_music: V09bStageScript, loopLoc: 2});
+			expect("music stash", stashed != null && stashed.name == "v09b_stage_music" && stashed.loop == 2);
+			var links:Array = V09bStage.artLinkages({bg: "fourside2_bg", bg2: "fourside2_bg2", width: 1, bg3: 4});
+			expect("art linkages", links.length == 2 && links[0] == "fourside2_bg" && links[1] == "fourside2_bg2");
 		}
 
 		private function expect(name:String, ok:Boolean):void

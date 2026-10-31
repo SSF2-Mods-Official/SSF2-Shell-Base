@@ -8,7 +8,8 @@ package
 	import ssf2mm.shared.EngineRefs;
 
 	/**
-	 * Real Expansions — register packs from expansions/<id>/assets.swf.
+	 * Real Expansions — register packs from expansions/character/<id>/<id>.swf.
+	 * assets.swf is the icon pack and is optional.
 	 * Roster membership is owned by the CSS editor save. This mod does not append slots.
 	 * Engine doors: loadRealExpansionUi, getLibraryMC, instantiateFromResource,
 	 * addExtraResource, registerMappedCharacter, acceptCharacterGuid.
@@ -89,6 +90,7 @@ package
 			var id:String;
 			var fighter:File;
 			var rel:String;
+			var hasUi:Boolean;
 			var RM:Class;
 			var uiId:String;
 			try
@@ -117,7 +119,7 @@ package
 				while (i < listing.length)
 				{
 					folder = (listing[i] as File);
-					if (((folder) && (folder.isDirectory) && (folder.name.charAt(0) != "_") && folder.resolvePath("assets.swf").exists))
+					if (((folder) && (folder.isDirectory) && (folder.name.charAt(0) != "_")))
 					{
 						try
 						{
@@ -134,18 +136,27 @@ package
 						id = folder.name.replace(/[^a-zA-Z0-9_]/g, "_");
 						if (id)
 						{
-							uiId = ("ui_tpl_" + id);
-							if (m_host)
-							{
-								m_host.addExtraResource(uiId, (("expansions/character/" + folder.name) + "/assets.swf"));
-							};
-							if (s_uiIds.indexOf(uiId) < 0)
-							{
-								s_uiIds.push(uiId);
-							};
-							s_packIds[id] = uiId;
-							noteSeriesIconFromFolder(folder, id);
+							hasUi = folder.resolvePath("assets.swf").exists;
 							fighter = resolveFighterFile(folder, id);
+							if ((!hasUi) && (!fighter))
+							{
+								i++;
+								continue;
+							};
+							if (hasUi)
+							{
+								uiId = ("ui_tpl_" + id);
+								if (m_host)
+								{
+									m_host.addExtraResource(uiId, (("expansions/character/" + folder.name) + "/assets.swf"));
+								};
+								if (s_uiIds.indexOf(uiId) < 0)
+								{
+									s_uiIds.push(uiId);
+								};
+								s_packIds[id] = uiId;
+							};
+							noteSeriesIconFromFolder(folder, id);
 							if (fighter)
 							{
 								rel = (("expansions/" + folder.name) + "/" + fighter.name);

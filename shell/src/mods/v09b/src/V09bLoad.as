@@ -69,6 +69,7 @@ package
 			{
 				return V09bStage.prop(name, mc);
 			};
+			V09bStage.captureSong(mc);
 			EngineRefs.gameLog("[v09b] stage props id=" + resource.ID);
 		}
 
