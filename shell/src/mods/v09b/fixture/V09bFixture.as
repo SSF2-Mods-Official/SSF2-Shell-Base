@@ -58,6 +58,8 @@ package
 			expect("camera height", cam.height === 650);
 			expect("camera bg", cam.backgrounds[0].linkage_id === "battlefield_bg");
 			expect("camera x", cam.x_start === 590);
+			expect("stage script", V09bStage.prop("stage", {}) != null);
+			expect("unknown prop", V09bStage.prop("music", {}) == null);
 		}
 
 		private function expect(name:String, ok:Boolean):void

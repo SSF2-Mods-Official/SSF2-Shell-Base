@@ -6,6 +6,33 @@ package
 	 */
 	public class V09bStage
 	{
+		/** The class GameController.actuallyStartMatch stores as the stage script. */
+		public static function script():Class
+		{
+			return V09bStageScript;
+		}
+
+		public static function prop(name:String, mc:Object):*
+		{
+			if (!mc)
+			{
+				return null;
+			};
+			if (name == "camera")
+			{
+				return camera(mc.cameraParameters);
+			};
+			if (name == "musicLoop")
+			{
+				return mc.loopLoc;
+			};
+			if (name == "stage")
+			{
+				return script();
+			};
+			return null;
+		}
+
 		public static function camera(raw:Object):Object
 		{
 			var key:String;

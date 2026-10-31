@@ -67,15 +67,7 @@ package
 			};
 			mc["getProp"] = function(name:String):*
 			{
-				if (name == "camera")
-				{
-					return V09bStage.camera(mc.cameraParameters);
-				};
-				if (name == "musicLoop")
-				{
-					return mc.loopLoc;
-				};
-				return null;
+				return V09bStage.prop(name, mc);
 			};
 			EngineRefs.gameLog("[v09b] stage props id=" + resource.ID);
 		}
