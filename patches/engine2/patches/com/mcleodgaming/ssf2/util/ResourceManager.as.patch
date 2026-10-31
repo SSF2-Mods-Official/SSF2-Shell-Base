@@ -558,7 +558,7 @@
 +                  if(Boolean(Main.DEBUG) && Boolean(MenuController.debugConsole) && Boolean(MenuController.debugConsole.Alerts))
 @@ 571 1 b5fc53ede791121b 1
 +               if(Boolean(Main.DEBUG) && Boolean(MenuController.debugConsole) && Boolean(MenuController.debugConsole.Alerts))
-@@ 577 0 da39a3ee5e6b4b0d 49
+@@ 577 0 da39a3ee5e6b4b0d 53
 +         if(Boolean(resource.MC) && "initModAPI" in resource.MC)
 =66
 +            try
@@ -575,6 +575,10 @@
 +         if(resource.Type == Resource.CHARACTER_EXPANSION)
 =66
 +            expansionChars = resource.getProp("characters") || null;
++            if((!expansionChars || expansionChars.length == 0) && ModHost.hasPatch("v09b.characters"))
+=130
++               expansionChars = ModHost.applyPatch("v09b.characters",[resource],null) as Array;
+=135
 +            expansionCostume = resource.getProp("costume_data");
 +            expansionMetalCostume = resource.getProp("metal_costume_data");
 +            if(Boolean(expansionChars) && expansionChars.length > 0)

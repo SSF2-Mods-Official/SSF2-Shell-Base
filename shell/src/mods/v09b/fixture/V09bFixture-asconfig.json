@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "source-path": [".", "../src"],
+    "output": "V09bFixture.swf",
+    "target-player": "32.0",
+    "swf-version": 44,
+    "optimize": true,
+    "warnings": false,
+    "strict": false
+  },
+  "mainClass": "V09bFixture",
+  "config": "air"
+}

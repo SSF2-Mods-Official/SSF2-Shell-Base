@@ -212,6 +212,15 @@
 +                        _loc2_ = Number(Utils.forceBase360(m_facingForward ? -_loc2_ : -_loc2_ + 180));
 +                        _loc0_.rotation = _loc2_;
 =314
+## override public function reactionClank(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
+## why: TODO
+@@ 1458 0 da39a3ee5e6b4b0d 4
++         var nine1:Boolean = this.m_owner is Character && Boolean(Character(this.m_owner).getCharacterStat("v9b"));
++         var nine2:Boolean = otherSprite is Character && Boolean(Character(otherSprite).getCharacterStat("v9b")) || otherSprite is Projectile && Projectile(otherSprite).getOwner() is Character && Boolean(Character(Projectile(otherSprite).getOwner()).getCharacterStat("v9b"));
++         totalDamage1 = Number(ModHost.door("v09b.clankDamage",[nine1,int(attackDamage1.Priority),totalDamage1],totalDamage1));
++         totalDamage2 = Number(ModHost.door("v09b.clankDamage",[nine2,int(attackDamage2.Priority),totalDamage2],totalDamage2));
+@@ 1460 1 d929d4971b507ec5 1
++         if((!attackDamage1.HasEffect && !nine1) || (!attackDamage2.HasEffect && !nine2) || isInvincible() || otherSprite.isInvincible() || attackDamage1.IsThrow || attackDamage2.IsThrow || !(otherSprite is Projectile) && !otherSprite.validateHit(attackDamage1) || nonDamagingReverseBox || nonDamagingProjectileHitStun)
 ## override public function reactionHit(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 ## why: BEFORE_PROJECTILE_HIT hook so mods can cancel projectile hits
 @@ 1755 0 da39a3ee5e6b4b0d 11

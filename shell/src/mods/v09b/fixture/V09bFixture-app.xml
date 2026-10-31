@@ -1,0 +1,11 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<application xmlns="http://ns.adobe.com/air/application/32.0">
+	<id>V09bFixture</id>
+	<filename>V09bFixture</filename>
+	<name>V09bFixture</name>
+	<versionNumber>1.0.0</versionNumber>
+	<initialWindow>
+		<content>V09bFixture.swf</content>
+		<visible>false</visible>
+	</initialWindow>
+</application>

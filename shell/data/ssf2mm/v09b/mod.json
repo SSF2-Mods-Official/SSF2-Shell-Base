@@ -1,0 +1,9 @@
+{
+	"id": "v09b",
+	"name": "0.9b characters and stages",
+	"description": "Loads a Super Smash Flash 2 0.9b character or stage SWF in Beta.",
+	"version": "1.0.0",
+	"lifetime": "boot",
+	"entryClass": "V09bMod",
+	"enabledByDefault": true
+}

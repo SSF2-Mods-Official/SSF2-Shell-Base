@@ -1,4 +1,21 @@
 # com/mcleodgaming/ssf2/engine/CharacterData.as
+## class header
+## why: TODO
+@@ 216 0 da39a3ee5e6b4b0d 2
++      protected var m_v9b:Boolean;
+=7
+## public function CharacterData()
+## why: TODO
+@@ 322 0 da39a3ee5e6b4b0d 1
++         this.m_v9b = false;
+## public function get V9B() : Boolean
+## why: TODO
+@@ 863 0 da39a3ee5e6b4b0d 5
++      public function get V9B() : Boolean
+=217
++         return this.m_v9b;
+=322
+=7
 ## override public function importData(_:Object) : Boolean
 ## why: expansion characters: null-guard sounds when importing mod character data
 @@ 865 0 da39a3ee5e6b4b0d 1
@@ -12,3 +29,7 @@
 +                           this.m_sounds[_loc0_] = data[obj][_loc0_];
 +                        }
 @@ 894 1 e68730321b1b2759 0
+## override public function exportData() : Object
+## why: TODO
+@@ 1087 0 da39a3ee5e6b4b0d 1
++         character.v9b = this.m_v9b;

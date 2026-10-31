@@ -1,0 +1,87 @@
+package
+{
+	import flash.desktop.NativeApplication;
+	import flash.display.Sprite;
+	import flash.filesystem.File;
+	import flash.filesystem.FileMode;
+	import flash.filesystem.FileStream;
+
+	public class V09bFixture extends Sprite
+	{
+		private var m_lines:Array = [];
+		private var m_failed:Boolean = false;
+
+		public function V09bFixture()
+		{
+			try
+			{
+				check();
+			}
+			catch (err:*)
+			{
+				fail("threw", String(err));
+			};
+			m_lines.push(m_failed ? "FAIL" : "OK");
+			writeResult(m_lines.join("\n"));
+			NativeApplication.nativeApplication.exit(m_failed ? 1 : 0);
+		}
+
+		private function check():void
+		{
+			var actor:Object = {id: "actor"};
+			var record:Object = {
+				cData: {statsName: "oldma", roll_delay: 7},
+				pData: {fireball: {}},
+				iData: {coin: {}}
+			};
+			V09bStats.transform(record, actor);
+			expect("v9b flag", record.cData.v9b === true);
+			expect("actor", record.cData.classAPI === actor);
+			expect("air multiplier", record.cData.groundToAirMultiplier === 0.9);
+			expect("climb roll", record.cData.climb_roll_delay === 7);
+			expect("projectile actor", record.pData.fireball.classAPI === actor);
+			expect("projectile limit", record.pData.fireball.limitOverwrite === false);
+			expect("item actor", record.iData.coin.classAPI === actor);
+			expect("priority 0", V09bClank.damage(true, 0, 3) === 8);
+			expect("priority 7", V09bClank.damage(true, 7, 3) === 43);
+			expect("priority -1", V09bClank.damage(true, -1, 12) === 12);
+			expect("priority 8", V09bClank.damage(true, 8, 12) === 12);
+			expect("beta clank", V09bClank.damage(false, 3, 12) === 12);
+			var cam:Object = V09bStage.camera({
+				x_start: 590,
+				y_start: 350,
+				width_override: 896,
+				height_override: 650,
+				bg: "battlefield_bg"
+			});
+			expect("camera width", cam.width === 896);
+			expect("camera height", cam.height === 650);
+			expect("camera bg", cam.backgrounds[0].linkage_id === "battlefield_bg");
+			expect("camera x", cam.x_start === 590);
+		}
+
+		private function expect(name:String, ok:Boolean):void
+		{
+			m_lines.push((ok ? "ok " : "FAIL ") + name);
+			if (!ok)
+			{
+				m_failed = true;
+			};
+		}
+
+		private function fail(name:String, detail:String):void
+		{
+			m_lines.push("FAIL " + name + " " + detail);
+			m_failed = true;
+		}
+
+		private function writeResult(text:String):void
+		{
+			var file:File = File.applicationStorageDirectory.resolvePath("v09b-fixture.txt");
+			var stream:FileStream = new FileStream();
+			stream.open(file, FileMode.WRITE);
+			stream.writeUTFBytes(text);
+			stream.close();
+		}
+	}
+}

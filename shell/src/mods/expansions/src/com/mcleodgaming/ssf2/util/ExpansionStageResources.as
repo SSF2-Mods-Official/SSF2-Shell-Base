@@ -451,6 +451,11 @@ package com.mcleodgaming.ssf2.util
             ExpansionResourceLog.rmLog("[GameController] startMatch: missing stage id");
             return new MovieClip();
          }
+         res = ResourceManager.getResourceByID(id) as Resource;
+         if(Boolean(res) && Boolean(res.MC))
+         {
+            ModHost.door("v09b.prepareStage",[res],null);
+         }
          linkage = stageLinkage(id);
          try
          {
@@ -526,8 +531,49 @@ package com.mcleodgaming.ssf2.util
             {
             }
          }
+         if(ModHost.hasPatch("v09b.prepareStage"))
+         {
+            clip = nineBStageClip(res);
+            if(clip)
+            {
+               return clip;
+            }
+         }
          ExpansionResourceLog.rmLog("[GameController] startMatch: using empty stage clip for " + id);
          return new MovieClip();
+      }
+
+      /** A 0.9b stage keeps its stage_ clip name from getID, which can differ from the folder id. */
+      private static function nineBStageClip(res:Resource) : MovieClip
+      {
+         var linkage:String = null;
+         var domain:* = undefined;
+         var cls:Class = null;
+         var clip:MovieClip = null;
+         if(!res || !res.MC || !("getID" in res.MC) || !res.MC.loaderInfo)
+         {
+            return null;
+         }
+         try
+         {
+            linkage = "stage_" + String((res.MC["getID"] as Function)());
+            domain = res.MC.loaderInfo.applicationDomain;
+            if(!domain || !domain.hasDefinition(linkage))
+            {
+               return null;
+            }
+            cls = domain.getDefinition(linkage) as Class;
+            clip = cls ? new cls() as MovieClip : null;
+            if(clip)
+            {
+               ExpansionResourceLog.rmLog("[v09b] stage clip id=" + res.ID + " linkage=" + linkage);
+            }
+            return clip;
+         }
+         catch(nineErr:*)
+         {
+            return null;
+         }
       }
 
       /** A stage asset swap keeps the source stage's class name inside the patched file. */

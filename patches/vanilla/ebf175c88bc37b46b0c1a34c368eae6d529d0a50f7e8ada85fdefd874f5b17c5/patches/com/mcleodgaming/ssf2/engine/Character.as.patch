@@ -1005,6 +1005,11 @@
 =1112
 =4086
 =1127
+## override public function reactionClank(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
+## why: TODO
+@@ 10477 0 da39a3ee5e6b4b0d 2
++            totalDamage1 = Number(ModHost.door("v09b.clankDamage",[Boolean(this.m_characterStats.V9B),int(attackDamage1.Priority),totalDamage1],totalDamage1));
++            totalDamage2 = Number(ModHost.door("v09b.clankDamage",[otherSprite is Character && Boolean(Character(otherSprite).getCharacterStat("v9b")) || otherSprite is Projectile && Projectile(otherSprite).getOwner() is Character && Boolean(Character(Projectile(otherSprite).getOwner()).getCharacterStat("v9b")),int(attackDamage2.Priority),totalDamage2],totalDamage2));
 ## override public function reactionHit(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 ## why: controller rumble when landing a hit
 @@ 10742 0 da39a3ee5e6b4b0d 9
