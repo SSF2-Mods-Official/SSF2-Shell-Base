@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 shell/src/mods/**/fixture/*.swf
 tools/fixtures/**/*.swf
+# Generated at 0.9b import — essential pack, not tracked sources
+shell/data/ssf2mm/v09b_hazards/
