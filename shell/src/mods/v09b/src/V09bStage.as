@@ -16,6 +16,23 @@ package
 		/** The class GameController.actuallyStartMatch stores as the stage script. */
 		public static function script():Class
 		{
+			var patched:*;
+			var host:*;
+			try
+			{
+				host = EngineRefs.ModHost;
+				if (host && host.hasPatch && host.hasPatch("v09b.stageScript"))
+				{
+					patched = host.door("v09b.stageScript", null, null);
+					if (patched is Class)
+					{
+						return patched as Class;
+					};
+				};
+			}
+			catch (patchErr:*)
+			{
+			};
 			return V09bStageScript;
 		}
 
