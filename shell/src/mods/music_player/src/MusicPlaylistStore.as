@@ -132,7 +132,8 @@ package
 				return (m_catalog.otherSongIds ? m_catalog.otherSongIds.concat() : []);
 			};
 			list = m_catalog.defaultStageSongs[stageId] as Array;
-			if ((!list || list.length < 1) && m_catalog)
+			// Always ask adopt: it upgrades a SWF-class bag to bgm_v09b_<id> when that file exists.
+			if (m_catalog)
 			{
 				m_catalog.adoptStageFileSongs(stageId);
 				list = m_catalog.defaultStageSongs[stageId] as Array;

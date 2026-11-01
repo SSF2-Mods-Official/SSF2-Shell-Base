@@ -251,12 +251,10 @@ package
 		{
 			var out:Array;
 			var seen:Object;
-			var loose:Array;
 			out = [];
 			seen = {};
+			// Stage bags only — loose series tracks belong on By Series albums.
 			appendUnique(out, seen, ui.m_store.songsForStage(stageId), true);
-			loose = ui.m_catalog ? ui.m_catalog.looseTracksForSeries(MusicSeriesResolver.keyForStage(stageId)) : [];
-			appendUnique(out, seen, loose, true);
 			return (out);
 		}
 

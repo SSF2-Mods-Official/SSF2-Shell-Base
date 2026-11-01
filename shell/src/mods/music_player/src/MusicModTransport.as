@@ -165,7 +165,10 @@ package
 			MusicMem.snap("playTrack:before", "id=" + trackId + " prev=" + (prevId || "-")
 				+ " pending=" + (superseded || "-"));
 			var stageMeta:Object = mod.m_catalog && mod.m_catalog.songMeta ? mod.m_catalog.songMeta[trackId] : null;
-			if (stageMeta && stageMeta.v09bSound)
+			localPath = mod.m_local.localFileFor(trackId);
+			// bgm_v09b_* uploads are tagged v09bSound but play as local mp3s.
+			// Only a real SWF class (v09bClass) uses playStageSound.
+			if (stageMeta && stageMeta.v09bSound && stageMeta.v09bClass && !localPath)
 			{
 				m_playGen++;
 				m_pendingLoadId = null;
@@ -182,8 +185,8 @@ package
 				MusicMem.snap("playTrack:stage", "id=" + trackId);
 				return;
 			};
-			localPath = mod.m_local.localFileFor(trackId);
-			if (localPath || (trackId && trackId.indexOf("bgm_upload_") == 0))
+			if (localPath || (trackId && trackId.indexOf("bgm_upload_") == 0)
+				|| (trackId && trackId.indexOf("bgm_v09b_") == 0))
 			{
 				m_playGen++;
 				m_pendingLoadId = null;

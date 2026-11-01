@@ -250,6 +250,19 @@ package
 
 		public static function idForUploadName(name:String):String
 		{
+			var base:String;
+			var dot:int;
+			if (!name)
+			{
+				return ("");
+			};
+			dot = name.lastIndexOf(".");
+			base = dot > 0 ? name.substring(0, dot) : name;
+			// Extracted 0.9b stage mp3s already use bgm_v09b_<stageId>.
+			if (base.indexOf("bgm_v09b_") == 0)
+			{
+				return (sanitize(base));
+			};
 			return (idForName(name, "bgm_upload_"));
 		}
 
@@ -349,6 +362,8 @@ package
 		{
 			var dot:int;
 			var base:String;
+			var stageId:String;
+			var nice:String;
 			dot = name ? name.lastIndexOf(".") : -1;
 			base = dot > 0 ? name.substring(0, dot) : String(name || "");
 			if (base.indexOf("bgm_upload_") == 0)
@@ -358,6 +373,15 @@ package
 			if (base.indexOf("bgm_legacy_") == 0)
 			{
 				base = base.substr(11);
+			};
+			if (base.indexOf("bgm_v09b_") == 0)
+			{
+				stageId = base.substring(9);
+				nice = MusicStageVisuals.stageDisplayName(stageId);
+				if (nice && nice != stageId)
+				{
+					return (nice);
+				};
 			};
 			return (base.split("_").join(" "));
 		}

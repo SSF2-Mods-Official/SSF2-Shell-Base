@@ -100,6 +100,11 @@ package
 				{
 					continue;
 				};
+				// Expansion / 0.9b folders live under the Expansion Stages hub only.
+				if (isExpansionStageId(sid))
+				{
+					continue;
+				};
 				ui.m_gridCells.push({
 					"id": sid,
 					"kind": "stage",
@@ -107,6 +112,42 @@ package
 					"seriesKey": MusicSeriesResolver.keyForStage(sid)
 				});
 			};
+		}
+
+		/** True when this id is a dropped stage under expansions/stages. */
+		private function isExpansionStageId(stageId:String):Boolean
+		{
+			var RM:*;
+			var extras:Array;
+			var i:int;
+			var path:String;
+			if (!stageId)
+			{
+				return (false);
+			};
+			try
+			{
+				RM = EngineRefs.ssf2("util.ResourceManager");
+				extras = RM ? RM["m_stageExpansions"] as Array : null;
+				i = 0;
+				while (extras && i < extras.length)
+				{
+					if (extras[i] && String(extras[i].id) == stageId)
+					{
+						return (true);
+					};
+					i++;
+				};
+				path = ui.m_catalog ? ui.m_catalog.stageSwfPathPublic(stageId) : null;
+				if (path && path.split("\\").join("/").toLowerCase().indexOf("expansions/stages/") >= 0)
+				{
+					return (true);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (false);
 		}
 
 		/** By Series: All, Other, built-in series, user-created series, + New Series. */
@@ -261,7 +302,7 @@ package
 			return (out);
 		}
 
-		/** Every dropped stage folder, including ones already on the main By Stage grid. */
+		/** Dropped stage folders (0.9b / expansion). Not also listed on the main By Stage grid. */
 		private function buildExpansionStageCells():Array
 		{
 			var out:Array;

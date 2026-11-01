@@ -685,8 +685,9 @@ package
 		}
 
 		/**
-		 * A 0.9b stage has no beta music array. Its exported Sound classes
-		 * become the jukebox list. Stock stages are left alone.
+		 * A 0.9b stage has no beta music array. Prefer the extracted
+		 * bgm_v09b_<id> upload (nice stage title). Otherwise list the SWF
+		 * Sound classes. Stock stages are left alone.
 		 */
 		public function adoptStageFileSongs(stageId:String):void
 		{
@@ -697,17 +698,44 @@ package
 			var ids:Array;
 			var i:int;
 			var trackId:String;
+			var uploadId:String;
+			var uploadFile:File;
+			var nice:String;
 			if (!stageId || stageId == "random" || stageId == "xpstage")
 			{
 				return;
 			};
 			existing = defaultStageSongs[stageId] as Array;
-			if (existing && existing.length > 0)
+			path = stageSwfPath(stageId);
+			if (!path)
 			{
 				return;
 			};
-			path = stageSwfPath(stageId);
-			if (!path)
+			nice = MusicStageVisuals.stageDisplayName(stageId);
+			if (!nice || nice == stageId)
+			{
+				nice = stageId;
+			};
+			uploadId = "bgm_v09b_" + stageId;
+			uploadFile = v09bUploadFile(stageId);
+			if (uploadFile)
+			{
+				songMeta[uploadId] = {
+					"title": nice,
+					"artist": "",
+					"hydrated": true,
+					"v09bSound": false,
+					"v09bClass": "",
+					"v09bFile": path,
+					"stage": stageId,
+					"file": uploadFile.nativePath,
+					"linkage": uploadId
+				};
+				defaultStageSongs[stageId] = [uploadId];
+				EngineRefs.gameLog("[music_player] stage sounds id=" + stageId + " n=1 via=upload");
+				return;
+			};
+			if (existing && existing.length > 0)
 			{
 				return;
 			};
@@ -723,7 +751,7 @@ package
 			{
 				trackId = "v09s_" + stageId + "_" + i;
 				songMeta[trackId] = {
-					"title": MusicStageSounds.titleFor(String(names[i])),
+					"title": names.length == 1 ? nice : MusicStageSounds.titleFor(String(names[i])),
 					"artist": "",
 					"hydrated": true,
 					"v09bSound": true,
@@ -737,7 +765,37 @@ package
 				i++;
 			};
 			defaultStageSongs[stageId] = ids;
-			trace("[music_player] stage sounds id=" + stageId + " n=" + ids.length);
+			EngineRefs.gameLog("[music_player] stage sounds id=" + stageId + " n=" + ids.length + " via=swf");
+		}
+
+		/** Uploaded Songs/bgm_v09b_<stageId>.mp3 when present. */
+		private function v09bUploadFile(stageId:String):File
+		{
+			var dir:File;
+			var file:File;
+			if (!stageId)
+			{
+				return (null);
+			};
+			try
+			{
+				dir = MusicSongLibrary.uploadedDir();
+				file = dir.resolvePath("bgm_v09b_" + stageId + ".mp3");
+				if (file.exists)
+				{
+					return (file);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (null);
+		}
+
+		/** Absolute SWF path when this stage lives under expansions/stages. */
+		public function stageSwfPathPublic(stageId:String):String
+		{
+			return (stageSwfPath(stageId));
 		}
 
 		private function stageSwfPath(stageId:String):String
