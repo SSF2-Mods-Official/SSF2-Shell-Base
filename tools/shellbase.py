@@ -21,6 +21,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
 from pathlib import Path
 
@@ -1251,6 +1252,40 @@ def reset_out(out):
     out.mkdir(parents=True, exist_ok=True)
 
 
+def stash_expansions(out):
+    """Move Build/expansions aside so reset_out does not delete imported packs."""
+    expansions = out / "expansions"
+    if not expansions.is_dir():
+        return None
+    stash = Path(tempfile.mkdtemp(prefix="shellbase-keep-expansions-"))
+    shutil.move(str(expansions), str(stash / "expansions"))
+    log("kept expansions aside (%d entries)" % sum(1 for _ in (stash / "expansions").iterdir()))
+    return stash
+
+
+def restore_expansions(out, stash):
+    """Merge the stashed expansions back after the shell overlay is copied."""
+    if not stash:
+        return
+    src = stash / "expansions"
+    dest = out / "expansions"
+    try:
+        if not src.is_dir():
+            return
+        dest.mkdir(parents=True, exist_ok=True)
+        n = 0
+        for item in src.iterdir():
+            target = dest / item.name
+            if item.is_dir():
+                shutil.copytree(item, target, dirs_exist_ok=True)
+            elif item.is_file():
+                shutil.copy2(item, target)
+            n += 1
+        log("restored expansions entries=%d" % n)
+    finally:
+        shutil.rmtree(stash, ignore_errors=True)
+
+
 # ---------------------------------------------------------------- commands
 
 def vanilla_mappings_swf(vanilla_root, info):
@@ -1553,31 +1588,35 @@ def cmd_build(a):
     n2f.compile(src, meta["includes"], built, work / "engine2.asconfig.json", target, swf_version)
     log("engine2.swf %d bytes" % built.stat().st_size)
 
-    reset_out(out)
-    copy_air(vanilla, out)
-    copy_overlay(out)
-    exe = vanilla / "SSF2.exe"
-    if exe.is_file() and not (out / "SSF2.exe").is_file():
-        shutil.copyfile(exe, out / "SSF2.exe")
-        log("copied SSF2.exe from the vanilla folder")
-    for rel in ASSET_PATHS:
-        if not (SHELL / rel).is_file():
-            log("asset missing shell/%s (not copied)" % rel)
-    copy_data(vanilla, out, data_layout(decode_manifest(manifest), mjson))
-    engine_dir = out / "data" / "engine"
-    engine_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(built, engine_dir / "engine2.swf")
-    if air_machine(vanilla) == 0x14C:
-        prepare_win32(out, vanilla)
-    elif air_machine(vanilla) == 0x8664:
-        drop_win32_extensions(out)
+    kept_expansions = stash_expansions(out)
+    try:
+        reset_out(out)
+        copy_air(vanilla, out)
+        copy_overlay(out)
+        exe = vanilla / "SSF2.exe"
+        if exe.is_file() and not (out / "SSF2.exe").is_file():
+            shutil.copyfile(exe, out / "SSF2.exe")
+            log("copied SSF2.exe from the vanilla folder")
+        for rel in ASSET_PATHS:
+            if not (SHELL / rel).is_file():
+                log("asset missing shell/%s (not copied)" % rel)
+        copy_data(vanilla, out, data_layout(decode_manifest(manifest), mjson))
+        engine_dir = out / "data" / "engine"
+        engine_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(built, engine_dir / "engine2.swf")
+        if air_machine(vanilla) == 0x14C:
+            prepare_win32(out, vanilla)
+        elif air_machine(vanilla) == 0x8664:
+            drop_win32_extensions(out)
 
-    misc = out / "data" / "misc"
-    misc.mkdir(parents=True, exist_ok=True)
-    (misc / "mappings.json").write_text(json.dumps(mjson, indent=2) + "\n", encoding="utf-8")
-    (misc / "mappings.ssf").write_bytes(ssf_wrap(set_mappings_payload(vswf, encode_shell_mappings(mjson))))
-    log("mappings characters=%d stages=%d music=%d" % (
-        len(mjson.get("character", {})), len(mjson.get("stage", {})), len(mjson.get("music", {}))))
+        misc = out / "data" / "misc"
+        misc.mkdir(parents=True, exist_ok=True)
+        (misc / "mappings.json").write_text(json.dumps(mjson, indent=2) + "\n", encoding="utf-8")
+        (misc / "mappings.ssf").write_bytes(ssf_wrap(set_mappings_payload(vswf, encode_shell_mappings(mjson))))
+        log("mappings characters=%d stages=%d music=%d" % (
+            len(mjson.get("character", {})), len(mjson.get("stage", {})), len(mjson.get("music", {}))))
+    finally:
+        restore_expansions(out, kept_expansions)
 
     packed = ROOT / "ssfpatch.json"
     (out / "shell-base-build.json").write_text(json.dumps({
