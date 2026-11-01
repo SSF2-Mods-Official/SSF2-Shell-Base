@@ -701,20 +701,45 @@ package
 
 		internal function openStageSongs(stageId:String):void
 		{
-			var i:int;
+			var found:Boolean;
 			m_tab = TAB_STAGE;
+			m_stageGridMode = null;
 			m_grid.rebuildGrid();
+			found = focusStageCell(stageId);
+			if (!found)
+			{
+				m_stageGridMode = "expansion_stages";
+				m_grid.rebuildGrid();
+				found = focusStageCell(stageId);
+			};
+			if (!found)
+			{
+				m_gridCells.push({
+					"id": stageId,
+					"kind": "stage",
+					"label": MusicStageVisuals.stageDisplayName(stageId)
+				});
+				m_gridIndex = m_gridCells.length - 1;
+				trace("[music_player] grab stage added id=" + stageId);
+			};
+			trace("[music_player] grab stage id=" + stageId + " grid=" + (m_stageGridMode || "main"));
+			m_songs.enterSongsFromGrid();
+		}
+
+		private function focusStageCell(stageId:String):Boolean
+		{
+			var i:int;
 			i = 0;
 			while (i < m_gridCells.length)
 			{
-				if (m_gridCells[i].id == stageId)
+				if (String(m_gridCells[i].id) == String(stageId))
 				{
 					m_gridIndex = i;
-					break;
+					return (true);
 				};
 				i++;
 			};
-			m_songs.enterSongsFromGrid();
+			return (false);
 		}
 
 		internal function currentTrackId():String

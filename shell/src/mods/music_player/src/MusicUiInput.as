@@ -537,51 +537,16 @@ package
 			ui.paint();
 		}
 
+		/**
+		 * Keyboard is not used for jukebox nav (gamepad only). Search typing still needs
+		 * the field; Escape leaves search. Other keys are ignored so they do not steal focus.
+		 */
 		internal function onKey(e:KeyboardEvent):Boolean
 		{
 			var code:uint;
 			if (!ui.m_open)
 			{
 				return (false);
-			};
-			if (ui.m_blockingOverlay)
-			{
-				code = e.keyCode;
-				if (code == 27 || code == 8)
-				{
-					if (ui.m_modalOnBack != null)
-					{
-						ui.m_modalOnBack();
-					}
-					else
-					{
-						ui.m_dialogs.dismissBlockingOverlay();
-					};
-					return (true);
-				};
-				if ((code == 13 || code == 32) && ui.m_modalOnConfirm != null)
-				{
-					ui.m_modalOnConfirm();
-					return (true);
-				};
-				if ((code == 38 || code == 40) && ui.m_modalItems)
-				{
-					ui.m_modalIndex += (code == 40) ? 1 : -1;
-					if (ui.m_modalIndex < 0)
-					{
-						ui.m_modalIndex = ui.m_modalItems.length - 1;
-					};
-					if (ui.m_modalIndex >= ui.m_modalItems.length)
-					{
-						ui.m_modalIndex = 0;
-					};
-					if (ui.m_modalRefresh != null)
-					{
-						ui.m_modalRefresh();
-					};
-					return (true);
-				};
-				return (true);
 			};
 			code = e.keyCode;
 			if (ui.m_tab == MusicPlayerUi.TAB_SEARCH && ui.m_searchInput && ui.stage && ui.stage.focus == ui.m_searchInput)
@@ -592,68 +557,7 @@ package
 				};
 				return (true);
 			};
-			if (code == 80)
-			{
-				ui.m_transport.mediaPlayPause();
-				return (true);
-			};
-			if (code == 219)
-			{
-				ui.m_transport.mediaPrev();
-				return (true);
-			};
-			if (code == 221)
-			{
-				ui.m_transport.mediaNext();
-				return (true);
-			};
-			if (code == 76)
-			{
-				ui.m_transport.mediaToggleLoop();
-				return (true);
-			};
-			if (code == KEY_E && ui.m_view == MusicPlayerUi.VIEW_SONGS && ui.m_tab == MusicPlayerUi.TAB_STAGE)
-			{
-				ui.m_editMode = !ui.m_editMode;
-				ui.paint();
-				return (true);
-			};
-			if (code == KEY_E && ui.m_view == MusicPlayerUi.VIEW_GRID && ui.m_tab == MusicPlayerUi.TAB_SERIES
-				&& ui.m_gridIndex >= 0 && ui.m_gridIndex < ui.m_gridCells.length
-				&& ui.m_gridCells[ui.m_gridIndex].kind == "series")
-			{
-				ui.m_grid.beginRenameSeries(String(ui.m_gridCells[ui.m_gridIndex].id));
-				return (true);
-			};
-			if (code == 86)
-			{
-				// V: toggle visualizer
-				ui.m_transport.onNpExpand();
-				return (true);
-			};
-			if (code == KEY_N && ui.m_view == MusicPlayerUi.VIEW_GRID && ui.m_tab == MusicPlayerUi.TAB_PLAYLIST)
-			{
-				ui.m_edit.createPlaylistQuick();
-				return (true);
-			};
-			if (code == 81)
-			{
-				// Q: prev tab
-				cycleTab(-1);
-				return (true);
-			};
-			if (code == 87)
-			{
-				// W: next tab
-				cycleTab(1);
-				return (true);
-			};
-			if (code == 37 || code == 38 || code == 39 || code == 40
-				|| code == 13 || code == 32 || code == 27)
-			{
-				return (true);
-			};
-			return (true);
+			return (false);
 		}
 
 		internal function onHoldoffFrame(e:Event):void
@@ -698,7 +602,8 @@ package
 				{
 					c = list[i];
 					i++;
-					if (!c || !(c["IsDown"] is Function))
+					// Keyboard controllers have no GamepadInstance — jukebox is pad-only.
+					if (!c || !c["GamepadInstance"] || !(c["IsDown"] is Function))
 					{
 						continue;
 					};

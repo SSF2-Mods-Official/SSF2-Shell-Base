@@ -381,7 +381,12 @@ package
 			if (seriesKey && seriesKey.indexOf("stage:") == 0)
 			{
 				sid = seriesKey.substr(6);
-				logo = MusicStageVisuals.extractLiveLogo(sid);
+				// misc2 chid 843 (smashville) / 904 (steeldiver) — no AS linkage; embedded PNGs.
+				logo = MusicHardcodedLogos.forStage(sid);
+				if (!logo)
+				{
+					logo = MusicStageVisuals.extractLiveLogo(sid);
+				};
 				if (!logo)
 				{
 					logo = MusicStageVisuals.extractSelectLogo(sid);
@@ -398,7 +403,11 @@ package
 				sid = stages.length > 0 ? String(stages[0]) : null;
 				if (sid)
 				{
-					logo = MusicStageVisuals.extractLiveLogo(sid);
+					logo = MusicHardcodedLogos.forStage(sid);
+					if (!logo)
+					{
+						logo = MusicStageVisuals.extractLiveLogo(sid);
+					};
 					if (!logo)
 					{
 						logo = MusicStageVisuals.extractSelectLogo(sid);
@@ -406,8 +415,7 @@ package
 				};
 			};
 			// Never tint full _stage_select / albumMark — that paints a white rectangle.
-			// Smash ball is the default when no franchise SymbolSSS / logo peel exists
-			// (e.g. Smashville and Steel Diver have no library series export).
+			// Smash ball is the default when no franchise SymbolSSS / hardcoded / peel exists.
 			if (!logo)
 			{
 				logo = tryLibraryIcon("smash_icon") || tryLibraryIcon("smash_symbol");

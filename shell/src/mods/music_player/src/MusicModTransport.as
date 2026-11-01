@@ -164,6 +164,24 @@ package
 			superseded = m_pendingLoadId;
 			MusicMem.snap("playTrack:before", "id=" + trackId + " prev=" + (prevId || "-")
 				+ " pending=" + (superseded || "-"));
+			var stageMeta:Object = mod.m_catalog && mod.m_catalog.songMeta ? mod.m_catalog.songMeta[trackId] : null;
+			if (stageMeta && stageMeta.v09bSound)
+			{
+				m_playGen++;
+				m_pendingLoadId = null;
+				mod.m_matchLoopMs = -1;
+				mod.m_expectAdvance = false;
+				mod.m_nowPlaying.setBgmHold(true);
+				if (announce)
+				{
+					mod.m_announceHud = true;
+				};
+				m_pendingSeekMs = 0;
+				mod.m_local.playStageSound(trackId, stageMeta);
+				mod.m_loader.releaseStaleMusic(prevId, trackId);
+				MusicMem.snap("playTrack:stage", "id=" + trackId);
+				return;
+			};
 			localPath = mod.m_local.localFileFor(trackId);
 			if (localPath || (trackId && trackId.indexOf("bgm_upload_") == 0))
 			{

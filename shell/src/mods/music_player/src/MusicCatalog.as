@@ -1,5 +1,7 @@
 package
 {
+	import flash.filesystem.File;
+
 	import ssf2mm.shared.EngineRefs;
 
 	/**
@@ -682,6 +684,98 @@ package
 			out.push(tid);
 		}
 
+		/**
+		 * A 0.9b stage has no beta music array. Its exported Sound classes
+		 * become the jukebox list. Stock stages are left alone.
+		 */
+		public function adoptStageFileSongs(stageId:String):void
+		{
+			var existing:Array;
+			var path:String;
+			var file:File;
+			var names:Array;
+			var ids:Array;
+			var i:int;
+			var trackId:String;
+			if (!stageId || stageId == "random" || stageId == "xpstage")
+			{
+				return;
+			};
+			existing = defaultStageSongs[stageId] as Array;
+			if (existing && existing.length > 0)
+			{
+				return;
+			};
+			path = stageSwfPath(stageId);
+			if (!path)
+			{
+				return;
+			};
+			file = new File(path);
+			names = MusicStageSounds.classNames(file, stageId);
+			if (!names || names.length < 1)
+			{
+				return;
+			};
+			ids = [];
+			i = 0;
+			while (i < names.length)
+			{
+				trackId = "v09s_" + stageId + "_" + i;
+				songMeta[trackId] = {
+					"title": MusicStageSounds.titleFor(String(names[i])),
+					"artist": "",
+					"hydrated": true,
+					"v09bSound": true,
+					"v09bClass": String(names[i]),
+					"v09bFile": path,
+					"stage": stageId,
+					"file": "",
+					"linkage": String(names[i])
+				};
+				ids.push(trackId);
+				i++;
+			};
+			defaultStageSongs[stageId] = ids;
+			trace("[music_player] stage sounds id=" + stageId + " n=" + ids.length);
+		}
+
+		private function stageSwfPath(stageId:String):String
+		{
+			var RM:*;
+			var res:*;
+			var rel:String;
+			var file:File;
+			try
+			{
+				RM = EngineRefs.ssf2("util.ResourceManager");
+				res = RM ? RM.getResourceByID(stageId) : null;
+				rel = res && res.FileName ? String(res.FileName) : "";
+			}
+			catch (err:*)
+			{
+				rel = "";
+			};
+			if (!rel)
+			{
+				return (null);
+			};
+			rel = rel.split("\\").join("/");
+			if (rel.toLowerCase().indexOf("expansions/stages/") < 0)
+			{
+				return (null);
+			};
+			if (rel.indexOf(":") >= 0 || rel.indexOf("/") == 0)
+			{
+				file = new File(rel);
+			}
+			else
+			{
+				file = File.applicationDirectory.resolvePath(rel);
+			};
+			return (file.exists ? file.nativePath : null);
+		}
+
 		public function trackListed(trackId:String):Boolean
 		{
 			var meta:Object;
@@ -693,6 +787,10 @@ package
 				return (false);
 			};
 			meta = songMeta[trackId];
+			if (meta && meta.v09bSound)
+			{
+				return (true);
+			};
 			packAudio = meta && MusicCacheFilter.keep(meta, false);
 			librarySound = false;
 			try

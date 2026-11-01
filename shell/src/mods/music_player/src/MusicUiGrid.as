@@ -3,6 +3,7 @@ package
 	import flash.display.BlendMode;
 	import flash.display.Sprite;
 	import flash.events.MouseEvent;
+	import flash.filesystem.File;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
@@ -75,11 +76,21 @@ package
 			ui.m_scroll.ensureGridScroll();
 		}
 
-		/** By Stage: catalog stages (minus Training Grid) + Other / Expansion hubs. */
+		/** By Stage: Other and Expansion hubs first, then catalog stages minus Training Grid. */
 		private function addStageTabCells():void
 		{
 			var i:int;
 			var sid:String;
+			ui.m_gridCells.push({
+				"id": OTHER_STAGES_HUB,
+				"kind": "other_stages_hub",
+				"label": "Other Stages"
+			});
+			ui.m_gridCells.push({
+				"id": EXPANSION_STAGES_HUB,
+				"kind": "expansion_stages_hub",
+				"label": "Expansion Stages"
+			});
 			i = 0;
 			while (i < ui.m_catalog.stageIds.length)
 			{
@@ -96,16 +107,6 @@ package
 					"seriesKey": MusicSeriesResolver.keyForStage(sid)
 				});
 			};
-			ui.m_gridCells.push({
-				"id": OTHER_STAGES_HUB,
-				"kind": "other_stages_hub",
-				"label": "Other Stages"
-			});
-			ui.m_gridCells.push({
-				"id": EXPANSION_STAGES_HUB,
-				"kind": "expansion_stages_hub",
-				"label": "Expansion Stages"
-			});
 		}
 
 		/** By Series: All, Other, built-in series, user-created series, + New Series. */
@@ -225,7 +226,7 @@ package
 			{
 				sid = String(ui.m_catalog.stageIds[i]);
 				i++;
-				if (sid)
+				if (sid && sid != MusicStageVisuals.TRAINING_GRID_ID)
 				{
 					onSelect[sid] = true;
 				};
@@ -260,34 +261,29 @@ package
 			return (out);
 		}
 
-		/** Dropped expansion/stage folders, minus stages already on the main By Stage grid. */
+		/** Every dropped stage folder, including ones already on the main By Stage grid. */
 		private function buildExpansionStageCells():Array
 		{
 			var out:Array;
 			var seen:Object;
-			var onSelect:Object;
 			var extras:Array;
 			var RM:*;
 			var i:int;
 			var sid:String;
+			var dir:File;
+			var listing:Array;
+			var folder:File;
 			out = [];
 			seen = {};
-			onSelect = {};
-			i = 0;
-			while (ui.m_catalog && i < ui.m_catalog.stageIds.length)
-			{
-				sid = String(ui.m_catalog.stageIds[i]);
-				i++;
-				if (sid)
-				{
-					onSelect[sid] = true;
-					seen[sid] = true;
-				};
-			};
+			extras = null;
 			try
 			{
 				RM = EngineRefs.ssf2("util.ResourceManager");
-				if (RM && RM.getStageExpansions is Function)
+				if (RM)
+				{
+					extras = RM["m_stageExpansions"] as Array;
+				};
+				if ((!extras || extras.length < 1) && RM && RM.getStageExpansions is Function)
 				{
 					extras = RM.getStageExpansions() as Array;
 				};
@@ -301,7 +297,27 @@ package
 			{
 				sid = extras[i] ? String(extras[i].id) : "";
 				i++;
-				addHiddenStageCell(out, seen, onSelect, sid);
+				addHiddenStageCell(out, seen, {}, sid);
+			};
+			try
+			{
+				dir = File.applicationDirectory.resolvePath("expansions/stages");
+				listing = dir.exists ? dir.getDirectoryListing() : null;
+			}
+			catch (dirErr:*)
+			{
+				listing = null;
+			};
+			i = 0;
+			while (listing && i < listing.length)
+			{
+				folder = listing[i] as File;
+				i++;
+				if (!folder || !folder.isDirectory || expansionFolderCovered(extras, folder.name))
+				{
+					continue;
+				};
+				addHiddenStageCell(out, seen, {}, folder.name);
 			};
 			out.sort(function (a:Object, b:Object):int
 			{
@@ -317,7 +333,31 @@ package
 				};
 				return (0);
 			});
+			EngineRefs.gameLog("[music_player] expansion stages n=" + out.length + " listed=" + (extras ? extras.length : 0) + " folders=" + (listing ? listing.length : 0));
 			return (out);
+		}
+
+		/** True when an expansion entry already points at this folder, including a renamed id. */
+		private function expansionFolderCovered(extras:Array, folderName:String):Boolean
+		{
+			var i:int;
+			var file:String;
+			if (!folderName)
+			{
+				return (false);
+			};
+			i = 0;
+			while (extras && i < extras.length)
+			{
+				file = extras[i] && extras[i].file ? String(extras[i].file) : "";
+				file = file.split("\\").join("/");
+				if (file.indexOf("/" + folderName + "/") >= 0)
+				{
+					return (true);
+				};
+				i++;
+			};
+			return (false);
 		}
 
 		private function seriesKeyListed(keys:Array, id:String):Boolean

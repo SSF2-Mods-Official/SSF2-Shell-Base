@@ -301,6 +301,7 @@ package
 				GC = null;
 			};
 			id = chooseMatchTrackId(game);
+			EngineRefs.gameLog("[music_player] match track id=" + (id ? id : "-"));
 			if (!id)
 			{
 				return;
@@ -442,6 +443,7 @@ package
 			path = mod.m_local.localFileFor(id);
 			if (path)
 			{
+				mod.m_announceHud = true;
 				mod.m_local.playLocalTrack(id, path, 0);
 			};
 		}
@@ -901,6 +903,7 @@ package
 			};
 			ctx.cancel = true;
 			ctx.consume = true;
+			trace("[music_player] grab stage id=" + stageId);
 			mod.m_buttons.saveStageSelectHand();
 			mod.openDeepLink(stageId, true);
 		}

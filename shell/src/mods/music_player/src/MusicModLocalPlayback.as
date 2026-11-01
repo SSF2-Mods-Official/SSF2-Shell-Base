@@ -1,11 +1,17 @@
 package
 {
+	import flash.display.Loader;
 	import flash.events.Event;
 	import flash.events.IOErrorEvent;
 	import flash.filesystem.File;
+	import flash.filesystem.FileMode;
+	import flash.filesystem.FileStream;
 	import flash.media.Sound;
 	import flash.media.SoundTransform;
 	import flash.net.URLRequest;
+	import flash.system.ApplicationDomain;
+	import flash.system.LoaderContext;
+	import flash.utils.ByteArray;
 	import ssf2mm.shared.EngineRefs;
 
 	/**
@@ -14,6 +20,12 @@ package
 	public class MusicModLocalPlayback
 	{
 		private var mod:MusicPlayerMod;
+		private var m_stageLoader:Loader;
+		private var m_stagePath:String;
+		private var m_stageDomain:ApplicationDomain;
+		private var m_stageToken:int;
+		private var m_stageClass:String;
+		private var m_stageTrack:String;
 
 		public function MusicModLocalPlayback(owner:MusicPlayerMod)
 		{
@@ -90,6 +102,7 @@ package
 
 		internal function stopLocalPlayback():void
 		{
+			m_stageToken++;
 			if (mod.m_localChannel)
 			{
 				try
@@ -137,6 +150,163 @@ package
 			{
 				trace("[music_player] local load failed (" + trackId + "): " + err);
 			};
+		}
+
+		/** Play one Sound class exported by an expansion stage SWF. */
+		internal function playStageSound(trackId:String, meta:Object):void
+		{
+			var path:String;
+			var className:String;
+			var title:String;
+			var SQ:*;
+			path = meta && meta.v09bFile ? String(meta.v09bFile) : "";
+			className = meta && meta.v09bClass ? String(meta.v09bClass) : "";
+			if (!path || !className)
+			{
+				mod.notify("Music Player: missing stage song");
+				return;
+			};
+			stopLocalPlayback();
+			m_stageToken++;
+			mod.m_expectAdvance = false;
+			mod.m_nowPlaying.setBgmHold(true);
+			try
+			{
+				SQ = EngineRefs.ssf2("audio.SoundQueue");
+				if (SQ && SQ.instance && SQ.instance.stopMusic)
+				{
+					SQ.instance.stopMusic();
+				};
+			}
+			catch (stopErr:*)
+			{
+			};
+			title = meta.title ? String(meta.title) : MusicStageSounds.titleFor(className);
+			mod.m_nowPlaying.announceSongHud(title);
+			mod.m_currentMusicId = trackId;
+			mod.m_currentTitle = title;
+			mod.m_paused = false;
+			mod.m_pausePos = 0;
+			mod.m_duration = 0;
+			mod.m_nowPlaying.publishNowPlaying();
+			m_stageClass = className;
+			m_stageTrack = trackId;
+			if (m_stageDomain && m_stagePath == path)
+			{
+				startStageClass(m_stageToken);
+				return;
+			};
+			loadStageSwf(path, m_stageToken);
+		}
+
+		private function loadStageSwf(path:String, token:int):void
+		{
+			var file:File;
+			var stream:FileStream;
+			var bytes:ByteArray;
+			var ctx:LoaderContext;
+			file = new File(path);
+			if (!file.exists)
+			{
+				mod.notify("Music Player: stage file missing");
+				return;
+			};
+			bytes = new ByteArray();
+			stream = new FileStream();
+			try
+			{
+				stream.open(file, FileMode.READ);
+				stream.readBytes(bytes);
+			}
+			catch (err:*)
+			{
+				trace("[music_player] stage sound read failed (" + path + "): " + err);
+				return;
+			}
+			finally
+			{
+				try
+				{
+					stream.close();
+				}
+				catch (closeErr:*)
+				{
+				};
+			};
+			m_stagePath = path;
+			m_stageDomain = new ApplicationDomain(null);
+			m_stageLoader = new Loader();
+			ctx = new LoaderContext(false, m_stageDomain);
+			ctx.allowCodeImport = true;
+			m_stageLoader.contentLoaderInfo.addEventListener(Event.COMPLETE, function (e:Event):void
+			{
+				if (token != m_stageToken)
+				{
+					return;
+				};
+				startStageClass(token);
+			});
+			m_stageLoader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function (e:IOErrorEvent):void
+			{
+				trace("[music_player] stage sound load failed: " + e.text);
+			});
+			try
+			{
+				m_stageLoader.loadBytes(bytes, ctx);
+			}
+			catch (loadErr:*)
+			{
+				trace("[music_player] stage sound load failed: " + loadErr);
+			};
+		}
+
+		private function startStageClass(token:int):void
+		{
+			var cls:Class;
+			var snd:Sound;
+			var loops:int;
+			if (token != m_stageToken || !m_stageDomain || !m_stageClass)
+			{
+				return;
+			};
+			try
+			{
+				if (!m_stageDomain.hasDefinition(m_stageClass))
+				{
+					trace("[music_player] stage sound missing class=" + m_stageClass);
+					return;
+				};
+				cls = m_stageDomain.getDefinition(m_stageClass) as Class;
+				snd = new cls() as Sound;
+			}
+			catch (err:*)
+			{
+				trace("[music_player] stage sound play failed: " + err);
+				return;
+			};
+			if (!snd)
+			{
+				return;
+			};
+			mod.m_localSound = snd;
+			mod.m_duration = snd.length;
+			loops = mod.m_repeatOne ? 9999 : 0;
+			try
+			{
+				playLocalSound(snd, 0, loops);
+				mod.m_expectAdvance = !mod.m_repeatOne;
+			}
+			catch (channelErr:*)
+			{
+				trace("[music_player] stage sound channel failed: " + channelErr);
+			};
+			mod.m_nowPlaying.publishNowPlaying();
+			if (mod.m_announceHud)
+			{
+				mod.m_announceHud = false;
+				mod.m_nowPlaying.announceSongHud(mod.m_currentTitle || m_stageTrack);
+			};
+			trace("[music_player] stage sound id=" + m_stageTrack + " class=" + m_stageClass);
 		}
 
 		private function loadLocalTrack(trackId:String, path:String, startPos:Number):void
@@ -247,6 +417,10 @@ package
 			{
 				mod.m_announceHud = false;
 				mod.m_nowPlaying.announceSongHud(mod.m_currentTitle || mod.m_currentMusicId);
+			}
+			else
+			{
+				EngineRefs.gameLog("[music_player] local ready no-hud id=" + mod.m_currentMusicId);
 			};
 		}
 

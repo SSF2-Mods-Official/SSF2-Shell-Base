@@ -132,6 +132,11 @@ package
 				return (m_catalog.otherSongIds ? m_catalog.otherSongIds.concat() : []);
 			};
 			list = m_catalog.defaultStageSongs[stageId] as Array;
+			if ((!list || list.length < 1) && m_catalog)
+			{
+				m_catalog.adoptStageFileSongs(stageId);
+				list = m_catalog.defaultStageSongs[stageId] as Array;
+			};
 			return (list ? list.concat() : []);
 		}
 

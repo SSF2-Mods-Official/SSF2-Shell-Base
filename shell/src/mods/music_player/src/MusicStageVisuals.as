@@ -252,13 +252,19 @@ package
 				trace("[music_player] extractLiveLogo id=" + id + " step=frame");
 				return (null);
 			};
-			host = deepestContentHost(frame);
+			// Smashville / Steel Diver: stop at the first host that has preview + mark siblings.
+			// deepestContentHost can drill into the preview plate and lose depth-11.
+			host = forceDepth11Logo(id) ? siblingContentHost(frame) : deepestContentHost(frame);
 			if (!host)
 			{
 				trace("[music_player] extractLiveLogo id=" + id + " step=host");
 				return (null);
 			};
 			logo = findLogoChild(host, id);
+			if ((!logo || !logo.parent) && forceDepth11Logo(id) && host.numChildren >= 2)
+			{
+				logo = host.getChildAt(host.numChildren - 1);
+			};
 			if (!logo || !logo.parent)
 			{
 				trace("[music_player] extractLiveLogo id=" + id + " step=child n=" + host.numChildren);
@@ -280,7 +286,43 @@ package
 				return (null);
 			};
 			stripFiltersDeep(logo);
+			trace("[music_player] extractLiveLogo id=" + id + " step=ok n=" + host.numChildren);
 			return (logo);
+		}
+
+		/** Unwrap single-child shells; stop at the first host with 2+ children (preview + logo). */
+		private static function siblingContentHost(frame:MovieClip):DisplayObjectContainer
+		{
+			var host:DisplayObjectContainer;
+			var child:DisplayObject;
+			var next:DisplayObjectContainer;
+			var guard:int;
+			if (!frame)
+			{
+				return (null);
+			};
+			host = frame;
+			guard = 0;
+			while (host && host.numChildren == 1 && guard < 8)
+			{
+				child = host.getChildAt(0);
+				guard++;
+				if (!(child is DisplayObjectContainer))
+				{
+					break;
+				};
+				next = DisplayObjectContainer(child);
+				if (next.numChildren >= 2)
+				{
+					return (next);
+				};
+				if (next.numChildren < 1)
+				{
+					break;
+				};
+				host = next;
+			};
+			return (host);
 		}
 
 		/** Reject full-frame plates that tint into a white rectangle on album tiles. */

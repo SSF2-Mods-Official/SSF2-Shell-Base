@@ -432,6 +432,93 @@ package
 			};
 		}
 
+		/** A 0.9b song shows on the song HUD. An extracted mp3 plays in place of the embedded class. */
+		private function playV09bSong(soundName:String):Boolean
+		{
+			var stageId:String;
+			var uploadId:String;
+			var path:String;
+			var title:String;
+			if (!soundName)
+			{
+				return false;
+			};
+			stageId = "";
+			if (soundName.indexOf("v09b_stage_music:") == 0)
+			{
+				stageId = soundName.substring(17);
+			};
+			if (!stageId || stageId == "v09b_stage_music")
+			{
+				stageId = matchStageId();
+			};
+			EngineRefs.gameLog("[music_player] v09b play name=" + soundName + " stage=" + stageId);
+			if (stageId)
+			{
+				uploadId = "bgm_v09b_" + stageId;
+				title = v09bSongTitle(uploadId, stageId);
+				m_nowPlaying.announceSongHud(title);
+				path = m_local.localFileFor(uploadId);
+				if (path)
+				{
+					m_local.playLocalTrack(uploadId, path, 0);
+					return true;
+				};
+				EngineRefs.gameLog("[music_player] v09b play stock stage=" + stageId);
+			};
+			return false;
+		}
+
+		private function matchStageId():String
+		{
+			var gc:*;
+			try
+			{
+				gc = EngineRefs.GameController;
+				if (gc && gc.currentGame && gc.currentGame.LevelData && gc.currentGame.LevelData.stage)
+				{
+					return String(gc.currentGame.LevelData.stage);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return "";
+		}
+
+		private function v09bSongTitle(uploadId:String, stageId:String):String
+		{
+			var title:String;
+			var RM:*;
+			var list:*;
+			var i:int;
+			var entry:Object;
+			title = m_catalog ? m_catalog.songTitle(uploadId) : "";
+			if (title)
+			{
+				return title;
+			};
+			try
+			{
+				RM = EngineRefs.ResourceManager;
+				list = RM ? RM["m_stageExpansions"] : null;
+				i = 0;
+				while (list && i < list.length)
+				{
+					entry = list[i];
+					i++;
+					if (entry && String(entry.id) == stageId && entry.name)
+					{
+						return String(entry.name);
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return stageId;
+		}
+
 		private function onPatchedPlayMusic(soundName:String, loopLoc:Number):void
 		{
 			var SQ:*;
@@ -443,6 +530,7 @@ package
 				if (m_armUploadId)
 				{
 					soundName = m_armUploadId;
+					EngineRefs.gameLog("[music_player] playMusic arm=" + soundName);
 				}
 				else if (EngineRefs.ModHost)
 				{
@@ -454,6 +542,14 @@ package
 						{
 							loopLoc = Number(embedded.loop);
 						};
+						if (playV09bSong(soundName))
+						{
+							return;
+						};
+					}
+					else
+					{
+						EngineRefs.gameLog("[music_player] playMusic empty door=0");
 					};
 				};
 			};
