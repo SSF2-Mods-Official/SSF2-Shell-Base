@@ -1,6 +1,7 @@
 package
 {
 	import flash.display.MovieClip;
+	import flash.display.Sprite;
 	import flash.events.Event;
 	import ssf2mm.shared.EngineRefs;
 
@@ -97,6 +98,12 @@ package
 				};
 				return;
 			};
+			if (placeNineBBackground(sd, bgId))
+			{
+				disarm();
+				mod.m_lastOverlayId = bgId;
+				return;
+			};
 			if (visibleCamBgs(sd).length < 1)
 			{
 				if (m_tries > MAX_WAIT)
@@ -108,6 +115,104 @@ package
 			};
 			disarm();
 			boot(sd, bgId);
+		}
+
+		/** A 0.9b background is clips in that stage file, not beta camera sprites. */
+		private function placeNineBBackground(sd:*, bgId:String):Boolean
+		{
+			var GC:*;
+			var matchId:String;
+			var res:*;
+			var clips:*;
+			var match:Array;
+			var parent:Sprite;
+			var spot:MovieClip;
+			var i:int;
+			var clip:MovieClip;
+			matchId = "";
+			try
+			{
+				GC = EngineRefs.GameController;
+				if (GC && GC.currentGame && GC.currentGame.LevelData)
+				{
+					matchId = String(GC.currentGame.LevelData.stage || "");
+				};
+			}
+			catch (idErr:*)
+			{
+			};
+			if (!bgId || bgId == matchId || !EngineRefs.ModHost)
+			{
+				return false;
+			};
+			try
+			{
+				res = EngineRefs.ResourceManager.getResourceByID(bgId);
+			}
+			catch (resErr:*)
+			{
+				return false;
+			};
+			if (!res || !res.MC)
+			{
+				return false;
+			};
+			// An Array means the 0.9b door ran. Do not fall through to MenuBgStageStub
+			// (that boots the whole stage timeline and can throw #1010 on the match).
+			clips = EngineRefs.ModHost.door("v09b.backgroundClips", [res.MC], null);
+			if (!(clips is Array))
+			{
+				return false;
+			};
+			match = visibleCamBgs(sd);
+			if (match.length < 1 || !match[0].mc)
+			{
+				return false;
+			};
+			if ((clips as Array).length < 1)
+			{
+				EngineRefs.gameLog("[camera_background] 9b bg empty id=" + bgId);
+				return true;
+			};
+			spot = match[0].mc as MovieClip;
+			parent = spot.parent as Sprite;
+			if (!parent)
+			{
+				return false;
+			};
+			i = 0;
+			while (i < match.length)
+			{
+				if (match[i].mc)
+				{
+					match[i].mc.visible = false;
+				};
+				i++;
+			};
+			i = 0;
+			while (i < (clips as Array).length)
+			{
+				clip = clips[i] as MovieClip;
+				i++;
+				if (!clip)
+				{
+					continue;
+				};
+				try
+				{
+					clip.x = spot.x;
+					clip.y = spot.y;
+					clip.mouseEnabled = false;
+					clip.mouseChildren = false;
+					parent.addChild(clip);
+				}
+				catch (placeErr:*)
+				{
+					EngineRefs.gameLog("[camera_background] 9b bg place err=" + placeErr);
+				};
+			};
+			EngineRefs.gameLog("[camera_background] 9b bg id=" + bgId + " n=" + (clips as Array).length);
+			return true;
 		}
 
 		private static function stageResourceLoaded(stageId:String):Boolean

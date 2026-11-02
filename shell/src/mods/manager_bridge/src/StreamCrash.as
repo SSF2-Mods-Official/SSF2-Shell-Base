@@ -284,7 +284,7 @@ package
 			};
 		}
 
-		/** True when StageData is live and a match has actually started. */
+		/** True when StageData is up (loading or live). Menu screens have no StageData. */
 		private function isLiveMatchContext():Boolean
 		{
 			var GC:Class;
@@ -293,10 +293,6 @@ package
 			{
 				GC = EngineRefs.GameController as Class;
 				if (!GC)
-				{
-					return (false);
-				};
-				if (!GC["isStarted"])
 				{
 					return (false);
 				};

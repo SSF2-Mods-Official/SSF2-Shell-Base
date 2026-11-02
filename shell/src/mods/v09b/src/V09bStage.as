@@ -264,12 +264,119 @@ package
 			{
 				out.height = raw.height_override;
 			};
+			if (backgroundLocked())
+			{
+				return out;
+			};
 			layers = backgroundLayers(raw);
 			if (layers.length > 0)
 			{
 				out.backgrounds = layers;
 			};
 			return out;
+		}
+
+		/** Movie clips for this stage's bg layers, built from the stage file. */
+		public static function backgroundClips(mc:Object):Array
+		{
+			var raw:Object;
+			var layers:Array;
+			var out:Array;
+			var domain:*;
+			var i:int;
+			var linkage:String;
+			var cls:Class;
+			var clip:MovieClip;
+			var id:String;
+			out = [];
+			if (!mc || !(mc is MovieClip))
+			{
+				return out;
+			};
+			try
+			{
+				settle(mc);
+				raw = ("cameraParameters" in mc) ? mc.cameraParameters : null;
+				if (!raw)
+				{
+					return out;
+				};
+				layers = backgroundLayers(raw);
+				domain = mc.loaderInfo ? mc.loaderInfo.applicationDomain : null;
+				if (!domain)
+				{
+					return out;
+				};
+				i = 0;
+				while (i < layers.length)
+				{
+					linkage = String(layers[i].linkage_id || "");
+					i++;
+					if (!linkage)
+					{
+						continue;
+					};
+					try
+					{
+						if (!domain.hasDefinition(linkage))
+						{
+							continue;
+						};
+						cls = domain.getDefinition(linkage) as Class;
+						clip = cls ? new cls() as MovieClip : null;
+					}
+					catch (clipErr:*)
+					{
+						clip = null;
+					};
+					if (clip)
+					{
+						out.push(clip);
+					};
+				};
+			}
+			catch (err:*)
+			{
+				EngineRefs.gameLog("[v09b] stage bg clips err=" + err);
+				return out;
+			};
+			id = "";
+			try
+			{
+				if (("getID" in mc) && (mc.getID is Function))
+				{
+					id = String((mc.getID as Function)());
+				};
+			}
+			catch (idErr:*)
+			{
+			};
+			EngineRefs.gameLog("[v09b] stage bg clips id=" + id + " n=" + out.length);
+			return out;
+		}
+
+		/** Set Stage BG and a locked camera stage replace the 0.9b scenery. */
+		private static function backgroundLocked():Boolean
+		{
+			var host:*;
+			var stageBg:*;
+			var fileBg:*;
+			host = EngineRefs.ModHost;
+			if (!host || !(host.getSessionFlag is Function))
+			{
+				return false;
+			};
+			try
+			{
+				stageBg = host.getSessionFlag("backgroundStage", null);
+				fileBg = host.getSessionFlag("stage_background.path", null);
+			}
+			catch (err:*)
+			{
+				return false;
+			};
+			return (stageBg != null && String(stageBg).length > 0)
+				|| (fileBg != null && String(fileBg).length > 0);
 		}
 
 		private static function loggedCamera(mc:Object):Object
@@ -313,7 +420,8 @@ package
 			catch (idErr:*)
 			{
 			};
-			EngineRefs.gameLog("[v09b] stage camera id=" + id + " layers=" + n + " settled=" + (ran ? "1" : "0"));
+			EngineRefs.gameLog("[v09b] stage camera id=" + id + " layers=" + n + " settled=" + (ran ? "1" : "0")
+				+ " bg=" + (backgroundLocked() ? "locked" : "stage"));
 			return cam;
 		}
 
