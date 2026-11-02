@@ -1479,6 +1479,11 @@ package
 			m_tracks.startPackMetaCache(host);
 		}
 
+		public function stopPackMetaCache():void
+		{
+			m_tracks.stopPackMetaCache();
+		}
+
 		public function pausePackMetaCache(paused:Boolean):void
 		{
 			m_tracks.pausePackMetaCache(paused);

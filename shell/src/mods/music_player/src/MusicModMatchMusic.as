@@ -278,6 +278,10 @@ package
 			var GC:*;
 			var game:*;
 			var id:String;
+			if (mod.m_catalog)
+			{
+				mod.m_catalog.stopPackMetaCache();
+			};
 			if (mod.m_menuFlow.isAttractActive())
 			{
 				mod.m_nowPlaying.setBgmHold(false);

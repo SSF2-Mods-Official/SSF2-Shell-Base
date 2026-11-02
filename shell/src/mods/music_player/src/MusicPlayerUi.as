@@ -245,10 +245,6 @@ package
 			// Disc art from playing song after open sync — not browse context.
 			m_transport.refreshSpinIcon();
 			m_theme.applyChromeTheme();
-			if (m_catalog && m_host)
-			{
-				m_catalog.startPackMetaCache(m_host);
-			};
 			// Stage Select GRAB opens this UI — do not treat that same press as Next.
 			m_input.seedPrevKeys();
 		}
@@ -259,6 +255,10 @@ package
 			if (!m_open)
 			{
 				return;
+			};
+			if (m_catalog)
+			{
+				m_catalog.stopPackMetaCache();
 			};
 			m_scroll.endScrollDrag();
 			m_search.clearSearchField();

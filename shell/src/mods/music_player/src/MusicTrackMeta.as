@@ -265,58 +265,30 @@ package
 		}
 
 		/**
-		 * One-time background fill of title/artist/duration for pack tracks missing
-		 * duration — writes songcache.json as each batch completes.
-		 * Never bulk-load stock bgm_* (that was stacking hundreds of SWFs → ~1GB).
+		 * Pack titles come from list.json. Do not bulk-load pack SWFs for duration —
+		 * that was serial-loading 100+ songs and stalling menus/matches.
+		 * Duration fills when a track is focused (`hydrateSongs`) or played.
 		 */
 		public function startPackMetaCache(host:*):void
 		{
-			var id:String;
-			var m:Object;
-			var queue:Array;
-			if (!host || !(host.ensureResourcesLoaded is Function))
-			{
-				return;
-			};
-			if (m_metaCacheBusy)
-			{
-				return;
-			};
-			queue = [];
-			for (id in cat.songMeta)
-			{
-				m = cat.songMeta[id];
-				if (!m)
-				{
-					continue;
-				};
-				if (Number(m.durationMs) > 0)
-				{
-					continue;
-				};
-				if (m.file || (id && String(id).indexOf("bgm_upload_") == 0))
-				{
-					continue;
-				};
-				// Pack / known SWF only — not every stock bgm_ id in ResourceManager.
-				if (m.pack || m.swf)
-				{
-					queue.push(id);
-				};
-			};
-			if (queue.length < 1)
-			{
-				return;
-			};
-			m_metaCacheBusy = true;
+			stopPackMetaCache();
+		}
+
+		/** Drop any in-flight duration walk (jukebox close / match start). */
+		public function stopPackMetaCache():void
+		{
+			m_metaCacheBusy = false;
 			m_metaCachePaused = false;
-			m_metaCacheQueue = queue;
-			processPackMetaCache(host);
+			m_metaCacheQueue = null;
 		}
 
 		public function pausePackMetaCache(paused:Boolean):void
 		{
 			m_metaCachePaused = paused;
+			if (paused)
+			{
+				stopPackMetaCache();
+			};
 		}
 
 		private function processPackMetaCache(host:*):void

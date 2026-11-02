@@ -818,6 +818,13 @@ package
 			{
 				mustLoad = true;
 			};
+			// Already in memory — paint without another ensure pass (MENU_SHOW was
+			// re-queuing the same stage dozens of times per session).
+			if (!mustLoad)
+			{
+				finishPaint(stageId, container, fallbackId, false);
+				return;
+			};
 			m_host.ensureResourcesLoaded([stageId], function():void
 			{
 				finishPaint(stageId, container, fallbackId, mustLoad);
