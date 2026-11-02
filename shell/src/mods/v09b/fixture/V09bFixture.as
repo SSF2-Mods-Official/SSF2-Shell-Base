@@ -1,6 +1,7 @@
 package
 {
 	import flash.desktop.NativeApplication;
+	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
@@ -72,6 +73,13 @@ package
 			expect("bg2 pan", layers.backgrounds[1].xPanMultiplier === 0.009375);
 			expect("stage script", V09bStage.prop("stage", {}) != null);
 			expect("unknown prop", V09bStage.prop("music", {}) == null);
+			var midClip:MovieClip = new MovieClip();
+			var stageWrap:Object = {getMidground: function():MovieClip
+			{
+				return midClip;
+			}};
+			var stageScript:V09bStageScript = new V09bStageScript(stageWrap);
+			expect("midground forward", stageScript.getMidground() === midClip);
 			var named:Object = V09bStage.musicName({stageMusic: "fourside2_bgm", loopLoc: 4});
 			expect("music string", named != null && named.name == "fourside2_bgm" && named.loop == 4);
 			var clip:Object = {stageMusic: V09bStageScript};
