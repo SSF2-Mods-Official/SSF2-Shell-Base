@@ -21,17 +21,25 @@ package
 			try
 			{
 				host = EngineRefs.ModHost;
-				if (host && host.hasPatch && host.hasPatch("v09b.stageScript"))
+				if (host != null && host.hasPatch != null && Boolean(host.hasPatch("v09b.stageScript")))
 				{
-					patched = host.door("v09b.stageScript", null, null);
-					if (patched is Class)
+					// Pass [] — null args confused some door callers; accept any non-null Class.
+					patched = host.door("v09b.stageScript", [], null);
+					if (patched != null)
 					{
-						return patched as Class;
+						EngineRefs.gameLog("[v09b] stage script via=patch");
+						return patched;
 					};
+					EngineRefs.gameLog("[v09b] stage script door=null");
+				}
+				else
+				{
+					EngineRefs.gameLog("[v09b] stage script via=fallback (no patch)");
 				};
 			}
 			catch (patchErr:*)
 			{
+				EngineRefs.gameLog("[v09b] stage script err=" + patchErr);
 			};
 			return V09bStageScript;
 		}
