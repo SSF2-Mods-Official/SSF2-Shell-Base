@@ -80,7 +80,11 @@ package
 				errorId = "";
 				if (err is Error)
 				{
-					msg = String((err as Error).message || err);
+					msg = String((err as Error).message || "");
+					if (msg.length < 1)
+					{
+						msg = String(err);
+					};
 					try
 					{
 						errorId = String((err as Error).errorID);
@@ -95,12 +99,14 @@ package
 					catch (stErr:*)
 					{
 					};
+					// Release builds often leave message as bare "Error #1069".
 					try
 					{
 						log("UNCAUGHT detail name=" + (err as Error).name
 							+ " id=" + errorId
 							+ " qn=" + getQualifiedClassName(err)
-							+ " msg=" + msg);
+							+ " msg=" + msg
+							+ " str=" + String(err));
 					}
 					catch (detErr:*)
 					{
@@ -199,9 +205,10 @@ package
 
 		/**
 		 * Crash policy:
-		 *  1) Uncaught while a live match is running → log only (stay in match)
+		 *  1) Uncaught while StageData is up (loading or live) → log only (stay in match)
+		 *     including #1069 — 0.9b stages hit sealed-property misses often
 		 *  2) Results win-clip playSound after the character file unloads → log only
-		 *  3) Menu/replay/load errors, or #1069 sealed-property, or no UI left → recover now
+		 *  3) Menu/replay/load errors, or no UI left → recover now
 		 *     (tolerate here = black screen after ReplaySelectMenu tears down)
 		 *  4) If errors keep coming after recover → quit the game
 		 */
@@ -224,16 +231,15 @@ package
 				return;
 			};
 			inLiveMatch = isLiveMatchContext();
-			fatalNow = !inLiveMatch
-				|| errorId == "1069"
-				|| errorId == "1009" && !inLiveMatch
-				|| looksLikeBlackScreenRisk();
+			// #1069 on menus stays fatal via !inLiveMatch. In a match it must not soft-end.
+			fatalNow = !inLiveMatch || looksLikeBlackScreenRisk();
 			// Script errors in a live match stay on the stage.
 			if (!fatalNow)
 			{
 				m_crashNotifyHead = head || "";
 				m_crashNotifyId = errorId || "";
-				log("uncaught tolerate — stay in match count=" + m_uncaughtStormCount);
+				log("uncaught tolerate — stay in match count=" + m_uncaughtStormCount
+					+ " id=" + (errorId || "?"));
 				scheduleBlackScreenWatch();
 				return;
 			};
