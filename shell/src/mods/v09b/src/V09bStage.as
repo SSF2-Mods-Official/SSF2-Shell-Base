@@ -13,34 +13,9 @@ package
 	public class V09bStage
 	{
 		private static var s_musicLogged:Object = {};
-		/** The class GameController.actuallyStartMatch stores as the stage script. */
+		/** Empty Stage Class stand-in (0.9b files have no MetaData stage script). */
 		public static function script():Class
 		{
-			var patched:*;
-			var host:*;
-			try
-			{
-				host = EngineRefs.ModHost;
-				if (host != null && host.hasPatch != null && Boolean(host.hasPatch("v09b.stageScript")))
-				{
-					// Pass [] — null args confused some door callers; accept any non-null Class.
-					patched = host.door("v09b.stageScript", [], null);
-					if (patched != null)
-					{
-						EngineRefs.gameLog("[v09b] stage script via=patch");
-						return patched;
-					};
-					EngineRefs.gameLog("[v09b] stage script door=null");
-				}
-				else
-				{
-					EngineRefs.gameLog("[v09b] stage script via=fallback (no patch)");
-				};
-			}
-			catch (patchErr:*)
-			{
-				EngineRefs.gameLog("[v09b] stage script err=" + patchErr);
-			};
 			return V09bStageScript;
 		}
 
