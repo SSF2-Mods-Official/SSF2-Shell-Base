@@ -1,6 +1,12 @@
 # com/mcleodgaming/ssf2/util/Utils.as
+## private static function recursiveMovieClipPlayChildren(_:MovieClip, _:Boolean, _:Boolean = false) : void
+## why: sealed stage BG clips: skip bypassTicker when the property is missing
+@@ 785 1 146d0d5cbf1eb328 1
++         if(("bypassTicker" in mc) && Boolean(mc.bypassTicker))
 ## public static function advanceFrame(_:MovieClip) : void
-## why: mods: advanceEffectFrame default for the StageData patch point; empty palette/goto stubs that ModHost patches replace
+## why: sealed stage BG clips: skip bypassTicker when the property is missing; advanceEffectFrame + palette/goto stubs for ModHost
+@@ 820 1 146d0d5cbf1eb328 1
++         if(("bypassTicker" in mc) && Boolean(mc.bypassTicker))
 @@ 836 1 b17e15597e173b40 0
 @@ 840 0 da39a3ee5e6b4b0d 55
 =81
@@ -11,7 +17,7 @@
 =104
 =391
 =106
-+         if(Boolean(param1.bypassTicker))
++         if(("bypassTicker" in param1) && Boolean(param1.bypassTicker))
 =104
 =391
 =106

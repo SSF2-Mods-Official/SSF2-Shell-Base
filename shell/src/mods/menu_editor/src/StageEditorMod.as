@@ -39,6 +39,7 @@ package
 		internal var m_mode:int;
 		internal var m_editBtn:Sprite;
 		internal var m_bgBtn:Sprite;
+		internal var m_uploadBtn:Sprite;
 		internal var m_spaceBtn:Sprite;
 		internal var m_bgPicking:Boolean;
 		internal var m_sortBtn:Sprite;
@@ -128,16 +129,23 @@ package
 			catch (flagErr:*)
 			{
 			};
-			host.addHook("AFTER_BOOT", onAfterBoot);
-			host.addHook("BEFORE_INITIAL_MENU", onMenusReady);
-			host.addHook("MENU_SHOW", onMenuShow);
-			host.addHook("MENU_HIDE", onMenuHide);
-			host.addHook("STAGE_SELECT", m_book.onStageSelectHook);
-			host.addHook("STAGE_SELECT_GESTURE", m_book.onPageGesture);
-			host.addEventListener("mod_menu.ready", onMenuReady);
-			host.addEventListener("stage_editor.open", onStageEditOpen);
-			registerMenu();
-			log("boot");
+			try
+			{
+				host.addHook("AFTER_BOOT", onAfterBoot);
+				host.addHook("BEFORE_INITIAL_MENU", onMenusReady);
+				host.addHook("MENU_SHOW", onMenuShow);
+				host.addHook("MENU_HIDE", onMenuHide);
+				host.addHook("STAGE_SELECT", m_book.onStageSelectHook);
+				host.addHook("STAGE_SELECT_GESTURE", m_book.onPageGesture);
+				host.addEventListener("mod_menu.ready", onMenuReady);
+				host.addEventListener("stage_editor.open", onStageEditOpen);
+				registerMenu();
+				log("boot");
+			}
+			catch (bootErr:*)
+			{
+				log("boot fail err=" + bootErr);
+			};
 		}
 
 		public function onBootEnd():void
@@ -243,6 +251,10 @@ package
 					if (!m_editing)
 					{
 						m_store.applySaved();
+					}
+					else
+					{
+						m_store.syncMissingExpansions();
 					};
 					m_layout.startCompact();
 					m_bar.attachEditButton(menu);
@@ -488,19 +500,21 @@ package
 
 		internal function log(msg:String):void
 		{
-			var GL:*;
+			var line:String;
+			line = "[stage_editor] " + msg;
+			trace(line);
 			try
 			{
-				GL = EngineRefs.GameLog;
-				if (GL && GL.write is Function)
+				if (m_host && m_host["appendGameLog"])
 				{
-					GL.write("[stage_editor] " + msg);
+					m_host["appendGameLog"](line);
+					return;
 				};
 			}
-			catch (err:*)
+			catch (hostErr:*)
 			{
 			};
-			trace("[stage_editor] " + msg);
+			EngineRefs.gameLog(line);
 		}
 
 		internal function pageCountsLog():String

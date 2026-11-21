@@ -8,6 +8,7 @@ package
 	public class MenuEditorMod extends Sprite
 	{
 		private var m_parts:Array;
+		private var m_host:*;
 
 		public function MenuEditorMod()
 		{
@@ -17,6 +18,7 @@ package
 
 		public function onBoot(host:*):void
 		{
+			m_host = host;
 			forward("onBoot", [host]);
 		}
 
@@ -40,6 +42,16 @@ package
 				catch (err:*)
 				{
 					trace("[menu_editor] " + method + " failed in " + part + ": " + err);
+					try
+					{
+						if (m_host && m_host["appendGameLog"])
+						{
+							m_host["appendGameLog"]("[menu_editor] " + method + " fail " + err);
+						};
+					}
+					catch (logErr:*)
+					{
+					};
 				};
 			}
 		}

@@ -153,6 +153,10 @@ package
 			pages = [];
 			if (GridRows.placeOnFirstOpenPage(pages, "a", 13, 6, 99) != 0) return ("place on no pages");
 			if ((f = same("place no pages", pages, [[["a"]]]))) return (f);
+			// expansions: startPage 1 skips a hole on page 1
+			pages = [[["stock"], []], [["x"]]];
+			if (GridRows.placeOnFirstOpenPage(pages, "exp", 2, 1, 3, 1) != 1) return ("startPage 1 did not pick page 2");
+			if ((f = same("startPage 1", pages, [[["stock"], []], [["x", "exp"]]]))) return (f);
 			return ("");
 		}
 

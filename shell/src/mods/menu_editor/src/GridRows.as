@@ -504,10 +504,11 @@ package
 		}
 
 		/**
-		 * Puts id on the first page with room (each page is maxCols x maxRows), else on a new page.
+		 * Puts id on the first page with room from startPage (each page is maxCols x maxRows), else on a new page.
 		 * Returns the page index, or -1 when every page is full and maxPages is reached.
+		 * startPage 1 skips page 1 so expansion stages land on page 2+.
 		 */
-		public static function placeOnFirstOpenPage(pages:Array, id:String, maxCols:int, maxRows:int, maxPages:int):int
+		public static function placeOnFirstOpenPage(pages:Array, id:String, maxCols:int, maxRows:int, maxPages:int, startPage:int = 0):int
 		{
 			var p:int;
 			var rows:Array;
@@ -515,7 +516,15 @@ package
 			{
 				return (-1);
 			};
-			p = 0;
+			if (startPage < 0)
+			{
+				startPage = 0;
+			};
+			while (pages.length < startPage && pages.length < maxPages)
+			{
+				pages.push([[]]);
+			};
+			p = startPage;
 			while (p < pages.length)
 			{
 				rows = cloneRows(pages[p] ? (pages[p] as Array) : [[]]);

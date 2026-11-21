@@ -255,6 +255,18 @@ package
 			};
 		}
 
+		/**
+		 * Places new expansion stages onto the live grid (page 2+) without reloading the save.
+		 * Used when Stage Select opens in edit mode after expansions have finished discovering.
+		 */
+		internal function syncMissingExpansions():void
+		{
+			if (placeMissingExpansionStages())
+			{
+				applyGrid(true);
+			};
+		}
+
 		private function placeMissingExpansionStages():Boolean
 		{
 			var extras:Array;
@@ -330,7 +342,7 @@ package
 			{
 				mod.m_grid = mod.m_book.emptyGrid();
 			};
-			return (GridRows.placeOnFirstOpenPage(mod.m_grid, id, StageEditorMod.MAX_COLS, StageEditorMod.MAX_ROWS, StageEditorMod.MAX_PAGES) >= 0);
+			return (GridRows.placeOnFirstOpenPage(mod.m_grid, id, StageEditorMod.MAX_COLS, StageEditorMod.MAX_ROWS, StageEditorMod.MAX_PAGES, 1) >= 0);
 		}
 
 		private function appendExtraPages():void

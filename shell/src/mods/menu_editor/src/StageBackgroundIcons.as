@@ -61,7 +61,7 @@ package
 				};
 				if (!GridRows.tryAdd(mod.m_book.pageRows(0), id, StageEditorMod.MAX_COLS, StageEditorMod.MAX_ROWS))
 				{
-					GridRows.placeOnFirstOpenPage(mod.m_grid, id, StageEditorMod.MAX_COLS, StageEditorMod.MAX_ROWS, StageEditorMod.MAX_PAGES);
+					GridRows.placeOnFirstOpenPage(mod.m_grid, id, StageEditorMod.MAX_COLS, StageEditorMod.MAX_ROWS, StageEditorMod.MAX_PAGES, 1);
 				};
 			};
 		}
