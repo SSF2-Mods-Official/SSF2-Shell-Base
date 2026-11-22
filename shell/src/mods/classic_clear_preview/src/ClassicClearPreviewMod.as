@@ -2167,11 +2167,15 @@ package
 			};
 			closeRouteDropdown();
 			m_pickSlot = slot;
-			if (slot < m_routeTeammates.length)
+			if (slot < m_routeTeammates.length && m_routeTeammates[slot])
 			{
 				charId = String(m_routeTeammates[slot]);
 			};
-			if (slot < m_routeStages.length)
+			if (!charId)
+			{
+				charId = charIdFromStockSlot(slot);
+			};
+			if (slot < m_routeStages.length && m_routeStages[slot])
 			{
 				stageId = String(m_routeStages[slot]);
 			};
@@ -2183,6 +2187,52 @@ package
 				m_hint.text = "Slot " + (slot + 1) + " — Change Character / Stage · Esc closes list";
 			};
 			refreshHud();
+		}
+
+		/** Read opponent id from the live sidebar stock linkage when route has no row. */
+		private function charIdFromStockSlot(slot:int):String
+		{
+			var stageNode:*;
+			var container:*;
+			var child:DisplayObject;
+			var j:int;
+			var qn:String;
+			if (!m_mapMc || !m_mapMc.stages || slot < 0)
+			{
+				return (null);
+			};
+			try
+			{
+				stageNode = m_mapMc.stages["stage" + (slot + 1)];
+				if (!stageNode)
+				{
+					return (null);
+				};
+				container = stageNode.container != null ? stageNode.container : stageNode;
+				j = 0;
+				while (j < container.numChildren)
+				{
+					child = container.getChildAt(j) as DisplayObject;
+					j++;
+					if (!child)
+					{
+						continue;
+					};
+					qn = getQualifiedClassName(child);
+					if (qn && qn.indexOf("::") >= 0)
+					{
+						qn = qn.split("::")[1];
+					};
+					if (qn && qn.indexOf("_stock") > 0)
+					{
+						return (qn.substring(0, qn.indexOf("_stock")));
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (null);
 		}
 
 		private function paintSlotPreview(slot:int, charId:String, stageId:String):void
@@ -2220,13 +2270,24 @@ package
 			{
 				return;
 			};
+			/* Bottom-left — route map owns the bottom-right. */
 			holder = new Sprite();
-			holder.x = 420;
-			holder.y = 250;
-			holder.graphics.beginFill(0x000000, 0.75);
-			holder.graphics.lineStyle(1, 0xffffff, 0.85);
-			holder.graphics.drawRect(0, 0, 200, 90);
+			holder.x = 12;
+			holder.y = 248;
+			holder.mouseEnabled = false;
+			holder.graphics.beginFill(0x000000, 0.82);
+			holder.graphics.lineStyle(1, 0xffffff, 0.9);
+			holder.graphics.drawRect(0, 0, 260, 108);
 			holder.graphics.endFill();
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 11, 0xffffff, true);
+			tf.width = 250;
+			tf.height = 18;
+			tf.x = 6;
+			tf.y = 2;
+			tf.mouseEnabled = false;
+			tf.text = stageId ? ("Stage: " + stageId) : "Stage: (none)";
+			holder.addChild(tf);
 			if (stageId)
 			{
 				mc = getLibraryMc(stageId + "_stage_select");
@@ -2243,36 +2304,20 @@ package
 					catch (eGs:*)
 					{
 					};
-					mc.scaleX = 0.55;
-					mc.scaleY = 0.55;
-					mc.x = 100;
-					mc.y = 48;
+					mc.scaleX = 1.15;
+					mc.scaleY = 1.15;
+					mc.x = 130;
+					mc.y = 62;
 					holder.addChild(mc);
 					via = "icon";
 				}
 				else
 				{
-					tf = new TextField();
-					tf.defaultTextFormat = new TextFormat("Arial", 12, 0xffffff, true, null, null, null, null, TextFormatAlign.CENTER);
-					tf.width = 200;
-					tf.height = 40;
-					tf.y = 28;
-					tf.mouseEnabled = false;
-					tf.text = stageId;
-					holder.addChild(tf);
 					via = "text";
 				};
 			}
 			else
 			{
-				tf = new TextField();
-				tf.defaultTextFormat = new TextFormat("Arial", 12, 0xaaaaaa, true, null, null, null, null, TextFormatAlign.CENTER);
-				tf.width = 200;
-				tf.height = 40;
-				tf.y = 28;
-				tf.mouseEnabled = false;
-				tf.text = "(no stage)";
-				holder.addChild(tf);
 				via = "empty";
 			};
 			m_overlay.addChild(holder);
@@ -2426,8 +2471,8 @@ package
 				row.y = i * 20;
 				row.buttonMode = true;
 				row.mouseChildren = false;
-				row["__pickId"] = id;
-				row["__pickKind"] = kind;
+				/* Sprite is not dynamic — store id in name (kind is m_dropKind). */
+				row.name = id;
 				tf = new TextField();
 				tf.defaultTextFormat = new TextFormat("Consolas", 12, 0xffffff);
 				tf.text = id;
@@ -2477,12 +2522,9 @@ package
 			var id:String;
 			var kind:String;
 			row = e.currentTarget;
-			try
-			{
-				id = String(row["__pickId"]);
-				kind = String(row["__pickKind"]);
-			}
-			catch (err:*)
+			id = row && row.name ? String(row.name) : null;
+			kind = m_dropKind;
+			if (!id || !kind)
 			{
 				return;
 			};
