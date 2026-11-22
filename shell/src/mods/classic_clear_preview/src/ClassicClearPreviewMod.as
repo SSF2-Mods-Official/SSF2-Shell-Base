@@ -1,5 +1,7 @@
 package
 {
+	import flash.desktop.Clipboard;
+	import flash.desktop.ClipboardFormats;
 	import flash.display.Bitmap;
 	import flash.display.BitmapData;
 	import flash.display.DisplayObject;
@@ -11,6 +13,7 @@ package
 	import flash.events.IOErrorEvent;
 	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
+	import flash.geom.Rectangle;
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
@@ -103,6 +106,20 @@ package
 		private var m_dropPanel:Sprite = null;
 		private var m_dropKind:String = null;
 		private var m_stagePreview:Sprite = null;
+		private var m_spIcon:DisplayObject = null;
+		private var m_spLabel:TextField = null;
+		private var m_spHandle:Sprite = null;
+		private var m_spStageId:String = null;
+		private var m_spX:Number = 12;
+		private var m_spY:Number = 248;
+		private var m_spW:Number = 260;
+		private var m_spH:Number = 108;
+		private var m_spIconScale:Number = 0;
+		private var m_spDragging:Boolean = false;
+		private var m_spResizing:Boolean = false;
+		private var m_spDragOffX:Number = 0;
+		private var m_spDragOffY:Number = 0;
+		private var m_btnCopyDims:Sprite = null;
 		private var m_matchTf:* = null;
 		private var m_foeTag:* = null;
 		private var m_foeContainer:* = null;
@@ -214,6 +231,11 @@ package
 				toggleMarioRef();
 				return (true);
 			};
+			if (e.keyCode == Keyboard.C && m_previewMode == MODE_MAP)
+			{
+				copyStagePreviewDims();
+				return (true);
+			};
 			if (e.keyCode == Keyboard.TAB || e.keyCode == 221)
 			{
 				cyclePreview();
@@ -285,6 +307,12 @@ package
 			else if (e.keyCode == Keyboard.P)
 			{
 				toggleMarioRef();
+				ctx.cancel = true;
+				ctx.consume = true;
+			}
+			else if (e.keyCode == Keyboard.C && m_previewMode == MODE_MAP)
+			{
+				copyStagePreviewDims();
 				ctx.cancel = true;
 				ctx.consume = true;
 			}
@@ -2259,35 +2287,40 @@ package
 		{
 			var mc:MovieClip;
 			var holder:Sprite;
-			var tf:TextField;
+			var handle:Sprite;
 			var via:String = "miss";
+			if (stageId != m_spStageId)
+			{
+				m_spIconScale = 0;
+			};
+			m_spStageId = stageId;
 			if (m_stagePreview && m_stagePreview.parent)
 			{
 				m_stagePreview.parent.removeChild(m_stagePreview);
 			};
 			m_stagePreview = null;
+			m_spIcon = null;
+			m_spLabel = null;
+			m_spHandle = null;
 			if (!m_overlay)
 			{
 				return;
 			};
-			/* Bottom-left — route map owns the bottom-right. */
 			holder = new Sprite();
-			holder.x = 12;
-			holder.y = 248;
-			holder.mouseEnabled = false;
-			holder.graphics.beginFill(0x000000, 0.82);
-			holder.graphics.lineStyle(1, 0xffffff, 0.9);
-			holder.graphics.drawRect(0, 0, 260, 108);
-			holder.graphics.endFill();
-			tf = new TextField();
-			tf.defaultTextFormat = new TextFormat("Arial", 11, 0xffffff, true);
-			tf.width = 250;
-			tf.height = 18;
-			tf.x = 6;
-			tf.y = 2;
-			tf.mouseEnabled = false;
-			tf.text = stageId ? ("Stage: " + stageId) : "Stage: (none)";
-			holder.addChild(tf);
+			holder.x = m_spX;
+			holder.y = m_spY;
+			holder.buttonMode = true;
+			holder.mouseChildren = true;
+			holder.addEventListener(MouseEvent.MOUSE_DOWN, onStagePreviewDown, false, 0, true);
+			holder.addEventListener(MouseEvent.MOUSE_WHEEL, onStagePreviewWheel, false, 0, true);
+			m_spLabel = new TextField();
+			m_spLabel.defaultTextFormat = new TextFormat("Arial", 11, 0xffffff, true);
+			m_spLabel.height = 18;
+			m_spLabel.x = 6;
+			m_spLabel.y = 2;
+			m_spLabel.mouseEnabled = false;
+			m_spLabel.text = stageId ? ("Stage: " + stageId) : "Stage: (none)";
+			holder.addChild(m_spLabel);
 			if (stageId)
 			{
 				mc = getLibraryMc(stageId + "_stage_select");
@@ -2304,10 +2337,7 @@ package
 					catch (eGs:*)
 					{
 					};
-					mc.scaleX = 1.15;
-					mc.scaleY = 1.15;
-					mc.x = 130;
-					mc.y = 62;
+					m_spIcon = mc;
 					holder.addChild(mc);
 					via = "icon";
 				}
@@ -2320,9 +2350,214 @@ package
 			{
 				via = "empty";
 			};
+			handle = new Sprite();
+			handle.buttonMode = true;
+			handle.mouseChildren = false;
+			handle.addEventListener(MouseEvent.MOUSE_DOWN, onStagePreviewResizeDown, false, 0, true);
+			holder.addChild(handle);
+			m_spHandle = handle;
 			m_overlay.addChild(holder);
 			m_stagePreview = holder;
-			gameLog("map stage preview id=" + String(stageId || "") + " via=" + via);
+			layoutStagePreview();
+			gameLog("map stage preview id=" + String(stageId || "") + " via=" + via
+				+ " x=" + int(m_spX) + " y=" + int(m_spY) + " w=" + int(m_spW) + " h=" + int(m_spH));
+		}
+
+		private function layoutStagePreview():void
+		{
+			var pad:Number = 6;
+			var labelH:Number = 20;
+			var contentW:Number;
+			var contentH:Number;
+			var b:Rectangle;
+			var sx:Number;
+			var sy:Number;
+			var s:Number;
+			if (!m_stagePreview)
+			{
+				return;
+			};
+			if (m_spW < 80)
+			{
+				m_spW = 80;
+			};
+			if (m_spH < 60)
+			{
+				m_spH = 60;
+			};
+			m_stagePreview.x = m_spX;
+			m_stagePreview.y = m_spY;
+			m_stagePreview.graphics.clear();
+			m_stagePreview.graphics.beginFill(0x000000, 0.82);
+			m_stagePreview.graphics.lineStyle(1, 0xffffff, 0.9);
+			m_stagePreview.graphics.drawRect(0, 0, m_spW, m_spH);
+			m_stagePreview.graphics.endFill();
+			if (m_spLabel)
+			{
+				m_spLabel.width = Math.max(40, m_spW - 12);
+				m_spLabel.text = m_spStageId ? ("Stage: " + m_spStageId) : "Stage: (none)";
+			};
+			contentW = m_spW - pad * 2;
+			contentH = m_spH - labelH - pad;
+			if (m_spIcon)
+			{
+				try
+				{
+					m_spIcon.x = 0;
+					m_spIcon.y = 0;
+					m_spIcon.scaleX = 1;
+					m_spIcon.scaleY = 1;
+					b = m_spIcon.getBounds(m_spIcon);
+					if (m_spIconScale > 0)
+					{
+						s = m_spIconScale;
+					}
+					else if (b.width > 1 && b.height > 1)
+					{
+						sx = contentW / b.width;
+						sy = contentH / b.height;
+						s = Math.min(sx, sy) * 0.92;
+					}
+					else
+					{
+						s = 1.5;
+					};
+					if (s < 0.2)
+					{
+						s = 0.2;
+					};
+					m_spIcon.scaleX = s;
+					m_spIcon.scaleY = s;
+					m_spIconScale = s;
+					m_spIcon.x = pad + contentW * 0.5 - (b.x + b.width * 0.5) * s;
+					m_spIcon.y = labelH + contentH * 0.5 - (b.y + b.height * 0.5) * s;
+				}
+				catch (errLay:*)
+				{
+				};
+			};
+			if (m_spHandle)
+			{
+				m_spHandle.graphics.clear();
+				m_spHandle.graphics.beginFill(0xffffff, 0.95);
+				m_spHandle.graphics.drawRect(0, 0, 14, 14);
+				m_spHandle.graphics.endFill();
+				m_spHandle.x = m_spW - 14;
+				m_spHandle.y = m_spH - 14;
+			};
+		}
+
+		private function onStagePreviewDown(e:MouseEvent):void
+		{
+			var st:*;
+			if (e.target == m_spHandle)
+			{
+				return;
+			};
+			m_spDragging = true;
+			m_spResizing = false;
+			m_spDragOffX = m_stagePreview.mouseX;
+			m_spDragOffY = m_stagePreview.mouseY;
+			st = rootStage();
+			if (st)
+			{
+				st.addEventListener(MouseEvent.MOUSE_MOVE, onStagePreviewMove, false, 0, true);
+				st.addEventListener(MouseEvent.MOUSE_UP, onStagePreviewUp, false, 0, true);
+			};
+			e.stopPropagation();
+		}
+
+		private function onStagePreviewResizeDown(e:MouseEvent):void
+		{
+			var st:*;
+			m_spResizing = true;
+			m_spDragging = false;
+			st = rootStage();
+			if (st)
+			{
+				st.addEventListener(MouseEvent.MOUSE_MOVE, onStagePreviewMove, false, 0, true);
+				st.addEventListener(MouseEvent.MOUSE_UP, onStagePreviewUp, false, 0, true);
+			};
+			e.stopPropagation();
+		}
+
+		private function onStagePreviewMove(e:MouseEvent):void
+		{
+			if (!m_stagePreview || !m_overlay)
+			{
+				return;
+			};
+			if (m_spDragging)
+			{
+				m_spX = m_overlay.mouseX - m_spDragOffX;
+				m_spY = m_overlay.mouseY - m_spDragOffY;
+				m_stagePreview.x = m_spX;
+				m_stagePreview.y = m_spY;
+			}
+			else if (m_spResizing)
+			{
+				m_spW = Math.max(80, m_stagePreview.mouseX);
+				m_spH = Math.max(60, m_stagePreview.mouseY);
+				m_spIconScale = 0;
+				layoutStagePreview();
+			};
+		}
+
+		private function onStagePreviewUp(e:MouseEvent):void
+		{
+			var st:* = rootStage();
+			m_spDragging = false;
+			m_spResizing = false;
+			if (st)
+			{
+				st.removeEventListener(MouseEvent.MOUSE_MOVE, onStagePreviewMove);
+				st.removeEventListener(MouseEvent.MOUSE_UP, onStagePreviewUp);
+			};
+			gameLog("map stage dims x=" + int(m_spX) + " y=" + int(m_spY)
+				+ " w=" + int(m_spW) + " h=" + int(m_spH) + " iconScale=" + m_spIconScale.toFixed(3));
+		}
+
+		private function onStagePreviewWheel(e:MouseEvent):void
+		{
+			if (!m_spIcon)
+			{
+				return;
+			};
+			if (m_spIconScale <= 0)
+			{
+				m_spIconScale = Math.abs(m_spIcon.scaleX);
+			};
+			m_spIconScale += e.delta > 0 ? 0.08 : -0.08;
+			if (m_spIconScale < 0.2)
+			{
+				m_spIconScale = 0.2;
+			};
+			if (m_spIconScale > 6)
+			{
+				m_spIconScale = 6;
+			};
+			layoutStagePreview();
+			e.stopPropagation();
+		}
+
+		private function copyStagePreviewDims():void
+		{
+			var line:String;
+			line = "stagePreview x=" + int(m_spX) + " y=" + int(m_spY)
+				+ " w=" + int(m_spW) + " h=" + int(m_spH)
+				+ " iconScale=" + m_spIconScale.toFixed(3);
+			try
+			{
+				Clipboard.generalClipboard.clear();
+				Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, line);
+				gameLog("map stage dims copy=" + line);
+				notifyHost("Copied: " + line);
+			}
+			catch (err:*)
+			{
+				gameLog("map stage dims copy fail: " + err);
+				notifyHost(line);
+			};
 		}
 
 		private function applySavedRouteStocks():void
@@ -2370,6 +2605,11 @@ package
 			};
 			m_btnChangeChar = makeWideButton("Change Char", 0x2a4a6a, 230, 56);
 			m_btnChangeStage = makeWideButton("Change Stage", 0x4a2a6a, 340, 56);
+			if (m_btnCopyDims && m_btnCopyDims.parent)
+			{
+				m_btnCopyDims.parent.removeChild(m_btnCopyDims);
+			};
+			m_btnCopyDims = makeWideButton("Copy dims", 0x6a5a2a, 450, 56);
 			m_btnChangeChar.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
 			{
 				showRouteDropdown("char");
@@ -2378,8 +2618,13 @@ package
 			{
 				showRouteDropdown("stage");
 			}, false, 0, true);
+			m_btnCopyDims.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				copyStagePreviewDims();
+			}, false, 0, true);
 			m_overlay.addChild(m_btnChangeChar);
 			m_overlay.addChild(m_btnChangeStage);
+			m_overlay.addChild(m_btnCopyDims);
 			if (m_hud)
 			{
 				m_overlay.setChildIndex(m_hud, m_overlay.numChildren - 1);
@@ -3591,9 +3836,13 @@ package
 			m_btnReset = null;
 			m_btnChangeChar = null;
 			m_btnChangeStage = null;
+			m_btnCopyDims = null;
 			m_dropPanel = null;
 			m_dropKind = null;
 			m_stagePreview = null;
+			m_spIcon = null;
+			m_spLabel = null;
+			m_spHandle = null;
 			m_foeSlot = null;
 			m_foeTag = null;
 			m_foeContainer = null;
