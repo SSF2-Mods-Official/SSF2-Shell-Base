@@ -110,11 +110,13 @@ package
 		private var m_spLabel:TextField = null;
 		private var m_spHandle:Sprite = null;
 		private var m_spStageId:String = null;
-		private var m_spX:Number = 12;
-		private var m_spY:Number = 248;
-		private var m_spW:Number = 260;
-		private var m_spH:Number = 108;
+		/** Baked from live Copy dims (corner under P1 PA). */
+		private var m_spX:Number = -9;
+		private var m_spY:Number = 252;
+		private var m_spW:Number = 227;
+		private var m_spH:Number = 110;
 		private var m_spIconScale:Number = 0;
+		private var m_spContentMask:Sprite = null;
 		private var m_spDragging:Boolean = false;
 		private var m_spResizing:Boolean = false;
 		private var m_spDragOffX:Number = 0;
@@ -2302,6 +2304,7 @@ package
 			m_spIcon = null;
 			m_spLabel = null;
 			m_spHandle = null;
+			m_spContentMask = null;
 			if (!m_overlay)
 			{
 				return;
@@ -2350,6 +2353,8 @@ package
 			{
 				via = "empty";
 			};
+			m_spContentMask = new Sprite();
+			holder.addChild(m_spContentMask);
 			handle = new Sprite();
 			handle.buttonMode = true;
 			handle.mouseChildren = false;
@@ -2360,13 +2365,65 @@ package
 			m_stagePreview = holder;
 			layoutStagePreview();
 			gameLog("map stage preview id=" + String(stageId || "") + " via=" + via
-				+ " x=" + int(m_spX) + " y=" + int(m_spY) + " w=" + int(m_spW) + " h=" + int(m_spH));
+				+ " x=" + int(m_spX) + " y=" + int(m_spY) + " w=" + int(m_spW) + " h=" + int(m_spH)
+				+ " iconScale=" + m_spIconScale.toFixed(3));
+		}
+
+		/** Opaque pixel bounds — stage_select MCs often have huge empty getBounds. */
+		private function opaqueIconBounds(mc:DisplayObject):Rectangle
+		{
+			var raw:Rectangle;
+			var bd:BitmapData;
+			var mat:Matrix;
+			var trimmed:Rectangle;
+			var out:Rectangle;
+			var w:int;
+			var h:int;
+			raw = mc.getBounds(mc);
+			if (!raw || raw.width < 1 || raw.height < 1)
+			{
+				return (raw);
+			};
+			w = Math.ceil(raw.width);
+			h = Math.ceil(raw.height);
+			if (w > 512)
+			{
+				w = 512;
+			};
+			if (h > 512)
+			{
+				h = 512;
+			};
+			try
+			{
+				bd = new BitmapData(w, h, true, 0x00000000);
+				mat = new Matrix();
+				mat.translate(-raw.x, -raw.y);
+				if (raw.width > w || raw.height > h)
+				{
+					mat.scale(w / raw.width, h / raw.height);
+				};
+				bd.draw(mc, mat, null, null, null, true);
+				trimmed = bd.getColorBoundsRect(0xFF000000, 0x00000000, false);
+				bd.dispose();
+				if (!trimmed || trimmed.width < 2 || trimmed.height < 2)
+				{
+					return (raw);
+				};
+				out = new Rectangle(raw.x + trimmed.x * (raw.width / w), raw.y + trimmed.y * (raw.height / h),
+					trimmed.width * (raw.width / w), trimmed.height * (raw.height / h));
+				return (out);
+			}
+			catch (err:*)
+			{
+			};
+			return (raw);
 		}
 
 		private function layoutStagePreview():void
 		{
-			var pad:Number = 6;
-			var labelH:Number = 20;
+			var pad:Number = 4;
+			var labelH:Number = 18;
 			var contentW:Number;
 			var contentH:Number;
 			var b:Rectangle;
@@ -2399,6 +2456,17 @@ package
 			};
 			contentW = m_spW - pad * 2;
 			contentH = m_spH - labelH - pad;
+			if (contentH < 20)
+			{
+				contentH = 20;
+			};
+			if (m_spContentMask)
+			{
+				m_spContentMask.graphics.clear();
+				m_spContentMask.graphics.beginFill(0xff0000, 1);
+				m_spContentMask.graphics.drawRect(pad, labelH, contentW, contentH);
+				m_spContentMask.graphics.endFill();
+			};
 			if (m_spIcon)
 			{
 				try
@@ -2407,7 +2475,7 @@ package
 					m_spIcon.y = 0;
 					m_spIcon.scaleX = 1;
 					m_spIcon.scaleY = 1;
-					b = m_spIcon.getBounds(m_spIcon);
+					b = opaqueIconBounds(m_spIcon);
 					if (m_spIconScale > 0)
 					{
 						s = m_spIconScale;
@@ -2416,21 +2484,30 @@ package
 					{
 						sx = contentW / b.width;
 						sy = contentH / b.height;
-						s = Math.min(sx, sy) * 0.92;
+						/* Cover-fit so the chip fills the box (masked). */
+						s = Math.max(sx, sy);
 					}
 					else
 					{
-						s = 1.5;
+						s = 2;
 					};
 					if (s < 0.2)
 					{
 						s = 0.2;
+					};
+					if (s > 12)
+					{
+						s = 12;
 					};
 					m_spIcon.scaleX = s;
 					m_spIcon.scaleY = s;
 					m_spIconScale = s;
 					m_spIcon.x = pad + contentW * 0.5 - (b.x + b.width * 0.5) * s;
 					m_spIcon.y = labelH + contentH * 0.5 - (b.y + b.height * 0.5) * s;
+					if (m_spContentMask)
+					{
+						m_spIcon.mask = m_spContentMask;
+					};
 				}
 				catch (errLay:*)
 				{
@@ -2444,6 +2521,10 @@ package
 				m_spHandle.graphics.endFill();
 				m_spHandle.x = m_spW - 14;
 				m_spHandle.y = m_spH - 14;
+				if (m_stagePreview.contains(m_spHandle))
+				{
+					m_stagePreview.setChildIndex(m_spHandle, m_stagePreview.numChildren - 1);
+				};
 			};
 		}
 
@@ -3843,6 +3924,7 @@ package
 			m_spIcon = null;
 			m_spLabel = null;
 			m_spHandle = null;
+			m_spContentMask = null;
 			m_foeSlot = null;
 			m_foeTag = null;
 			m_foeContainer = null;
