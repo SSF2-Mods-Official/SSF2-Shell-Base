@@ -1,11 +1,10 @@
 package
 {
-	import flash.desktop.Clipboard;
-	import flash.desktop.ClipboardFormats;
 	import flash.display.Bitmap;
 	import flash.display.BitmapData;
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
+	import flash.display.InteractiveObject;
 	import flash.display.Loader;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
@@ -117,11 +116,6 @@ package
 		private var m_spH:Number = 110;
 		private var m_spIconScale:Number = 0;
 		private var m_spContentMask:Sprite = null;
-		private var m_spDragging:Boolean = false;
-		private var m_spResizing:Boolean = false;
-		private var m_spDragOffX:Number = 0;
-		private var m_spDragOffY:Number = 0;
-		private var m_btnCopyDims:Sprite = null;
 		private var m_matchTf:* = null;
 		private var m_foeTag:* = null;
 		private var m_foeContainer:* = null;
@@ -233,11 +227,6 @@ package
 				toggleMarioRef();
 				return (true);
 			};
-			if (e.keyCode == Keyboard.C && m_previewMode == MODE_MAP)
-			{
-				copyStagePreviewDims();
-				return (true);
-			};
 			if (e.keyCode == Keyboard.TAB || e.keyCode == 221)
 			{
 				cyclePreview();
@@ -309,12 +298,6 @@ package
 			else if (e.keyCode == Keyboard.P)
 			{
 				toggleMarioRef();
-				ctx.cancel = true;
-				ctx.consume = true;
-			}
-			else if (e.keyCode == Keyboard.C && m_previewMode == MODE_MAP)
-			{
-				copyStagePreviewDims();
 				ctx.cancel = true;
 				ctx.consume = true;
 			}
@@ -2289,7 +2272,6 @@ package
 		{
 			var mc:MovieClip;
 			var holder:Sprite;
-			var handle:Sprite;
 			var via:String = "miss";
 			if (stageId != m_spStageId)
 			{
@@ -2312,10 +2294,8 @@ package
 			holder = new Sprite();
 			holder.x = m_spX;
 			holder.y = m_spY;
-			holder.buttonMode = true;
-			holder.mouseChildren = true;
-			holder.addEventListener(MouseEvent.MOUSE_DOWN, onStagePreviewDown, false, 0, true);
-			holder.addEventListener(MouseEvent.MOUSE_WHEEL, onStagePreviewWheel, false, 0, true);
+			holder.mouseEnabled = false;
+			holder.mouseChildren = false;
 			m_spLabel = new TextField();
 			m_spLabel.defaultTextFormat = new TextFormat("Arial", 11, 0xffffff, true);
 			m_spLabel.height = 18;
@@ -2340,6 +2320,8 @@ package
 					catch (eGs:*)
 					{
 					};
+					mc.mouseEnabled = false;
+					mc.mouseChildren = false;
 					m_spIcon = mc;
 					holder.addChild(mc);
 					via = "icon";
@@ -2354,13 +2336,8 @@ package
 				via = "empty";
 			};
 			m_spContentMask = new Sprite();
+			m_spContentMask.mouseEnabled = false;
 			holder.addChild(m_spContentMask);
-			handle = new Sprite();
-			handle.buttonMode = true;
-			handle.mouseChildren = false;
-			handle.addEventListener(MouseEvent.MOUSE_DOWN, onStagePreviewResizeDown, false, 0, true);
-			holder.addChild(handle);
-			m_spHandle = handle;
 			m_overlay.addChild(holder);
 			m_stagePreview = holder;
 			layoutStagePreview();
@@ -2434,14 +2411,6 @@ package
 			{
 				return;
 			};
-			if (m_spW < 80)
-			{
-				m_spW = 80;
-			};
-			if (m_spH < 60)
-			{
-				m_spH = 60;
-			};
 			m_stagePreview.x = m_spX;
 			m_stagePreview.y = m_spY;
 			m_stagePreview.graphics.clear();
@@ -2471,20 +2440,23 @@ package
 			{
 				try
 				{
+					if (m_spIcon is InteractiveObject)
+					{
+						(m_spIcon as InteractiveObject).mouseEnabled = false;
+					};
+					if (m_spIcon is DisplayObjectContainer)
+					{
+						(m_spIcon as DisplayObjectContainer).mouseChildren = false;
+					};
 					m_spIcon.x = 0;
 					m_spIcon.y = 0;
 					m_spIcon.scaleX = 1;
 					m_spIcon.scaleY = 1;
 					b = opaqueIconBounds(m_spIcon);
-					if (m_spIconScale > 0)
-					{
-						s = m_spIconScale;
-					}
-					else if (b.width > 1 && b.height > 1)
+					if (b.width > 1 && b.height > 1)
 					{
 						sx = contentW / b.width;
 						sy = contentH / b.height;
-						/* Cover-fit so the chip fills the box (masked). */
 						s = Math.max(sx, sy);
 					}
 					else
@@ -2512,132 +2484,6 @@ package
 				catch (errLay:*)
 				{
 				};
-			};
-			if (m_spHandle)
-			{
-				m_spHandle.graphics.clear();
-				m_spHandle.graphics.beginFill(0xffffff, 0.95);
-				m_spHandle.graphics.drawRect(0, 0, 14, 14);
-				m_spHandle.graphics.endFill();
-				m_spHandle.x = m_spW - 14;
-				m_spHandle.y = m_spH - 14;
-				if (m_stagePreview.contains(m_spHandle))
-				{
-					m_stagePreview.setChildIndex(m_spHandle, m_stagePreview.numChildren - 1);
-				};
-			};
-		}
-
-		private function onStagePreviewDown(e:MouseEvent):void
-		{
-			var st:*;
-			if (e.target == m_spHandle)
-			{
-				return;
-			};
-			m_spDragging = true;
-			m_spResizing = false;
-			m_spDragOffX = m_stagePreview.mouseX;
-			m_spDragOffY = m_stagePreview.mouseY;
-			st = rootStage();
-			if (st)
-			{
-				st.addEventListener(MouseEvent.MOUSE_MOVE, onStagePreviewMove, false, 0, true);
-				st.addEventListener(MouseEvent.MOUSE_UP, onStagePreviewUp, false, 0, true);
-			};
-			e.stopPropagation();
-		}
-
-		private function onStagePreviewResizeDown(e:MouseEvent):void
-		{
-			var st:*;
-			m_spResizing = true;
-			m_spDragging = false;
-			st = rootStage();
-			if (st)
-			{
-				st.addEventListener(MouseEvent.MOUSE_MOVE, onStagePreviewMove, false, 0, true);
-				st.addEventListener(MouseEvent.MOUSE_UP, onStagePreviewUp, false, 0, true);
-			};
-			e.stopPropagation();
-		}
-
-		private function onStagePreviewMove(e:MouseEvent):void
-		{
-			if (!m_stagePreview || !m_overlay)
-			{
-				return;
-			};
-			if (m_spDragging)
-			{
-				m_spX = m_overlay.mouseX - m_spDragOffX;
-				m_spY = m_overlay.mouseY - m_spDragOffY;
-				m_stagePreview.x = m_spX;
-				m_stagePreview.y = m_spY;
-			}
-			else if (m_spResizing)
-			{
-				m_spW = Math.max(80, m_stagePreview.mouseX);
-				m_spH = Math.max(60, m_stagePreview.mouseY);
-				m_spIconScale = 0;
-				layoutStagePreview();
-			};
-		}
-
-		private function onStagePreviewUp(e:MouseEvent):void
-		{
-			var st:* = rootStage();
-			m_spDragging = false;
-			m_spResizing = false;
-			if (st)
-			{
-				st.removeEventListener(MouseEvent.MOUSE_MOVE, onStagePreviewMove);
-				st.removeEventListener(MouseEvent.MOUSE_UP, onStagePreviewUp);
-			};
-			gameLog("map stage dims x=" + int(m_spX) + " y=" + int(m_spY)
-				+ " w=" + int(m_spW) + " h=" + int(m_spH) + " iconScale=" + m_spIconScale.toFixed(3));
-		}
-
-		private function onStagePreviewWheel(e:MouseEvent):void
-		{
-			if (!m_spIcon)
-			{
-				return;
-			};
-			if (m_spIconScale <= 0)
-			{
-				m_spIconScale = Math.abs(m_spIcon.scaleX);
-			};
-			m_spIconScale += e.delta > 0 ? 0.08 : -0.08;
-			if (m_spIconScale < 0.2)
-			{
-				m_spIconScale = 0.2;
-			};
-			if (m_spIconScale > 6)
-			{
-				m_spIconScale = 6;
-			};
-			layoutStagePreview();
-			e.stopPropagation();
-		}
-
-		private function copyStagePreviewDims():void
-		{
-			var line:String;
-			line = "stagePreview x=" + int(m_spX) + " y=" + int(m_spY)
-				+ " w=" + int(m_spW) + " h=" + int(m_spH)
-				+ " iconScale=" + m_spIconScale.toFixed(3);
-			try
-			{
-				Clipboard.generalClipboard.clear();
-				Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, line);
-				gameLog("map stage dims copy=" + line);
-				notifyHost("Copied: " + line);
-			}
-			catch (err:*)
-			{
-				gameLog("map stage dims copy fail: " + err);
-				notifyHost(line);
 			};
 		}
 
@@ -2686,26 +2532,10 @@ package
 			};
 			m_btnChangeChar = makeWideButton("Change Char", 0x2a4a6a, 230, 56);
 			m_btnChangeStage = makeWideButton("Change Stage", 0x4a2a6a, 340, 56);
-			if (m_btnCopyDims && m_btnCopyDims.parent)
-			{
-				m_btnCopyDims.parent.removeChild(m_btnCopyDims);
-			};
-			m_btnCopyDims = makeWideButton("Copy dims", 0x6a5a2a, 450, 56);
-			m_btnChangeChar.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
-			{
-				showRouteDropdown("char");
-			}, false, 0, true);
-			m_btnChangeStage.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
-			{
-				showRouteDropdown("stage");
-			}, false, 0, true);
-			m_btnCopyDims.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
-			{
-				copyStagePreviewDims();
-			}, false, 0, true);
+			m_btnChangeChar.addEventListener(MouseEvent.CLICK, onChangeCharClick, false, 0, false);
+			m_btnChangeStage.addEventListener(MouseEvent.CLICK, onChangeStageClick, false, 0, false);
 			m_overlay.addChild(m_btnChangeChar);
 			m_overlay.addChild(m_btnChangeStage);
-			m_overlay.addChild(m_btnCopyDims);
 			if (m_hud)
 			{
 				m_overlay.setChildIndex(m_hud, m_overlay.numChildren - 1);
@@ -2738,6 +2568,18 @@ package
 			tf.mouseEnabled = false;
 			s.addChild(tf);
 			return (s);
+		}
+
+		private function onChangeCharClick(e:MouseEvent):void
+		{
+			gameLog("map btn char click slot=" + m_pickSlot);
+			showRouteDropdown("char");
+		}
+
+		private function onChangeStageClick(e:MouseEvent):void
+		{
+			gameLog("map btn stage click slot=" + m_pickSlot);
+			showRouteDropdown("stage");
 		}
 
 		private function showRouteDropdown(kind:String):void
@@ -3421,24 +3263,28 @@ package
 			var info:Object = readInfoLocal(packId);
 			var portraits:Object;
 			var row:Object;
+			var mapDefault:Boolean = view == "classicMap";
+			var defX:Number = 0;
+			var defY:Number = mapDefault ? -138 : 0;
+			var defS:Number = 1;
 			if (!info)
 			{
-				return ({x:0, y:0, scale:1});
+				return ({x:defX, y:defY, scale:defS});
 			};
 			portraits = info.portraits as Object;
 			if (!portraits)
 			{
-				return ({x:0, y:0, scale:1});
+				return ({x:defX, y:defY, scale:defS});
 			};
 			row = portraits[view] as Object;
 			if (!row)
 			{
-				return ({x:0, y:0, scale:1});
+				return ({x:defX, y:defY, scale:defS});
 			};
 			return ({
-				x: Number(row.x != null ? row.x : 0),
-				y: Number(row.y != null ? row.y : 0),
-				scale: Number(row.scale != null && row.scale > 0 ? row.scale : 1)
+				x: Number(row.x != null ? row.x : defX),
+				y: Number(row.y != null ? row.y : defY),
+				scale: Number(row.scale != null && row.scale > 0 ? row.scale : defS)
 			});
 		}
 
@@ -3917,7 +3763,6 @@ package
 			m_btnReset = null;
 			m_btnChangeChar = null;
 			m_btnChangeStage = null;
-			m_btnCopyDims = null;
 			m_dropPanel = null;
 			m_dropKind = null;
 			m_stagePreview = null;

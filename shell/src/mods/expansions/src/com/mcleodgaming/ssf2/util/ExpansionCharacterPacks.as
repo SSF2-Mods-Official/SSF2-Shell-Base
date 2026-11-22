@@ -8,6 +8,7 @@ package com.mcleodgaming.ssf2.util
    import flash.display.*;
    import flash.events.*;
    import flash.filesystem.*;
+   import flash.geom.Point;
    import flash.media.*;
    import flash.system.*;
    import flash.utils.ByteArray;
@@ -482,6 +483,12 @@ package com.mcleodgaming.ssf2.util
                   }
                   if(Boolean(bd))
                   {
+                     if(!isPA)
+                     {
+                        var stockAlpha:BitmapData = new BitmapData(bd.width,bd.height,true,0);
+                        stockAlpha.copyPixels(bd,bd.rect,new Point(0,0),null,null,true);
+                        bd = stockAlpha;
+                     }
                      if(isPA)
                      {
                         ResourceManager.m_expansionPABitmapData[statsName] = bd;
@@ -633,6 +640,7 @@ package com.mcleodgaming.ssf2.util
                   i++;
                }
                fillMissingClassicDefaults(listing,seriesList,teammateList,stagesList);
+               ensureClassicMapPaDefaults(listing);
             }
          }
          catch(scanErr:Error)
@@ -951,7 +959,7 @@ package com.mcleodgaming.ssf2.util
          return s.length > 0 ? s : null;
       }
 
-      /** Expansion folders with no classicMode get a name-based vanilla cast route. */
+      /** Expansion folders with no classicMode get a name-based vanilla cast route (and write info.json). */
       private static function fillMissingClassicDefaults(listing:Array, seriesList:Object, teammateList:Object, stagesList:Object) : void
       {
          var i:int = 0;
@@ -962,6 +970,7 @@ package com.mcleodgaming.ssf2.util
          var teammates:String = null;
          var stages:String = null;
          var stageCount:int = 0;
+         var wrote:Boolean = false;
          if(!listing)
          {
             return;
@@ -990,10 +999,242 @@ package com.mcleodgaming.ssf2.util
                   {
                      stageCount = 0;
                   }
-                  ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " series=" + statsName + " teammates=" + teammates.split(",").length + " stages=" + stageCount + " via=name" + (route.match ? (" match=" + route.match) : ""));
+                  wrote = writeClassicModeInfo(folder,statsName,teammates,stages);
+                  ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " series=" + statsName + " teammates=" + teammates.split(",").length + " stages=" + stageCount + " via=" + (wrote ? "name-write" : "name") + (route.match ? (" match=" + route.match) : ""));
+               }
+               else if(Boolean(statsName))
+               {
+                  /* classicMode present but stages empty (e.g. buu) — fill stages on disk. */
+                  fillEmptyClassicStagesOnDisk(folder,statsName,seriesList,teammateList,stagesList);
                }
             }
             i++;
+         }
+      }
+
+      /** Persist name-based classicMode so JUMP map dropdowns see teammates/stages. */
+      private static function writeClassicModeInfo(folder:File, statsName:String, teammates:String, stages:String) : Boolean
+      {
+         var infoFile:File = null;
+         var stream:FileStream = null;
+         var text:String = null;
+         var raw:Object = null;
+         var writable:File = null;
+         if(!folder || !statsName)
+         {
+            return false;
+         }
+         infoFile = folder.resolvePath("info.json");
+         if(!infoFile.exists)
+         {
+            return false;
+         }
+         try
+         {
+            stream = new FileStream();
+            stream.open(infoFile,FileMode.READ);
+            text = stream.readUTFBytes(stream.bytesAvailable);
+            stream.close();
+            raw = JSON.parse(text) as Object;
+         }
+         catch(readErr:*)
+         {
+            return false;
+         }
+         if(!raw)
+         {
+            raw = {"id":statsName,"name":statsName};
+         }
+         if(raw["classicMode"] is Object)
+         {
+            return false;
+         }
+         raw["classicMode"] = {
+            "series":statsName,
+            "teammates":teammates ? teammates.split(",") : [],
+            "stages":stages ? stages.split(",") : []
+         };
+         try
+         {
+            writable = ExpansionCssSidecars.writableFile(infoFile);
+            if(!writable)
+            {
+               writable = infoFile;
+            }
+            stream = new FileStream();
+            stream.open(writable,FileMode.WRITE);
+            stream.writeUTFBytes(JSON.stringify(raw));
+            stream.close();
+            return true;
+         }
+         catch(writeErr:*)
+         {
+            ExpansionResourceLog.rmLog("[xp_classic] write fail id=" + statsName + " err=" + writeErr);
+         }
+         return false;
+      }
+
+      private static function fillEmptyClassicStagesOnDisk(folder:File, statsName:String, seriesList:Object, teammateList:Object, stagesList:Object) : void
+      {
+         var infoFile:File = null;
+         var stream:FileStream = null;
+         var text:String = null;
+         var raw:Object = null;
+         var classic:Object = null;
+         var stagesCsv:String = null;
+         var teammatesCsv:String = null;
+         var route:Object = null;
+         var displayName:String = null;
+         var writable:File = null;
+         var changed:Boolean = false;
+         infoFile = folder.resolvePath("info.json");
+         if(!infoFile.exists)
+         {
+            return;
+         }
+         try
+         {
+            stream = new FileStream();
+            stream.open(infoFile,FileMode.READ);
+            text = stream.readUTFBytes(stream.bytesAvailable);
+            stream.close();
+            raw = JSON.parse(text) as Object;
+         }
+         catch(err:*)
+         {
+            return;
+         }
+         if(!raw)
+         {
+            return;
+         }
+         classic = raw["classicMode"] as Object;
+         if(!classic)
+         {
+            return;
+         }
+         stagesCsv = classicModeListToCsv(classic["stages"]);
+         teammatesCsv = classicModeListToCsv(classic["teammates"]);
+         if(Boolean(stagesCsv) && stagesCsv.length > 0 && Boolean(teammatesCsv) && teammatesCsv.length > 0)
+         {
+            return;
+         }
+         displayName = raw["name"] != null ? String(raw["name"]) : statsName;
+         route = buildNameClassicRoute(displayName,statsName,seriesList,teammateList,stagesList);
+         if(!teammatesCsv || teammatesCsv.length == 0)
+         {
+            classic["teammates"] = String(route.teammates).split(",");
+            changed = true;
+         }
+         if(!stagesCsv || stagesCsv.length == 0)
+         {
+            classic["stages"] = String(route.stages).split(",");
+            stagesList[seriesList[statsName] != null ? String(seriesList[statsName]) : statsName] = String(route.stages);
+            changed = true;
+         }
+         if(!changed)
+         {
+            return;
+         }
+         raw["classicMode"] = classic;
+         try
+         {
+            writable = ExpansionCssSidecars.writableFile(infoFile);
+            if(!writable)
+            {
+               writable = infoFile;
+            }
+            stream = new FileStream();
+            stream.open(writable,FileMode.WRITE);
+            stream.writeUTFBytes(JSON.stringify(raw));
+            stream.close();
+            ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " via=info-fill-stages");
+         }
+         catch(writeErr:*)
+         {
+         }
+      }
+
+      /** Write portraits.classicMap y=-138 scale=1 when missing. */
+      private static function ensureClassicMapPaDefaults(listing:Array) : void
+      {
+         var i:int = 0;
+         var folder:File = null;
+         var statsName:String = null;
+         var infoFile:File = null;
+         var stream:FileStream = null;
+         var text:String = null;
+         var raw:Object = null;
+         var portraits:Object = null;
+         var row:Object = null;
+         var writable:File = null;
+         if(!listing)
+         {
+            return;
+         }
+         i = 0;
+         while(i < listing.length)
+         {
+            folder = listing[i] as File;
+            i++;
+            if(!(Boolean(folder) && Boolean(folder.isDirectory)))
+            {
+               continue;
+            }
+            statsName = folder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+            if(!statsName || statsName.indexOf("_ui_") == 0)
+            {
+               continue;
+            }
+            infoFile = folder.resolvePath("info.json");
+            if(!infoFile.exists)
+            {
+               continue;
+            }
+            try
+            {
+               stream = new FileStream();
+               stream.open(infoFile,FileMode.READ);
+               text = stream.readUTFBytes(stream.bytesAvailable);
+               stream.close();
+               raw = JSON.parse(text) as Object;
+            }
+            catch(err:*)
+            {
+               continue;
+            }
+            if(!raw)
+            {
+               continue;
+            }
+            portraits = (raw["portraits"] is Object) ? (raw["portraits"] as Object) : {};
+            row = portraits["classicMap"] as Object;
+            if(Boolean(row) && row["y"] != null && row["scale"] != null)
+            {
+               continue;
+            }
+            portraits["classicMap"] = {
+               "x":row && row["x"] != null ? Number(row["x"]) : ExpansionPortraitLayout.DEFAULT_MAP_X,
+               "y":row && row["y"] != null ? Number(row["y"]) : ExpansionPortraitLayout.DEFAULT_MAP_Y,
+               "scale":row && row["scale"] != null && Number(row["scale"]) > 0 ? Number(row["scale"]) : ExpansionPortraitLayout.DEFAULT_MAP_SCALE
+            };
+            raw["portraits"] = portraits;
+            try
+            {
+               writable = ExpansionCssSidecars.writableFile(infoFile);
+               if(!writable)
+               {
+                  writable = infoFile;
+               }
+               stream = new FileStream();
+               stream.open(writable,FileMode.WRITE);
+               stream.writeUTFBytes(JSON.stringify(raw));
+               stream.close();
+               ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " via=map-pa-default");
+            }
+            catch(writeErr:*)
+            {
+            }
          }
       }
 

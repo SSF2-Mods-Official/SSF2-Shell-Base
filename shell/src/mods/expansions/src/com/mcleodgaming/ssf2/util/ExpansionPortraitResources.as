@@ -19,6 +19,8 @@ package com.mcleodgaming.ssf2.util
    public class ExpansionPortraitResources
    {
       private static const TRACE_UI_LINKS:Boolean = false;
+      /** HUD stock box (2.5× old 24). Local — expansions SWF inlines ResourceManager consts from an old decompile. */
+      private static const STOCK_BOX_SIZE:Number = 60;
 
       public static function getExpansionStockBitmapData(statsName:String) : BitmapData
       {
@@ -61,22 +63,36 @@ package com.mcleodgaming.ssf2.util
 
       public static function wrapStockBitmapData(bd:BitmapData) : MovieClip
       {
-         var ref:MovieClip = null;
          var tw:Number = NaN;
          var th:Number = NaN;
+         var clean:BitmapData = null;
          if(!bd)
          {
             return null;
          }
-         ref = ResourceManager.getLibraryMC("random_stock");
-         tw = Boolean(ref) && ref.width > 0 ? ref.width : Number(ResourceManager.FALLBACK_STOCK_SIZE);
-         th = Boolean(ref) && ref.height > 0 ? ref.height : Number(ResourceManager.FALLBACK_STOCK_SIZE);
+         /* Always STOCK_BOX_SIZE (60). random_stock bounds are empty (~80) or tiny (~24). */
+         tw = STOCK_BOX_SIZE;
+         th = tw;
+         clean = copyStockAlpha(bd);
          /* select_src stock temp is a large padded bust — trim + cover-fit to stock size. */
-         if(bd.width > tw * 2 || bd.height > th * 2)
+         if(clean.width > tw * 2 || clean.height > th * 2)
          {
-            return bitmapDataToStockTempMC(bd,tw,th);
+            return bitmapDataToStockTempMC(clean,tw,th);
          }
-         return bitmapDataToFittedMC(bd,tw,th,ResourceManager.ALIGN_CENTER);
+         return bitmapDataToFittedMC(clean,tw,th,ResourceManager.ALIGN_CENTER);
+      }
+
+      /** PNG loader bitmapData can paint alpha as black — force a transparent buffer. */
+      private static function copyStockAlpha(bd:BitmapData) : BitmapData
+      {
+         var out:BitmapData = null;
+         if(!bd)
+         {
+            return null;
+         }
+         out = new BitmapData(bd.width,bd.height,true,0);
+         out.copyPixels(bd,bd.rect,new Point(0,0),null,null,true);
+         return out;
       }
 
       /**
@@ -102,7 +118,7 @@ package com.mcleodgaming.ssf2.util
          }
          if(targetW <= 0 || Boolean(isNaN(targetW)))
          {
-            targetW = Number(ResourceManager.FALLBACK_STOCK_SIZE);
+            targetW = STOCK_BOX_SIZE;
          }
          if(targetH <= 0 || Boolean(isNaN(targetH)))
          {
@@ -616,7 +632,7 @@ package com.mcleodgaming.ssf2.util
          }
          if(targetW <= 0 || Boolean(isNaN(targetW)))
          {
-            targetW = Number(ResourceManager.FALLBACK_STOCK_SIZE);
+            targetW = STOCK_BOX_SIZE;
          }
          if(targetH <= 0 || Boolean(isNaN(targetH)))
          {

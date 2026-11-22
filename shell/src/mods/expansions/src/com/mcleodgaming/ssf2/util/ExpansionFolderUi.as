@@ -10,6 +10,7 @@ package com.mcleodgaming.ssf2.util
    import flash.filesystem.File;
    import flash.filesystem.FileMode;
    import flash.filesystem.FileStream;
+   import flash.geom.Point;
    import flash.system.LoaderContext;
    import flash.utils.ByteArray;
 
@@ -120,11 +121,7 @@ package com.mcleodgaming.ssf2.util
             {
                file = folder.resolvePath("stock.png");
             }
-            if(!file.exists && slot == "stock")
-            {
-               /* stock temp until pack ships stock.png */
-               file = assets.resolvePath("select_src.png");
-            }
+            /* Never preload select_src as stock — that poisons the stock cache. Stock temp loads in tryFolderAssetMC. */
             if(file.exists)
             {
                keys.push({slot:slot, file:file});
@@ -193,10 +190,13 @@ package com.mcleodgaming.ssf2.util
          else if(!bd && suffix == "stock")
          {
             /* stock.png wins; else select_src as stock temp — never plated select.png. */
-            bd = loadSlotSync(packId, "stock");
-            if(bd)
+            if(folderHasStockPng(packId))
             {
-               via = "stock.png";
+               bd = loadSlotSync(packId, "stock");
+               if(bd)
+               {
+                  via = "stock.png";
+               }
             }
             else
             {
@@ -204,9 +204,15 @@ package com.mcleodgaming.ssf2.util
                if(bd)
                {
                   via = "select_src.png (stock temp)";
-                  putBd(packId, "stock", bd);
+                  /* Keep under stock_temp — do not poison stock.png cache. */
+                  putBd(packId, "stock_temp", bd);
                }
             }
+         }
+         else if(bd && suffix == "stock" && !folderHasStockPng(packId))
+         {
+            /* Preload warmed select_src into stock slot — treat as temp. */
+            via = "select_src.png (stock temp)";
          }
          else if(!bd && suffix != "select" && suffix != "select_src" && suffix != "charselect" && suffix != "stock")
          {
@@ -340,6 +346,25 @@ package com.mcleodgaming.ssf2.util
          return Boolean(file) && file.exists;
       }
 
+      /** True when assets/stock.png or root stock.png exists (select_src is stock temp only). */
+      public static function folderHasStockPng(packId:String) : Boolean
+      {
+         var folder:File = null;
+         var file:File = null;
+         folder = packFolder(packId);
+         if(!folder)
+         {
+            return false;
+         }
+         file = folder.resolvePath("assets/stock.png");
+         if(Boolean(file) && file.exists)
+         {
+            return true;
+         }
+         file = folder.resolvePath("stock.png");
+         return Boolean(file) && file.exists;
+      }
+
       private static function cacheKey(packId:String, slot:String) : String
       {
          return packId + "::" + slot;
@@ -365,10 +390,7 @@ package com.mcleodgaming.ssf2.util
          {
             file = folder.resolvePath("stock.png");
          }
-         if((!file || !file.exists) && suffix == "stock")
-         {
-            file = folder.resolvePath("assets/select_src.png");
-         }
+         /* Do not fall back to select_src here — that poisons the stock cache. tryFolderAssetMC loads temp explicitly. */
          // Stamped packs: player-box uses uncropped select_src when charselect.png is absent.
          if((!file || !file.exists) && suffix == "charselect")
          {
@@ -449,6 +471,13 @@ package com.mcleodgaming.ssf2.util
                   }
                   if(Boolean(bd))
                   {
+                     /* Keep PNG alpha — raw loader pixels can show transparent as black in HUD. */
+                     if(slot == "stock" || slot == "select_src")
+                     {
+                        var alphaBd:BitmapData = new BitmapData(bd.width, bd.height, true, 0);
+                        alphaBd.copyPixels(bd, bd.rect, new Point(0, 0), null, null, true);
+                        bd = alphaBd;
+                     }
                      s_bd[key] = bd;
                      // select_src fills charselect only when charselect.png is missing.
                      if(slot == "select_src")
