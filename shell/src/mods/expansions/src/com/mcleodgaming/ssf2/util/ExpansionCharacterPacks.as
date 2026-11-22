@@ -765,7 +765,12 @@ package com.mcleodgaming.ssf2.util
          if(!teammates || teammates.length == 0)
          {
             seed = hashNameSeed(needle.length > 0 ? needle : folderId);
-            n = Math.min(8, chars.length);
+            /* Classic map sidebar is ~11 matches — keep enough foes. */
+            n = Math.min(11, Math.max(8, chars.length > 0 ? 11 : 8));
+            if(n > chars.length)
+            {
+               n = chars.length;
+            }
             pick = [];
             i = 0;
             while(i < n)
@@ -787,7 +792,16 @@ package com.mcleodgaming.ssf2.util
          if(!stageCsv || stageCsv.length == 0)
          {
             seed = hashNameSeed((needle.length > 0 ? needle : folderId) + ":stages");
-            n = Math.min(6, stages.length);
+            /* Same length as teammates so late map slots keep a stage (not stage=?). */
+            n = teammates.split(",").length;
+            if(n < 11)
+            {
+               n = 11;
+            }
+            if(n > stages.length)
+            {
+               n = stages.length;
+            }
             pick = [];
             i = 0;
             while(i < n)

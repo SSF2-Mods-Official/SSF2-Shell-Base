@@ -1275,7 +1275,7 @@ package
 		}
 
 		/** Opponent PA on foeContainer.pixelArt0 (display only; drag edits P1). Base costume. */
-		private function installFoePa(slot:DisplayObjectContainer, charId:String):void
+		private function installFoePa(slot:DisplayObjectContainer, charId:String, afterPreload:Boolean = false):void
 		{
 			var mc:MovieClip;
 			var ph:DisplayObject;
@@ -1294,6 +1294,19 @@ package
 			{
 			};
 			mc = getLibraryMc(charId + "_classic");
+			if (!mc && !afterPreload)
+			{
+				/* Expansion charselect.png may still be decoding — warm then retry. */
+				gameLog("map foe miss=" + charId);
+				preloadExpansionFolder(charId, function ():void
+				{
+					if (m_pickChar == charId && m_foeSlot == slot)
+					{
+						gameLog("map foe retry=" + charId);
+						installFoePa(slot, charId, true);
+					};
+				});
+			};
 			if (!mc)
 			{
 				mc = getLibraryMc("placeholder_classic");
@@ -1848,6 +1861,37 @@ package
 			};
 			m_routeTeammates = csvOrArrayToList(classic.teammates);
 			m_routeStages = csvOrArrayToList(classic.stages);
+			ensureRouteSlotArrays(Math.max(m_routeTeammates.length, m_routeStages.length, 11));
+		}
+
+		/** Warm folder PNGs so `{id}_classic` resolveLibraryMC can hit charselect. */
+		private function preloadExpansionFolder(packId:String, onDone:Function):void
+		{
+			var FolderUi:Class;
+			if (!packId)
+			{
+				if (onDone != null)
+				{
+					onDone();
+				};
+				return;
+			};
+			try
+			{
+				FolderUi = getDefinitionByName("com.mcleodgaming.ssf2.util.ExpansionFolderUi") as Class;
+				if (FolderUi && FolderUi["preloadPack"])
+				{
+					FolderUi["preloadPack"](packId, onDone);
+					return;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			if (onDone != null)
+			{
+				onDone();
+			};
 		}
 
 		private function csvOrArrayToList(value:*):Array
