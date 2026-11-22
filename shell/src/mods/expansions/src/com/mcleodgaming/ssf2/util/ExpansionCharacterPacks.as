@@ -716,7 +716,7 @@ package com.mcleodgaming.ssf2.util
          }
          for(k in raw)
          {
-            if(!k)
+            if(!k || isStockClassicUniverse(k))
             {
                continue;
             }
@@ -749,6 +749,10 @@ package com.mcleodgaming.ssf2.util
          }
          for(k in reg)
          {
+            if(isStockClassicUniverse(k))
+            {
+               continue;
+            }
             entry = reg[k] as Object;
             if(!entry)
             {
@@ -837,6 +841,10 @@ package com.mcleodgaming.ssf2.util
          if(!slug || slug.length == 0)
          {
             slug = uniqueUniverseSlug(displayName,reg);
+         }
+         if(isStockClassicUniverse(slug))
+         {
+            return slug;
          }
          if(csv.length > 0)
          {

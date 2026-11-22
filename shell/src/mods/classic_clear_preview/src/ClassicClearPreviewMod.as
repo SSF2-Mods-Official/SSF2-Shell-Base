@@ -34,6 +34,16 @@ package
 	public class ClassicClearPreviewMod extends Sprite
 	{
 		private static const UNIVERSE_NEW:String = "__new__";
+		/** Stock Classic universes — only non-stock get `*` / registry entries. */
+		private static const STOCK_UNIVERSE:Object = {
+			"misc": 1, "mario": 1, "zelda": 1, "pokemon": 1, "kirby": 1, "metroid": 1, "starfox": 1,
+			"donkeykong": 1, "yoshi": 1, "wario": 1, "fzero": 1, "gameandwatch": 1, "sonic": 1,
+			"pacman": 1, "fireemblem": 1, "earthbound": 1, "animalcrossing": 1, "pikmin": 1,
+			"xenoblade": 1, "splatoon": 1, "arms": 1, "banjokazooie": 1, "castlevania": 1,
+			"megaman": 1, "megaMan": 1, "streetfighter": 1, "finalfantasy": 1, "dragonball": 1,
+			"naruto": 1, "bleach": 1, "kingdomhearts": 1, "chibirobo": 1, "bomberman": 1,
+			"persona": 1, "talesof": 1, "metalgear": 1, "kidicarus": 1, "punchout": 1
+		};
 
 		private static const RESOURCE_CLASSIC:String = "classic_mode";
 		private static const RESOURCE_ALLSTAR:String = "allstar_mode";
@@ -2091,6 +2101,9 @@ package
 			var classic:Object;
 			var series:String;
 			var stages:String;
+			var cleaned:Object;
+			m_namedSlugs = {};
+			pruneStockFromUniversesFile();
 			try
 			{
 				fn = Packs ? Packs["readClassicUniverseRegistry"] as Function : null;
@@ -2099,14 +2112,17 @@ package
 					reg = fn();
 					for (k in reg)
 					{
-						rememberNamedSlug(k);
+						if (!isStockUniverseKey(k))
+						{
+							rememberNamedSlug(k);
+						};
 					};
 				};
 			}
 			catch (err:*)
 			{
 			};
-			/* Recover customs from character info.json when registry was missing. */
+			/* Recover only non-stock series from character info.json. */
 			try
 			{
 				root = new File(File.applicationDirectory.resolvePath("expansions/character").nativePath);
@@ -2115,7 +2131,6 @@ package
 					return;
 				};
 				listing = root.getDirectoryListing();
-				fn = Packs ? Packs["isStockClassicUniverse"] as Function : null;
 				i = 0;
 				while (i < listing.length)
 				{
@@ -2132,11 +2147,7 @@ package
 						continue;
 					};
 					series = String(classic.series);
-					if (!series)
-					{
-						continue;
-					};
-					if (fn != null && Boolean(fn(series)))
+					if (!series || isStockUniverseKey(series) || series == folder.name)
 					{
 						continue;
 					};
@@ -2152,11 +2163,16 @@ package
 			};
 		}
 
+		private function isStockUniverseKey(slug:String):Boolean
+		{
+			return Boolean(slug) && STOCK_UNIVERSE[slug] == 1;
+		}
+
 		private function isNamedClassicUniverse(slug:String):Boolean
 		{
 			var Packs:Class = expansionPacksClass();
 			var fn:Function;
-			if (!slug)
+			if (!slug || isStockUniverseKey(slug))
 			{
 				return (false);
 			};
@@ -2186,29 +2202,15 @@ package
 		/** Stock vanilla stage pools only — everything else is custom. */
 		private function isStockUniverse(slug:String):Boolean
 		{
-			var Packs:Class;
-			var fn:Function;
-			if (!slug || slug == "custom" || (m_statsName != null && slug == m_statsName))
+			if (!slug || slug == "custom")
 			{
 				return (false);
 			};
-			if (m_namedSlugs[slug] || isNamedClassicUniverse(slug))
+			if (m_statsName != null && slug == m_statsName)
 			{
 				return (false);
 			};
-			Packs = expansionPacksClass();
-			try
-			{
-				fn = Packs ? Packs["isStockClassicUniverse"] as Function : null;
-				if (fn != null)
-				{
-					return (Boolean(fn(slug)));
-				};
-			}
-			catch (err:*)
-			{
-			};
-			return (false);
+			return (isStockUniverseKey(slug));
 		}
 
 		private function universeDisplayName(slug:String, withStar:Boolean = false):String
@@ -2218,11 +2220,13 @@ package
 			var entry:Object;
 			var fn:Function;
 			var label:String;
+			var custom:Boolean;
 			if (!slug)
 			{
 				return ("");
 			};
 			label = slug;
+			custom = !isStockUniverseKey(slug) && slug != UNIVERSE_NEW;
 			try
 			{
 				fn = Packs ? Packs["readClassicUniverseRegistry"] as Function : null;
@@ -2239,11 +2243,61 @@ package
 			catch (err:*)
 			{
 			};
-			if (withStar && !isStockUniverse(slug) && slug != UNIVERSE_NEW)
+			if (withStar && custom)
 			{
 				label = label + " *";
 			};
 			return (label);
+		}
+
+		/** Drop stock keys that were wrongly written into classic_universes.json. */
+		private function pruneStockFromUniversesFile():void
+		{
+			var file:File;
+			var stream:FileStream;
+			var raw:Object;
+			var cleaned:Object;
+			var k:String;
+			var dirty:Boolean = false;
+			try
+			{
+				file = new File(File.applicationDirectory.resolvePath("expansions/classic_universes.json").nativePath);
+				if (!file.exists)
+				{
+					return;
+				};
+				stream = new FileStream();
+				stream.open(file, FileMode.READ);
+				raw = JSON.parse(stream.readUTFBytes(stream.bytesAvailable)) as Object;
+				stream.close();
+				if (!raw)
+				{
+					return;
+				};
+				cleaned = {};
+				for (k in raw)
+				{
+					if (isStockUniverseKey(k))
+					{
+						dirty = true;
+						continue;
+					};
+					cleaned[k] = raw[k];
+				};
+				if (!dirty)
+				{
+					return;
+				};
+				stream = new FileStream();
+				stream.open(file, FileMode.WRITE);
+				stream.writeUTFBytes(JSON.stringify(cleaned));
+				stream.close();
+				gameLog("universes prune stock=1");
+			}
+			catch (err:*)
+			{
+				gameLog("universes prune fail: " + err);
+			};
 		}
 
 		/** Always write registry via nativePath so customs stick across boots. */
@@ -2256,6 +2310,10 @@ package
 			var k:String;
 			var stages:Array;
 			var name:String;
+			if (!slug || isStockUniverseKey(slug))
+			{
+				return (false);
+			};
 			try
 			{
 				file = new File(File.applicationDirectory.resolvePath("expansions/classic_universes.json").nativePath);
@@ -3659,9 +3717,22 @@ package
 				tf = new TextField();
 				tf.defaultTextFormat = new TextFormat("Arial", 12, 0xffffff);
 				tf.text = label;
-				tf.width = panelW - (icon ? 48 : 16);
 				tf.height = rowH - 4;
-				tf.x = icon ? 40 : 6;
+				if (kind == "stage")
+				{
+					tf.x = 62;
+					tf.width = panelW - 72;
+				}
+				else if (kind == "char")
+				{
+					tf.x = 40;
+					tf.width = panelW - 50;
+				}
+				else
+				{
+					tf.x = 6;
+					tf.width = panelW - 16;
+				};
 				tf.y = (rowH - 18) * 0.5;
 				tf.mouseEnabled = false;
 				row.addChild(tf);
@@ -3713,15 +3784,36 @@ package
 
 		private function characterDisplayName(id:String):String
 		{
-			var Stats:*;
+			var ResourceManager:*;
+			var mappings:Object;
+			var meta:Object;
+			var row:Object;
+			var SSF2API:*;
 			var stats:*;
 			var info:Object;
 			try
 			{
-				Stats = getDefinitionByName("com.mcleodgaming.ssf2.engine.Stats");
-				if (Stats && Stats.getCharacterStats)
+				ResourceManager = getDefinitionByName("com.mcleodgaming.ssf2.util.ResourceManager");
+				mappings = ResourceManager.getResourceByID("mappings");
+				meta = mappings && mappings.getProp ? mappings.getProp("metadata") : null;
+				if (meta && meta.character && meta.character[id])
 				{
-					stats = Stats.getCharacterStats(id);
+					row = meta.character[id];
+					if (row && row.name)
+					{
+						return (String(row.name));
+					};
+				};
+			}
+			catch (errMap:*)
+			{
+			};
+			try
+			{
+				SSF2API = getDefinitionByName("com.mcleodgaming.ssf2.api.SSF2API");
+				if (SSF2API && SSF2API.getCharacterStats)
+				{
+					stats = SSF2API.getCharacterStats(id);
 					if (stats && stats.displayName)
 					{
 						return (String(stats.displayName));
@@ -3793,6 +3885,7 @@ package
 			catch (errM:*)
 			{
 			};
+			applyBaseCostume(stock, charId, false);
 			b = stock.getBounds(stock);
 			if (b && b.width > 0 && b.height > 0)
 			{
@@ -3840,10 +3933,10 @@ package
 			};
 			if (b && b.width > 0 && b.height > 0)
 			{
-				sc = Math.min(48 / b.width, 34 / b.height);
+				sc = Math.min(52 / b.width, 34 / b.height);
 				mc.scaleX = sc;
 				mc.scaleY = sc;
-				mc.x = 24 - (b.x + b.width * 0.5) * sc;
+				mc.x = 26 - (b.x + b.width * 0.5) * sc;
 				mc.y = 18 - (b.y + b.height * 0.5) * sc;
 			};
 			wrap.addChild(mc);
