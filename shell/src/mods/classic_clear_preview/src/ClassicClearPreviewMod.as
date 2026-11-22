@@ -94,6 +94,8 @@ package
 		private var m_universeTemplate:String = "misc";
 		/** True when stages row is editable (named / legacy pack-id custom). */
 		private var m_stagesEditable:Boolean = false;
+		/** Session cache of named/custom universe slugs (survives registry miss). */
+		private var m_namedSlugs:Object = {};
 		private var m_namePrompt:Sprite = null;
 		private var m_nameInput:TextField = null;
 		private var m_pickState:int = PICK_NONE;
@@ -2002,18 +2004,22 @@ package
 			};
 			m_routeTeammates = csvOrArrayToList(classic.teammates);
 			m_routeStages = csvOrArrayToList(classic.stages);
-			/* Named registry slug, legacy pack-id custom, or vanilla. */
-			if (isNamedClassicUniverse(m_routeSeries))
+			refreshNamedSlugCache();
+			/* Named/custom always editable; stock vanilla read-only. */
+			if (m_routeSeries && (isNamedClassicUniverse(m_routeSeries) || !isStockUniverse(m_routeSeries)))
 			{
-				m_universeTemplate = m_routeSeries;
+				if (m_routeSeries == packId || m_routeSeries == "custom")
+				{
+					m_universeTemplate = packId;
+					m_routeSeries = packId;
+				}
+				else
+				{
+					m_universeTemplate = m_routeSeries;
+					rememberNamedSlug(m_routeSeries);
+				};
 				m_stagesEditable = true;
 				syncStagesFromUniverse();
-			}
-			else if (m_routeSeries == packId || m_routeSeries == "custom")
-			{
-				m_universeTemplate = packId;
-				m_routeSeries = packId;
-				m_stagesEditable = true;
 			}
 			else
 			{
@@ -2022,26 +2028,33 @@ package
 				if (!m_universeTemplate)
 				{
 					m_universeTemplate = detectUniverseTemplate();
-					if (m_universeTemplate == "custom" || m_universeTemplate == packId)
+					if (m_universeTemplate == "custom" || m_universeTemplate == packId || !isStockUniverse(m_universeTemplate))
 					{
-						m_universeTemplate = "misc";
+						if (m_universeTemplate == "custom" || m_universeTemplate == packId)
+						{
+							m_universeTemplate = "misc";
+						};
 					};
 					m_routeSeries = m_universeTemplate;
 				};
+				m_stagesEditable = m_routeSeries ? !isStockUniverse(m_routeSeries) : false;
 				syncStagesFromUniverse();
 			};
 		}
 
-		/** Editable shared (or legacy pack-id) pool — not a stock vanilla universe. */
+		/** Editable shared pool — any non-stock (custom/named) universe, always. */
 		private function isCustomUniverse():Boolean
 		{
+			var key:String = m_universeTemplate || m_routeSeries;
 			if (m_stagesEditable)
 			{
 				return (true);
 			};
-			return (isNamedClassicUniverse(m_universeTemplate)
-				|| isNamedClassicUniverse(m_routeSeries)
-				|| (m_statsName != null && (m_routeSeries == m_statsName || m_universeTemplate == m_statsName)));
+			if (!key)
+			{
+				return (false);
+			};
+			return (!isStockUniverse(key));
 		}
 
 		private function expansionPacksClass():Class
@@ -2056,25 +2069,122 @@ package
 			return (null);
 		}
 
+		private function rememberNamedSlug(slug:String):void
+		{
+			if (slug)
+			{
+				m_namedSlugs[slug] = true;
+			};
+		}
+
+		private function refreshNamedSlugCache():void
+		{
+			var Packs:Class = expansionPacksClass();
+			var fn:Function;
+			var reg:Object;
+			var k:String;
+			try
+			{
+				fn = Packs ? Packs["readClassicUniverseRegistry"] as Function : null;
+				if (fn != null)
+				{
+					reg = fn();
+					for (k in reg)
+					{
+						rememberNamedSlug(k);
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
 		private function isNamedClassicUniverse(slug:String):Boolean
 		{
 			var Packs:Class = expansionPacksClass();
 			var fn:Function;
-			if (!slug || !Packs)
+			if (!slug)
+			{
+				return (false);
+			};
+			if (m_namedSlugs[slug])
+			{
+				return (true);
+			};
+			if (!Packs)
 			{
 				return (false);
 			};
 			try
 			{
 				fn = Packs["isNamedClassicUniverse"] as Function;
-				if (fn != null)
+				if (fn != null && Boolean(fn(slug)))
 				{
-					return (Boolean(fn(slug)));
+					rememberNamedSlug(slug);
+					return (true);
 				};
 			}
 			catch (err:*)
 			{
 			};
+			return (false);
+		}
+
+		/** Stock vanilla stage pools — not named registry, not pack-id custom. */
+		private function isStockUniverse(slug:String):Boolean
+		{
+			var data:*;
+			var stagesList:Object;
+			var Packs:Class;
+			var isXp:Function = null;
+			var k:String;
+			var found:Boolean = false;
+			if (!slug)
+			{
+				return (false);
+			};
+			if (isNamedClassicUniverse(slug) || (m_statsName != null && slug == m_statsName) || slug == "custom")
+			{
+				return (false);
+			};
+			Packs = expansionPacksClass();
+			try
+			{
+				if (Packs && Packs["isExpansionStatsName"])
+				{
+					isXp = Packs["isExpansionStatsName"] as Function;
+					if (isXp != null && isXp(slug))
+					{
+						return (false);
+					};
+				};
+			}
+			catch (errXp:*)
+			{
+			};
+			data = classicModeDataClass();
+			try
+			{
+				stagesList = data ? data.stagesList as Object : null;
+				if (stagesList && stagesList[slug] != null && String(stagesList[slug]).length > 0)
+				{
+					/* Stock = in stagesList and not a named slug. */
+					found = true;
+					for (k in m_namedSlugs)
+					{
+						if (k == slug)
+						{
+							return (false);
+						};
+					};
+					return (found && !isNamedClassicUniverse(slug));
+				};
+			}
+			catch (err:*)
+			{
+			};
+			/* Unknown key (e.g. series from info.json with empty registry) → treat as custom. */
 			return (false);
 		}
 
@@ -2111,18 +2221,21 @@ package
 		{
 			var Packs:Class = expansionPacksClass();
 			var fn:Function;
+			var out:String = slug;
 			try
 			{
 				fn = Packs ? Packs["upsertClassicUniverse"] as Function : null;
 				if (fn != null)
 				{
-					return (String(fn(slug, displayName, stagesCsv)));
+					out = String(fn(slug, displayName, stagesCsv));
 				};
 			}
 			catch (err:*)
 			{
 			};
-			return (slug);
+			rememberNamedSlug(out);
+			m_stagesEditable = true;
+			return (out);
 		}
 
 		private function uniqueUniverseSlug(displayName:String):String
@@ -2958,15 +3071,13 @@ package
 				m_stagePreview.parent.removeChild(m_stagePreview);
 			};
 			m_stagePreview = null;
-			if (isNamedClassicUniverse(m_routeSeries) || isNamedClassicUniverse(m_universeTemplate))
+			refreshNamedSlugCache();
+			if (!isStockUniverse(m_routeSeries || m_universeTemplate))
 			{
-				m_universeTemplate = m_routeSeries || m_universeTemplate;
+				m_universeTemplate = m_routeSeries || m_universeTemplate || m_statsName;
 				m_routeSeries = m_universeTemplate;
-			}
-			else if (m_routeSeries == m_statsName || m_universeTemplate == m_statsName)
-			{
-				m_universeTemplate = m_statsName;
-				m_routeSeries = m_statsName;
+				m_stagesEditable = true;
+				rememberNamedSlug(m_universeTemplate);
 			}
 			else if (!m_universeTemplate)
 			{
@@ -2976,6 +3087,11 @@ package
 					m_universeTemplate = "misc";
 				};
 				m_routeSeries = m_universeTemplate;
+				m_stagesEditable = false;
+			}
+			else
+			{
+				m_stagesEditable = !isStockUniverse(m_universeTemplate);
 			};
 			m_poolPanel = new Sprite();
 			m_poolPanel.x = 8;
@@ -3513,8 +3629,11 @@ package
 					};
 					m_universeTemplate = id;
 					m_routeSeries = id;
-					m_stagesEditable = isNamedClassicUniverse(id)
-						|| (m_statsName != null && id == m_statsName);
+					m_stagesEditable = !isStockUniverse(id);
+					if (m_stagesEditable)
+					{
+						rememberNamedSlug(id);
+					};
 					gameLog("map pick universe=" + id + " stages=" + m_routeStages.length
 						+ (m_stagesEditable ? " named=1" : "")
 						+ " edit=" + (m_stagesEditable ? 1 : 0));
@@ -3668,6 +3787,7 @@ package
 			m_universeTemplate = slug;
 			m_routeSeries = slug;
 			m_stagesEditable = true;
+			rememberNamedSlug(slug);
 			data = classicModeDataClass();
 			try
 			{
