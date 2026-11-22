@@ -486,18 +486,28 @@
 @@ 369 22 bff9eded5e5a1806 0
 ## private static function handleLoaded(_:Resource) : void
 ## why: mods: RESOURCE_LOADED/RESOURCE_FAILED hooks and load result lines in game.log
+@@ 403 0 da39a3ee5e6b4b0d 4
++               if(!ResourceManager.resourcesHash[res.ID])
+=66
++               {
++                  ResourceManager.resources.push(res);
++                  ResourceManager.resourcesHash[res.ID] = res;
++                  ResourceManager.cacheLibrary(res);
 @@ 406 1 bd7caec935a73c0d 5
 +               ModHost.runHook(ModHooks.RESOURCE_LOADED,{
 +                  "id":res.ID,
 +                  "resource":res
 +               });
 +               GameLog.write("[ResourceManager] Loaded: ",res.ID);
-@@ 418 0 da39a3ee5e6b4b0d 5
++               }
+=69
+@@ 418 0 da39a3ee5e6b4b0d 6
 +               ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +                  "id":res.ID,
 +                  "resource":res,
 +                  "softFail":true
 +               });
++               GameLog.write("[ResourceManager] soft-fail unload id=" + res.ID + " loc=" + res.Location);
 @@ 422 0 da39a3ee5e6b4b0d 5
 +               ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +                  "id":res.ID,
@@ -512,12 +522,13 @@
 +               "resource":res
 +            });
 +            GameLog.write("[ResourceManager] Loaded: ",res);
-@@ 451 0 da39a3ee5e6b4b0d 5
+@@ 451 0 da39a3ee5e6b4b0d 6
 +            ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +               "id":ResourceManager.queue[ResourceManager._loadIndex].ID,
 +               "resource":ResourceManager.queue[ResourceManager._loadIndex],
 +               "softFail":true
 +            });
++            GameLog.write("[ResourceManager] soft-fail unload id=" + ResourceManager.queue[ResourceManager._loadIndex].ID + " loc=" + ResourceManager.queue[ResourceManager._loadIndex].Location);
 @@ 457 0 da39a3ee5e6b4b0d 5
 +            ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +               "id":ResourceManager.queue[ResourceManager._loadIndex].ID,
@@ -558,7 +569,7 @@
 +                  if(Boolean(Main.DEBUG) && Boolean(MenuController.debugConsole) && Boolean(MenuController.debugConsole.Alerts))
 @@ 571 1 b5fc53ede791121b 1
 +               if(Boolean(Main.DEBUG) && Boolean(MenuController.debugConsole) && Boolean(MenuController.debugConsole.Alerts))
-@@ 577 0 da39a3ee5e6b4b0d 53
+@@ 577 0 da39a3ee5e6b4b0d 61
 +         if(Boolean(resource.MC) && "initModAPI" in resource.MC)
 =66
 +            try
@@ -574,6 +585,12 @@
 =69
 +         if(resource.Type == Resource.CHARACTER_EXPANSION)
 =66
++            if(Boolean(ResourceManager.m_expansionStatsToResourceId[resource.ID]))
+=114
++            {
++               return true;
++            }
+=117
 +            expansionChars = resource.getProp("characters") || null;
 +            if((!expansionChars || expansionChars.length == 0) && ModHost.hasPatch("v09b.characters"))
 =130
@@ -592,7 +609,15 @@
 +                     sanitizeExpansionUiLinkages(expansionChars[j]["cData"]);
 =198
 =621
-+                  Stats.writeStats(expansionChars[j]);
++                  if(j === 0)
+=196
++                     Stats.writeStatsPatch(expansionChars[j],resource.ID);
++                     GameLog.write("[ResourceManager] expansion stats id=" + resource.ID + " via=patch");
+=198
++                  else
+=196
++                     Stats.writeStats(expansionChars[j]);
+=198
 +                  if(Boolean(expansionCostume) && Boolean(expansionCostume[j]))
 =196
 +                     ResourceManager.m_expansionCostumeData[expansionChars[j]["cData"]["statsName"]] = expansionCostume[j];
@@ -1077,12 +1102,14 @@
 ## why: expansions: resolve alias; expansion characters get no vanilla default metal costume
 @@ 935 0 da39a3ee5e6b4b0d 1
 +         charName = resolveCostumeStatsName(charName);
-@@ 939 1 c686286fb798ce67 5
+@@ 939 1 6770f1b399ded33f 1
 +         if(isExpansionStatsName(charName))
-=66
+@@ 941 1 d33675ec543d26de 5
 +            return null;
 =69
 +         if(Boolean(costumeObj) && Boolean(costumeObj["default"]))
+=66
++            return costumeObj["default"];
 ## public static function getExpansionCharacter(_:int) : Vector.<Object>
 ## why: expansions: m_expansionData holds character objects (Vector.<Object>) instead of Vector.<Function>
 @@ 946 1 7c2643de5f7b59ed 1

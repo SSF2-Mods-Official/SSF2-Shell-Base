@@ -76,7 +76,16 @@ package com.mcleodgaming.ssf2.util
          }
          listing = folder.getDirectoryListing();
          listing.sort(compareExpansionListingFiles);
-         stockFile = folder.resolvePath("stock.png");
+         stockFile = folder.resolvePath("assets/stock.png");
+         if(!stockFile.exists)
+         {
+            stockFile = folder.resolvePath("stock.png");
+         }
+         if(!stockFile.exists)
+         {
+            /* stock temp — never plated select.png */
+            stockFile = folder.resolvePath("assets/select_src.png");
+         }
          paFile = folder.resolvePath("PA.png");
          if(!paFile.exists)
          {
@@ -571,16 +580,12 @@ package com.mcleodgaming.ssf2.util
          });
       }
 
+      /** Merge pack info.json classicMode into ClassicModeData. No classic.json. */
       public static function applyClassicJsonPacks() : void
       {
-         var folder:File = null;
-         folder = null;
-         folder = null;
-         folder = null;
          var classicRes:Resource = null;
          var domain:ApplicationDomain = null;
          var ClassicModeDataClass:Class = null;
-         var ClassicModeClass:Class = null;
          var seriesList:Object = null;
          var teammateList:Object = null;
          var seriesCharList:Object = null;
@@ -588,19 +593,7 @@ package com.mcleodgaming.ssf2.util
          var root:File = null;
          var listing:Array = null;
          var i:int = 0;
-         folder = null;
-         var classicFile:File = null;
-         var stream:FileStream = null;
-         var text:String = null;
-         var raw:Object = null;
-         var statsName:String = null;
-         var series:String = null;
-         var teammates:String = null;
-         var stages:String = null;
-         var existingSeriesChars:String = null;
-         var mappings:Object = null;
-         var chars:Array = null;
-         var cid:String = null;
+         ExpansionResourceLog.rmLog("[xp_classic] apply enter merged=" + (ResourceManager.m_classicDataMerged ? 1 : 0));
          if(ResourceManager.m_classicDataMerged)
          {
             return;
@@ -608,11 +601,13 @@ package com.mcleodgaming.ssf2.util
          classicRes = ResourceManager.getResourceByID("classic_mode");
          if(!classicRes || !classicRes.Loaded || !classicRes.MC || !classicRes.MC.loaderInfo)
          {
+            ExpansionResourceLog.rmLog("[xp_classic] skip via=not-loaded");
             return;
          }
          domain = classicRes.MC.loaderInfo.applicationDomain;
          if(!domain || !domain.hasDefinition("ClassicModeData"))
          {
+            ExpansionResourceLog.rmLog("[xp_classic] skip via=no-ClassicModeData");
             return;
          }
          ClassicModeDataClass = domain.getDefinition("ClassicModeData") as Class;
@@ -634,105 +629,371 @@ package com.mcleodgaming.ssf2.util
                i = 0;
                while(i < listing.length)
                {
-                  mergeClassicJsonFolder(listing[i] as File,seriesList,teammateList,seriesCharList,stagesList);
+                  mergeClassicInfoFolder(listing[i] as File,seriesList,teammateList,seriesCharList,stagesList);
                   i++;
                }
+               fillMissingClassicDefaults(listing,seriesList,teammateList,stagesList);
             }
          }
          catch(scanErr:Error)
          {
             ExpansionResourceLog.step("applyClassicJsonPacks scan",scanErr);
          }
-         try
-         {
-            fillRandomCharacterClassic(seriesList,teammateList);
-         }
-         catch(fillErr:*)
-         {
-            ExpansionResourceLog.step("applyClassicJsonPacks fill",fillErr);
-         }
          ResourceManager.m_classicDataMerged = true;
       }
 
-      /** classic.json in one expansions/character folder: series, teammates and stages for that character. */
-      private static function mergeClassicJsonFolder(folder:File, seriesList:Object, teammateList:Object, seriesCharList:Object, stagesList:Object) : void
+      /** Sorted vanilla character ids already in seriesList (no xp / expansion folders). */
+      private static function vanillaCharacterIds(seriesList:Object) : Array
       {
-         var classicFile:File = null;
+         var keys:Array = [];
+         var k:String = null;
+         for(k in seriesList)
+         {
+            if(Boolean(k) && k != "xp" && !isExpansionStatsName(k))
+            {
+               keys.push(k);
+            }
+         }
+         keys.sort();
+         return keys;
+      }
+
+      /** Unique vanilla stage ids from stagesList values. */
+      private static function vanillaStageIds(stagesList:Object) : Array
+      {
+         var out:Array = [];
+         var seen:Object = {};
+         var k:String = null;
+         var parts:Array = null;
+         var i:int = 0;
+         var id:String = null;
+         for(k in stagesList)
+         {
+            if(!stagesList[k])
+            {
+               continue;
+            }
+            parts = String(stagesList[k]).split(",");
+            i = 0;
+            while(i < parts.length)
+            {
+               id = String(parts[i]).replace(/^\s+|\s+$/g,"");
+               i++;
+               if(id.length > 0 && !seen[id])
+               {
+                  seen[id] = true;
+                  out.push(id);
+               }
+            }
+         }
+         out.sort();
+         return out;
+      }
+
+      private static function hashNameSeed(s:String) : uint
+      {
+         var h:uint = 2166136261;
+         var i:int = 0;
+         if(!s)
+         {
+            return 1;
+         }
+         i = 0;
+         while(i < s.length)
+         {
+            h = (h ^ s.charCodeAt(i)) * 16777619;
+            i++;
+         }
+         return h == 0 ? 1 : h;
+      }
+
+      /**
+       * Fixed vanilla teammate + stage CSV from display name.
+       * Prefer a vanilla id whose id/name is contained in the display name; else hash-pick.
+       */
+      private static function buildNameClassicRoute(displayName:String, folderId:String, seriesList:Object, teammateList:Object, stagesList:Object) : Object
+      {
+         var chars:Array = vanillaCharacterIds(seriesList);
+         var stages:Array = vanillaStageIds(stagesList);
+         var needle:String = String(displayName || folderId || "").toLowerCase().replace(/[^a-z0-9]/g,"");
+         var matchId:String = null;
+         var i:int = 0;
+         var id:String = null;
+         var series:String = null;
+         var teammates:String = null;
+         var stageCsv:String = null;
+         var seed:uint = 0;
+         var pick:Array = null;
+         var n:int = 0;
+         var idx:int = 0;
+         if(chars.length == 0)
+         {
+            chars = ["mario","kirby","link","pikachu","sonic","fox"];
+         }
+         if(stages.length == 0)
+         {
+            stages = ["battlefield","smashville","finaldestination","dreamland","pokemonstadium"];
+         }
+         i = 0;
+         while(i < chars.length)
+         {
+            id = String(chars[i]);
+            i++;
+            if(needle.length > 0 && (needle.indexOf(id) >= 0 || id.indexOf(needle) >= 0))
+            {
+               matchId = id;
+               break;
+            }
+         }
+         if(Boolean(matchId) && Boolean(teammateList[matchId]))
+         {
+            teammates = String(teammateList[matchId]);
+            series = seriesList[matchId] != null ? String(seriesList[matchId]) : null;
+            if(Boolean(series) && Boolean(stagesList[series]))
+            {
+               stageCsv = String(stagesList[series]);
+            }
+         }
+         if(!teammates || teammates.length == 0)
+         {
+            seed = hashNameSeed(needle.length > 0 ? needle : folderId);
+            n = Math.min(8, chars.length);
+            pick = [];
+            i = 0;
+            while(i < n)
+            {
+               idx = int((seed + i * 2654435761) % chars.length);
+               id = String(chars[idx]);
+               if(pick.indexOf(id) < 0)
+               {
+                  pick.push(id);
+               }
+               else
+               {
+                  pick.push(String(chars[(idx + 1 + i) % chars.length]));
+               }
+               i++;
+            }
+            teammates = pick.join(",");
+         }
+         if(!stageCsv || stageCsv.length == 0)
+         {
+            seed = hashNameSeed((needle.length > 0 ? needle : folderId) + ":stages");
+            n = Math.min(6, stages.length);
+            pick = [];
+            i = 0;
+            while(i < n)
+            {
+               idx = int((seed + i * 2654435761) % stages.length);
+               id = String(stages[idx]);
+               if(pick.indexOf(id) < 0)
+               {
+                  pick.push(id);
+               }
+               else
+               {
+                  pick.push(String(stages[(idx + 1 + i) % stages.length]));
+               }
+               i++;
+            }
+            stageCsv = pick.join(",");
+         }
+         return {teammates:teammates, stages:stageCsv, match:matchId};
+      }
+
+      private static function readPackDisplayName(folder:File, statsName:String) : String
+      {
+         var infoFile:File = null;
          var stream:FileStream = null;
          var text:String = null;
          var raw:Object = null;
+         var name:String = null;
+         if(!folder)
+         {
+            return statsName;
+         }
+         infoFile = folder.resolvePath("info.json");
+         if(!infoFile.exists)
+         {
+            return statsName;
+         }
+         try
+         {
+            stream = new FileStream();
+            stream.open(infoFile,FileMode.READ);
+            text = stream.readUTFBytes(stream.bytesAvailable);
+            stream.close();
+            raw = JSON.parse(text) as Object;
+            if(Boolean(raw) && raw["name"] != null)
+            {
+               name = String(raw["name"]).replace(/^\s+|\s+$/g,"");
+            }
+         }
+         catch(err:*)
+         {
+            name = null;
+         }
+         return name && name.length > 0 ? name : statsName;
+      }
+
+      /** info.json classicMode for one expansions/character folder. */
+      private static function mergeClassicInfoFolder(folder:File, seriesList:Object, teammateList:Object, seriesCharList:Object, stagesList:Object) : void
+      {
+         var infoFile:File = null;
+         var stream:FileStream = null;
+         var text:String = null;
+         var raw:Object = null;
+         var classic:Object = null;
          var statsName:String = null;
          var series:String = null;
          var teammates:String = null;
          var stages:String = null;
          var existingSeriesChars:String = null;
-         if(Boolean(folder) && Boolean(folder.isDirectory))
+         var stageCount:int = 0;
+         var displayName:String = null;
+         var route:Object = null;
+         if(!(Boolean(folder) && Boolean(folder.isDirectory)))
          {
-            classicFile = folder.resolvePath("classic.json");
-            if(classicFile.exists)
+            return;
+         }
+         statsName = folder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+         if(!statsName)
+         {
+            return;
+         }
+         infoFile = folder.resolvePath("info.json");
+         if(!infoFile.exists)
+         {
+            return;
+         }
+         try
+         {
+            stream = new FileStream();
+            stream.open(infoFile,FileMode.READ);
+            text = stream.readUTFBytes(stream.bytesAvailable);
+            stream.close();
+            raw = JSON.parse(text) as Object;
+         }
+         catch(parseErr:Error)
+         {
+            raw = null;
+         }
+         if(!raw)
+         {
+            return;
+         }
+         classic = raw["classicMode"] as Object;
+         if(!classic)
+         {
+            return;
+         }
+         series = classic["series"] != null ? String(classic["series"]) : statsName;
+         teammates = classicModeListToCsv(classic["teammates"]);
+         stages = classicModeListToCsv(classic["stages"]);
+         if((!teammates || teammates.length == 0) || (!stages || stages.length == 0))
+         {
+            displayName = raw["name"] != null ? String(raw["name"]) : statsName;
+            route = buildNameClassicRoute(displayName,statsName,seriesList,teammateList,stagesList);
+            if(!teammates || teammates.length == 0)
             {
-               try
-               {
-                  stream = new FileStream();
-                  stream.open(classicFile,FileMode.READ);
-                  text = stream.readUTFBytes(stream.bytesAvailable);
-                  stream.close();
-                  raw = JSON.parse(text) as Object;
-               }
-               catch(parseErr:Error)
-               {
-                  raw = null;
-               }
-               if(Boolean(raw))
-               {
-                  statsName = folder.name.replace(/[^a-zA-Z0-9_]/g,"_");
-                  series = raw["series"] != null ? String(raw["series"]) : "misc";
-                  teammates = raw["teammates"] != null ? String(raw["teammates"]) : "mario,kirby,link,pikachu";
-                  stages = raw["stages"] != null ? String(raw["stages"]) : null;
-                  seriesList[statsName] = series;
-                  teammateList[statsName] = teammates;
-                  if(Boolean(stages) && Boolean(stages.length > 0) && !stagesList[series])
-                  {
-                     stagesList[series] = stages;
-                  }
-                  if(Boolean(raw["addToSeriesCharacters"]) && Boolean(seriesCharList))
-                  {
-                     existingSeriesChars = seriesCharList[series] != null ? String(seriesCharList[series]) : "";
-                     if(existingSeriesChars.indexOf(statsName) < 0)
-                     {
-                        seriesCharList[series] = existingSeriesChars.length > 0 ? existingSeriesChars + "," + statsName : statsName;
-                     }
-                  }
-               }
+               teammates = String(route.teammates);
+            }
+            if(!stages || stages.length == 0)
+            {
+               stages = String(route.stages);
             }
          }
+         seriesList[statsName] = series;
+         teammateList[statsName] = teammates;
+         if(Boolean(stages) && stages.length > 0)
+         {
+            stagesList[series] = stages;
+            stageCount = stages.split(",").length;
+         }
+         if(Boolean(classic["addToSeriesCharacters"]) && Boolean(seriesCharList))
+         {
+            existingSeriesChars = seriesCharList[series] != null ? String(seriesCharList[series]) : "";
+            if(existingSeriesChars.indexOf(statsName) < 0)
+            {
+               seriesCharList[series] = existingSeriesChars.length > 0 ? existingSeriesChars + "," + statsName : statsName;
+            }
+         }
+         ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " series=" + series + " teammates=" + teammates.split(",").length + " stages=" + stageCount + " via=info");
       }
 
-      /** Random-select characters without classic data get the misc series and default teammates. */
-      private static function fillRandomCharacterClassic(seriesList:Object, teammateList:Object) : void
+      private static function classicModeListToCsv(value:*) : String
       {
-         var mappings:Object = null;
-         var chars:Array = null;
-         var cid:String = null;
+         var arr:Array = null;
          var i:int = 0;
-         mappings = ResourceManager.getResourceByID("mappings").getProp("metadata");
-         if(Boolean(mappings) && Boolean(mappings.random_characters) && Boolean(mappings.random_characters.characters))
+         var parts:Array = null;
+         var s:String = null;
+         if(value == null)
          {
-            chars = mappings.random_characters.characters as Array;
+            return null;
+         }
+         if(value is Array)
+         {
+            arr = value as Array;
+            parts = [];
             i = 0;
-            while(i < chars.length)
+            while(i < arr.length)
             {
-               cid = String(chars[i]);
-               if(Boolean(cid) && seriesList[cid] == null)
+               s = String(arr[i]).replace(/^\s+|\s+$/g,"");
+               if(s.length > 0)
                {
-                  seriesList[cid] = "misc";
-                  if(teammateList[cid] == null)
-                  {
-                     teammateList[cid] = "mario,kirby,link,pikachu";
-                  }
+                  parts.push(s);
                }
                i++;
             }
+            return parts.length > 0 ? parts.join(",") : null;
+         }
+         s = String(value).replace(/^\s+|\s+$/g,"");
+         return s.length > 0 ? s : null;
+      }
+
+      /** Expansion folders with no classicMode get a name-based vanilla cast route. */
+      private static function fillMissingClassicDefaults(listing:Array, seriesList:Object, teammateList:Object, stagesList:Object) : void
+      {
+         var i:int = 0;
+         var folder:File = null;
+         var statsName:String = null;
+         var displayName:String = null;
+         var route:Object = null;
+         var teammates:String = null;
+         var stages:String = null;
+         var stageCount:int = 0;
+         if(!listing)
+         {
+            return;
+         }
+         i = 0;
+         while(i < listing.length)
+         {
+            folder = listing[i] as File;
+            if(Boolean(folder) && Boolean(folder.isDirectory))
+            {
+               statsName = folder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+               if(Boolean(statsName) && seriesList[statsName] == null)
+               {
+                  displayName = readPackDisplayName(folder,statsName);
+                  route = buildNameClassicRoute(displayName,statsName,seriesList,teammateList,stagesList);
+                  teammates = String(route.teammates);
+                  stages = String(route.stages);
+                  seriesList[statsName] = statsName;
+                  teammateList[statsName] = teammates;
+                  if(Boolean(stages) && stages.length > 0)
+                  {
+                     stagesList[statsName] = stages;
+                     stageCount = stages.split(",").length;
+                  }
+                  else
+                  {
+                     stageCount = 0;
+                  }
+                  ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " series=" + statsName + " teammates=" + teammates.split(",").length + " stages=" + stageCount + " via=name" + (route.match ? (" match=" + route.match) : ""));
+               }
+            }
+            i++;
          }
       }
 
@@ -790,6 +1051,15 @@ package com.mcleodgaming.ssf2.util
                "id":res.ID,
                "resource":res
             });
+         }
+         // Same door as ResourceManager.handleLoaded: CSS ensure must run
+         // validateResource so v09b.characters / expansion stats land before match.
+         if(res.Type == Resource.CHARACTER_EXPANSION || res.Type == Resource.STAGE_EXPANSION)
+         {
+            if(!ResourceManager.validateResource(res))
+            {
+               GameLog.write("[ResourceManager] registerLoaded validate fail id=" + res.ID);
+            }
          }
       }
 
