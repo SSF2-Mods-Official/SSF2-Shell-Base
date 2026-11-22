@@ -715,17 +715,17 @@ package com.mcleodgaming.ssf2.util
          return h == 0 ? 1 : h;
       }
 
-      /** Typical vanilla partner-pool size when hash-picking. */
-      private static const DEFAULT_PARTNER_POOL_LEN:int = 6;
+      /** Hash-picked partners per expansion (small pool). */
+      private static const DEFAULT_PARTNER_POOL_LEN:int = 2;
 
-      /** Sorted universe keys from stagesList (skip empty). */
+      /** Sorted vanilla universe keys from stagesList (skip empty / expansion ids). */
       private static function vanillaUniverseKeys(stagesList:Object) : Array
       {
          var keys:Array = [];
          var k:String = null;
          for(k in stagesList)
          {
-            if(Boolean(k) && Boolean(stagesList[k]) && String(stagesList[k]).length > 0)
+            if(Boolean(k) && k != "xp" && !isExpansionStatsName(k) && Boolean(stagesList[k]) && String(stagesList[k]).length > 0)
             {
                keys.push(k);
             }
@@ -735,18 +735,15 @@ package com.mcleodgaming.ssf2.util
       }
 
       /**
-       * Hash-stable partner pool + stage pool from display name.
-       * Stages are a **copy** of one vanilla universe template (not a 13-slot route).
+       * Hash-stable: 2 partners + point at one vanilla universe (no custom pack-id series).
        */
       private static function buildNameClassicRoute(displayName:String, folderId:String, seriesList:Object, teammateList:Object, stagesList:Object) : Object
       {
          var chars:Array = vanillaCharacterIds(seriesList);
          var universes:Array = vanillaUniverseKeys(stagesList);
          var needle:String = String(displayName || folderId || "").toLowerCase().replace(/[^a-z0-9]/g,"");
-         var matchId:String = null;
          var i:int = 0;
          var id:String = null;
-         var series:String = null;
          var teammates:String = null;
          var stageCsv:String = null;
          var seed:uint = 0;
@@ -763,68 +760,41 @@ package com.mcleodgaming.ssf2.util
          {
             universes = ["misc","mario","zelda"];
          }
+         seed = hashNameSeed(seedKey);
+         n = DEFAULT_PARTNER_POOL_LEN;
+         if(n > chars.length)
+         {
+            n = chars.length;
+         }
+         pick = [];
          i = 0;
-         while(i < chars.length)
+         while(i < n)
          {
-            id = String(chars[i]);
-            i++;
-            if(needle.length > 0 && (needle.indexOf(id) >= 0 || id.indexOf(needle) >= 0))
+            idx = int((seed + i * 2654435761) % chars.length);
+            id = String(chars[idx]);
+            if(pick.indexOf(id) < 0)
             {
-               matchId = id;
-               break;
-            }
-         }
-         if(Boolean(matchId) && Boolean(teammateList[matchId]))
-         {
-            teammates = String(teammateList[matchId]);
-            series = seriesList[matchId] != null ? String(seriesList[matchId]) : null;
-            if(Boolean(series) && Boolean(stagesList[series]))
-            {
-               stageCsv = String(stagesList[series]);
-               templateUniverse = series;
-            }
-         }
-         if(!teammates || teammates.length == 0)
-         {
-            seed = hashNameSeed(seedKey);
-            n = DEFAULT_PARTNER_POOL_LEN;
-            if(n > chars.length)
-            {
-               n = chars.length;
-            }
-            pick = [];
-            i = 0;
-            while(i < n)
-            {
-               idx = int((seed + i * 2654435761) % chars.length);
-               id = String(chars[idx]);
-               if(pick.indexOf(id) < 0)
-               {
-                  pick.push(id);
-               }
-               else
-               {
-                  pick.push(String(chars[(idx + 1 + i) % chars.length]));
-               }
-               i++;
-            }
-            teammates = pick.join(",");
-         }
-         if(!stageCsv || stageCsv.length == 0)
-         {
-            seed = hashNameSeed(seedKey + ":universe");
-            idx = int(seed % universes.length);
-            templateUniverse = String(universes[idx]);
-            if(Boolean(stagesList[templateUniverse]))
-            {
-               stageCsv = String(stagesList[templateUniverse]);
+               pick.push(id);
             }
             else
             {
-               stageCsv = "battlefield,smashville,finaldestination";
+               pick.push(String(chars[(idx + 1 + i) % chars.length]));
             }
+            i++;
          }
-         return {teammates:teammates, stages:stageCsv, match:matchId, template:templateUniverse};
+         teammates = pick.join(",");
+         seed = hashNameSeed(seedKey + ":universe");
+         idx = int(seed % universes.length);
+         templateUniverse = String(universes[idx]);
+         if(Boolean(stagesList[templateUniverse]))
+         {
+            stageCsv = String(stagesList[templateUniverse]);
+         }
+         else
+         {
+            stageCsv = "battlefield,smashville";
+         }
+         return {teammates:teammates, stages:stageCsv, series:templateUniverse, template:templateUniverse};
       }
 
       private static function readPackDisplayName(folder:File, statsName:String) : String
@@ -913,29 +883,37 @@ package com.mcleodgaming.ssf2.util
          {
             return;
          }
-         series = classic["series"] != null ? String(classic["series"]) : statsName;
+         series = classic["series"] != null ? String(classic["series"]) : null;
          teammates = classicModeListToCsv(classic["teammates"]);
          stages = classicModeListToCsv(classic["stages"]);
-         if((!teammates || teammates.length == 0) || (!stages || stages.length == 0))
+         /* Pack-id "custom" series → re-roll a vanilla universe. */
+         if(!series || series.length == 0 || series == statsName || isExpansionStatsName(series) || !stagesList[series])
          {
             displayName = raw["name"] != null ? String(raw["name"]) : statsName;
             route = buildNameClassicRoute(displayName,statsName,seriesList,teammateList,stagesList);
-            if(!teammates || teammates.length == 0)
-            {
-               teammates = String(route.teammates);
-            }
+            series = String(route.series);
             if(!stages || stages.length == 0)
             {
                stages = String(route.stages);
             }
          }
+         if(!teammates || teammates.length == 0)
+         {
+            displayName = raw["name"] != null ? String(raw["name"]) : statsName;
+            if(!route)
+            {
+               route = buildNameClassicRoute(displayName,statsName,seriesList,teammateList,stagesList);
+            }
+            teammates = String(route.teammates);
+         }
+         if((!stages || stages.length == 0) && Boolean(series) && Boolean(stagesList[series]))
+         {
+            stages = String(stagesList[series]);
+         }
          seriesList[statsName] = series;
          teammateList[statsName] = teammates;
-         if(Boolean(stages) && stages.length > 0)
-         {
-            stagesList[series] = stages;
-            stageCount = stages.split(",").length;
-         }
+         /* Do not write stagesList[series] — share the vanilla universe pool. */
+         stageCount = stages && stages.length > 0 ? stages.split(",").length : 0;
          if(Boolean(classic["addToSeriesCharacters"]) && Boolean(seriesCharList))
          {
             existingSeriesChars = seriesCharList[series] != null ? String(seriesCharList[series]) : "";
@@ -1006,19 +984,11 @@ package com.mcleodgaming.ssf2.util
                   route = buildNameClassicRoute(displayName,statsName,seriesList,teammateList,stagesList);
                   teammates = String(route.teammates);
                   stages = String(route.stages);
-                  seriesList[statsName] = statsName;
+                  seriesList[statsName] = String(route.series);
                   teammateList[statsName] = teammates;
-                  if(Boolean(stages) && stages.length > 0)
-                  {
-                     stagesList[statsName] = stages;
-                     stageCount = stages.split(",").length;
-                  }
-                  else
-                  {
-                     stageCount = 0;
-                  }
-                  wrote = writeClassicModeInfo(folder,statsName,teammates,stages);
-                  ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " series=" + statsName + " teammates=" + teammates.split(",").length + " stages=" + stageCount + " via=" + (wrote ? "name-write" : "name") + (route.match ? (" match=" + route.match) : ""));
+                  stageCount = stages && stages.length > 0 ? stages.split(",").length : 0;
+                  wrote = writeClassicModeInfo(folder,statsName,String(route.series),teammates,stages);
+                  ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " series=" + route.series + " teammates=" + teammates.split(",").length + " stages=" + stageCount + " via=" + (wrote ? "name-write" : "name"));
                }
                else if(Boolean(statsName))
                {
@@ -1030,8 +1000,8 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
-      /** Persist name-based classicMode so JUMP map dropdowns see teammates/stages. */
-      private static function writeClassicModeInfo(folder:File, statsName:String, teammates:String, stages:String) : Boolean
+      /** Persist classicMode: vanilla series + partners (+ stages mirror for JUMP). */
+      private static function writeClassicModeInfo(folder:File, statsName:String, series:String, teammates:String, stages:String) : Boolean
       {
          var infoFile:File = null;
          var stream:FileStream = null;
@@ -1068,7 +1038,7 @@ package com.mcleodgaming.ssf2.util
             return false;
          }
          raw["classicMode"] = {
-            "series":statsName,
+            "series":series && series.length > 0 ? series : "misc",
             "teammates":teammates ? teammates.split(",") : [],
             "stages":stages ? stages.split(",") : []
          };
@@ -1144,7 +1114,13 @@ package com.mcleodgaming.ssf2.util
          }
          displayName = raw["name"] != null ? String(raw["name"]) : statsName;
          route = buildNameClassicRoute(displayName,statsName,seriesList,teammateList,stagesList);
-         seriesKey = seriesList[statsName] != null ? String(seriesList[statsName]) : statsName;
+         seriesKey = String(route.series);
+         if(!classic["series"] || String(classic["series"]) == statsName || isExpansionStatsName(String(classic["series"])))
+         {
+            classic["series"] = seriesKey;
+            seriesList[statsName] = seriesKey;
+            changed = true;
+         }
          if(tmCount == 0)
          {
             teammatesCsv = String(route.teammates);
@@ -1156,7 +1132,6 @@ package com.mcleodgaming.ssf2.util
          {
             stagesCsv = String(route.stages);
             classic["stages"] = stagesCsv.split(",");
-            stagesList[seriesKey] = stagesCsv;
             changed = true;
          }
          if(!changed)

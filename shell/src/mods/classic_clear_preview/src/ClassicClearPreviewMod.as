@@ -87,8 +87,8 @@ package
 		private var m_routeSeries:String = "misc";
 		private var m_routeTeammates:Array = [];
 		private var m_routeStages:Array = [];
-		/** Vanilla universe key copied into this pack's stage pool, or "custom". */
-		private var m_universeTemplate:String = "custom";
+		/** Vanilla universe this pack points at (shared stagesList[universe]). */
+		private var m_universeTemplate:String = "misc";
 		private var m_pickState:int = PICK_NONE;
 		private var m_pickSlot:int = -1;
 		private var m_pickChar:String = null;
@@ -1867,7 +1867,40 @@ package
 			};
 			m_routeTeammates = csvOrArrayToList(classic.teammates);
 			m_routeStages = csvOrArrayToList(classic.stages);
-			m_universeTemplate = detectUniverseTemplate();
+			m_universeTemplate = m_routeSeries;
+			if (!m_universeTemplate || m_universeTemplate == "custom" || m_universeTemplate == packId)
+			{
+				m_universeTemplate = detectUniverseTemplate();
+				if (m_universeTemplate == "custom")
+				{
+					m_universeTemplate = "misc";
+				};
+				m_routeSeries = m_universeTemplate;
+			};
+			/* Refresh stage chips from shared universe pool when possible. */
+			syncStagesFromUniverse();
+		}
+
+		private function syncStagesFromUniverse():void
+		{
+			var data:* = classicModeDataClass();
+			var stagesList:Object;
+			var csv:String;
+			try
+			{
+				stagesList = data ? data.stagesList as Object : null;
+				if (stagesList && m_universeTemplate && stagesList[m_universeTemplate])
+				{
+					csv = String(stagesList[m_universeTemplate]);
+					if (csv.length > 0)
+					{
+						m_routeStages = csvOrArrayToList(csv);
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
 		}
 
 		/** Warm folder PNGs so `{id}_classic` resolveLibraryMC can hit charselect. */
@@ -2576,6 +2609,19 @@ package
 			var stagesList:Object;
 			var out:Array = [];
 			var k:String;
+			var FolderUi:Class;
+			var isXp:Function = null;
+			try
+			{
+				FolderUi = getDefinitionByName("com.mcleodgaming.ssf2.util.ExpansionCharacterPacks") as Class;
+				if (FolderUi && FolderUi["isExpansionStatsName"])
+				{
+					isXp = FolderUi["isExpansionStatsName"] as Function;
+				};
+			}
+			catch (errXp:*)
+			{
+			};
 			try
 			{
 				stagesList = data ? data.stagesList as Object : null;
@@ -2583,10 +2629,15 @@ package
 				{
 					for (k in stagesList)
 					{
-						if (k && stagesList[k] && String(stagesList[k]).length > 0)
+						if (!k || k == "xp" || !stagesList[k] || String(stagesList[k]).length <= 0)
 						{
-							out.push(String(k));
+							continue;
 						};
+						if (isXp != null && isXp(k))
+						{
+							continue;
+						};
+						out.push(String(k));
 					};
 				};
 			}
@@ -2721,10 +2772,7 @@ package
 				m_stageRow.addChild(chip);
 				i++;
 			};
-			addBtn = makePlusChip(POOL_STAGE_W, POOL_STAGE_H);
-			addBtn.x = i * (POOL_STAGE_W + 4);
-			addBtn.addEventListener(MouseEvent.CLICK, onAddStageClick, false, 0, true);
-			m_stageRow.addChild(addBtn);
+			/* No per-stage + — change Universe to swap the shared pool. */
 			if (m_btnUniverse)
 			{
 				try
@@ -2932,9 +2980,8 @@ package
 			{
 				return;
 			};
-			m_routeStages.splice(idx, 1);
-			m_universeTemplate = "custom";
-			persistPools("stage-remove");
+			/* Stage chips are the shared universe pool — not editable here. */
+			notifyHost("Pick a Universe to change stages");
 		}
 
 		private function persistPools(via:String):void
@@ -2943,10 +2990,13 @@ package
 			{
 				return;
 			};
-			m_routeSeries = String(m_statsName);
+			/* series = vanilla universe; never pack id. */
+			m_routeSeries = m_universeTemplate && m_universeTemplate != "custom"
+				? m_universeTemplate
+				: (m_routeSeries && m_routeSeries != m_statsName ? m_routeSeries : "misc");
+			m_universeTemplate = m_routeSeries;
 			writeClassicModeLocal(m_statsName);
 			applyLiveClassicMode(m_statsName);
-			m_universeTemplate = detectUniverseTemplate();
 			refreshPoolRows();
 			gameLog("pool save via=" + via + " partners=" + m_routeTeammates.length
 				+ " stages=" + m_routeStages.length + " universe=" + m_universeTemplate);
@@ -2973,15 +3023,15 @@ package
 			closeRouteDropdown();
 			if (kind == "universe")
 			{
-				ids = ["custom"].concat(listUniverseKeys());
-				title = "Universe template (copies stages)";
+				ids = listUniverseKeys();
+				title = "Universe (shared stage pool)";
 				m_pickState = PICK_UNIVERSE;
 			}
 			else if (kind == "stage")
 			{
-				ids = listStageIds();
-				title = "Add stage to pool (Esc)";
-				m_pickState = PICK_STAGE;
+				/* Stages follow the chosen universe — not a custom pack pool. */
+				notifyHost("Pick a Universe to change stages");
+				return;
 			}
 			else
 			{
@@ -3096,38 +3146,30 @@ package
 			{
 				return;
 			};
-			m_routeSeries = String(m_statsName);
 			if (kind == "universe")
 			{
-				if (id == "custom")
+				data = classicModeDataClass();
+				try
 				{
-					m_universeTemplate = "custom";
-					gameLog("map pick universe=custom");
+					stagesList = data ? data.stagesList as Object : null;
+					csv = stagesList && stagesList[id] != null ? String(stagesList[id]) : "";
+				}
+				catch (errU:*)
+				{
+					csv = "";
+				};
+				if (csv.length > 0)
+				{
+					m_routeStages = csvOrArrayToList(csv);
+					m_universeTemplate = id;
+					m_routeSeries = id;
+					gameLog("map pick universe=" + id + " stages=" + m_routeStages.length);
 				}
 				else
 				{
-					data = classicModeDataClass();
-					try
-					{
-						stagesList = data ? data.stagesList as Object : null;
-						csv = stagesList && stagesList[id] != null ? String(stagesList[id]) : "";
-					}
-					catch (errU:*)
-					{
-						csv = "";
-					};
-					if (csv.length > 0)
-					{
-						m_routeStages = csvOrArrayToList(csv);
-						m_universeTemplate = id;
-						gameLog("map pick universe=" + id + " stages=" + m_routeStages.length);
-					}
-					else
-					{
-						notifyHost("No stages for " + id);
-						closeRouteDropdown();
-						return;
-					};
+					notifyHost("No stages for " + id);
+					closeRouteDropdown();
+					return;
 				};
 				closeRouteDropdown();
 				persistPools("universe");
@@ -3135,23 +3177,17 @@ package
 			};
 			if (kind == "stage")
 			{
-				if (m_routeStages.indexOf(id) < 0)
-				{
-					m_routeStages.push(id);
-				};
-				m_universeTemplate = "custom";
-				gameLog("map pick stage-add=" + id);
-			}
-			else
-			{
-				if (m_routeTeammates.indexOf(id) < 0)
-				{
-					m_routeTeammates.push(id);
-				};
-				gameLog("map pick partner-add=" + id);
+				closeRouteDropdown();
+				notifyHost("Pick a Universe to change stages");
+				return;
 			};
+			if (m_routeTeammates.indexOf(id) < 0)
+			{
+				m_routeTeammates.push(id);
+			};
+			gameLog("map pick partner-add=" + id);
 			closeRouteDropdown();
-			persistPools(kind == "stage" ? "stage-add" : "partner-add");
+			persistPools("partner-add");
 		}
 
 		private function closeRouteDropdown():void
@@ -3399,8 +3435,13 @@ package
 			}
 			else
 			{
-				/* Always pack id so stagesList does not clobber a vanilla universe. */
-				m_routeSeries = String(packId);
+				/* Vanilla universe key — share stagesList[series], never pack id. */
+				if (!m_routeSeries || m_routeSeries == packId || m_routeSeries == "custom")
+				{
+					m_routeSeries = m_universeTemplate && m_universeTemplate != "custom"
+						? m_universeTemplate
+						: "misc";
+				};
 				info.classicMode = {
 					"series": m_routeSeries,
 					"teammates": m_routeTeammates.concat(),
@@ -3450,15 +3491,17 @@ package
 				};
 				pool.sort();
 				teammates = m_routeTeammates.length > 0 ? m_routeTeammates.join(",") : pool.join(",");
-				m_routeSeries = String(packId);
+				if (!m_routeSeries || m_routeSeries == packId || m_routeSeries == "custom")
+				{
+					m_routeSeries = m_universeTemplate && m_universeTemplate != "custom"
+						? m_universeTemplate
+						: "misc";
+				};
 				seriesList[packId] = m_routeSeries;
 				teammateList[packId] = teammates;
-				if (m_routeStages.length > 0)
-				{
-					stagesList[packId] = m_routeStages.join(",");
-				};
-				gameLog("pool live id=" + packId + " partners=" + m_routeTeammates.length
-					+ " stages=" + m_routeStages.length);
+				/* Do not overwrite stagesList[universe] — share vanilla pool. */
+				gameLog("pool live id=" + packId + " series=" + m_routeSeries
+					+ " partners=" + m_routeTeammates.length);
 			}
 			catch (err:*)
 			{
