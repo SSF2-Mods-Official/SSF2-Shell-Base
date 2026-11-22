@@ -1,0 +1,499 @@
+package com.mcleodgaming.ssf2.util
+{
+   import com.mcleodgaming.ssf2.*;
+   import flash.display.Bitmap;
+   import flash.display.BitmapData;
+   import flash.display.Loader;
+   import flash.display.MovieClip;
+   import flash.events.Event;
+   import flash.events.IOErrorEvent;
+   import flash.filesystem.File;
+   import flash.filesystem.FileMode;
+   import flash.filesystem.FileStream;
+   import flash.system.LoaderContext;
+   import flash.utils.ByteArray;
+
+   /**
+    * Folder PNG fallbacks for pack UI. Select/event prefer assets.swf (DefineText).
+    */
+   public class ExpansionFolderUi
+   {
+      private static var s_bd:Object = {};
+      private static var s_loading:Object = {};
+
+      private static const SLOT_FILES:Object = {
+         "select": "select.png",
+         "event": "select.png",
+         "charselect": "charselect.png",
+         // Portrait UIs share charselect.png; placement is info.json portraits.*.
+         "cssp": "charselect.png",
+         "classic": "charselect.png",
+         "congrats": "charselect.png",
+         "allstar": "charselect.png",
+         "classic_trophy": "charselect.png",
+         "allstar_congrats": "charselect.png",
+         // Legacy fallbacks only (normalize deletes these when charselect exists).
+         "select_src": "select_src.png",
+         "icon": "icon.png",
+         "stock": "stock.png"
+      };
+
+      // CSS applyCssIconScale uses icon_size/42 — select fallbacks must be 42×42 base.
+      private static const SLOT_SIZE:Object = {
+         "select": [42, 42],
+         "cssp": [146, 140],
+         "charselect": [134, 129],
+         "icon": [48, 48],
+         "stock": [32, 32],
+         "event": [42, 42],
+         "classic": [146, 140],
+         "congrats": [146, 140],
+         "allstar": [146, 140],
+         "classic_trophy": [146, 140],
+         "allstar_congrats": [146, 140]
+      };
+
+      public static function hasAssetsFolder(packId:String) : Boolean
+      {
+         var folder:File = packFolder(packId);
+         return Boolean(folder) && folder.resolvePath("assets").exists;
+      }
+
+      /** Cache a slot bitmap (e.g. after select_from_head write). */
+      public static function putBd(packId:String, slot:String, bd:BitmapData) : void
+      {
+         if(!packId || !slot || !bd)
+         {
+            return;
+         }
+         s_bd[cacheKey(packId, slot)] = bd;
+      }
+
+      /** Read cached slot bitmap (select_from_head nameplate wrap). */
+      public static function getBdPublic(packId:String, slot:String) : BitmapData
+      {
+         return getBd(packId, slot);
+      }
+
+      public static function preloadPack(packId:String, onDone:Function = null) : void
+      {
+         var folder:File = null;
+         var assets:File = null;
+         var keys:Array = null;
+         var pending:int = 0;
+         var i:int = 0;
+         var slot:String = null;
+         var fileName:String = null;
+         var file:File = null;
+         if(!packId)
+         {
+            if(onDone != null)
+            {
+               onDone();
+            }
+            return;
+         }
+         folder = packFolder(packId);
+         if(!folder || !folder.exists)
+         {
+            if(onDone != null)
+            {
+               onDone();
+            }
+            return;
+         }
+         assets = folder.resolvePath("assets");
+         if(!assets.exists)
+         {
+            if(onDone != null)
+            {
+               onDone();
+            }
+            return;
+         }
+         keys = [];
+         for(slot in SLOT_FILES)
+         {
+            fileName = String(SLOT_FILES[slot]);
+            file = assets.resolvePath(fileName);
+            if(!file.exists && slot == "stock")
+            {
+               file = folder.resolvePath("stock.png");
+            }
+            if(!file.exists && slot == "stock")
+            {
+               /* stock temp until pack ships stock.png */
+               file = assets.resolvePath("select_src.png");
+            }
+            if(file.exists)
+            {
+               keys.push({slot:slot, file:file});
+            }
+         }
+         if(keys.length == 0)
+         {
+            if(onDone != null)
+            {
+               onDone();
+            }
+            return;
+         }
+         pending = keys.length;
+         for(i = 0; i < keys.length; i++)
+         {
+            loadSlot(packId, String(keys[i].slot), File(keys[i].file), function():void
+            {
+               pending--;
+               if(pending <= 0 && onDone != null)
+               {
+                  onDone();
+               }
+            });
+         }
+      }
+
+      public static function tryFolderAssetMC(packId:String, suffix:String) : MovieClip
+      {
+         var bd:BitmapData = null;
+         var size:Array = null;
+         var tw:Number = NaN;
+         var th:Number = NaN;
+         var mc:MovieClip = null;
+         var via:String = null;
+         if(!packId || !suffix)
+         {
+            return null;
+         }
+         bd = getBd(packId, suffix);
+         via = String(SLOT_FILES[suffix] || (suffix + ".png"));
+         if(!bd)
+         {
+            // Kick async load for next request; sync miss this frame.
+            ensureLoading(packId, suffix);
+            bd = getBd(packId, suffix);
+         }
+         // Player-box PA: charselect.png first; select_src only when that file is absent.
+         if(!bd && suffix == "charselect")
+         {
+            bd = loadSlotSync(packId, "charselect");
+            if(bd)
+            {
+               via = "charselect.png";
+            }
+            else if(!folderHasCharselectPng(packId))
+            {
+               bd = loadSlotSync(packId, "select_src");
+               if(bd)
+               {
+                  via = "select_src.png";
+                  putBd(packId, "charselect", bd);
+               }
+            }
+         }
+         else if(!bd && suffix == "stock")
+         {
+            /* stock.png wins; else select_src as stock temp — never plated select.png. */
+            bd = loadSlotSync(packId, "stock");
+            if(bd)
+            {
+               via = "stock.png";
+            }
+            else
+            {
+               bd = loadSlotSync(packId, "select_src");
+               if(bd)
+               {
+                  via = "select_src.png (stock temp)";
+                  putBd(packId, "stock", bd);
+               }
+            }
+         }
+         else if(!bd && suffix != "select" && suffix != "select_src" && suffix != "charselect" && suffix != "stock")
+         {
+            // Other slots (event/classic already map in SLOT_FILES) may reuse select chip.
+            bd = getBd(packId, "select");
+            if(bd)
+            {
+               via = "select.png";
+            }
+         }
+         if(!bd)
+         {
+            return null;
+         }
+         size = SLOT_SIZE[suffix] as Array;
+         tw = size && size.length >= 2 ? Number(size[0]) : bd.width;
+         th = size && size.length >= 2 ? Number(size[1]) : bd.height;
+         if(suffix == "stock")
+         {
+            /* Match random_stock size; select_src stock temp cover-fits after opaque trim. */
+            mc = ExpansionPortraitResources.wrapStockBitmapData(bd);
+         }
+         else
+         {
+            // Prefer assets.swf for select (DefineText). Folder fallback scales to CSS 42 base.
+            mc = ExpansionPortraitResources.bitmapDataToFittedMC(bd, tw, th, ResourceManager.ALIGN_CENTER);
+         }
+         if(Boolean(mc))
+         {
+            if(suffix == "charselect")
+            {
+               ExpansionPortraitResources.placeCssPa(mc,packId);
+            }
+            /* classic / trophy: apply on wrap PA child after wrapClassicPortraitMC (updateCharPA parks root). */
+            if(suffix != "classic" && suffix != "classic_trophy")
+            {
+               ExpansionPortraitLayout.applySlot(mc, packId, suffix);
+            }
+            GameLog.write("[real_expansions] folder UI HIT " + packId + "_" + suffix + " via=assets/" + via);
+         }
+         return mc;
+      }
+
+      private static function wrapPixelPerfect(bd:BitmapData) : MovieClip
+      {
+         var wrap:MovieClip = null;
+         var bmp:Bitmap = null;
+         if(!bd)
+         {
+            return null;
+         }
+         wrap = new MovieClip();
+         bmp = new Bitmap(bd.clone());
+         bmp.smoothing = false;
+         bmp.pixelSnapping = "always";
+         bmp.x = -bd.width * 0.5;
+         bmp.y = -bd.height * 0.5;
+         wrap.addChild(bmp);
+         return wrap;
+      }
+
+      private static function packFolder(packId:String) : File
+      {
+         var mapped:String = null;
+         var direct:File = null;
+         var root:File = null;
+         var kids:Array = null;
+         var i:int = 0;
+         var kid:File = null;
+         var sanitized:String = null;
+         if(!packId)
+         {
+            return null;
+         }
+         try
+         {
+            mapped = RealExpansionsMod.packFolderPath(packId);
+            if(mapped)
+            {
+               return new File(mapped);
+            }
+         }
+         catch(mapErr:*)
+         {
+         }
+         try
+         {
+            direct = File.applicationDirectory.resolvePath("expansions/character/" + packId);
+            if(direct && direct.exists)
+            {
+               return direct;
+            }
+            root = File.applicationDirectory.resolvePath("expansions/character");
+            if(!root || !root.exists)
+            {
+               return direct;
+            }
+            kids = root.getDirectoryListing();
+            for(i = 0; i < kids.length; i++)
+            {
+               kid = kids[i] as File;
+               if(!kid || !kid.isDirectory || kid.name.charAt(0) == "_")
+               {
+                  continue;
+               }
+               sanitized = kid.name.replace(/[^a-zA-Z0-9_]/g,"_");
+               if(sanitized == packId)
+               {
+                  return kid;
+               }
+            }
+            return direct;
+         }
+         catch(err:*)
+         {
+         }
+         return null;
+      }
+
+      /** True when assets/charselect.png exists (do not substitute select_src / assets.swf). */
+      public static function folderHasCharselectPng(packId:String) : Boolean
+      {
+         var folder:File = null;
+         var file:File = null;
+         folder = packFolder(packId);
+         if(!folder)
+         {
+            return false;
+         }
+         file = folder.resolvePath("assets/charselect.png");
+         return Boolean(file) && file.exists;
+      }
+
+      private static function cacheKey(packId:String, slot:String) : String
+      {
+         return packId + "::" + slot;
+      }
+
+      private static function getBd(packId:String, slot:String) : BitmapData
+      {
+         return s_bd[cacheKey(packId, slot)] as BitmapData;
+      }
+
+      private static function ensureLoading(packId:String, suffix:String) : void
+      {
+         var folder:File = packFolder(packId);
+         var fileName:String = null;
+         var file:File = null;
+         if(!folder)
+         {
+            return;
+         }
+         fileName = String(SLOT_FILES[suffix] || (suffix + ".png"));
+         file = folder.resolvePath("assets/" + fileName);
+         if(!file.exists && suffix == "stock")
+         {
+            file = folder.resolvePath("stock.png");
+         }
+         if((!file || !file.exists) && suffix == "stock")
+         {
+            file = folder.resolvePath("assets/select_src.png");
+         }
+         // Stamped packs: player-box uses uncropped select_src when charselect.png is absent.
+         if((!file || !file.exists) && suffix == "charselect")
+         {
+            file = folder.resolvePath("assets/select_src.png");
+         }
+         if(file.exists)
+         {
+            loadSlot(packId, suffix, file, null);
+         }
+      }
+
+      /**
+       * Kick (or reuse) async decode and return cache if already warm.
+       * loadBytes is never truly sync — boot preloadPack warms select_src.
+       */
+      private static function loadSlotSync(packId:String, slot:String) : BitmapData
+      {
+         var bd:BitmapData = getBd(packId, slot);
+         if(bd)
+         {
+            return bd;
+         }
+         ensureLoading(packId, slot);
+         return getBd(packId, slot);
+      }
+
+      private static function loadSlot(packId:String, slot:String, file:File, onDone:Function) : void
+      {
+         var key:String = cacheKey(packId, slot);
+         var stream:FileStream = null;
+         var bytes:ByteArray = null;
+         var loader:Loader = null;
+         var ctx:LoaderContext = null;
+         if(s_bd[key])
+         {
+            if(onDone != null)
+            {
+               onDone();
+            }
+            return;
+         }
+         if(s_loading[key])
+         {
+            if(onDone != null)
+            {
+               // Already in flight — caller may miss this frame; next CSS refresh hits cache.
+               onDone();
+            }
+            return;
+         }
+         if(!file || !file.exists)
+         {
+            if(onDone != null)
+            {
+               onDone();
+            }
+            return;
+         }
+         s_loading[key] = true;
+         try
+         {
+            stream = new FileStream();
+            stream.open(file, FileMode.READ);
+            bytes = new ByteArray();
+            stream.readBytes(bytes);
+            stream.close();
+            loader = new Loader();
+            loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function(e:Event):void
+            {
+               var content:* = undefined;
+               var bd:BitmapData = null;
+               try
+               {
+                  content = e.target.content;
+                  if(content is Bitmap)
+                  {
+                     bd = (content as Bitmap).bitmapData;
+                  }
+                  if(Boolean(bd))
+                  {
+                     s_bd[key] = bd;
+                     // select_src fills charselect only when charselect.png is missing.
+                     if(slot == "select_src")
+                     {
+                        var charFile:File = packFolder(packId);
+                        if(charFile)
+                        {
+                           charFile = charFile.resolvePath("assets/charselect.png");
+                        }
+                        if(!charFile || !charFile.exists)
+                        {
+                           s_bd[cacheKey(packId, "charselect")] = bd;
+                        }
+                     }
+                  }
+               }
+               catch(decodeErr:*)
+               {
+               }
+               delete s_loading[key];
+               if(onDone != null)
+               {
+                  onDone();
+               }
+            });
+            loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function(e:IOErrorEvent):void
+            {
+               delete s_loading[key];
+               if(onDone != null)
+               {
+                  onDone();
+               }
+            });
+            ctx = new LoaderContext();
+            ctx.checkPolicyFile = false;
+            loader.loadBytes(bytes, ctx);
+         }
+         catch(err:*)
+         {
+            delete s_loading[key];
+            if(onDone != null)
+            {
+               onDone();
+            }
+         }
+      }
+   }
+}

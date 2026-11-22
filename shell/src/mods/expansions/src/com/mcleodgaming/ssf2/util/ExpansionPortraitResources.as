@@ -8,6 +8,9 @@ package com.mcleodgaming.ssf2.util
    import flash.display.*;
    import flash.events.*;
    import flash.filesystem.*;
+   import flash.geom.Matrix;
+   import flash.geom.Point;
+   import flash.geom.Rectangle;
    import flash.media.*;
    import flash.system.*;
    import flash.utils.ByteArray;
@@ -38,6 +41,7 @@ package com.mcleodgaming.ssf2.util
       public static function getExpansionStockMC(statsName:String) : MovieClip
       {
          var donorClip:MovieClip = ExpansionLibraryResources.donorLibraryMC(statsName,"_stock");
+         var folderMc:MovieClip = null;
          if(Boolean(donorClip))
          {
             return donorClip;
@@ -45,6 +49,11 @@ package com.mcleodgaming.ssf2.util
          var bd:BitmapData = getExpansionStockBitmapData(statsName);
          if(!bd)
          {
+            folderMc = ExpansionFolderUi.tryFolderAssetMC(statsName,"stock");
+            if(Boolean(folderMc))
+            {
+               return folderMc;
+            }
             return null;
          }
          return wrapStockBitmapData(bd);
@@ -62,7 +71,75 @@ package com.mcleodgaming.ssf2.util
          ref = ResourceManager.getLibraryMC("random_stock");
          tw = Boolean(ref) && ref.width > 0 ? ref.width : Number(ResourceManager.FALLBACK_STOCK_SIZE);
          th = Boolean(ref) && ref.height > 0 ? ref.height : Number(ResourceManager.FALLBACK_STOCK_SIZE);
+         /* select_src stock temp is a large padded bust — trim + cover-fit to stock size. */
+         if(bd.width > tw * 2 || bd.height > th * 2)
+         {
+            return bitmapDataToStockTempMC(bd,tw,th);
+         }
          return bitmapDataToFittedMC(bd,tw,th,ResourceManager.ALIGN_CENTER);
+      }
+
+      /**
+       * Stock temp from select_src: opaque crop, prefer head square, cover-fit into stock box
+       * so the face fills like a real ~20px stock (not a tiny figure in transparent padding).
+       */
+      public static function bitmapDataToStockTempMC(bd:BitmapData, targetW:Number, targetH:Number) : MovieClip
+      {
+         var bounds:Rectangle = null;
+         var cropped:BitmapData = null;
+         var head:BitmapData = null;
+         var side:int = 0;
+         var out:BitmapData = null;
+         var scale:Number = NaN;
+         var sw:Number = NaN;
+         var sh:Number = NaN;
+         var mat:Matrix = null;
+         var wrap:MovieClip = null;
+         var bmp:Bitmap = null;
+         if(!bd)
+         {
+            return null;
+         }
+         if(targetW <= 0 || Boolean(isNaN(targetW)))
+         {
+            targetW = Number(ResourceManager.FALLBACK_STOCK_SIZE);
+         }
+         if(targetH <= 0 || Boolean(isNaN(targetH)))
+         {
+            targetH = targetW;
+         }
+         bounds = bd.getColorBoundsRect(0xFF000000,0x00000000,false);
+         if(!bounds || bounds.width < 2 || bounds.height < 2)
+         {
+            bounds = new Rectangle(0,0,bd.width,bd.height);
+         }
+         cropped = new BitmapData(int(bounds.width),int(bounds.height),true,0);
+         cropped.copyPixels(bd,bounds,new Point(0,0));
+         if(cropped.height > cropped.width * 1.1)
+         {
+            side = int(cropped.width);
+            head = new BitmapData(side,side,true,0);
+            head.copyPixels(cropped,new Rectangle(0,0,side,side),new Point(0,0));
+            cropped.dispose();
+            cropped = head;
+         }
+         scale = Math.max(targetW / Math.max(1,cropped.width),targetH / Math.max(1,cropped.height));
+         sw = cropped.width * scale;
+         sh = cropped.height * scale;
+         mat = new Matrix();
+         mat.scale(scale,scale);
+         mat.translate((targetW - sw) * 0.5,(targetH - sh) * 0.5);
+         out = new BitmapData(int(Math.ceil(targetW)),int(Math.ceil(targetH)),true,0);
+         out.draw(cropped,mat,null,null,null,true);
+         cropped.dispose();
+         wrap = new MovieClip();
+         bmp = new Bitmap(out);
+         bmp.smoothing = true;
+         bmp.x = -targetW * 0.5;
+         bmp.y = -targetH * 0.5;
+         wrap.addChild(bmp);
+         GameLog.write("[real_expansions] stock temp via=select_src size=" + int(targetW) + "x" + int(targetH));
+         return wrap;
       }
 
       public static function tryRealExpansionFolderStockMC(statsName:String) : MovieClip
@@ -88,11 +165,16 @@ package com.mcleodgaming.ssf2.util
             {
                return null;
             }
-            if(!folder.resolvePath("assets.swf").exists)
+            stockFile = folder.resolvePath("assets/stock.png");
+            if(!stockFile.exists)
             {
-               return null;
+               stockFile = folder.resolvePath("stock.png");
             }
-            stockFile = folder.resolvePath("stock.png");
+            if(!stockFile.exists)
+            {
+               /* stock temp until pack ships stock.png (rename from stock_template.png). */
+               stockFile = folder.resolvePath("assets/select_src.png");
+            }
             if(!stockFile.exists)
             {
                return null;
@@ -100,7 +182,7 @@ package com.mcleodgaming.ssf2.util
             ExpansionCharacterPacks.loadExpansionPng(statsName,stockFile,false);
             if(shouldTraceUiLink(statsName))
             {
-               GameLog.write("[ResourceManager] real expansion stock.png -> " + statsName);
+               GameLog.write("[ResourceManager] real expansion stock via=" + stockFile.name + " -> " + statsName);
             }
          }
          catch(err:*)
@@ -165,8 +247,37 @@ package com.mcleodgaming.ssf2.util
          return root;
       }
 
+      /** classicMap / results on inner PA so updateCharPA can set root to placeholder. */
+      public static function applyClassicLayout(root:DisplayObject, packId:String, view:String) : void
+      {
+         var target:DisplayObject;
+         if(!root || !packId || !view)
+         {
+            return;
+         }
+         target = null;
+         try
+         {
+            if(root is DisplayObjectContainer)
+            {
+               target = (root as DisplayObjectContainer).getChildByName("PA");
+            }
+         }
+         catch(err:*)
+         {
+         }
+         ExpansionPortraitLayout.apply(target || root, packId, view);
+      }
+
       public static function getExpansionPortraitMC(statsName:String, vAlign:String = null) : MovieClip
       {
+         var folderMc:MovieClip = ExpansionFolderUi.tryFolderAssetMC(statsName, "classic");
+         if(Boolean(folderMc))
+         {
+            folderMc = wrapClassicPortraitMC(folderMc, statsName);
+            applyClassicLayout(folderMc, statsName, ExpansionPortraitLayout.VIEW_MAP);
+            return folderMc;
+         }
          var donorClip:MovieClip = ExpansionLibraryResources.donorLibraryMC(statsName,"_classic");
          if(!donorClip)
          {
@@ -174,6 +285,8 @@ package com.mcleodgaming.ssf2.util
          }
          if(Boolean(donorClip))
          {
+            donorClip = wrapClassicPortraitMC(donorClip, statsName);
+            applyClassicLayout(donorClip, statsName, ExpansionPortraitLayout.VIEW_MAP);
             return donorClip;
          }
          var ref:MovieClip = null;
@@ -200,16 +313,25 @@ package com.mcleodgaming.ssf2.util
 
       public static function getExpansionCharSelectMC(statsName:String) : MovieClip
       {
-         var donorClip:MovieClip = ExpansionLibraryResources.donorLibraryMC(statsName,"_charselect");
-         if(Boolean(donorClip))
-         {
-            return donorClip;
-         }
+         var donorClip:MovieClip = null;
          var ref:MovieClip = null;
          var tw:Number = NaN;
          var th:Number = NaN;
          var mc:MovieClip = null;
-         var bd:BitmapData = getExpansionPABitmapData(statsName);
+         var bd:BitmapData = null;
+         // Folder charselect.png / select_src before donor or assets.swf.
+         mc = ExpansionFolderUi.tryFolderAssetMC(statsName,"charselect");
+         if(Boolean(mc))
+         {
+            return mc;
+         }
+         donorClip = ExpansionLibraryResources.donorLibraryMC(statsName,"_charselect");
+         if(Boolean(donorClip))
+         {
+            placeCssPa(donorClip,statsName);
+            return donorClip;
+         }
+         bd = getExpansionPABitmapData(statsName);
          if(!bd)
          {
             return null;
@@ -228,10 +350,195 @@ package com.mcleodgaming.ssf2.util
          mc = bitmapDataToFittedMC(bd,tw,th,ResourceManager.ALIGN_CENTER);
          if(Boolean(mc))
          {
-            mc.y = getCssPaYNudge(statsName);
+            placeCssPa(mc,statsName);
          }
          return mc;
       }
+
+      /**
+       * Folder charselect Y: nudge, then clamp so the top of the PA does not sit
+       * above the player box (stock masks used to hide that overflow).
+       */
+      public static function placeCssPa(mc:MovieClip, statsName:String) : void
+      {
+         if(!mc)
+         {
+            return;
+         }
+         mc.y = getCssPaYNudge(statsName);
+         clampCssPaTop(mc);
+         GameLog.write("[real_expansions] css pa y=" + mc.y + " top=" + cssPaTop(mc) + " id=" + statsName);
+         armCssPaSlide(mc);
+      }
+
+      /**
+       * Stock _charselect clips slide in via FLA timeline. Folder PNG wrappers are static —
+       * ease in from the left once parented under the player-box pic.
+       * Palette menu tiles also call getLibraryMC(_charselect); skip slide there (vanilla has none).
+       */
+      public static function armCssPaSlide(mc:MovieClip) : void
+      {
+         if(!mc || mc["__cssPaSlideArmed"])
+         {
+            return;
+         }
+         mc["__cssPaSlideArmed"] = true;
+         mc.addEventListener(Event.ADDED_TO_STAGE, onCssPaAdded, false, 0, true);
+      }
+
+      /** True when the PA sits under CSS player-box <c>pic</c>, not a costume-selector <c>ph</c> tile. */
+      private static function cssPaUnderPlayerBox(mc:DisplayObject) : Boolean
+      {
+         var walk:DisplayObject = mc;
+         var depth:int = 0;
+         while(Boolean(walk) && depth < 16)
+         {
+            if(walk.name == "ph")
+            {
+               return false;
+            }
+            if(walk.name == "pic")
+            {
+               return true;
+            }
+            walk = walk.parent;
+            depth++;
+         }
+         return false;
+      }
+
+      private static function onCssPaAdded(e:Event) : void
+      {
+         var mc:MovieClip = e.currentTarget as MovieClip;
+         var destX:Number = NaN;
+         var destY:Number = NaN;
+         var frames:int = 0;
+         var total:int = 12;
+         var offset:Number = 72;
+         var tick:Function = null;
+         var cleared:int = 0;
+         if(!mc)
+         {
+            return;
+         }
+         mc.removeEventListener(Event.ADDED_TO_STAGE, onCssPaAdded);
+         if(!cssPaUnderPlayerBox(mc))
+         {
+            GameLog.write("[real_expansions] css pa slide skip via=not-pic");
+            return;
+         }
+         // Stock pic holder masks the PA; expansion select_src should show full art.
+         cleared = clearCssPaMasks(mc);
+         clampCssPaTop(mc);
+         destX = mc.x;
+         destY = mc.y;
+         mc.x = destX - offset;
+         mc.alpha = 0.35;
+         GameLog.write("[real_expansions] css pa slide start masks=" + cleared + " y=" + destY + " top=" + cssPaTop(mc));
+         tick = function(ev:Event):void
+         {
+            var t:Number = NaN;
+            var u:Number = NaN;
+            frames++;
+            t = frames / total;
+            if(t >= 1)
+            {
+               mc.x = destX;
+               mc.y = destY;
+               mc.alpha = 1;
+               mc.removeEventListener(Event.ENTER_FRAME, tick);
+               GameLog.write("[real_expansions] css pa slide done");
+               return;
+            }
+            u = 1 - (1 - t) * (1 - t);
+            mc.x = destX - offset * (1 - u);
+            mc.alpha = 0.35 + 0.65 * u;
+         };
+         mc.addEventListener(Event.ENTER_FRAME, tick);
+      }
+
+      /** Drop mask / scrollRect on the PA and its pic ancestors so the head is not clipped. */
+      private static function clearCssPaMasks(mc:DisplayObject) : int
+      {
+         var n:int = 0;
+         var walk:DisplayObject = mc;
+         var i:int = 0;
+         var depth:int = 0;
+         var parentMc:MovieClip = null;
+         var ch:DisplayObject = null;
+         while(walk && depth < 6)
+         {
+            try
+            {
+               if(walk.mask)
+               {
+                  walk.mask = null;
+                  n++;
+               }
+            }
+            catch(maskErr:*)
+            {
+            }
+            try
+            {
+               if(walk.scrollRect)
+               {
+                  walk.scrollRect = null;
+                  n++;
+               }
+            }
+            catch(srErr:*)
+            {
+            }
+            parentMc = walk as MovieClip;
+            if(parentMc)
+            {
+               try
+               {
+                  for(i = 0; i < parentMc.numChildren; i++)
+                  {
+                     ch = parentMc.getChildAt(i);
+                     if(!ch)
+                     {
+                        continue;
+                     }
+                     try
+                     {
+                        if(ch.mask)
+                        {
+                           ch.mask = null;
+                           n++;
+                        }
+                     }
+                     catch(chMaskErr:*)
+                     {
+                     }
+                  }
+               }
+               catch(kidsErr:*)
+               {
+               }
+            }
+            // Stop above the player box pic — do not strip masks on the whole CSS.
+            if(walk.name == "pic")
+            {
+               break;
+            }
+            walk = walk.parent;
+            depth++;
+         }
+         return n;
+      }
+
+      /** Extra Y for folder charselect (negative = up). */
+      private static const FOLDER_CSS_PA_Y_EXTRA:Number = -16;
+
+      /**
+       * Most-negative Y allowed for the top of a folder PA in the player box.
+       * Flash Y grows down; a more negative top is higher on screen.
+       * −88 clears the player-box top bar by a touch (hair was flush/clipped at −100).
+       */
+      private static const CSS_PA_TOP_MAX:Number = -88;
 
       public static function getCssPaYNudge(statsName:String) : Number
       {
@@ -239,7 +546,52 @@ package com.mcleodgaming.ssf2.util
          {
             return Number(ResourceManager.m_expansionCssPaYNudge[statsName]);
          }
-         return ResourceManager.CSS_PA_Y_NUDGE;
+         // Engine CSS_PA_Y_NUDGE is -12; folder PAs need a bit more lift.
+         return Number(ResourceManager.CSS_PA_Y_NUDGE) + FOLDER_CSS_PA_Y_EXTRA;
+      }
+
+      /**
+       * Top edge of the PA: mc.y plus local bounds.y (correct while unparented
+       * in placeCssPa, before ADDED_TO_STAGE).
+       */
+      public static function cssPaTop(mc:MovieClip) : Number
+      {
+         var b:Rectangle = null;
+         if(!mc)
+         {
+            return 0;
+         }
+         try
+         {
+            b = mc.getBounds(mc);
+         }
+         catch(boundsErr:*)
+         {
+            return mc.y;
+         }
+         if(!b)
+         {
+            return mc.y;
+         }
+         return mc.y + b.y;
+      }
+
+      /**
+       * Snap the PA top edge to CSS_PA_TOP_MAX (lift or drop).
+       */
+      public static function clampCssPaTop(mc:MovieClip) : void
+      {
+         var top:Number = NaN;
+         if(!mc)
+         {
+            return;
+         }
+         top = cssPaTop(mc);
+         if(isNaN(top))
+         {
+            return;
+         }
+         mc.y += CSS_PA_TOP_MAX - top;
       }
 
       public static function getClassicPaYNudge(statsName:String) : Number
@@ -278,6 +630,11 @@ package com.mcleodgaming.ssf2.util
          bmp = new Bitmap(bd.clone());
          bmp.smoothing = true;
          scale = Math.min(targetW / Math.max(1,bd.width),targetH / Math.max(1,bd.height));
+         // Tall/narrow folder PA (Sakura): scale up 25%.
+         if(ExpansionSelectFromHead.isThinPa(bd))
+         {
+            scale *= ExpansionSelectFromHead.thinPaZoom();
+         }
          bmp.scaleX = scale;
          bmp.scaleY = scale;
          scaledW = bd.width * scale;
