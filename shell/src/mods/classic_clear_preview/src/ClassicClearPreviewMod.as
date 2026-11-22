@@ -28,8 +28,7 @@ package
 
 	/**
 	 * JUMP on CSS: Classic map soft-starts real ClassicMode and freezes on match 1.
-	 * Stock click selects match; Change Character/Stage dropdowns write classicMode.
-	 * Also All-Star / congrats / select chip. Save/Reset S/R.
+	 * Pool editor: universe template (stage pool) + partner pool. Also All-Star / congrats / select.
 	 */
 	public class ClassicClearPreviewMod extends Sprite
 	{
@@ -44,7 +43,11 @@ package
 		private static const PICK_NONE:int = 0;
 		private static const PICK_CHAR:int = 1;
 		private static const PICK_STAGE:int = 2;
+		private static const PICK_UNIVERSE:int = 3;
 		private static const MAP_SLOT_COUNT:int = 13;
+		private static const POOL_CHIP:Number = 36;
+		private static const POOL_STAGE_W:Number = 52;
+		private static const POOL_STAGE_H:Number = 30;
 		/** Live folder-UI fit boxes (same as ExpansionFolderUi SLOT_SIZE). */
 		private static const FIT_MAP:Array = [146, 140];
 		private static const FIT_ALLSTAR:Array = [146, 140];
@@ -84,6 +87,8 @@ package
 		private var m_routeSeries:String = "misc";
 		private var m_routeTeammates:Array = [];
 		private var m_routeStages:Array = [];
+		/** Vanilla universe key copied into this pack's stage pool, or "custom". */
+		private var m_universeTemplate:String = "custom";
 		private var m_pickState:int = PICK_NONE;
 		private var m_pickSlot:int = -1;
 		private var m_pickChar:String = null;
@@ -100,8 +105,10 @@ package
 		private var m_softStubbed:Boolean = false;
 		private var m_softInner:MovieClip = null;
 		private var m_foeSlot:DisplayObjectContainer = null;
-		private var m_btnChangeChar:Sprite = null;
-		private var m_btnChangeStage:Sprite = null;
+		private var m_poolPanel:Sprite = null;
+		private var m_btnUniverse:Sprite = null;
+		private var m_partnerRow:Sprite = null;
+		private var m_stageRow:Sprite = null;
 		private var m_dropPanel:Sprite = null;
 		private var m_dropKind:String = null;
 		private var m_stagePreview:Sprite = null;
@@ -138,7 +145,7 @@ package
 			host.addHook("MENU_SHOW", onMenuShowAttach);
 			host.addKeyListener(onKeyListener);
 			attachFrame();
-			gameLog("boot — JUMP soft Classic map-1; stock+dropdowns; Save/Reset S/R");
+			gameLog("boot — JUMP soft Classic map-1; pool editor; Save/Reset S/R");
 		}
 
 		public function onBootEnd():void
@@ -688,7 +695,7 @@ package
 			{
 				m_host.setInputBlocked(true);
 			};
-			notifyHost(modeLabel() + ": " + info.statsName + " — stock select · Change Char/Stage");
+			notifyHost(modeLabel() + ": " + info.statsName + " — universe + partner pools");
 		}
 
 		private function onWheel(e:MouseEvent):void
@@ -972,13 +979,12 @@ package
 				m_foeSlot = null;
 			};
 			armLiveMapPa(slot, m_softInfo);
-			armExistingMapStocks();
-			applySavedRouteStocks();
 			recolorAllMapStocksToBase();
-			addRouteButtons();
+			addPoolPanel();
 			m_softBound = true;
-			gameLog("map via=soft frame=" + frame + " map=" + (m_mapMc ? 1 : 0) + " slots=" + m_routeTeammates.length);
-			selectMapSlot(0);
+			gameLog("map via=soft frame=" + frame + " map=" + (m_mapMc ? 1 : 0)
+				+ " partners=" + m_routeTeammates.length + " stages=" + m_routeStages.length
+				+ " universe=" + m_universeTemplate);
 		}
 
 		/**
@@ -1861,7 +1867,7 @@ package
 			};
 			m_routeTeammates = csvOrArrayToList(classic.teammates);
 			m_routeStages = csvOrArrayToList(classic.stages);
-			ensureRouteSlotArrays(Math.max(m_routeTeammates.length, m_routeStages.length, MAP_SLOT_COUNT));
+			m_universeTemplate = detectUniverseTemplate();
 		}
 
 		/** Warm folder PNGs so `{id}_classic` resolveLibraryMC can hit charselect. */
@@ -2531,34 +2537,74 @@ package
 			};
 		}
 
-		private function applySavedRouteStocks():void
+		private function detectUniverseTemplate():String
 		{
-			var i:int;
-			var charId:String;
-			if (!m_mapMc || m_routeTeammates.length <= 0)
+			var data:* = classicModeDataClass();
+			var stagesList:Object;
+			var mine:String;
+			var k:String;
+			var csv:String;
+			if (!data || m_routeStages.length <= 0)
 			{
-				return;
+				return ("custom");
 			};
-			i = 0;
-			while (i < m_routeTeammates.length && i < MAP_SLOT_COUNT)
+			try
 			{
-				charId = String(m_routeTeammates[i]);
-				if (charId)
+				stagesList = data.stagesList as Object;
+				mine = m_routeStages.join(",");
+				if (stagesList)
 				{
-					refreshMapStockSlot(i, charId);
+					for (k in stagesList)
+					{
+						csv = stagesList[k] != null ? String(stagesList[k]) : "";
+						if (csv.length > 0 && csv == mine)
+						{
+							return (String(k));
+						};
+					};
 				};
-				i++;
+			}
+			catch (err:*)
+			{
 			};
+			return ("custom");
 		}
 
-		private function addRouteButtons():void
+		private function listUniverseKeys():Array
+		{
+			var data:* = classicModeDataClass();
+			var stagesList:Object;
+			var out:Array = [];
+			var k:String;
+			try
+			{
+				stagesList = data ? data.stagesList as Object : null;
+				if (stagesList)
+				{
+					for (k in stagesList)
+					{
+						if (k && stagesList[k] && String(stagesList[k]).length > 0)
+						{
+							out.push(String(k));
+						};
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			out.sort();
+			return (out);
+		}
+
+		private function addPoolPanel():void
 		{
 			var root:*;
+			var tf:TextField;
 			if (!m_overlay || m_previewMode != MODE_MAP)
 			{
 				return;
 			};
-			/* ClassicMode menu was added above the overlay — pull HUD back on top. */
 			root = m_overlay.parent;
 			if (root)
 			{
@@ -2566,20 +2612,63 @@ package
 			};
 			m_overlay.mouseEnabled = false;
 			m_overlay.mouseChildren = true;
-			if (m_btnChangeChar && m_btnChangeChar.parent)
+			if (m_poolPanel && m_poolPanel.parent)
 			{
-				m_btnChangeChar.parent.removeChild(m_btnChangeChar);
+				m_poolPanel.parent.removeChild(m_poolPanel);
 			};
-			if (m_btnChangeStage && m_btnChangeStage.parent)
+			if (m_stagePreview && m_stagePreview.parent)
 			{
-				m_btnChangeStage.parent.removeChild(m_btnChangeStage);
+				m_stagePreview.parent.removeChild(m_stagePreview);
 			};
-			m_btnChangeChar = makeWideButton("Change Char", 0x2a4a6a, 230, 56);
-			m_btnChangeStage = makeWideButton("Change Stage", 0x4a2a6a, 340, 56);
-			m_btnChangeChar.addEventListener(MouseEvent.CLICK, onChangeCharClick, false, 0, false);
-			m_btnChangeStage.addEventListener(MouseEvent.CLICK, onChangeStageClick, false, 0, false);
-			m_overlay.addChild(m_btnChangeChar);
-			m_overlay.addChild(m_btnChangeStage);
+			m_stagePreview = null;
+			m_universeTemplate = detectUniverseTemplate();
+			m_poolPanel = new Sprite();
+			m_poolPanel.x = 8;
+			m_poolPanel.y = 248;
+			m_poolPanel.graphics.beginFill(0x0a1220, 0.92);
+			m_poolPanel.graphics.lineStyle(1, 0xffffff, 0.75);
+			m_poolPanel.graphics.drawRect(0, 0, 624, 118);
+			m_poolPanel.graphics.endFill();
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 11, 0xaaccff, true);
+			tf.text = "Universe";
+			tf.width = 70;
+			tf.height = 18;
+			tf.x = 6;
+			tf.y = 6;
+			tf.mouseEnabled = false;
+			m_poolPanel.addChild(tf);
+			m_btnUniverse = makeWideButton("Universe: " + m_universeTemplate, 0x2a4a6a, 78, 4, 200);
+			m_btnUniverse.addEventListener(MouseEvent.CLICK, onUniverseClick, false, 0, false);
+			m_poolPanel.addChild(m_btnUniverse);
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 11, 0xaaccff, true);
+			tf.text = "Partners";
+			tf.width = 70;
+			tf.height = 18;
+			tf.x = 6;
+			tf.y = 38;
+			tf.mouseEnabled = false;
+			m_poolPanel.addChild(tf);
+			m_partnerRow = new Sprite();
+			m_partnerRow.x = 78;
+			m_partnerRow.y = 34;
+			m_poolPanel.addChild(m_partnerRow);
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 11, 0xaaccff, true);
+			tf.text = "Stages";
+			tf.width = 70;
+			tf.height = 18;
+			tf.x = 6;
+			tf.y = 78;
+			tf.mouseEnabled = false;
+			m_poolPanel.addChild(tf);
+			m_stageRow = new Sprite();
+			m_stageRow.x = 78;
+			m_stageRow.y = 74;
+			m_poolPanel.addChild(m_stageRow);
+			m_overlay.addChild(m_poolPanel);
+			refreshPoolRows();
 			if (m_hud)
 			{
 				m_overlay.setChildIndex(m_hud, m_overlay.numChildren - 1);
@@ -2588,16 +2677,193 @@ package
 			{
 				m_overlay.setChildIndex(m_hint, m_overlay.numChildren - 1);
 			};
-			gameLog("map route ui=1");
+			gameLog("map pool ui=1 universe=" + m_universeTemplate
+				+ " partners=" + m_routeTeammates.length + " stages=" + m_routeStages.length);
 		}
 
-		private function makeWideButton(label:String, color:uint, x:Number, y:Number):Sprite
+		private function refreshPoolRows():void
+		{
+			var i:int;
+			var chip:Sprite;
+			var addBtn:Sprite;
+			var id:String;
+			if (!m_partnerRow || !m_stageRow)
+			{
+				return;
+			};
+			while (m_partnerRow.numChildren > 0)
+			{
+				m_partnerRow.removeChildAt(0);
+			};
+			while (m_stageRow.numChildren > 0)
+			{
+				m_stageRow.removeChildAt(0);
+			};
+			i = 0;
+			while (i < m_routeTeammates.length)
+			{
+				id = String(m_routeTeammates[i]);
+				chip = makePartnerChip(id, i);
+				chip.x = i * (POOL_CHIP + 4);
+				m_partnerRow.addChild(chip);
+				i++;
+			};
+			addBtn = makePlusChip(POOL_CHIP, POOL_CHIP);
+			addBtn.x = i * (POOL_CHIP + 4);
+			addBtn.addEventListener(MouseEvent.CLICK, onAddPartnerClick, false, 0, true);
+			m_partnerRow.addChild(addBtn);
+			i = 0;
+			while (i < m_routeStages.length)
+			{
+				id = String(m_routeStages[i]);
+				chip = makeStageChip(id, i);
+				chip.x = i * (POOL_STAGE_W + 4);
+				m_stageRow.addChild(chip);
+				i++;
+			};
+			addBtn = makePlusChip(POOL_STAGE_W, POOL_STAGE_H);
+			addBtn.x = i * (POOL_STAGE_W + 4);
+			addBtn.addEventListener(MouseEvent.CLICK, onAddStageClick, false, 0, true);
+			m_stageRow.addChild(addBtn);
+			if (m_btnUniverse)
+			{
+				try
+				{
+					(m_btnUniverse.getChildAt(0) as TextField).text = "Universe: " + m_universeTemplate;
+				}
+				catch (errLab:*)
+				{
+				};
+			};
+		}
+
+		private function makePlusChip(w:Number, h:Number):Sprite
+		{
+			var s:Sprite = new Sprite();
+			var tf:TextField;
+			s.graphics.beginFill(0x2a3a4a, 0.95);
+			s.graphics.lineStyle(1, 0xffffff, 0.8);
+			s.graphics.drawRect(0, 0, w, h);
+			s.graphics.endFill();
+			s.buttonMode = true;
+			s.mouseChildren = false;
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 16, 0xffffff, true, null, null, null, null, TextFormatAlign.CENTER);
+			tf.text = "+";
+			tf.width = w;
+			tf.height = h;
+			tf.y = (h - 22) * 0.5;
+			tf.mouseEnabled = false;
+			s.addChild(tf);
+			return (s);
+		}
+
+		private function makePartnerChip(charId:String, index:int):Sprite
+		{
+			var s:Sprite = new Sprite();
+			var stock:DisplayObject;
+			var b:Rectangle;
+			var sc:Number;
+			s.graphics.beginFill(0x152030, 1);
+			s.graphics.lineStyle(1, 0xffffff, 0.7);
+			s.graphics.drawRect(0, 0, POOL_CHIP, POOL_CHIP);
+			s.graphics.endFill();
+			s.buttonMode = true;
+			s.name = "p:" + index;
+			s.addEventListener(MouseEvent.CLICK, onPartnerChipClick, false, 0, true);
+			stock = getLibraryMc(charId + "_stock");
+			if (stock)
+			{
+				try
+				{
+					applyBaseCostume(stock, charId, false);
+				}
+				catch (errC:*)
+				{
+				};
+				if (stock is InteractiveObject)
+				{
+					(stock as InteractiveObject).mouseEnabled = false;
+				};
+				b = stock.getBounds(stock);
+				if (b && b.width > 0 && b.height > 0)
+				{
+					sc = Math.min((POOL_CHIP - 4) / b.width, (POOL_CHIP - 4) / b.height);
+					stock.scaleX = sc;
+					stock.scaleY = sc;
+					stock.x = POOL_CHIP * 0.5 - (b.x + b.width * 0.5) * sc;
+					stock.y = POOL_CHIP * 0.5 - (b.y + b.height * 0.5) * sc;
+				};
+				s.addChild(stock);
+			};
+			return (s);
+		}
+
+		private function makeStageChip(stageId:String, index:int):Sprite
+		{
+			var s:Sprite = new Sprite();
+			var mc:MovieClip;
+			var b:Rectangle;
+			var sc:Number;
+			var tf:TextField;
+			s.graphics.beginFill(0x152030, 1);
+			s.graphics.lineStyle(1, 0xffffff, 0.7);
+			s.graphics.drawRect(0, 0, POOL_STAGE_W, POOL_STAGE_H);
+			s.graphics.endFill();
+			s.buttonMode = true;
+			s.name = "s:" + index;
+			s.addEventListener(MouseEvent.CLICK, onStageChipClick, false, 0, true);
+			mc = getLibraryMc(stageId + "_stage_select");
+			if (!mc)
+			{
+				mc = getLibraryMc(stageId);
+			};
+			if (mc)
+			{
+				try
+				{
+					mc.gotoAndStop(1);
+				}
+				catch (errG:*)
+				{
+				};
+				mc.mouseEnabled = false;
+				mc.mouseChildren = false;
+				b = opaqueIconBounds(mc);
+				if (!b || b.width < 1)
+				{
+					b = mc.getBounds(mc);
+				};
+				if (b && b.width > 0 && b.height > 0)
+				{
+					sc = Math.min((POOL_STAGE_W - 2) / b.width, (POOL_STAGE_H - 2) / b.height);
+					mc.scaleX = sc;
+					mc.scaleY = sc;
+					mc.x = POOL_STAGE_W * 0.5 - (b.x + b.width * 0.5) * sc;
+					mc.y = POOL_STAGE_H * 0.5 - (b.y + b.height * 0.5) * sc;
+				};
+				s.addChild(mc);
+			}
+			else
+			{
+				tf = new TextField();
+				tf.defaultTextFormat = new TextFormat("Arial", 8, 0xffffff, true);
+				tf.text = stageId;
+				tf.width = POOL_STAGE_W;
+				tf.height = POOL_STAGE_H;
+				tf.mouseEnabled = false;
+				s.addChild(tf);
+			};
+			return (s);
+		}
+
+		private function makeWideButton(label:String, color:uint, x:Number, y:Number, w:Number = 110):Sprite
 		{
 			var s:Sprite = new Sprite();
 			var tf:TextField;
 			s.graphics.beginFill(color, 0.95);
 			s.graphics.lineStyle(1, 0xffffff, 0.9);
-			s.graphics.drawRect(0, 0, 110, 28);
+			s.graphics.drawRect(0, 0, w, 28);
 			s.graphics.endFill();
 			s.x = x;
 			s.y = y;
@@ -2606,7 +2872,7 @@ package
 			tf = new TextField();
 			tf.defaultTextFormat = new TextFormat("Arial", 12, 0xffffff, true, null, null, null, null, TextFormatAlign.CENTER);
 			tf.text = label;
-			tf.width = 110;
+			tf.width = w;
 			tf.height = 24;
 			tf.y = 4;
 			tf.mouseEnabled = false;
@@ -2614,19 +2880,81 @@ package
 			return (s);
 		}
 
-		private function onChangeCharClick(e:MouseEvent):void
+		private function onUniverseClick(e:MouseEvent):void
 		{
-			gameLog("map btn char click slot=" + m_pickSlot);
-			showRouteDropdown("char");
+			e.stopPropagation();
+			showPoolDropdown("universe");
 		}
 
-		private function onChangeStageClick(e:MouseEvent):void
+		private function onAddPartnerClick(e:MouseEvent):void
 		{
-			gameLog("map btn stage click slot=" + m_pickSlot);
-			showRouteDropdown("stage");
+			e.stopPropagation();
+			showPoolDropdown("char");
 		}
 
-		private function showRouteDropdown(kind:String):void
+		private function onAddStageClick(e:MouseEvent):void
+		{
+			e.stopPropagation();
+			showPoolDropdown("stage");
+		}
+
+		private function onPartnerChipClick(e:MouseEvent):void
+		{
+			var name:String;
+			var idx:int;
+			e.stopPropagation();
+			name = e.currentTarget && e.currentTarget.name ? String(e.currentTarget.name) : "";
+			if (name.indexOf("p:") != 0)
+			{
+				return;
+			};
+			idx = int(name.substr(2));
+			if (idx < 0 || idx >= m_routeTeammates.length)
+			{
+				return;
+			};
+			m_routeTeammates.splice(idx, 1);
+			persistPools("partner-remove");
+		}
+
+		private function onStageChipClick(e:MouseEvent):void
+		{
+			var name:String;
+			var idx:int;
+			e.stopPropagation();
+			name = e.currentTarget && e.currentTarget.name ? String(e.currentTarget.name) : "";
+			if (name.indexOf("s:") != 0)
+			{
+				return;
+			};
+			idx = int(name.substr(2));
+			if (idx < 0 || idx >= m_routeStages.length)
+			{
+				return;
+			};
+			m_routeStages.splice(idx, 1);
+			m_universeTemplate = "custom";
+			persistPools("stage-remove");
+		}
+
+		private function persistPools(via:String):void
+		{
+			if (!m_statsName)
+			{
+				return;
+			};
+			m_routeSeries = String(m_statsName);
+			writeClassicModeLocal(m_statsName);
+			applyLiveClassicMode(m_statsName);
+			m_universeTemplate = detectUniverseTemplate();
+			refreshPoolRows();
+			gameLog("pool save via=" + via + " partners=" + m_routeTeammates.length
+				+ " stages=" + m_routeStages.length + " universe=" + m_universeTemplate);
+			notifyHost("Pools saved (" + m_universeTemplate + ")");
+			refreshHud();
+		}
+
+		private function showPoolDropdown(kind:String):void
 		{
 			var ids:Array;
 			var panel:Sprite;
@@ -2637,13 +2965,30 @@ package
 			var id:String;
 			var maskSp:Sprite;
 			var scrollY:Object;
-			if (!m_overlay || m_pickSlot < 0)
+			var title:String;
+			if (!m_overlay)
 			{
-				notifyHost("Click a stock first");
 				return;
 			};
 			closeRouteDropdown();
-			ids = kind == "stage" ? listStageIds() : listCharacterIds();
+			if (kind == "universe")
+			{
+				ids = ["custom"].concat(listUniverseKeys());
+				title = "Universe template (copies stages)";
+				m_pickState = PICK_UNIVERSE;
+			}
+			else if (kind == "stage")
+			{
+				ids = listStageIds();
+				title = "Add stage to pool (Esc)";
+				m_pickState = PICK_STAGE;
+			}
+			else
+			{
+				ids = listCharacterIds();
+				title = "Add partner (Esc)";
+				m_pickState = PICK_CHAR;
+			};
 			if (!ids || ids.length <= 0)
 			{
 				gameLog("map dropdown empty kind=" + kind);
@@ -2651,7 +2996,6 @@ package
 				return;
 			};
 			m_dropKind = kind;
-			m_pickState = kind == "stage" ? PICK_STAGE : PICK_CHAR;
 			scrollY = {"v": 0};
 			panel = new Sprite();
 			panel.x = 180;
@@ -2662,7 +3006,7 @@ package
 			panel.graphics.endFill();
 			tf = new TextField();
 			tf.defaultTextFormat = new TextFormat("Arial", 13, 0xffffff, true);
-			tf.text = kind == "stage" ? "Pick stage (Esc)" : "Pick character (Esc)";
+			tf.text = title;
 			tf.width = 270;
 			tf.height = 22;
 			tf.x = 6;
@@ -2683,7 +3027,6 @@ package
 				row.y = i * 20;
 				row.buttonMode = true;
 				row.mouseChildren = false;
-				/* Sprite is not dynamic — store id in name (kind is m_dropKind). */
 				row.name = id;
 				tf = new TextField();
 				tf.defaultTextFormat = new TextFormat("Consolas", 12, 0xffffff);
@@ -2724,7 +3067,7 @@ package
 			}, false, 0, true);
 			m_overlay.addChild(panel);
 			m_dropPanel = panel;
-			gameLog("map dropdown kind=" + kind + " n=" + ids.length + " slot=" + m_pickSlot);
+			gameLog("map dropdown kind=" + kind + " n=" + ids.length);
 			refreshHud();
 		}
 
@@ -2741,37 +3084,74 @@ package
 				return;
 			};
 			e.stopPropagation();
-			applyRoutePick(kind, id);
+			applyPoolPick(kind, id);
 		}
 
-		private function applyRoutePick(kind:String, id:String):void
+		private function applyPoolPick(kind:String, id:String):void
 		{
-			var slot:int = m_pickSlot;
-			if (slot < 0 || !id || !m_statsName)
+			var data:*;
+			var stagesList:Object;
+			var csv:String;
+			if (!id || !m_statsName)
 			{
 				return;
 			};
-			ensureRouteSlotArrays(slot + 1);
 			m_routeSeries = String(m_statsName);
+			if (kind == "universe")
+			{
+				if (id == "custom")
+				{
+					m_universeTemplate = "custom";
+					gameLog("map pick universe=custom");
+				}
+				else
+				{
+					data = classicModeDataClass();
+					try
+					{
+						stagesList = data ? data.stagesList as Object : null;
+						csv = stagesList && stagesList[id] != null ? String(stagesList[id]) : "";
+					}
+					catch (errU:*)
+					{
+						csv = "";
+					};
+					if (csv.length > 0)
+					{
+						m_routeStages = csvOrArrayToList(csv);
+						m_universeTemplate = id;
+						gameLog("map pick universe=" + id + " stages=" + m_routeStages.length);
+					}
+					else
+					{
+						notifyHost("No stages for " + id);
+						closeRouteDropdown();
+						return;
+					};
+				};
+				closeRouteDropdown();
+				persistPools("universe");
+				return;
+			};
 			if (kind == "stage")
 			{
-				m_routeStages[slot] = id;
-				gameLog("map pick stage=" + id);
+				if (m_routeStages.indexOf(id) < 0)
+				{
+					m_routeStages.push(id);
+				};
+				m_universeTemplate = "custom";
+				gameLog("map pick stage-add=" + id);
 			}
 			else
 			{
-				m_routeTeammates[slot] = id;
-				m_pickChar = id;
-				gameLog("map pick char=" + id);
-				refreshMapStockSlot(slot, id);
+				if (m_routeTeammates.indexOf(id) < 0)
+				{
+					m_routeTeammates.push(id);
+				};
+				gameLog("map pick partner-add=" + id);
 			};
-			writeClassicModeLocal(m_statsName);
-			applyLiveClassicMode(m_statsName);
-			gameLog("route save via=map ok=1");
 			closeRouteDropdown();
-			paintSlotPreview(slot, String(m_routeTeammates[slot]), String(m_routeStages[slot]));
-			notifyHost("Slot " + (slot + 1) + ": " + m_routeTeammates[slot] + " @ " + m_routeStages[slot]);
-			refreshHud();
+			persistPools(kind == "stage" ? "stage-add" : "partner-add");
 		}
 
 		private function closeRouteDropdown():void
@@ -3013,16 +3393,14 @@ package
 			{
 				info = {};
 			};
-			if (clear || (m_routeSeries == "misc" && m_routeTeammates.length == 0 && m_routeStages.length == 0))
+			if (clear || (m_routeTeammates.length == 0 && m_routeStages.length == 0))
 			{
 				delete info.classicMode;
 			}
 			else
 			{
-				if ((!m_routeSeries || m_routeSeries == "misc") && packId)
-				{
-					m_routeSeries = String(packId);
-				};
+				/* Always pack id so stagesList does not clobber a vanilla universe. */
+				m_routeSeries = String(packId);
 				info.classicMode = {
 					"series": m_routeSeries,
 					"teammates": m_routeTeammates.concat(),
@@ -3072,13 +3450,15 @@ package
 				};
 				pool.sort();
 				teammates = m_routeTeammates.length > 0 ? m_routeTeammates.join(",") : pool.join(",");
+				m_routeSeries = String(packId);
 				seriesList[packId] = m_routeSeries;
 				teammateList[packId] = teammates;
 				if (m_routeStages.length > 0)
 				{
-					stagesList[m_routeSeries] = m_routeStages.join(",");
+					stagesList[packId] = m_routeStages.join(",");
 				};
-				gameLog("route live id=" + packId + " series=" + m_routeSeries);
+				gameLog("pool live id=" + packId + " partners=" + m_routeTeammates.length
+					+ " stages=" + m_routeStages.length);
 			}
 			catch (err:*)
 			{
@@ -3719,20 +4099,16 @@ package
 			{
 				return;
 			};
-			if (m_dropPanel && m_dropKind == "char")
+			if (m_dropPanel && m_dropKind)
 			{
-				m_hud.text = "[Dropdown char] slot=" + (m_pickSlot + 1);
+				m_hud.text = "[Dropdown " + m_dropKind + "] Esc cancels";
 				return;
 			};
-			if (m_dropPanel && m_dropKind == "stage")
+			if (m_previewMode == MODE_MAP && m_poolPanel)
 			{
-				m_hud.text = "[Dropdown stage] slot=" + (m_pickSlot + 1);
-				return;
-			};
-			if (m_previewMode == MODE_MAP && m_pickSlot >= 0)
-			{
-				m_hud.text = "[Map slot " + (m_pickSlot + 1) + "] char=" + String(m_pickChar || "?")
-					+ " stage=" + String((m_pickSlot < m_routeStages.length) ? m_routeStages[m_pickSlot] : "?");
+				m_hud.text = "[Pools] universe=" + m_universeTemplate
+					+ " partners=" + m_routeTeammates.length
+					+ " stages=" + m_routeStages.length;
 				return;
 			};
 			if (!m_pa)
@@ -3776,7 +4152,7 @@ package
 			tf.x = 10;
 			tf.y = 32;
 			tf.mouseEnabled = false;
-			tf.text = "Wheel/+- · click stock · Change Char/Stage · Tab cycles · Esc";
+			tf.text = "Wheel/+- · Universe / Partners / Stages · Tab cycles · Esc";
 			return (tf);
 		}
 
@@ -3805,8 +4181,10 @@ package
 			m_hint = null;
 			m_btnSave = null;
 			m_btnReset = null;
-			m_btnChangeChar = null;
-			m_btnChangeStage = null;
+			m_poolPanel = null;
+			m_btnUniverse = null;
+			m_partnerRow = null;
+			m_stageRow = null;
 			m_dropPanel = null;
 			m_dropKind = null;
 			m_stagePreview = null;
