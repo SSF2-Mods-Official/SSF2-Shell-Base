@@ -1861,7 +1861,7 @@ package
 			};
 			m_routeTeammates = csvOrArrayToList(classic.teammates);
 			m_routeStages = csvOrArrayToList(classic.stages);
-			ensureRouteSlotArrays(Math.max(m_routeTeammates.length, m_routeStages.length, 11));
+			ensureRouteSlotArrays(Math.max(m_routeTeammates.length, m_routeStages.length, MAP_SLOT_COUNT));
 		}
 
 		/** Warm folder PNGs so `{id}_classic` resolveLibraryMC can hit charselect. */

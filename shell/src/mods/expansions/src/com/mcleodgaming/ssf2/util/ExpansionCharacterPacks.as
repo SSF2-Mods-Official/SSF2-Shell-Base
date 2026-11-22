@@ -715,9 +715,49 @@ package com.mcleodgaming.ssf2.util
          return h == 0 ? 1 : h;
       }
 
+      /** Classic JUMP map match count — same as ClassicClearPreviewMod.MAP_SLOT_COUNT. */
+      private static const CLASSIC_MAP_ROUTE_LEN:int = 12;
+
+      /** Grow a CSV with hash picks from pool until want length (keeps existing prefix). */
+      private static function padClassicCsv(csv:String, pool:Array, seedKey:String, want:int) : String
+      {
+         var parts:Array = null;
+         var seed:uint = 0;
+         var idx:int = 0;
+         var id:String = null;
+         var guard:int = 0;
+         if(want <= 0 || !pool || pool.length == 0)
+         {
+            return csv || "";
+         }
+         parts = csv && csv.length > 0 ? csv.split(",") : [];
+         if(parts.length >= want)
+         {
+            return parts.slice(0,want).join(",");
+         }
+         seed = hashNameSeed(seedKey || "pad");
+         guard = 0;
+         while(parts.length < want && guard < want * 4)
+         {
+            idx = int((seed + guard * 2654435761) % pool.length);
+            id = String(pool[idx]);
+            if(parts.indexOf(id) < 0)
+            {
+               parts.push(id);
+            }
+            else
+            {
+               parts.push(String(pool[(idx + 1 + guard) % pool.length]));
+            }
+            guard++;
+         }
+         return parts.join(",");
+      }
+
       /**
        * Fixed vanilla teammate + stage CSV from display name.
        * Prefer a vanilla id whose id/name is contained in the display name; else hash-pick.
+       * Always returns CLASSIC_MAP_ROUTE_LEN teammates and stages (pads short vanilla matches).
        */
       private static function buildNameClassicRoute(displayName:String, folderId:String, seriesList:Object, teammateList:Object, stagesList:Object) : Object
       {
@@ -734,6 +774,7 @@ package com.mcleodgaming.ssf2.util
          var pick:Array = null;
          var n:int = 0;
          var idx:int = 0;
+         var seedKey:String = needle.length > 0 ? needle : folderId;
          if(chars.length == 0)
          {
             chars = ["mario","kirby","link","pikachu","sonic","fox"];
@@ -764,9 +805,8 @@ package com.mcleodgaming.ssf2.util
          }
          if(!teammates || teammates.length == 0)
          {
-            seed = hashNameSeed(needle.length > 0 ? needle : folderId);
-            /* Classic map sidebar is ~11 matches — keep enough foes. */
-            n = Math.min(11, Math.max(8, chars.length > 0 ? 11 : 8));
+            seed = hashNameSeed(seedKey);
+            n = CLASSIC_MAP_ROUTE_LEN;
             if(n > chars.length)
             {
                n = chars.length;
@@ -791,13 +831,8 @@ package com.mcleodgaming.ssf2.util
          }
          if(!stageCsv || stageCsv.length == 0)
          {
-            seed = hashNameSeed((needle.length > 0 ? needle : folderId) + ":stages");
-            /* Same length as teammates so late map slots keep a stage (not stage=?). */
-            n = teammates.split(",").length;
-            if(n < 11)
-            {
-               n = 11;
-            }
+            seed = hashNameSeed(seedKey + ":stages");
+            n = CLASSIC_MAP_ROUTE_LEN;
             if(n > stages.length)
             {
                n = stages.length;
@@ -820,6 +855,8 @@ package com.mcleodgaming.ssf2.util
             }
             stageCsv = pick.join(",");
          }
+         teammates = padClassicCsv(teammates,chars,seedKey + ":tm",CLASSIC_MAP_ROUTE_LEN);
+         stageCsv = padClassicCsv(stageCsv,stages,seedKey + ":st",CLASSIC_MAP_ROUTE_LEN);
          return {teammates:teammates, stages:stageCsv, match:matchId};
       }
 
@@ -1018,7 +1055,7 @@ package com.mcleodgaming.ssf2.util
                }
                else if(Boolean(statsName))
                {
-                  /* classicMode present but stages empty (e.g. buu) — fill stages on disk. */
+                  /* classicMode present but empty/short — fill to CLASSIC_MAP_ROUTE_LEN on disk. */
                   fillEmptyClassicStagesOnDisk(folder,statsName,seriesList,teammateList,stagesList);
                }
             }
@@ -1101,6 +1138,9 @@ package com.mcleodgaming.ssf2.util
          var displayName:String = null;
          var writable:File = null;
          var changed:Boolean = false;
+         var seriesKey:String = null;
+         var tmCount:int = 0;
+         var stCount:int = 0;
          infoFile = folder.resolvePath("info.json");
          if(!infoFile.exists)
          {
@@ -1129,21 +1169,28 @@ package com.mcleodgaming.ssf2.util
          }
          stagesCsv = classicModeListToCsv(classic["stages"]);
          teammatesCsv = classicModeListToCsv(classic["teammates"]);
-         if(Boolean(stagesCsv) && stagesCsv.length > 0 && Boolean(teammatesCsv) && teammatesCsv.length > 0)
+         tmCount = teammatesCsv && teammatesCsv.length > 0 ? teammatesCsv.split(",").length : 0;
+         stCount = stagesCsv && stagesCsv.length > 0 ? stagesCsv.split(",").length : 0;
+         if(tmCount >= CLASSIC_MAP_ROUTE_LEN && stCount >= CLASSIC_MAP_ROUTE_LEN)
          {
             return;
          }
          displayName = raw["name"] != null ? String(raw["name"]) : statsName;
          route = buildNameClassicRoute(displayName,statsName,seriesList,teammateList,stagesList);
-         if(!teammatesCsv || teammatesCsv.length == 0)
+         seriesKey = seriesList[statsName] != null ? String(seriesList[statsName]) : statsName;
+         if(tmCount < CLASSIC_MAP_ROUTE_LEN)
          {
-            classic["teammates"] = String(route.teammates).split(",");
+            /* Keep existing prefix; append from full route so short vanilla copies reach 12. */
+            teammatesCsv = padClassicCsv(teammatesCsv,String(route.teammates).split(","),statsName + ":tm",CLASSIC_MAP_ROUTE_LEN);
+            classic["teammates"] = teammatesCsv.split(",");
+            teammateList[statsName] = teammatesCsv;
             changed = true;
          }
-         if(!stagesCsv || stagesCsv.length == 0)
+         if(stCount < CLASSIC_MAP_ROUTE_LEN)
          {
-            classic["stages"] = String(route.stages).split(",");
-            stagesList[seriesList[statsName] != null ? String(seriesList[statsName]) : statsName] = String(route.stages);
+            stagesCsv = padClassicCsv(stagesCsv,String(route.stages).split(","),statsName + ":st",CLASSIC_MAP_ROUTE_LEN);
+            classic["stages"] = stagesCsv.split(",");
+            stagesList[seriesKey] = stagesCsv;
             changed = true;
          }
          if(!changed)
@@ -1162,7 +1209,7 @@ package com.mcleodgaming.ssf2.util
             stream.open(writable,FileMode.WRITE);
             stream.writeUTFBytes(JSON.stringify(raw));
             stream.close();
-            ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " via=info-fill-stages");
+            ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " teammates=" + classic["teammates"].length + " stages=" + classic["stages"].length + " via=info-pad");
          }
          catch(writeErr:*)
          {
