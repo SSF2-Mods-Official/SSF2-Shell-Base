@@ -1,0 +1,3266 @@
+package
+{
+	import flash.display.Bitmap;
+	import flash.display.BitmapData;
+	import flash.display.DisplayObject;
+	import flash.display.DisplayObjectContainer;
+	import flash.display.Loader;
+	import flash.display.MovieClip;
+	import flash.display.Sprite;
+	import flash.events.Event;
+	import flash.events.IOErrorEvent;
+	import flash.events.KeyboardEvent;
+	import flash.events.MouseEvent;
+	import flash.filesystem.File;
+	import flash.filesystem.FileMode;
+	import flash.filesystem.FileStream;
+	import flash.geom.Matrix;
+	import flash.system.ApplicationDomain;
+	import flash.text.TextField;
+	import flash.text.TextFormat;
+	import flash.text.TextFormatAlign;
+	import flash.ui.Keyboard;
+	import flash.utils.ByteArray;
+	import flash.utils.getDefinitionByName;
+
+	/**
+	 * JUMP on CSS: Classic map soft-starts real ClassicMode and freezes on match 1.
+	 * Stock click → CSS (P1) → Space/START → SSS → info.json classicMode.
+	 * Also All-Star / congrats / select chip. Save/Reset S/R.
+	 */
+	public class ClassicClearPreviewMod extends Sprite
+	{
+		private static const RESOURCE_CLASSIC:String = "classic_mode";
+		private static const RESOURCE_ALLSTAR:String = "allstar_mode";
+		private static const RESOURCE_RESTAREA:String = "restarea";
+		private static const MODE_MAP:int = 0;
+		private static const MODE_ALLSTAR:int = 1;
+		private static const MODE_CONGRATS:int = 2;
+		private static const MODE_SELECT:int = 3;
+		private static const MODE_COUNT:int = 4;
+		private static const PICK_NONE:int = 0;
+		private static const PICK_CHAR:int = 1;
+		private static const PICK_STAGE:int = 2;
+		private static const MAP_SLOT_COUNT:int = 12;
+		/** Live folder-UI fit boxes (same as ExpansionFolderUi SLOT_SIZE). */
+		private static const FIT_MAP:Array = [146, 140];
+		private static const FIT_ALLSTAR:Array = [146, 140];
+		private static const FIT_RESULTS:Array = [146, 140];
+		private static const FIT_SELECT:Array = [74, 62];
+
+		private var m_host:*;
+		private var m_jumpWasDown:Boolean = false;
+		private var m_previewMode:int = MODE_MAP;
+		private var m_lastPort:int = 1;
+		private var m_lastCharacter:String = null;
+		private var m_opening:Boolean = false;
+		private var m_overlay:Sprite = null;
+		private var m_menu:MovieClip = null;
+		private var m_pa:DisplayObject = null;
+		private var m_paParent:DisplayObjectContainer = null;
+		private var m_hud:TextField = null;
+		private var m_hint:TextField = null;
+		private var m_btnSave:Sprite = null;
+		private var m_btnReset:Sprite = null;
+		private var m_dragging:Boolean = false;
+		private var m_dragOffX:Number = 0;
+		private var m_dragOffY:Number = 0;
+		private var m_baseX:Number = 0;
+		private var m_baseY:Number = 0;
+		private var m_fitScale:Number = 1;
+		private var m_userScale:Number = 1;
+		private var m_statsName:String = null;
+		private var m_frameArmed:Boolean = false;
+		private var m_charBd:BitmapData = null;
+		private var m_selectBd:BitmapData = null;
+		private var m_maskClip:DisplayObject = null;
+		private var m_frameWait:int = 0;
+		private var m_marioRef:DisplayObject = null;
+		/** 0=hidden, 1=in front of pack PA, 2=behind pack PA. */
+		private var m_marioLayer:int = 0;
+		private var m_routeSeries:String = "misc";
+		private var m_routeTeammates:Array = [];
+		private var m_routeStages:Array = [];
+		private var m_pickState:int = PICK_NONE;
+		private var m_pickSlot:int = -1;
+		private var m_pickChar:String = null;
+		private var m_mapMc:* = null;
+		private var m_stageMenu:* = null;
+		private var m_cssHiddenPorts:Array = null;
+		/** Soft ClassicMode from JUMP map preview. */
+		private var m_softMode:* = null;
+		private var m_softCssMenu:* = null;
+		private var m_softPoll:int = 0;
+		private var m_softInfo:Object = null;
+		private var m_softBound:Boolean = false;
+		private var m_softSkipped:Boolean = false;
+		private var m_softStubbed:Boolean = false;
+		private var m_softInner:MovieClip = null;
+
+		public function ClassicClearPreviewMod()
+		{
+			super();
+		}
+
+		public function onBoot(host:*):void
+		{
+			m_host = host;
+			if (!host)
+			{
+				return;
+			};
+			host.addHook("CSS_SELECT_CHARACTER", onCssSelect);
+			host.addHook("STAGE_SELECT", onStageSelectHook);
+			host.addHook("KEY_EVENT", onKeyEvent);
+			host.addHook("MENU_SHOW", onMenuShowAttach);
+			host.addKeyListener(onKeyListener);
+			attachFrame();
+			gameLog("boot — JUMP soft Classic map-1; stock→CSS→SSS; Save/Reset S/R");
+		}
+
+		public function onBootEnd():void
+		{
+			closeOverlay();
+			detachFrame();
+			if (m_host)
+			{
+				try
+				{
+					m_host["removeHook"]("CSS_SELECT_CHARACTER", onCssSelect);
+					m_host["removeHook"]("STAGE_SELECT", onStageSelectHook);
+					m_host["removeHook"]("KEY_EVENT", onKeyEvent);
+					m_host["removeHook"]("MENU_SHOW", onMenuShowAttach);
+					m_host["removeKeyListener"](onKeyListener);
+				}
+				catch (err:*)
+				{
+				};
+			};
+			m_host = null;
+		}
+
+		private function onMenuShowAttach(ctx:Object):void
+		{
+			attachFrame();
+		}
+
+		private function onCssSelect(ctx:Object):void
+		{
+			if (!ctx)
+			{
+				return;
+			};
+			if (ctx.port != null)
+			{
+				m_lastPort = int(ctx.port);
+			};
+			if (ctx.character)
+			{
+				m_lastCharacter = String(ctx.character);
+				if (m_pickState == PICK_CHAR && (ctx.port == null || int(ctx.port) <= 1))
+				{
+					m_pickChar = String(ctx.character);
+				};
+			};
+		}
+
+		private function onStageSelectHook(ctx:Object):void
+		{
+			var id:String;
+			if (m_pickState != PICK_STAGE || !ctx)
+			{
+				return;
+			};
+			/* StageButton sets requestedId=m_stageID; stageId may be LevelData.stage (null). */
+			id = String(ctx.requestedId || ctx.stageId || ctx.stage || ctx.id || "");
+			if (!id || id == "null")
+			{
+				return;
+			};
+			ctx.cancel = true;
+			ctx.consume = true;
+			lockPickStage(id);
+		}
+
+		private function onKeyListener(e:KeyboardEvent):Boolean
+		{
+			if (!m_overlay || !e)
+			{
+				return (false);
+			};
+			if (e.keyCode == Keyboard.ESCAPE)
+			{
+				if (m_pickState != PICK_NONE)
+				{
+					cancelPick();
+					return (true);
+				};
+				closeOverlay();
+				return (true);
+			};
+			if (m_pickState == PICK_CHAR && (e.keyCode == Keyboard.SPACE || e.keyCode == Keyboard.ENTER))
+			{
+				lockPickCharacter();
+				return (true);
+			};
+			if (m_pickState != PICK_NONE)
+			{
+				return (false);
+			};
+			if (e.keyCode == Keyboard.S)
+			{
+				saveCurrent();
+				return (true);
+			};
+			if (e.keyCode == Keyboard.R)
+			{
+				resetCurrent();
+				return (true);
+			};
+			if (e.keyCode == Keyboard.P)
+			{
+				toggleMarioRef();
+				return (true);
+			};
+			if (e.keyCode == Keyboard.TAB || e.keyCode == 221)
+			{
+				cyclePreview();
+				return (true);
+			};
+			if (e.keyCode == Keyboard.EQUAL || e.keyCode == Keyboard.NUMPAD_ADD)
+			{
+				nudgeScale(0.05);
+				return (true);
+			};
+			if (e.keyCode == Keyboard.MINUS || e.keyCode == Keyboard.NUMPAD_SUBTRACT)
+			{
+				nudgeScale(-0.05);
+				return (true);
+			};
+			if (e.keyCode >= Keyboard.NUMBER_1 && e.keyCode <= Keyboard.NUMBER_4)
+			{
+				jumpToMode(e.keyCode - Keyboard.NUMBER_1);
+				return (true);
+			};
+			if (m_pa && nudgeFromKey(e))
+			{
+				return (true);
+			};
+			return (false);
+		}
+
+		private function onKeyEvent(ctx:Object):void
+		{
+			var e:KeyboardEvent;
+			if (!m_overlay || !ctx)
+			{
+				return;
+			};
+			e = (ctx.event as KeyboardEvent) || (ctx["e"] as KeyboardEvent);
+			if (!e)
+			{
+				return;
+			};
+			if (e.keyCode == Keyboard.ESCAPE)
+			{
+				if (m_pickState != PICK_NONE)
+				{
+					cancelPick();
+				}
+				else
+				{
+					closeOverlay();
+				};
+				ctx.cancel = true;
+				ctx.consume = true;
+			}
+			else if (m_pickState == PICK_CHAR && (e.keyCode == Keyboard.SPACE || e.keyCode == Keyboard.ENTER))
+			{
+				lockPickCharacter();
+				ctx.cancel = true;
+				ctx.consume = true;
+			}
+			else if (m_pickState != PICK_NONE)
+			{
+				return;
+			}
+			else if (e.keyCode == Keyboard.S)
+			{
+				saveCurrent();
+				ctx.cancel = true;
+				ctx.consume = true;
+			}
+			else if (e.keyCode == Keyboard.R)
+			{
+				resetCurrent();
+				ctx.cancel = true;
+				ctx.consume = true;
+			}
+			else if (e.keyCode == Keyboard.P)
+			{
+				toggleMarioRef();
+				ctx.cancel = true;
+				ctx.consume = true;
+			}
+			else if (e.keyCode >= Keyboard.NUMBER_1 && e.keyCode <= Keyboard.NUMBER_4)
+			{
+				jumpToMode(e.keyCode - Keyboard.NUMBER_1);
+				ctx.cancel = true;
+				ctx.consume = true;
+			}
+			else if (e.keyCode == Keyboard.TAB)
+			{
+				cyclePreview();
+				ctx.cancel = true;
+				ctx.consume = true;
+			};
+		}
+
+		private function attachFrame():void
+		{
+			var st:* = rootStage();
+			if (!st || m_frameArmed)
+			{
+				return;
+			};
+			st.addEventListener(Event.ENTER_FRAME, onEnterFrame, false, 0, true);
+			m_frameArmed = true;
+		}
+
+		private function detachFrame():void
+		{
+			var st:* = rootStage();
+			if (st && m_frameArmed)
+			{
+				st.removeEventListener(Event.ENTER_FRAME, onEnterFrame);
+			};
+			m_frameArmed = false;
+		}
+
+		private function onEnterFrame(e:Event):void
+		{
+			var jump:Boolean = anyJumpDown();
+			if (m_overlay && m_menu && m_frameWait > 0)
+			{
+				m_frameWait--;
+				if (tryBindResultsPa(m_menu) || m_frameWait == 0)
+				{
+					m_frameWait = 0;
+					finishResultsPa();
+				};
+			};
+			if (jump && !m_jumpWasDown)
+			{
+				if (m_overlay)
+				{
+					cyclePreview();
+				}
+				else if (isCssOnscreen())
+				{
+					requestOpen();
+				};
+			};
+			m_jumpWasDown = jump;
+			refreshHud();
+		}
+
+		private function anyJumpDown():Boolean
+		{
+			var SaveData:*;
+			var list:*;
+			var i:int;
+			var c:*;
+			try
+			{
+				SaveData = getDefinitionByName("com.mcleodgaming.ssf2.util.SaveData");
+				list = SaveData["Controllers"];
+				if (!list)
+				{
+					return (false);
+				};
+				for (i = 0; i < list.length; i++)
+				{
+					c = list[i];
+					if (c && (c.IsDown(c._JUMP) || c.IsDown(c._JUMP2)))
+					{
+						return (true);
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (false);
+		}
+
+		private function isCssOnscreen():Boolean
+		{
+			var MenuController:*;
+			var menu:*;
+			try
+			{
+				MenuController = getDefinitionByName("com.mcleodgaming.ssf2.controllers.MenuController");
+				menu = MenuController["CurrentCharacterSelectMenu"];
+				if (menu && menu.isOnscreen && menu.isOnscreen())
+				{
+					return (true);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (false);
+		}
+
+		private function cyclePreview():void
+		{
+			m_previewMode = (m_previewMode + 1) % MODE_COUNT;
+			gameLog("cycle mode=" + m_previewMode + " (" + modeLabel() + ")");
+			jumpToMode(m_previewMode);
+		}
+
+		private function jumpToMode(mode:int):void
+		{
+			if (mode < 0 || mode >= MODE_COUNT)
+			{
+				mode = MODE_MAP;
+			};
+			m_previewMode = mode;
+			if (m_overlay)
+			{
+				closeOverlay();
+			};
+			m_opening = false;
+			if (isCssOnscreen())
+			{
+				requestOpen();
+			};
+		}
+
+		private function requestOpen():void
+		{
+			var info:Object;
+			var ids:Array;
+			if (m_opening || m_overlay)
+			{
+				return;
+			};
+			info = resolveSelectedCharacter();
+			if (!info || !info.statsName)
+			{
+				notifyHost("Portrait preview: select a character first");
+				return;
+			};
+			m_statsName = String(info.statsName);
+			m_opening = true;
+			gameLog("requestOpen mode=" + m_previewMode + " (" + modeLabel() + ") char=" + m_statsName);
+			ids = resourceIdsForMode();
+			if (ids.length == 0)
+			{
+				m_opening = false;
+				openOverlay(info);
+				return;
+			};
+			if (m_host && m_host.ensureResourcesLoaded)
+			{
+				m_host.ensureResourcesLoaded(ids, function():void
+				{
+					m_opening = false;
+					openOverlay(info);
+				}, function():void
+				{
+					m_opening = false;
+					gameLog("resource fail ids=" + ids.join(","));
+					openOverlay(info);
+				});
+			}
+			else
+			{
+				m_opening = false;
+				openOverlay(info);
+			};
+		}
+
+		private function resourceIdsForMode():Array
+		{
+			if (m_previewMode == MODE_ALLSTAR)
+			{
+				return [RESOURCE_RESTAREA];
+			};
+			if (m_previewMode == MODE_SELECT)
+			{
+				return [];
+			};
+			return [RESOURCE_CLASSIC];
+		}
+
+		private function viewKey():String
+		{
+			if (m_previewMode == MODE_ALLSTAR)
+			{
+				return "allstar";
+			};
+			if (m_previewMode == MODE_CONGRATS)
+			{
+				return "results";
+			};
+			if (m_previewMode == MODE_SELECT)
+			{
+				return "select";
+			};
+			return "classicMap";
+		}
+
+		private function modeLabel():String
+		{
+			if (m_previewMode == MODE_ALLSTAR)
+			{
+				return "All-Star stage";
+			};
+			if (m_previewMode == MODE_CONGRATS)
+			{
+				return "Congratulations";
+			};
+			if (m_previewMode == MODE_SELECT)
+			{
+				return "Select chip";
+			};
+			return "Classic map";
+		}
+
+		private function fitSize():Array
+		{
+			if (m_previewMode == MODE_ALLSTAR)
+			{
+				return FIT_ALLSTAR;
+			};
+			if (m_previewMode == MODE_CONGRATS)
+			{
+				return FIT_RESULTS;
+			};
+			if (m_previewMode == MODE_SELECT)
+			{
+				return FIT_SELECT;
+			};
+			return FIT_MAP;
+		}
+
+		private function resolveSelectedCharacter():Object
+		{
+			var MenuController:*;
+			var menu:*;
+			var settings:*;
+			var idx:int;
+			var character:String;
+			var costume:int;
+			var team:int;
+			var statsName:String;
+			var ResourceManager:*;
+			try
+			{
+				MenuController = getDefinitionByName("com.mcleodgaming.ssf2.controllers.MenuController");
+				menu = MenuController["CurrentCharacterSelectMenu"];
+				if (menu && menu.GameObj && menu.GameObj.PlayerSettings)
+				{
+					settings = menu.GameObj.PlayerSettings;
+					idx = m_lastPort - 1;
+					if (idx < 0 || idx >= settings.length)
+					{
+						idx = 0;
+					};
+					character = String(settings[idx].character || "");
+					costume = int(settings[idx].costume);
+					team = int(settings[idx].team);
+					if ((!character || character == "null") && m_lastCharacter)
+					{
+						character = m_lastCharacter;
+					};
+					if (!character || character == "random")
+					{
+						return (null);
+					};
+					statsName = character;
+					try
+					{
+						ResourceManager = getDefinitionByName("com.mcleodgaming.ssf2.util.ResourceManager");
+						if (ResourceManager && ResourceManager.resolveCostumeStatsName)
+						{
+							statsName = String(ResourceManager.resolveCostumeStatsName(character) || character);
+						};
+					}
+					catch (err2:*)
+					{
+					};
+					return ({
+						"character": character,
+						"statsName": statsName,
+						"costume": costume,
+						"team": team,
+						"port": (idx + 1)
+					});
+				};
+			}
+			catch (err:*)
+			{
+			};
+			if (m_lastCharacter && m_lastCharacter != "random")
+			{
+				return ({
+					"character": m_lastCharacter,
+					"statsName": m_lastCharacter,
+					"costume": -1,
+					"team": -1,
+					"port": m_lastPort
+				});
+			};
+			return (null);
+		}
+
+		private function openOverlay(info:Object):void
+		{
+			var root:*;
+			var bg:Sprite;
+			var st:*;
+			if (m_overlay)
+			{
+				closeOverlay();
+			};
+			root = hostRoot();
+			if (!root)
+			{
+				return;
+			};
+			m_overlay = new Sprite();
+			m_overlay.name = "classic_clear_preview_overlay";
+			bg = new Sprite();
+			/* Soft Classic draws under the HUD — keep map mode transparent. */
+			if (m_previewMode == MODE_MAP)
+			{
+				bg.graphics.beginFill(0x000000, 0);
+				m_overlay.mouseEnabled = false;
+			}
+			else
+			{
+				bg.graphics.beginFill(0x000000, 0.55);
+			};
+			bg.graphics.drawRect(-2000, -2000, 5000, 5000);
+			bg.graphics.endFill();
+			bg.mouseEnabled = false;
+			m_overlay.addChild(bg);
+			st = rootStage();
+			if (st)
+			{
+				st.addEventListener(MouseEvent.MOUSE_WHEEL, onWheel, false, 0, true);
+			};
+			loadPng(String(info.statsName), "charselect.png", function(bd:BitmapData):void
+			{
+				m_charBd = bd;
+				loadPng(String(info.statsName), "select.png", function(sel:BitmapData):void
+				{
+					m_selectBd = sel;
+					if (m_previewMode == MODE_SELECT)
+					{
+						buildSelectChip(info);
+					}
+					else if (m_previewMode == MODE_ALLSTAR)
+					{
+						buildAllstarStage(info);
+					}
+					else if (m_previewMode == MODE_CONGRATS)
+					{
+						buildCongratulations(info);
+					}
+					else
+					{
+						softStartClassicMap(info);
+					};
+					m_hud = makeHud();
+					m_hud.mouseEnabled = false;
+					m_overlay.addChild(m_hud);
+					m_hint = makeHint();
+					m_hint.mouseEnabled = false;
+					m_overlay.addChild(m_hint);
+					addActionButtons();
+					refreshHud();
+				});
+			});
+			root.addChild(m_overlay);
+			if (m_host && m_host.setInputBlocked)
+			{
+				m_host.setInputBlocked(true);
+			};
+			notifyHost(modeLabel() + ": " + info.statsName + " — Save/Reset S/R · click stock for route");
+		}
+
+		private function onWheel(e:MouseEvent):void
+		{
+			if (!m_overlay || !m_pa)
+			{
+				return;
+			};
+			nudgeScale(e.delta > 0 ? 0.05 : -0.05);
+			e.stopPropagation();
+		}
+
+		private function addActionButtons():void
+		{
+			m_btnSave = makeButton("Save (S)", 0x2a6a2a, 10, 56);
+			m_btnReset = makeButton("Reset (R)", 0x6a2a2a, 120, 56);
+			m_btnSave.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				saveCurrent();
+			}, false, 0, true);
+			m_btnReset.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				resetCurrent();
+			}, false, 0, true);
+			m_overlay.addChild(m_btnSave);
+			m_overlay.addChild(m_btnReset);
+		}
+
+		private function makeButton(label:String, color:uint, x:Number, y:Number):Sprite
+		{
+			var s:Sprite = new Sprite();
+			var tf:TextField;
+			s.graphics.beginFill(color, 0.95);
+			s.graphics.lineStyle(1, 0xffffff, 0.9);
+			s.graphics.drawRect(0, 0, 100, 28);
+			s.graphics.endFill();
+			s.x = x;
+			s.y = y;
+			s.buttonMode = true;
+			s.mouseChildren = false;
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 13, 0xffffff, true, null, null, null, null, TextFormatAlign.CENTER);
+			tf.text = label;
+			tf.width = 100;
+			tf.height = 24;
+			tf.y = 4;
+			tf.mouseEnabled = false;
+			s.addChild(tf);
+			return (s);
+		}
+
+		/**
+		 * Soft-start real ClassicMode (same as CSS ready → initMatch) and freeze
+		 * before nextMatch so JUMP stays on match-1 map for PA edit.
+		 */
+		private function softStartClassicMap(info:Object):void
+		{
+			var MenuController:*;
+			var ResourceManager:*;
+			var ClassicModeClass:Class;
+			var ClassicMenuClass:Class;
+			var SSF2API:*;
+			var menu:*;
+			var game:*;
+			var res:*;
+			var modeApi:*;
+			var lives:int;
+			tearDownSoftClassic(false);
+			m_softInfo = info;
+			m_softBound = false;
+			m_softSkipped = false;
+			m_softStubbed = false;
+			m_softPoll = 0;
+			try
+			{
+				MenuController = getDefinitionByName("com.mcleodgaming.ssf2.controllers.MenuController");
+				ResourceManager = getDefinitionByName("com.mcleodgaming.ssf2.util.ResourceManager");
+				ClassicModeClass = getDefinitionByName("com.mcleodgaming.ssf2.modes.ClassicMode") as Class;
+				menu = MenuController["CurrentCharacterSelectMenu"];
+				if (!menu || !menu.GameObj)
+				{
+					gameLog("map soft fail via=no-css");
+					buildPlainBoard(info, "Classic map (no CSS)");
+					return;
+				};
+				game = menu.GameObj;
+				res = ResourceManager.getResourceByID(RESOURCE_CLASSIC);
+				if (!res || !res.getProp)
+				{
+					gameLog("map soft fail via=no-classic_mode");
+					buildPlainBoard(info, "Classic map (no resource)");
+					return;
+				};
+				modeApi = res.getProp("mode");
+				if (!modeApi)
+				{
+					gameLog("map soft fail via=no-mode-api");
+					buildPlainBoard(info, "Classic map (no mode)");
+					return;
+				};
+				try
+				{
+					ClassicMenuClass = getDefinitionByName("com.mcleodgaming.ssf2.menus.ClassicModeMenu") as Class;
+					if (ClassicMenuClass)
+					{
+						lives = int(ClassicMenuClass["lives"]);
+						if (lives < 1)
+						{
+							lives = 3;
+						};
+						if (game.LevelData)
+						{
+							game.LevelData.lives = lives;
+							game.LevelData.difficulty = ClassicMenuClass["difficultyList"][ClassicMenuClass["difficulty"]];
+						};
+					};
+				}
+				catch (errLives:*)
+				{
+				};
+				try
+				{
+					SSF2API = getDefinitionByName("com.mcleodgaming.ssf2.api.SSF2API");
+					if (SSF2API && SSF2API.setGlobalVar)
+					{
+						SSF2API.setGlobalVar("classic_start", 0);
+					};
+				}
+				catch (errG:*)
+				{
+				};
+				m_softCssMenu = menu;
+				try
+				{
+					if (menu.removeSelf)
+					{
+						menu.removeSelf();
+					};
+				}
+				catch (errRm:*)
+				{
+				};
+				/* 4th arg stub=true → CustomMode.startMatch returns without launching. */
+				m_softMode = new ClassicModeClass(game, {}, {"classAPI": modeApi}, true);
+				m_softMode.PreviousMenu = m_softCssMenu;
+				loadRouteFromInfo(String(info.statsName));
+				addEventListener(Event.ENTER_FRAME, onSoftClassicPoll, false, 0, true);
+				gameLog("map soft start char=" + info.statsName + " stub=1");
+				return;
+			}
+			catch (err:*)
+			{
+				gameLog("map soft fail err=" + err);
+			};
+			tearDownSoftClassic(false);
+			buildPlainBoard(info, "Classic map (fallback)");
+		}
+
+		private function onSoftClassicPoll(e:Event):void
+		{
+			var root:*;
+			var menu:MovieClip;
+			var inner:MovieClip;
+			var render:*;
+			var player:*;
+			var slot:DisplayObjectContainer;
+			var frame:int;
+			var settled:int;
+			m_softPoll++;
+			if (m_softBound)
+			{
+				holdSoftMapFrame();
+				return;
+			};
+			if (m_softPoll > 240)
+			{
+				removeEventListener(Event.ENTER_FRAME, onSoftClassicPoll);
+				gameLog("map soft timeout poll=" + m_softPoll);
+				return;
+			};
+			root = hostRoot();
+			if (!root)
+			{
+				return;
+			};
+			menu = findMenuClassicMode(root as DisplayObjectContainer);
+			if (!menu)
+			{
+				return;
+			};
+			m_menu = menu;
+			inner = menu["menu"] as MovieClip;
+			if (!inner)
+			{
+				return;
+			};
+			m_softInner = inner;
+			/*
+			 * Real onSkipped uses frame 180. A nested clip with totalFrames=150 ends on
+			 * the nextMatch script — never treat last-frame as settled.
+			 */
+			settled = softSettledFrame(inner);
+			frame = int(inner.currentFrame);
+			render = inner["renderMovement"];
+			player = render ? render["playerContainer"] : null;
+			slot = player ? (player["pixelArt0"] as DisplayObjectContainer) : null;
+			if (!slot)
+			{
+				slot = findNamedDescendant(menu, "pixelArt0", 12);
+			};
+			if (!slot)
+			{
+				if ((m_softPoll % 30) == 0)
+				{
+					gameLog("map soft wait paint frame=" + frame + " total=" + inner.totalFrames + " render=" + (render ? 1 : 0));
+				};
+				return;
+			};
+			/*
+			 * modeInstance is typed ClassicMode — assigning an Object throws #1034 every
+			 * frame. Freeze with holdSoftMapFrame / settled skip instead; never assign.
+			 */
+			if (!m_softStubbed)
+			{
+				m_softStubbed = true;
+				gameLog("map soft stub skip typed=1 frame=" + frame + " total=" + inner.totalFrames);
+			};
+			if (!m_softSkipped)
+			{
+				m_softSkipped = true;
+				try
+				{
+					if (menu["readyToSkip"] !== undefined)
+					{
+						menu["readyToSkip"] = true;
+					};
+					inner.gotoAndPlay(settled);
+					gameLog("map soft skip play=" + settled + " from=" + frame + " total=" + inner.totalFrames);
+				}
+				catch (errSkip:*)
+				{
+					gameLog("map soft skip fail err=" + errSkip);
+				};
+				return;
+			};
+			frame = int(inner.currentFrame);
+			if (frame < settled && m_softPoll < 180)
+			{
+				return;
+			};
+			holdSoftMapFrame();
+			frame = int(inner.currentFrame);
+			try
+			{
+				m_mapMc = inner["sidebar"] ? inner["sidebar"]["map"] : null;
+			}
+			catch (errMap:*)
+			{
+				m_mapMc = null;
+			};
+			m_paParent = slot;
+			armLiveMapPa(slot, m_softInfo);
+			armExistingMapStocks();
+			m_softBound = true;
+			gameLog("map via=soft frame=" + frame + " map=" + (m_mapMc ? 1 : 0) + " slots=" + m_routeTeammates.length);
+		}
+
+		/**
+		 * Keep live updateCharPA transform. Do not re-apply classicMap here — that moved preview off live.
+		 * Drag edits the inner PA (or root); Save writes absolute x/y/scale.
+		 */
+		private function armLiveMapPa(slot:DisplayObjectContainer, info:Object):void
+		{
+			var rootPa:DisplayObject;
+			var inner:DisplayObject;
+			if (!slot)
+			{
+				gameLog("map pa miss slot=0");
+				return;
+			};
+			rootPa = findLiveClassicPa(slot);
+			if (!rootPa)
+			{
+				gameLog("map pa miss via=empty");
+				return;
+			};
+			inner = null;
+			try
+			{
+				if (rootPa is DisplayObjectContainer)
+				{
+					inner = (rootPa as DisplayObjectContainer).getChildByName("PA");
+				};
+			}
+			catch (errIn:*)
+			{
+			};
+			m_pa = inner ? inner : rootPa;
+			m_fitScale = 1;
+			m_baseX = 0;
+			m_baseY = 0;
+			m_userScale = m_pa.scaleX > 0 ? Number(m_pa.scaleX) : 1;
+			armDrag(m_pa);
+			gameLog("map pa via=live inner=" + (inner ? 1 : 0)
+				+ " x=" + int(m_pa.x) + " y=" + int(m_pa.y)
+				+ " scale=" + m_userScale.toFixed(2));
+		}
+
+		private function findLiveClassicPa(slot:DisplayObjectContainer):DisplayObject
+		{
+			var i:int;
+			var child:DisplayObject;
+			if (!slot)
+			{
+				return null;
+			};
+			for (i = 0; i < slot.numChildren; i++)
+			{
+				child = slot.getChildAt(i);
+				if (!child)
+				{
+					continue;
+				};
+				try
+				{
+					if (child.name == "placeholder")
+					{
+						continue;
+					};
+				}
+				catch (err:*)
+				{
+				};
+				return child;
+			};
+			return null;
+		}
+
+		/** Click handlers only — leave updateSidebar costume stocks alone. */
+		private function armExistingMapStocks():void
+		{
+			var i:int;
+			var stageNode:*;
+			var n:int = 0;
+			if (!m_mapMc)
+			{
+				gameLog("map sidebar miss");
+				return;
+			};
+			try
+			{
+				i = 1;
+				while (m_mapMc.stages && m_mapMc.stages["stage" + i])
+				{
+					stageNode = m_mapMc.stages["stage" + i];
+					armStockClick(stageNode, i - 1);
+					n++;
+					i++;
+					if (i > MAP_SLOT_COUNT)
+					{
+						break;
+					};
+				};
+			}
+			catch (errSt:*)
+			{
+				gameLog("map sidebar arm fail: " + errSt);
+			};
+			gameLog("map sidebar arm=" + n);
+		}
+
+		/** Pin settled map frame every tick after paint. */
+		private function holdSoftMapFrame():void
+		{
+			var inner:MovieClip = m_softInner;
+			var settled:int;
+			if (!inner)
+			{
+				return;
+			};
+			try
+			{
+				settled = softSettledFrame(inner);
+				if (int(inner.currentFrame) != settled)
+				{
+					inner.gotoAndStop(settled);
+				};
+				inner.stop();
+				if (m_menu)
+				{
+					m_menu.stop();
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		/**
+		 * Classic onSkipped → frame 180. Never use the last frame of a short timeline
+		 * (e.g. 150) — that script calls nextMatch.
+		 */
+		private function softSettledFrame(inner:MovieClip):int
+		{
+			var total:int;
+			if (!inner)
+			{
+				return (1);
+			};
+			total = int(inner.totalFrames);
+			if (total >= 180)
+			{
+				return (180);
+			};
+			if (total > 40)
+			{
+				return (total - 30);
+			};
+			return (Math.max(1, total - 1));
+		}
+
+		/** Stub modeInstance so timeline/AS nextMatch cannot start the fight. */
+		private function softModeStub(real:*):Object
+		{
+			var data:Object = {};
+			try
+			{
+				if (real && real.m_modeData)
+				{
+					data = real.m_modeData;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return ({
+				"m_modeData": data,
+				"nextMatch": function ():void
+				{
+					gameLog("map freeze nextMatch");
+				},
+				"continueMatch": function ():void
+				{
+					gameLog("map freeze continueMatch");
+				},
+				"getCurrentMatch": function ():*
+				{
+					try
+					{
+						if (real && real.getCurrentMatch)
+						{
+							return (real.getCurrentMatch());
+						};
+					}
+					catch (err2:*)
+					{
+					};
+					return (null);
+				}
+			});
+		}
+
+		private function findMenuClassicMode(root:DisplayObjectContainer):MovieClip
+		{
+			var i:int;
+			var child:DisplayObject;
+			var found:MovieClip;
+			if (!root)
+			{
+				return (null);
+			};
+			try
+			{
+				for (i = 0; i < root.numChildren; i++)
+				{
+					child = root.getChildAt(i);
+					if (child is MovieClip)
+					{
+						if (child["menu"] is MovieClip && (child["modeInstance"] != null || child.name.indexOf("classic") >= 0))
+						{
+							if (MovieClip(child)["menu"]["renderMovement"] || MovieClip(child)["menu"]["sidebar"])
+							{
+								return (child as MovieClip);
+							};
+						};
+						found = findMenuClassicMode(child as DisplayObjectContainer);
+						if (found)
+						{
+							return (found);
+						};
+					}
+					else if (child is DisplayObjectContainer)
+					{
+						found = findMenuClassicMode(child as DisplayObjectContainer);
+						if (found)
+						{
+							return (found);
+						};
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (null);
+		}
+
+		private function tearDownSoftClassic(restoreCss:Boolean = true):void
+		{
+			var api:*;
+			var css:*;
+			removeEventListener(Event.ENTER_FRAME, onSoftClassicPoll);
+			try
+			{
+				if (m_menu && m_menu.parent)
+				{
+					m_menu.parent.removeChild(m_menu);
+				};
+			}
+			catch (errMenu:*)
+			{
+			};
+			try
+			{
+				if (m_softMode)
+				{
+					api = m_softMode.APIInstance;
+					if (api && api.dispose)
+					{
+						api.dispose();
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			m_softMode = null;
+			m_softBound = false;
+			m_softSkipped = false;
+			m_softStubbed = false;
+			m_softPoll = 0;
+			m_softInfo = null;
+			m_softInner = null;
+			css = m_softCssMenu;
+			m_softCssMenu = null;
+			if (restoreCss && css)
+			{
+				try
+				{
+					if (css.show)
+					{
+						css.show();
+					};
+				}
+				catch (err2:*)
+				{
+				};
+			};
+		}
+
+		/** Opponent PA on foeContainer.pixelArt0 (display only; drag edits P1). */
+		private function installFoePa(slot:DisplayObjectContainer, charId:String):void
+		{
+			var mc:MovieClip;
+			var ph:DisplayObject;
+			if (!slot || !charId)
+			{
+				return;
+			};
+			try
+			{
+				while (slot.numChildren > 0)
+				{
+					slot.removeChildAt(0);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			mc = getLibraryMc(charId + "_classic");
+			if (!mc)
+			{
+				mc = getLibraryMc("placeholder_classic");
+			};
+			if (!mc)
+			{
+				return;
+			};
+			try
+			{
+				ph = slot["placeholder"] as DisplayObject;
+				if (ph)
+				{
+					mc.x = ph.x;
+					mc.y = ph.y;
+					if (ph.parent)
+					{
+						ph.parent.removeChild(ph);
+					};
+				};
+			}
+			catch (err2:*)
+			{
+			};
+			slot.addChild(mc);
+		}
+
+		private function buildAllstarStage(info:Object):void
+		{
+			var stageMc:MovieClip;
+			var names:Array = ["stage_restarea", "restarea_bg"];
+			var i:int;
+			var board:Sprite;
+			var holder:Sprite;
+			var back:MovieClip;
+			for (i = 0; i < names.length; i++)
+			{
+				stageMc = getLibraryMc(String(names[i]));
+				if (stageMc)
+				{
+					break;
+				};
+			};
+			if (stageMc)
+			{
+				m_menu = stageMc;
+				stageMc.x = 320;
+				stageMc.y = 180;
+				// Fit 640×360 stage into the overlay without blowing PA.
+				try
+				{
+					stageMc.scaleX = 0.9;
+					stageMc.scaleY = 0.9;
+				}
+				catch (err:*)
+				{
+				};
+				m_overlay.addChild(stageMc);
+				holder = new Sprite();
+				holder.x = 0;
+				holder.y = -20;
+				stageMc.addChild(holder);
+				m_paParent = holder;
+				m_baseX = 0;
+				m_baseY = 0;
+				installCharPa(info, holder);
+				gameLog("allstar via=stage_restarea");
+				return;
+			};
+			board = new Sprite();
+			board.graphics.beginFill(0x0a1220, 0.96);
+			board.graphics.drawRect(40, 30, 560, 320);
+			board.graphics.endFill();
+			m_overlay.addChild(board);
+			back = getLibraryMc("allstar_back");
+			if (back)
+			{
+				back.x = 320;
+				back.y = 200;
+				board.addChild(back);
+			};
+			gameLog("restarea stage miss — allstar_back fallback");
+			m_paParent = board;
+			m_baseX = 320;
+			m_baseY = 200;
+			installCharPa(info, board);
+		}
+
+		private function buildCongratulations(info:Object):void
+		{
+			var menu:MovieClip = getLibraryMc("menu_classic_congratulations");
+			if (!menu)
+			{
+				menu = getLibraryMc("menu_allstar_congratulations");
+			};
+			if (!menu)
+			{
+				buildPlainBoard(info, "Congratulations (fallback)");
+				return;
+			};
+			m_menu = menu;
+			menu.x = 320;
+			menu.y = 180;
+			installMenuStubs(menu, info);
+			m_overlay.addChild(menu);
+			tryAdvanceToTrophyFrame(menu);
+			if (!tryBindResultsPa(menu))
+			{
+				m_frameWait = 90;
+			}
+			else
+			{
+				finishResultsPa();
+			};
+		}
+
+		private function installMenuStubs(menu:MovieClip, info:Object):void
+		{
+			var stub:Object;
+			var settings:Object;
+			if (!menu)
+			{
+				return;
+			};
+			settings = {
+				"playerSettings": [{
+					"character": info.character || "mario",
+					"costume": int(info.costume),
+					"team": int(info.team)
+				}],
+				"levelData": {"difficulty": 3}
+			};
+			stub = {
+				"topIndex": 0,
+				"bonusLimit": 8,
+				"updateCharPA": function(a:*=null, b:*=null):void
+				{
+				},
+				"getStandState": function():int
+				{
+					return (1);
+				}
+			};
+			try
+			{
+				menu["self"] = stub;
+				menu["modeInstance"] = {"m_modeData": {}};
+				menu["readyToSkip"] = true;
+				menu["readyToSpeed"] = false;
+				menu["readyToSkipEnd"] = false;
+				menu["readyToScroll"] = false;
+				menu["speeding"] = false;
+				menu["gameSettings"] = settings;
+				menu["playerSettings"] = settings.playerSettings;
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		private function tryAdvanceToTrophyFrame(menu:MovieClip):void
+		{
+			var i:int;
+			var total:int;
+			if (!menu)
+			{
+				return;
+			};
+			try
+			{
+				total = int(menu.totalFrames);
+				for (i = 0; i < total; i++)
+				{
+					menu.addFrameScript(i, null);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			try
+			{
+				menu.gotoAndStop(Math.max(1, total - 5));
+			}
+			catch (err2:*)
+			{
+				try
+				{
+					menu.gotoAndStop("congrats");
+				}
+				catch (err3:*)
+				{
+					menu.stop();
+				};
+			};
+		}
+
+		private function tryBindResultsPa(menu:MovieClip):Boolean
+		{
+			var holder:DisplayObjectContainer;
+			if (!menu)
+			{
+				return (false);
+			};
+			holder = findNamedDescendant(menu, "pa", 10);
+			if (!holder)
+			{
+				holder = findNamedDescendant(menu, "placeholder", 10);
+			};
+			if (!holder)
+			{
+				return (false);
+			};
+			m_paParent = holder;
+			return (true);
+		}
+
+		private function finishResultsPa():void
+		{
+			var info:Object = resolveSelectedCharacter();
+			if (!m_paParent || !info)
+			{
+				return;
+			};
+			installCharPa(info, m_paParent);
+		}
+
+		/**
+		 * Select chip editor: 74×62 plate (2× display for clarity).
+		 * Charselect cover-fits into that box; optional select.png chrome as outline only
+		 * (do not draw baked PA from select.png — that was blowing up the preview).
+		 */
+		private function buildSelectChip(info:Object):void
+		{
+			var board:Sprite;
+			var plate:Sprite;
+			var maskShape:Sprite;
+			var title:TextField;
+			var dispW:Number = FIT_SELECT[0] * 2;
+			var dispH:Number = FIT_SELECT[1] * 2;
+			var chipBmp:Bitmap;
+			var chipFit:Number;
+			board = new Sprite();
+			board.graphics.beginFill(0x101820, 0.96);
+			board.graphics.drawRect(40, 30, 560, 320);
+			board.graphics.endFill();
+			m_overlay.addChild(board);
+			title = new TextField();
+			title.defaultTextFormat = new TextFormat("Arial", 16, 0xE8D080, true);
+			title.text = "Select chip — PA cover-fits 74×62 · Save re-bakes select.png";
+			title.width = 540;
+			title.height = 24;
+			title.x = 56;
+			title.y = 40;
+			title.mouseEnabled = false;
+			m_overlay.addChild(title);
+			plate = new Sprite();
+			plate.x = 320;
+			plate.y = 200;
+			// Light-blue CSS plate behind PA.
+			plate.graphics.beginFill(0x4a90d9, 1);
+			plate.graphics.drawRect(-dispW * 0.5, -dispH * 0.5, dispW, dispH);
+			plate.graphics.endFill();
+			board.addChild(plate);
+			maskShape = new Sprite();
+			maskShape.graphics.beginFill(0xffffff, 1);
+			maskShape.graphics.drawRect(-dispW * 0.5, -dispH * 0.5, dispW, dispH);
+			maskShape.graphics.endFill();
+			plate.addChild(maskShape);
+			m_maskClip = maskShape;
+			m_paParent = plate;
+			m_baseX = 0;
+			m_baseY = 0;
+			// Fit box is display size so PA matches the visible plate (not tiny 74×62 under 2× zoom).
+			installCharPaSized(info, plate, dispW, dispH, true);
+			if (m_pa && m_maskClip)
+			{
+				m_pa.mask = m_maskClip;
+			};
+			// Reference: faint outline of current select.png fitted into the plate.
+			if (m_selectBd)
+			{
+				chipFit = Math.min(dispW / m_selectBd.width, dispH / m_selectBd.height);
+				chipBmp = new Bitmap(m_selectBd.clone());
+				chipBmp.smoothing = true;
+				chipBmp.scaleX = chipFit;
+				chipBmp.scaleY = chipFit;
+				chipBmp.x = -m_selectBd.width * chipFit * 0.5;
+				chipBmp.y = -m_selectBd.height * chipFit * 0.5;
+				chipBmp.alpha = 0.35;
+				plate.addChild(chipBmp);
+			};
+		}
+
+		private function buildPlainBoard(info:Object, label:String):void
+		{
+			var board:Sprite;
+			var title:TextField;
+			board = new Sprite();
+			board.graphics.beginFill(0x101820, 0.95);
+			board.graphics.drawRect(40, 30, 560, 320);
+			board.graphics.endFill();
+			m_overlay.addChild(board);
+			title = new TextField();
+			title.defaultTextFormat = new TextFormat("Arial", 16, 0xE8D080, true);
+			title.text = label;
+			title.width = 500;
+			title.height = 24;
+			title.x = 56;
+			title.y = 40;
+			title.mouseEnabled = false;
+			m_overlay.addChild(title);
+			m_paParent = board;
+			m_baseX = 320;
+			m_baseY = 200;
+			installCharPa(info, board);
+		}
+
+		private function installCharPa(info:Object, parent:DisplayObjectContainer):void
+		{
+			var fit:Array = fitSize();
+			installCharPaSized(info, parent, Number(fit[0]), Number(fit[1]), m_previewMode == MODE_SELECT);
+		}
+
+		/**
+		 * @param cover if true, scale = max (fill box); else min (contain). Select chip uses cover.
+		 */
+		private function installCharPaSized(info:Object, parent:DisplayObjectContainer, fitW:Number, fitH:Number, cover:Boolean):void
+		{
+			var bmp:Bitmap;
+			var wrap:Sprite;
+			var t:Object;
+			var placeholder:DisplayObject;
+			var sx:Number;
+			var sy:Number;
+			if (!parent || !m_charBd)
+			{
+				notifyHost(modeLabel() + ": missing charselect.png for " + (info ? info.statsName : "?"));
+				gameLog("pa miss charselect bd=" + (m_charBd ? 1 : 0));
+				return;
+			};
+			placeholder = null;
+			try
+			{
+				placeholder = parent["placeholder"] as DisplayObject;
+			}
+			catch (err:*)
+			{
+			};
+			if (placeholder)
+			{
+				m_baseX = placeholder.x;
+				m_baseY = placeholder.y;
+				if (placeholder.parent)
+				{
+					placeholder.parent.removeChild(placeholder);
+				};
+			};
+			clearChildrenExceptMask(parent);
+			sx = fitW / Math.max(1, m_charBd.width);
+			sy = fitH / Math.max(1, m_charBd.height);
+			m_fitScale = cover ? Math.max(sx, sy) : Math.min(sx, sy);
+			t = readViewLocal(String(info.statsName), viewKey());
+			m_userScale = Number(t.scale > 0 ? t.scale : 1);
+			wrap = new Sprite();
+			bmp = new Bitmap(m_charBd.clone());
+			bmp.smoothing = true;
+			bmp.x = -m_charBd.width * 0.5;
+			bmp.y = -m_charBd.height * 0.5;
+			wrap.addChild(bmp);
+			wrap.scaleX = m_fitScale * m_userScale;
+			wrap.scaleY = m_fitScale * m_userScale;
+			wrap.x = m_baseX + Number(t.x);
+			wrap.y = m_baseY + Number(t.y);
+			parent.addChild(wrap);
+			m_pa = wrap;
+			if (m_maskClip && parent == m_paParent)
+			{
+				m_pa.mask = m_maskClip;
+			};
+			armDrag(wrap);
+			drawFitOutline(parent, fitW, fitH);
+			gameLog("pa install fit=" + int(fitW) + "x" + int(fitH)
+				+ " bd=" + m_charBd.width + "x" + m_charBd.height
+				+ " fitScale=" + m_fitScale.toFixed(3)
+				+ " user=" + m_userScale.toFixed(2)
+				+ " cover=" + (cover ? 1 : 0));
+		}
+
+		/** Cyan outline = live fit box so scale matches in-game. */
+		private function drawFitOutline(parent:DisplayObjectContainer, w:Number = 0, h:Number = 0):void
+		{
+			var g:Sprite;
+			var fit:Array;
+			if (!m_overlay || !parent)
+			{
+				return;
+			};
+			if (w <= 0 || h <= 0)
+			{
+				fit = fitSize();
+				w = Number(fit[0]);
+				h = Number(fit[1]);
+			};
+			g = new Sprite();
+			g.graphics.lineStyle(1, 0x00ffff, 0.7);
+			g.graphics.drawRect(m_baseX - w * 0.5, m_baseY - h * 0.5, w, h);
+			g.mouseEnabled = false;
+			parent.addChild(g);
+		}
+
+		private function clearChildrenExceptMask(node:DisplayObjectContainer):void
+		{
+			var i:int;
+			var child:DisplayObject;
+			if (!node)
+			{
+				return;
+			};
+			for (i = node.numChildren - 1; i >= 0; i--)
+			{
+				child = node.getChildAt(i);
+				if (child == m_maskClip)
+				{
+					continue;
+				};
+				node.removeChildAt(i);
+			};
+		}
+
+
+		private function loadRouteFromInfo(packId:String):void
+		{
+			var info:Object = readInfoLocal(packId);
+			var classic:Object;
+			m_routeSeries = "misc";
+			m_routeTeammates = [];
+			m_routeStages = [];
+			if (!info)
+			{
+				return;
+			};
+			classic = info.classicMode as Object;
+			if (!classic)
+			{
+				return;
+			};
+			if (classic.series != null)
+			{
+				m_routeSeries = String(classic.series);
+			};
+			m_routeTeammates = csvOrArrayToList(classic.teammates);
+			m_routeStages = csvOrArrayToList(classic.stages);
+		}
+
+		private function csvOrArrayToList(value:*):Array
+		{
+			var out:Array = [];
+			var arr:Array;
+			var parts:Array;
+			var i:int;
+			var s:String;
+			if (value == null)
+			{
+				return (out);
+			};
+			if (value is Array)
+			{
+				arr = value as Array;
+				for (i = 0; i < arr.length; i++)
+				{
+					s = String(arr[i]).replace(/^\s+|\s+$/g, "");
+					if (s.length > 0)
+					{
+						out.push(s);
+					};
+				};
+				return (out);
+			};
+			parts = String(value).split(",");
+			for (i = 0; i < parts.length; i++)
+			{
+				s = String(parts[i]).replace(/^\s+|\s+$/g, "");
+				if (s.length > 0)
+				{
+					out.push(s);
+				};
+			};
+			return (out);
+		}
+
+		private function ensureRouteSlotArrays(minSlots:int):void
+		{
+			while (m_routeTeammates.length < minSlots)
+			{
+				m_routeTeammates.push("mario");
+			};
+			while (m_routeStages.length < minSlots)
+			{
+				m_routeStages.push("battlefield");
+			};
+		}
+
+		private function fillClassicSidebar(packId:String):void
+		{
+			var i:int;
+			var stageNode:*;
+			var p1Node:*;
+			var charId:String;
+			var n:int = 0;
+			if (!m_mapMc)
+			{
+				gameLog("map sidebar miss");
+				return;
+			};
+			ensureRouteSlotArrays(1);
+			try
+			{
+				i = 1;
+				while (m_mapMc["p1_match" + i])
+				{
+					p1Node = m_mapMc["p1_match" + i];
+					if (i == 1)
+					{
+						p1Node.visible = true;
+						placeStockOnIcon(p1Node, packId);
+					}
+					else
+					{
+						p1Node.visible = false;
+					};
+					i++;
+				};
+			}
+			catch (errP1:*)
+			{
+			};
+			try
+			{
+				i = 1;
+				while (m_mapMc.stages && m_mapMc.stages["stage" + i])
+				{
+					stageNode = m_mapMc.stages["stage" + i];
+					charId = (i - 1 < m_routeTeammates.length) ? String(m_routeTeammates[i - 1]) : "mario";
+					placeStockOnIcon(stageNode, charId);
+					armStockClick(stageNode, i - 1);
+					stageNode.visible = true;
+					n++;
+					i++;
+					if (i > MAP_SLOT_COUNT)
+					{
+						break;
+					};
+				};
+			}
+			catch (errSt:*)
+			{
+				gameLog("map sidebar stages fail: " + errSt);
+			};
+			gameLog("map sidebar slots=" + n);
+		}
+
+		private function placeStockOnIcon(iconRoot:*, charId:String):void
+		{
+			var container:*;
+			var stock:MovieClip;
+			var ph:*;
+			var old:DisplayObject;
+			var j:int;
+			var ox:Number = 0;
+			var oy:Number = 0;
+			if (!iconRoot || !charId)
+			{
+				return;
+			};
+			try
+			{
+				container = iconRoot.container != null ? iconRoot.container : iconRoot;
+				stock = getLibraryMc(charId + "_stock");
+				if (!stock)
+				{
+					stock = getLibraryMc("random_stock");
+				};
+				if (!stock)
+				{
+					return;
+				};
+				ph = container["placeholder"];
+				if (ph)
+				{
+					ox = ph.x;
+					oy = ph.y;
+				}
+				else if (container.numChildren > 0)
+				{
+					old = container.getChildAt(0) as DisplayObject;
+					if (old)
+					{
+						ox = old.x;
+						oy = old.y;
+					};
+				};
+				for (j = container.numChildren - 1; j >= 0; j--)
+				{
+					old = container.getChildAt(j) as DisplayObject;
+					if (old && old != ph)
+					{
+						container.removeChildAt(j);
+					};
+				};
+				stock.x = ox;
+				stock.y = oy;
+				if (ph)
+				{
+					try
+					{
+						if (ph.parent)
+						{
+							ph.parent.removeChild(ph);
+						};
+					}
+					catch (ePh:*)
+					{
+					};
+				};
+				container.addChild(stock);
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		/** One edited sidebar stock after route pick — leave other live costume stocks alone. */
+		private function refreshMapStockSlot(slot:int, charId:String):void
+		{
+			var stageNode:*;
+			if (!m_mapMc || slot < 0 || !charId)
+			{
+				return;
+			};
+			try
+			{
+				stageNode = m_mapMc.stages ? m_mapMc.stages["stage" + (slot + 1)] : null;
+				if (!stageNode)
+				{
+					gameLog("map stock refresh miss slot=" + slot);
+					return;
+				};
+				placeStockOnIcon(stageNode, charId);
+				armStockClick(stageNode, slot);
+				gameLog("map stock refresh slot=" + slot + " char=" + charId);
+			}
+			catch (err:*)
+			{
+				gameLog("map stock refresh fail: " + err);
+			};
+		}
+
+		private function armStockClick(iconRoot:*, slotIndex:int):void
+		{
+			var target:Sprite;
+			if (!iconRoot)
+			{
+				return;
+			};
+			target = iconRoot as Sprite;
+			if (!target)
+			{
+				return;
+			};
+			try
+			{
+				target.mouseChildren = true;
+				target.buttonMode = true;
+				target.useHandCursor = true;
+				target.removeEventListener(MouseEvent.CLICK, onStockClick);
+				target.addEventListener(MouseEvent.CLICK, onStockClick, false, 0, true);
+				target["__routeSlot"] = slotIndex;
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		private function onStockClick(e:MouseEvent):void
+		{
+			var slot:int = -1;
+			var t:*;
+			if (m_pickState != PICK_NONE || m_previewMode != MODE_MAP)
+			{
+				return;
+			};
+			t = e.currentTarget;
+			try
+			{
+				slot = int(t["__routeSlot"]);
+			}
+			catch (err:*)
+			{
+				slot = -1;
+			};
+			if (slot < 0)
+			{
+				return;
+			};
+			e.stopPropagation();
+			beginPickCharacter(slot);
+		}
+
+		private function beginPickCharacter(slot:int):void
+		{
+			var css:*;
+			m_pickSlot = slot;
+			m_pickChar = null;
+			m_pickState = PICK_CHAR;
+			ensureRouteSlotArrays(slot + 1);
+			if (m_menu)
+			{
+				m_menu.visible = false;
+			};
+			if (m_overlay)
+			{
+				m_overlay.visible = false;
+			};
+			css = m_softCssMenu;
+			if (css)
+			{
+				try
+				{
+					if (css.show)
+					{
+						css.show();
+					};
+				}
+				catch (errShow:*)
+				{
+					gameLog("map css show fail: " + errShow);
+				};
+			}
+			else
+			{
+				gameLog("map css miss via=null");
+			};
+			setCssPortsP1Only(true);
+			if (m_host && m_host.setInputBlocked)
+			{
+				m_host.setInputBlocked(false);
+			};
+			gameLog("map stock=" + slot + " pick=char");
+			notifyHost("Pick opponent on CSS (P1) — Space/START locks");
+			refreshHud();
+			if (m_hint)
+			{
+				m_hint.text = "CSS P1 only — Space/START lock · Esc cancel";
+			};
+		}
+
+		private function lockPickCharacter():void
+		{
+			var info:Object;
+			var charId:String = m_pickChar;
+			if (m_pickState != PICK_CHAR)
+			{
+				return;
+			};
+			if (!charId)
+			{
+				info = resolveSelectedCharacter();
+				if (info && info.character)
+				{
+					charId = String(info.character);
+				}
+				else if (m_lastCharacter)
+				{
+					charId = m_lastCharacter;
+				};
+			};
+			if (!charId || charId == "random")
+			{
+				notifyHost("Select a character first");
+				return;
+			};
+			m_pickChar = charId;
+			ensureRouteSlotArrays(m_pickSlot + 1);
+			m_routeTeammates[m_pickSlot] = charId;
+			gameLog("map stock=" + m_pickSlot + " char=" + charId);
+			beginPickStage();
+		}
+
+		private function beginPickStage():void
+		{
+			var MenuController:*;
+			var menu:*;
+			var css:*;
+			m_pickState = PICK_STAGE;
+			setCssPortsP1Only(false);
+			css = m_softCssMenu;
+			if (css)
+			{
+				try
+				{
+					if (css.removeSelf)
+					{
+						css.removeSelf();
+					}
+					else if (css.hide)
+					{
+						css.hide();
+					}
+					else
+					{
+						css.visible = false;
+					};
+				}
+				catch (errCss:*)
+				{
+				};
+			};
+			try
+			{
+				MenuController = getDefinitionByName("com.mcleodgaming.ssf2.controllers.MenuController");
+				menu = null;
+				if (MenuController["stageSelectMenu"])
+				{
+					menu = MenuController["stageSelectMenu"];
+				}
+				else if (MenuController["CurrentStageSelectMenu"])
+				{
+					menu = MenuController["CurrentStageSelectMenu"];
+				}
+				else if (MenuController["vsStageMenu"])
+				{
+					menu = MenuController["vsStageMenu"];
+				};
+				if (menu)
+				{
+					m_stageMenu = menu;
+					try
+					{
+						MenuController["CurrentStageSelectMenu"] = menu;
+					}
+					catch (w:*)
+					{
+					};
+					ensureStageSelectGame(menu);
+					try
+					{
+						if (menu.reset)
+						{
+							menu.reset();
+						};
+					}
+					catch (r:*)
+					{
+					};
+					try
+					{
+						if (menu.show)
+						{
+							menu.show();
+						};
+					}
+					catch (s:*)
+					{
+					};
+					notifyHost("Pick a stage — Esc cancel");
+					if (m_hint)
+					{
+						m_hint.text = "Stage Select — click a stage · Esc cancel";
+					};
+					refreshHud();
+					return;
+				};
+			}
+			catch (err:*)
+			{
+				gameLog("sss open fail: " + err);
+			};
+			lockPickStage("battlefield");
+		}
+
+		/** StageButton reads LevelData.stage before STAGE_SELECT — keep a live GameObj. */
+		private function ensureStageSelectGame(menu:*):void
+		{
+			var game:*;
+			if (!menu)
+			{
+				return;
+			};
+			game = null;
+			try
+			{
+				if (m_softCssMenu && m_softCssMenu.GameObj)
+				{
+					game = m_softCssMenu.GameObj;
+				};
+			}
+			catch (errCss:*)
+			{
+			};
+			if (!game)
+			{
+				try
+				{
+					if (menu.GameObj)
+					{
+						game = menu.GameObj;
+					}
+					else if (menu.m_currentGame)
+					{
+						game = menu.m_currentGame;
+					};
+				}
+				catch (errMenu:*)
+				{
+				};
+			};
+			if (!game)
+			{
+				gameLog("map pick game miss");
+				return;
+			};
+			try
+			{
+				if (!game.LevelData)
+				{
+					game.LevelData = {
+						"stage": null,
+						"lives": 3,
+						"difficulty": 1
+					};
+					gameLog("map pick LevelData create=1");
+				};
+			}
+			catch (errLd:*)
+			{
+				gameLog("map pick LevelData fail err=" + errLd);
+			};
+			try
+			{
+				menu.GameObj = game;
+			}
+			catch (errGo:*)
+			{
+			};
+			try
+			{
+				menu.m_currentGame = game;
+			}
+			catch (errCg:*)
+			{
+			};
+		}
+
+		private function lockPickStage(stageId:String):void
+		{
+			if (m_pickState != PICK_STAGE && m_pickState != PICK_CHAR)
+			{
+				return;
+			};
+			if (!stageId)
+			{
+				stageId = "battlefield";
+			};
+			ensureRouteSlotArrays(m_pickSlot + 1);
+			m_routeStages[m_pickSlot] = stageId;
+			if (!m_routeSeries || m_routeSeries == "")
+			{
+				m_routeSeries = "misc";
+			};
+			writeClassicModeLocal(m_statsName);
+			applyLiveClassicMode(m_statsName);
+			gameLog("map stock=" + m_pickSlot + " stage=" + stageId);
+			gameLog("route save via=map ok=1");
+			notifyHost("Route slot " + (m_pickSlot + 1) + ": " + m_pickChar + " @ " + stageId);
+			refreshMapStockSlot(m_pickSlot, m_pickChar);
+			finishPickAndShowMap();
+		}
+
+		private function cancelPick():void
+		{
+			gameLog("map pick cancel state=" + m_pickState);
+			finishPickAndShowMap();
+		}
+
+		private function finishPickAndShowMap():void
+		{
+			var css:*;
+			hideStageMenu();
+			setCssPortsP1Only(false);
+			m_pickState = PICK_NONE;
+			m_pickSlot = -1;
+			m_pickChar = null;
+			css = m_softCssMenu;
+			if (css)
+			{
+				try
+				{
+					if (css.removeSelf)
+					{
+						css.removeSelf();
+					}
+					else if (css.hide)
+					{
+						css.hide();
+					}
+					else
+					{
+						css.visible = false;
+					};
+				}
+				catch (errCss:*)
+				{
+				};
+			};
+			if (m_host && m_host.setInputBlocked)
+			{
+				m_host.setInputBlocked(true);
+			};
+			if (m_overlay)
+			{
+				m_overlay.visible = true;
+			};
+			if (m_menu)
+			{
+				m_menu.visible = true;
+			};
+			armExistingMapStocks();
+			if (m_hint)
+			{
+				m_hint.text = "Wheel/+- scale · click stock → CSS → SSS · Tab cycles · Esc";
+			};
+			refreshHud();
+		}
+
+		private function hideStageMenu():void
+		{
+			try
+			{
+				if (m_stageMenu)
+				{
+					if (m_stageMenu.removeSelf)
+					{
+						m_stageMenu.removeSelf();
+					}
+					else if (m_stageMenu.hide)
+					{
+						m_stageMenu.hide();
+					}
+					else if (m_stageMenu.remove)
+					{
+						m_stageMenu.remove();
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			m_stageMenu = null;
+		}
+
+		private function setCssPortsP1Only(enable:Boolean):void
+		{
+			var MenuController:*;
+			var menu:*;
+			var boxes:*;
+			var i:int;
+			var box:*;
+			try
+			{
+				MenuController = getDefinitionByName("com.mcleodgaming.ssf2.controllers.MenuController");
+				menu = MenuController["CurrentCharacterSelectMenu"];
+				if (!menu)
+				{
+					return;
+				};
+				boxes = menu["PlayerBoxes"] || menu["playerBoxes"] || menu["m_playerBoxes"];
+				if (!boxes)
+				{
+					return;
+				};
+				if (enable)
+				{
+					m_cssHiddenPorts = [];
+					i = 1;
+					while (i < boxes.length)
+					{
+						box = boxes[i];
+						if (box)
+						{
+							m_cssHiddenPorts.push({box: box, vis: box.visible});
+							try
+							{
+								box.visible = false;
+							}
+							catch (e1:*)
+							{
+							};
+						};
+						i++;
+					};
+				}
+				else if (m_cssHiddenPorts)
+				{
+					for (i = 0; i < m_cssHiddenPorts.length; i++)
+					{
+						try
+						{
+							m_cssHiddenPorts[i].box.visible = m_cssHiddenPorts[i].vis;
+						}
+						catch (e2:*)
+						{
+						};
+					};
+					m_cssHiddenPorts = null;
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		private function writeClassicModeLocal(packId:String, clear:Boolean = false):Boolean
+		{
+			var folder:File;
+			var meta:File;
+			var stream:FileStream;
+			var info:Object;
+			folder = resolveCharacterFolder(packId);
+			if (!folder)
+			{
+				gameLog("route save fail: no folder for " + packId);
+				return (false);
+			};
+			info = readInfoLocal(packId);
+			if (!info)
+			{
+				info = {};
+			};
+			if (clear || (m_routeSeries == "misc" && m_routeTeammates.length == 0 && m_routeStages.length == 0))
+			{
+				delete info.classicMode;
+			}
+			else
+			{
+				info.classicMode = {
+					"series": m_routeSeries,
+					"teammates": m_routeTeammates.concat(),
+					"stages": m_routeStages.concat()
+				};
+			};
+			try
+			{
+				meta = new File(folder.resolvePath("info.json").nativePath);
+				stream = new FileStream();
+				stream.open(meta, FileMode.WRITE);
+				stream.writeUTFBytes(JSON.stringify(info));
+				stream.close();
+				return (true);
+			}
+			catch (err:*)
+			{
+				gameLog("route save fail write: " + err);
+			};
+			return (false);
+		}
+
+		private function applyLiveClassicMode(packId:String):void
+		{
+			var data:* = classicModeDataClass();
+			var seriesList:Object;
+			var teammateList:Object;
+			var stagesList:Object;
+			var pool:Array = [];
+			var k:String;
+			var teammates:String;
+			if (!data || !packId)
+			{
+				return;
+			};
+			try
+			{
+				seriesList = data.seriesList as Object;
+				teammateList = data.teammateList as Object;
+				stagesList = data.stagesList as Object;
+				for (k in seriesList)
+				{
+					if (k && k != "xp")
+					{
+						pool.push(k);
+					};
+				};
+				pool.sort();
+				teammates = m_routeTeammates.length > 0 ? m_routeTeammates.join(",") : pool.join(",");
+				seriesList[packId] = m_routeSeries;
+				teammateList[packId] = teammates;
+				if (m_routeStages.length > 0)
+				{
+					stagesList[m_routeSeries] = m_routeStages.join(",");
+				};
+				gameLog("route live id=" + packId + " series=" + m_routeSeries);
+			}
+			catch (err:*)
+			{
+				gameLog("route live fail: " + err);
+			};
+		}
+
+		private function classicModeDataClass():*
+		{
+			var ResourceManager:*;
+			var res:*;
+			var domain:ApplicationDomain;
+			try
+			{
+				ResourceManager = getDefinitionByName("com.mcleodgaming.ssf2.util.ResourceManager");
+				res = ResourceManager.getResourceByID("classic_mode");
+				if (!res || !res.Loaded || !res.MC || !res.MC.loaderInfo)
+				{
+					return (null);
+				};
+				domain = res.MC.loaderInfo.applicationDomain as ApplicationDomain;
+				if (!domain || !domain.hasDefinition("ClassicModeData"))
+				{
+					return (null);
+				};
+				return (domain.getDefinition("ClassicModeData"));
+			}
+			catch (err:*)
+			{
+			};
+			return (null);
+		}
+
+		private function saveCurrent():void
+		{
+			var dx:Number;
+			var dy:Number;
+			var ok:Boolean;
+			if (m_pickState != PICK_NONE)
+			{
+				notifyHost("Finish or Esc the pick first");
+				return;
+			};
+			if (!m_pa || !m_statsName)
+			{
+				notifyHost("Nothing to save");
+				return;
+			};
+			dx = m_pa.x - m_baseX;
+			dy = m_pa.y - m_baseY;
+			m_userScale = m_pa.scaleX / Math.max(0.0001, m_fitScale);
+			ok = writeViewLocal(m_statsName, viewKey(), dx, dy, m_userScale);
+			gameLog("save view=" + viewKey() + " x=" + dx + " y=" + dy + " scale=" + m_userScale + " ok=" + (ok ? 1 : 0));
+			notifyHost(ok
+				? ("Saved " + viewKey() + "  x=" + int(dx) + " y=" + int(dy) + " scale=" + m_userScale.toFixed(2))
+				: ("Save FAILED for " + m_statsName + " — see log"));
+			if (ok && m_previewMode == MODE_SELECT && m_charBd)
+			{
+				rebakeSelectPng(m_statsName, dx, dy, m_fitScale * m_userScale);
+			};
+		}
+
+		private function resetCurrent():void
+		{
+			if (m_pickState != PICK_NONE)
+			{
+				cancelPick();
+				return;
+			};
+			if (!m_pa)
+			{
+				return;
+			};
+			m_userScale = 1;
+			m_pa.x = m_baseX;
+			m_pa.y = m_baseY;
+			m_pa.scaleX = m_fitScale;
+			m_pa.scaleY = m_fitScale;
+			writeViewLocal(m_statsName, viewKey(), 0, 0, 1);
+			gameLog("reset view=" + viewKey());
+			notifyHost("Reset " + viewKey());
+			refreshHud();
+		}
+
+		/** P — cycle Mario ref: front of PA → behind PA → off. */
+		private function toggleMarioRef():void
+		{
+			if (!m_overlay || !m_paParent)
+			{
+				return;
+			};
+			m_marioLayer = (m_marioLayer + 1) % 3;
+			if (m_marioLayer == 0)
+			{
+				clearMarioRef();
+				gameLog("mario ref=0");
+				notifyHost("Mario reference off");
+				return;
+			};
+			ensureMarioRef();
+			placeMarioRef();
+			gameLog("mario ref=" + m_marioLayer + " at=" + int(m_baseX) + "," + int(m_baseY));
+			notifyHost(m_marioLayer == 1 ? "Mario reference in front" : "Mario reference behind");
+		}
+
+		private function clearMarioRef():void
+		{
+			if (m_marioRef && m_marioRef.parent)
+			{
+				m_marioRef.parent.removeChild(m_marioRef);
+			};
+			m_marioRef = null;
+		}
+
+		private function ensureMarioRef():void
+		{
+			var mc:MovieClip;
+			if (m_marioRef)
+			{
+				return;
+			};
+			mc = getLibraryMc("mario_classic");
+			if (!mc)
+			{
+				mc = getLibraryMc("mario_classic_trophy");
+			};
+			if (!mc)
+			{
+				notifyHost("Mario reference: mario_classic not loaded");
+				gameLog("mario ref miss");
+				m_marioLayer = 0;
+				return;
+			};
+			// Same placement as the game: PA.x/y = placeholder (m_baseX/Y).
+			mc.x = m_baseX;
+			mc.y = m_baseY;
+			mc.scaleX = 1;
+			mc.scaleY = 1;
+			mc.alpha = 0.55;
+			mc.mouseEnabled = false;
+			mc.mouseChildren = false;
+			applyMarioBaseCostume(mc);
+			m_marioRef = mc;
+		}
+
+		private function placeMarioRef():void
+		{
+			var packIdx:int;
+			if (!m_marioRef || !m_paParent)
+			{
+				return;
+			};
+			if (m_marioRef.parent != m_paParent)
+			{
+				m_paParent.addChild(m_marioRef);
+			};
+			if (m_marioLayer == 1)
+			{
+				// In front of pack PA.
+				m_paParent.setChildIndex(m_marioRef, m_paParent.numChildren - 1);
+			}
+			else
+			{
+				// Behind pack PA.
+				m_paParent.setChildIndex(m_marioRef, 0);
+				if (m_pa && m_pa.parent == m_paParent)
+				{
+					packIdx = m_paParent.getChildIndex(m_pa as DisplayObject);
+					if (packIdx < m_paParent.numChildren - 1)
+					{
+						m_paParent.setChildIndex(m_pa as DisplayObject, m_paParent.numChildren - 1);
+					};
+				};
+			};
+		}
+
+		private function applyMarioBaseCostume(mc:MovieClip):void
+		{
+			var Utils:*;
+			var SSF2API:*;
+			var costumeData:Object;
+			if (!mc)
+			{
+				return;
+			};
+			try
+			{
+				Utils = getDefinitionByName("com.mcleodgaming.ssf2.util.Utils");
+				if (Utils && Utils.setColorFilterCharacter)
+				{
+					// costume -1 = base; team -1 ignored in classic.
+					Utils.setColorFilterCharacter(mc, -1, "mario", -1, true, true);
+					return;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			try
+			{
+				SSF2API = getDefinitionByName("com.mcleodgaming.ssf2.api.SSF2API");
+				Utils = getDefinitionByName("com.mcleodgaming.ssf2.util.Utils");
+				if (SSF2API && SSF2API.getCostumeData)
+				{
+					costumeData = SSF2API.getCostumeData("mario", -1, -1);
+					if (costumeData && Utils)
+					{
+						if (Utils.setColorFilters)
+						{
+							Utils.setColorFilters(mc, costumeData);
+						};
+						if (costumeData.paletteSwapPA && Utils.replacePalette)
+						{
+							Utils.replacePalette(mc, costumeData.paletteSwapPA);
+						};
+					};
+				};
+			}
+			catch (err2:*)
+			{
+			};
+		}
+
+		private function readViewLocal(packId:String, view:String):Object
+		{
+			var info:Object = readInfoLocal(packId);
+			var portraits:Object;
+			var row:Object;
+			if (!info)
+			{
+				return ({x:0, y:0, scale:1});
+			};
+			portraits = info.portraits as Object;
+			if (!portraits)
+			{
+				return ({x:0, y:0, scale:1});
+			};
+			row = portraits[view] as Object;
+			if (!row)
+			{
+				return ({x:0, y:0, scale:1});
+			};
+			return ({
+				x: Number(row.x != null ? row.x : 0),
+				y: Number(row.y != null ? row.y : 0),
+				scale: Number(row.scale != null && row.scale > 0 ? row.scale : 1)
+			});
+		}
+
+		private function writeViewLocal(packId:String, view:String, x:Number, y:Number, scale:Number):Boolean
+		{
+			var folder:File;
+			var meta:File;
+			var stream:FileStream;
+			var info:Object;
+			var portraits:Object;
+			folder = resolveCharacterFolder(packId);
+			if (!folder)
+			{
+				gameLog("save fail: no folder for " + packId);
+				return (false);
+			};
+			info = readInfoLocal(packId);
+			if (!info)
+			{
+				info = {};
+			};
+			portraits = (info.portraits is Object) ? (info.portraits as Object) : {};
+			portraits[view] = {x:x, y:y, scale:scale};
+			info.portraits = portraits;
+			try
+			{
+				meta = new File(folder.resolvePath("info.json").nativePath);
+				stream = new FileStream();
+				stream.open(meta, FileMode.WRITE);
+				stream.writeUTFBytes(JSON.stringify(info));
+				stream.close();
+				return (true);
+			}
+			catch (err:*)
+			{
+				gameLog("save fail write: " + err);
+			};
+			return (false);
+		}
+
+		private function readInfoLocal(packId:String):Object
+		{
+			var folder:File;
+			var meta:File;
+			var stream:FileStream;
+			var data:Object;
+			folder = resolveCharacterFolder(packId);
+			if (!folder)
+			{
+				return (null);
+			};
+			try
+			{
+				meta = new File(folder.resolvePath("info.json").nativePath);
+				if (!meta.exists)
+				{
+					return ({});
+				};
+				stream = new FileStream();
+				stream.open(meta, FileMode.READ);
+				data = JSON.parse(stream.readUTFBytes(stream.bytesAvailable)) as Object;
+				stream.close();
+				return (data ? data : {});
+			}
+			catch (err:*)
+			{
+			};
+			return ({});
+		}
+
+		private function rebakeSelectPng(statsName:String, ox:Number, oy:Number, absScale:Number):void
+		{
+			var folder:File;
+			var out:File;
+			var plateW:int = 74;
+			var plateH:int = 62;
+			var bd:BitmapData;
+			var mat:Matrix;
+			var PNGEncoder:*;
+			var bytes:ByteArray;
+			var stream:FileStream;
+			folder = resolveCharacterFolder(statsName);
+			if (!folder || !m_charBd)
+			{
+				return;
+			};
+			try
+			{
+				bd = new BitmapData(plateW, plateH, true, 0x00000000);
+				mat = new Matrix();
+				mat.translate(-m_charBd.width * 0.5, -m_charBd.height * 0.5);
+				mat.scale(absScale, absScale);
+				mat.translate(plateW * 0.5 + ox, plateH * 0.5 + oy);
+				bd.draw(m_charBd, mat, null, null, null, true);
+				bytes = null;
+				try
+				{
+					PNGEncoder = getDefinitionByName("com.mcleodgaming.ssf2.util.Utils");
+					if (PNGEncoder && PNGEncoder.encodePNG)
+					{
+						bytes = PNGEncoder.encodePNG(bd) as ByteArray;
+					};
+				}
+				catch (err:*)
+				{
+				};
+				if (!bytes)
+				{
+					gameLog("rebake select: no PNG encoder");
+					return;
+				};
+				out = new File(folder.resolvePath("assets/select.png").nativePath);
+				stream = new FileStream();
+				stream.open(out, FileMode.WRITE);
+				stream.writeBytes(bytes);
+				stream.close();
+				gameLog("rebake select.png id=" + statsName + " ok=1");
+			}
+			catch (err2:*)
+			{
+				gameLog("rebake select fail: " + err2);
+			};
+		}
+
+		private function loadPng(statsName:String, fileName:String, done:Function):void
+		{
+			var folder:File;
+			var file:File;
+			var stream:FileStream;
+			var bytes:ByteArray;
+			var loader:Loader;
+			folder = resolveCharacterFolder(statsName);
+			if (!folder)
+			{
+				done(null);
+				return;
+			};
+			file = new File(folder.resolvePath("assets/" + fileName).nativePath);
+			if (!file.exists)
+			{
+				done(null);
+				return;
+			};
+			try
+			{
+				stream = new FileStream();
+				stream.open(file, FileMode.READ);
+				bytes = new ByteArray();
+				stream.readBytes(bytes);
+				stream.close();
+				loader = new Loader();
+				loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function(e:Event):void
+				{
+					var bmp:Bitmap = loader.content as Bitmap;
+					done(bmp ? bmp.bitmapData : null);
+				});
+				loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function(e:IOErrorEvent):void
+				{
+					done(null);
+				});
+				loader.loadBytes(bytes);
+			}
+			catch (err:*)
+			{
+				done(null);
+			};
+		}
+
+		private function resolveCharacterFolder(statsName:String):File
+		{
+			var mapped:String;
+			var direct:File;
+			var RealExp:Class;
+			var listing:Array;
+			var i:int;
+			var kid:File;
+			var root:File;
+			var sanitized:String;
+			try
+			{
+				RealExp = getDefinitionByName("RealExpansionsMod") as Class;
+				if (RealExp && RealExp["packFolderPath"])
+				{
+					mapped = String(RealExp["packFolderPath"](statsName) || "");
+					if (mapped)
+					{
+						direct = new File(mapped);
+						if (direct.exists)
+						{
+							return (direct);
+						};
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			try
+			{
+				direct = new File(File.applicationDirectory.resolvePath("expansions/character/" + statsName).nativePath);
+				if (direct.exists)
+				{
+					return (direct);
+				};
+				root = new File(File.applicationDirectory.resolvePath("expansions/character").nativePath);
+				if (root.exists)
+				{
+					sanitized = statsName.replace(/[^a-zA-Z0-9_]/g, "_");
+					listing = root.getDirectoryListing();
+					for (i = 0; i < listing.length; i++)
+					{
+						kid = listing[i] as File;
+						if (kid && kid.isDirectory
+							&& (kid.name == statsName
+								|| kid.name.replace(/[^a-zA-Z0-9_]/g, "_") == sanitized))
+						{
+							return (kid);
+						};
+					};
+				};
+			}
+			catch (err2:*)
+			{
+			};
+			return (null);
+		}
+
+		private function getLibraryMc(name:String):MovieClip
+		{
+			var ResourceManager:*;
+			var cls:Class;
+			var mc:MovieClip;
+			try
+			{
+				ResourceManager = getDefinitionByName("com.mcleodgaming.ssf2.util.ResourceManager");
+				if (ResourceManager && ResourceManager.getLibraryMC)
+				{
+					mc = ResourceManager.getLibraryMC(name) as MovieClip;
+					if (mc)
+					{
+						return (mc);
+					};
+				};
+				if (ResourceManager && ResourceManager.getLibraryClass)
+				{
+					cls = ResourceManager.getLibraryClass(name) as Class;
+					if (cls)
+					{
+						return (new cls() as MovieClip);
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (null);
+		}
+
+		private function findNamedDescendant(root:DisplayObjectContainer, name:String, depth:int):DisplayObjectContainer
+		{
+			var i:int;
+			var child:DisplayObject;
+			var nested:DisplayObjectContainer;
+			if (!root || depth < 0)
+			{
+				return (null);
+			};
+			try
+			{
+				child = root.getChildByName(name);
+				if (child is DisplayObjectContainer)
+				{
+					return (child as DisplayObjectContainer);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			for (i = 0; i < root.numChildren; i++)
+			{
+				child = root.getChildAt(i);
+				if (child is DisplayObjectContainer)
+				{
+					if (child.name == name)
+					{
+						return (child as DisplayObjectContainer);
+					};
+					nested = findNamedDescendant(child as DisplayObjectContainer, name, depth - 1);
+					if (nested)
+					{
+						return (nested);
+					};
+				};
+			};
+			return (null);
+		}
+
+		private function armDrag(pa:DisplayObject):void
+		{
+			var st:*;
+			if (!pa)
+			{
+				return;
+			};
+			pa.addEventListener(MouseEvent.MOUSE_DOWN, onPaDown, false, 0, true);
+			st = rootStage();
+			if (st)
+			{
+				st.addEventListener(MouseEvent.MOUSE_UP, onPaUp, false, 0, true);
+				st.addEventListener(MouseEvent.MOUSE_MOVE, onPaMove, false, 0, true);
+			};
+		}
+
+		private function onPaDown(e:MouseEvent):void
+		{
+			if (!m_pa)
+			{
+				return;
+			};
+			m_dragging = true;
+			m_dragOffX = m_pa.mouseX;
+			m_dragOffY = m_pa.mouseY;
+		}
+
+		private function onPaUp(e:MouseEvent):void
+		{
+			m_dragging = false;
+		}
+
+		private function onPaMove(e:MouseEvent):void
+		{
+			if (!m_dragging || !m_pa || !m_pa.parent)
+			{
+				return;
+			};
+			m_pa.x = m_pa.parent.mouseX - m_dragOffX * m_pa.scaleX;
+			m_pa.y = m_pa.parent.mouseY - m_dragOffY * m_pa.scaleY;
+			refreshHud();
+		}
+
+		private function nudgeFromKey(e:KeyboardEvent):Boolean
+		{
+			var step:Number = e.shiftKey ? 10 : 1;
+			if (!m_pa)
+			{
+				return (false);
+			};
+			if (e.keyCode == Keyboard.LEFT)
+			{
+				m_pa.x -= step;
+				return (true);
+			};
+			if (e.keyCode == Keyboard.RIGHT)
+			{
+				m_pa.x += step;
+				return (true);
+			};
+			if (e.keyCode == Keyboard.UP)
+			{
+				m_pa.y -= step;
+				return (true);
+			};
+			if (e.keyCode == Keyboard.DOWN)
+			{
+				m_pa.y += step;
+				return (true);
+			};
+			return (false);
+		}
+
+		private function nudgeScale(delta:Number):void
+		{
+			if (!m_pa)
+			{
+				return;
+			};
+			m_userScale = Math.max(0.1, m_userScale + delta);
+			m_pa.scaleX = m_fitScale * m_userScale;
+			m_pa.scaleY = m_fitScale * m_userScale;
+			refreshHud();
+		}
+
+		private function refreshHud():void
+		{
+			var dx:Number;
+			var dy:Number;
+			if (!m_hud)
+			{
+				return;
+			};
+			if (m_pickState == PICK_CHAR)
+			{
+				m_hud.text = "[Pick char] slot=" + (m_pickSlot + 1) + " char=" + String(m_pickChar || m_lastCharacter || "?");
+				return;
+			};
+			if (m_pickState == PICK_STAGE)
+			{
+				m_hud.text = "[Pick stage] slot=" + (m_pickSlot + 1) + " char=" + String(m_pickChar || "?");
+				return;
+			};
+			if (!m_pa)
+			{
+				m_hud.text = "[" + modeLabel() + "] char=" + String(m_statsName || "?") + "  PA missing";
+				return;
+			};
+			dx = m_pa.x - m_baseX;
+			dy = m_pa.y - m_baseY;
+			m_userScale = m_pa.scaleX / Math.max(0.0001, m_fitScale);
+			m_hud.text = "[" + modeLabel() + "] " + String(m_statsName || "?")
+				+ "  x=" + int(dx) + " y=" + int(dy)
+				+ " scale=" + m_userScale.toFixed(2)
+				+ "  fit=" + int(fitSize()[0]) + "x" + int(fitSize()[1]);
+		}
+
+		private function makeHud():TextField
+		{
+			var tf:TextField = new TextField();
+			tf.defaultTextFormat = new TextFormat("Consolas", 13, 0xFFFFFF, true);
+			tf.background = true;
+			tf.backgroundColor = 0x000000;
+			tf.border = true;
+			tf.borderColor = 0xFFFFFF;
+			tf.width = 620;
+			tf.height = 22;
+			tf.x = 10;
+			tf.y = 8;
+			tf.mouseEnabled = false;
+			return (tf);
+		}
+
+		private function makeHint():TextField
+		{
+			var tf:TextField = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 11, 0xDDDDDD);
+			tf.background = true;
+			tf.backgroundColor = 0x000000;
+			tf.width = 620;
+			tf.height = 18;
+			tf.x = 10;
+			tf.y = 32;
+			tf.mouseEnabled = false;
+			tf.text = "Wheel/+- · click stock → CSS → SSS · P Mario · Tab cycles · Esc";
+			return (tf);
+		}
+
+		private function closeOverlay():void
+		{
+			var st:* = rootStage();
+			hideStageMenu();
+			setCssPortsP1Only(false);
+			m_pickState = PICK_NONE;
+			if (st)
+			{
+				st.removeEventListener(MouseEvent.MOUSE_UP, onPaUp);
+				st.removeEventListener(MouseEvent.MOUSE_MOVE, onPaMove);
+				st.removeEventListener(MouseEvent.MOUSE_WHEEL, onWheel);
+			};
+			tearDownSoftClassic();
+			if (m_overlay && m_overlay.parent)
+			{
+				m_overlay.parent.removeChild(m_overlay);
+			};
+			m_overlay = null;
+			m_menu = null;
+			m_pa = null;
+			m_paParent = null;
+			m_hud = null;
+			m_hint = null;
+			m_btnSave = null;
+			m_btnReset = null;
+			m_maskClip = null;
+			m_marioRef = null;
+			m_marioLayer = 0;
+			m_mapMc = null;
+			m_pickState = PICK_NONE;
+			m_pickSlot = -1;
+			m_pickChar = null;
+			m_stageMenu = null;
+			m_cssHiddenPorts = null;
+			m_dragging = false;
+			m_frameWait = 0;
+			if (m_host && m_host.setInputBlocked)
+			{
+				m_host.setInputBlocked(false);
+			};
+		}
+
+		private function notifyHost(msg:String):void
+		{
+			gameLog(msg);
+			if (m_host && m_host.notify)
+			{
+				try
+				{
+					m_host.notify(msg);
+				}
+				catch (err:*)
+				{
+				};
+			};
+		}
+
+		private function gameLog(msg:String):void
+		{
+			var line:String = "[classic_clear_preview] " + msg;
+			try
+			{
+				if (m_host && m_host.appendGameLog)
+				{
+					m_host.appendGameLog(line);
+					return;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			trace(line);
+		}
+
+		private function rootStage():*
+		{
+			if (m_host && m_host.stage)
+			{
+				return (m_host.stage);
+			};
+			try
+			{
+				return (getDefinitionByName("com.mcleodgaming.ssf2.Main")["Root"].stage);
+			}
+			catch (err:*)
+			{
+			};
+			return (null);
+		}
+
+		private function hostRoot():*
+		{
+			try
+			{
+				return (getDefinitionByName("com.mcleodgaming.ssf2.Main")["Root"]);
+			}
+			catch (err:*)
+			{
+			};
+			return (rootStage());
+		}
+	}
+}

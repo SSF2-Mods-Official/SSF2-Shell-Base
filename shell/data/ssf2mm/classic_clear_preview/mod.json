@@ -1,0 +1,9 @@
+{
+	"id": "classic_clear_preview",
+	"name": "Classic Clear Preview",
+	"description": "JUMP on CSS: edit Classic map / All-Star / results / select-mask placement. Saves info.json portraits; select re-bakes select.png.",
+	"version": "2.0.0",
+	"lifetime": "boot",
+	"entryClass": "ClassicClearPreviewMod",
+	"enabledByDefault": true
+}
