@@ -22,6 +22,7 @@ package
 	import flash.ui.Keyboard;
 	import flash.utils.ByteArray;
 	import flash.utils.getDefinitionByName;
+	import flash.utils.getQualifiedClassName;
 
 	/**
 	 * JUMP on CSS: Classic map soft-starts real ClassicMode and freezes on match 1.
@@ -103,6 +104,8 @@ package
 		private var m_dropKind:String = null;
 		private var m_stagePreview:Sprite = null;
 		private var m_matchTf:* = null;
+		private var m_foeTag:* = null;
+		private var m_foeContainer:* = null;
 
 		public function ClassicClearPreviewMod()
 		{
@@ -938,9 +941,16 @@ package
 			try
 			{
 				m_foeSlot = null;
-				if (render && render["foeContainer"] && render["foeContainer"]["pixelArt0"])
+				m_foeTag = null;
+				m_foeContainer = null;
+				if (render && render["foeContainer"])
 				{
-					m_foeSlot = render["foeContainer"]["pixelArt0"] as DisplayObjectContainer;
+					m_foeContainer = render["foeContainer"];
+					if (m_foeContainer["pixelArt0"])
+					{
+						m_foeSlot = m_foeContainer["pixelArt0"] as DisplayObjectContainer;
+					};
+					m_foeTag = m_foeContainer["tag"];
 				};
 				m_matchTf = inner["match_mc"] ? inner["match_mc"]["match"] : null;
 			}
@@ -951,6 +961,7 @@ package
 			armLiveMapPa(slot, m_softInfo);
 			armExistingMapStocks();
 			applySavedRouteStocks();
+			recolorAllMapStocksToBase();
 			addRouteButtons();
 			m_softBound = true;
 			gameLog("map via=soft frame=" + frame + " map=" + (m_mapMc ? 1 : 0) + " slots=" + m_routeTeammates.length);
@@ -1250,7 +1261,7 @@ package
 			};
 		}
 
-		/** Opponent PA on foeContainer.pixelArt0 (display only; drag edits P1). */
+		/** Opponent PA on foeContainer.pixelArt0 (display only; drag edits P1). Base costume. */
 		private function installFoePa(slot:DisplayObjectContainer, charId:String):void
 		{
 			var mc:MovieClip;
@@ -1294,7 +1305,109 @@ package
 			catch (err2:*)
 			{
 			};
+			applyBaseCostume(mc, charId, true);
 			slot.addChild(mc);
+			setFoeTag(charId);
+			gameLog("map foe base=" + charId);
+		}
+
+		/** Base costume (-1): AdjustColor + paletteSwap / paletteSwapPA. */
+		private function applyBaseCostume(mc:DisplayObject, charId:String, usePaPalette:Boolean):void
+		{
+			var SSF2API:*;
+			var Utils:*;
+			var costumeData:Object;
+			var swap:Object;
+			if (!mc || !charId)
+			{
+				return;
+			};
+			try
+			{
+				SSF2API = getDefinitionByName("com.mcleodgaming.ssf2.api.SSF2API");
+				Utils = getDefinitionByName("com.mcleodgaming.ssf2.util.Utils");
+				if (!SSF2API || !SSF2API.getCostumeData || !Utils)
+				{
+					return;
+				};
+				costumeData = SSF2API.getCostumeData(charId, -1, -1) as Object;
+				if (!costumeData)
+				{
+					costumeData = {};
+				};
+				if (Utils.setColorFilters)
+				{
+					Utils.setColorFilters(mc, costumeData);
+				};
+				if (usePaPalette)
+				{
+					swap = costumeData.paletteSwapPA;
+					if (swap && Utils.replacePalette)
+					{
+						Utils.replacePalette(mc, swap);
+					};
+				}
+				else
+				{
+					swap = costumeData.paletteSwap;
+					if (!swap)
+					{
+						swap = {"colors": [], "replacements": []};
+					};
+					if (Utils.replacePalette)
+					{
+						Utils.replacePalette(mc, swap, 2, false, true);
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		private function setFoeTag(charId:String):void
+		{
+			var SSF2API:*;
+			var stats:*;
+			var name:String;
+			var tag:* = m_foeTag;
+			if (!charId)
+			{
+				return;
+			};
+			try
+			{
+				if (!tag && m_foeContainer)
+				{
+					tag = m_foeContainer["tag"];
+					m_foeTag = tag;
+				};
+				if (!tag)
+				{
+					return;
+				};
+				name = charId.toUpperCase();
+				SSF2API = getDefinitionByName("com.mcleodgaming.ssf2.api.SSF2API");
+				if (SSF2API && SSF2API.getCharacterStats)
+				{
+					stats = SSF2API.getCharacterStats(charId);
+					if (stats && stats.displayName)
+					{
+						name = String(stats.displayName).toUpperCase();
+					};
+				};
+				if (tag.text != null)
+				{
+					tag.text = name;
+				}
+				else if (tag["name_txt"])
+				{
+					tag["name_txt"].text = name;
+				};
+			}
+			catch (err:*)
+			{
+			};
 		}
 
 		private function buildAllstarStage(info:Object):void
@@ -1894,11 +2007,77 @@ package
 					{
 					};
 				};
+				applyBaseCostume(stock, charId, false);
 				container.addChild(stock);
 			}
 			catch (err:*)
 			{
 			};
+		}
+
+		/** Re-paint every sidebar stage stock with base costume (ids from linkage / route). */
+		private function recolorAllMapStocksToBase():void
+		{
+			var i:int;
+			var stageNode:*;
+			var container:*;
+			var child:DisplayObject;
+			var j:int;
+			var qn:String;
+			var id:String;
+			var n:int = 0;
+			if (!m_mapMc || !m_mapMc.stages)
+			{
+				return;
+			};
+			i = 1;
+			while (m_mapMc.stages["stage" + i] && i <= MAP_SLOT_COUNT)
+			{
+				stageNode = m_mapMc.stages["stage" + i];
+				id = null;
+				if ((i - 1) < m_routeTeammates.length && m_routeTeammates[i - 1])
+				{
+					id = String(m_routeTeammates[i - 1]);
+				};
+				if (!id)
+				{
+					try
+					{
+						container = stageNode.container != null ? stageNode.container : stageNode;
+						j = 0;
+						while (j < container.numChildren)
+						{
+							child = container.getChildAt(j) as DisplayObject;
+							j++;
+							if (!child)
+							{
+								continue;
+							};
+							qn = getQualifiedClassName(child);
+							if (qn && qn.indexOf("::") >= 0)
+							{
+								qn = qn.split("::")[1];
+							};
+							if (qn && qn.indexOf("_stock") > 0)
+							{
+								id = qn.substring(0, qn.indexOf("_stock"));
+								break;
+							};
+						};
+					}
+					catch (errId:*)
+					{
+					};
+				};
+				if (id)
+				{
+					placeStockOnIcon(stageNode, id);
+					armStockClick(stageNode, i - 1);
+					n++;
+				};
+				i++;
+			};
+			gameLog("map stocks base n=" + n);
 		}
 
 		/** One edited sidebar stock after route pick — leave other live costume stocks alone. */
@@ -2123,10 +2302,19 @@ package
 
 		private function addRouteButtons():void
 		{
+			var root:*;
 			if (!m_overlay || m_previewMode != MODE_MAP)
 			{
 				return;
 			};
+			/* ClassicMode menu was added above the overlay — pull HUD back on top. */
+			root = m_overlay.parent;
+			if (root)
+			{
+				root.addChild(m_overlay);
+			};
+			m_overlay.mouseEnabled = false;
+			m_overlay.mouseChildren = true;
 			if (m_btnChangeChar && m_btnChangeChar.parent)
 			{
 				m_btnChangeChar.parent.removeChild(m_btnChangeChar);
@@ -2147,6 +2335,15 @@ package
 			}, false, 0, true);
 			m_overlay.addChild(m_btnChangeChar);
 			m_overlay.addChild(m_btnChangeStage);
+			if (m_hud)
+			{
+				m_overlay.setChildIndex(m_hud, m_overlay.numChildren - 1);
+			};
+			if (m_hint)
+			{
+				m_overlay.setChildIndex(m_hint, m_overlay.numChildren - 1);
+			};
+			gameLog("map route ui=1");
 		}
 
 		private function makeWideButton(label:String, color:uint, x:Number, y:Number):Sprite
@@ -3356,6 +3553,8 @@ package
 			m_dropKind = null;
 			m_stagePreview = null;
 			m_foeSlot = null;
+			m_foeTag = null;
+			m_foeContainer = null;
 			m_matchTf = null;
 			m_maskClip = null;
 			m_marioRef = null;
