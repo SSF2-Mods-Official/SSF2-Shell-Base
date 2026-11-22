@@ -25,7 +25,7 @@ package
 
 	/**
 	 * JUMP on CSS: Classic map soft-starts real ClassicMode and freezes on match 1.
-	 * Stock click → CSS (P1) → Space/START → SSS → info.json classicMode.
+	 * Stock click selects match; Change Character/Stage dropdowns write classicMode.
 	 * Also All-Star / congrats / select chip. Save/Reset S/R.
 	 */
 	public class ClassicClearPreviewMod extends Sprite
@@ -96,6 +96,13 @@ package
 		private var m_softSkipped:Boolean = false;
 		private var m_softStubbed:Boolean = false;
 		private var m_softInner:MovieClip = null;
+		private var m_foeSlot:DisplayObjectContainer = null;
+		private var m_btnChangeChar:Sprite = null;
+		private var m_btnChangeStage:Sprite = null;
+		private var m_dropPanel:Sprite = null;
+		private var m_dropKind:String = null;
+		private var m_stagePreview:Sprite = null;
+		private var m_matchTf:* = null;
 
 		public function ClassicClearPreviewMod()
 		{
@@ -115,7 +122,7 @@ package
 			host.addHook("MENU_SHOW", onMenuShowAttach);
 			host.addKeyListener(onKeyListener);
 			attachFrame();
-			gameLog("boot — JUMP soft Classic map-1; stock→CSS→SSS; Save/Reset S/R");
+			gameLog("boot — JUMP soft Classic map-1; stock+dropdowns; Save/Reset S/R");
 		}
 
 		public function onBootEnd():void
@@ -166,20 +173,7 @@ package
 
 		private function onStageSelectHook(ctx:Object):void
 		{
-			var id:String;
-			if (m_pickState != PICK_STAGE || !ctx)
-			{
-				return;
-			};
-			/* StageButton sets requestedId=m_stageID; stageId may be LevelData.stage (null). */
-			id = String(ctx.requestedId || ctx.stageId || ctx.stage || ctx.id || "");
-			if (!id || id == "null")
-			{
-				return;
-			};
-			ctx.cancel = true;
-			ctx.consume = true;
-			lockPickStage(id);
+			/* Route edit uses in-map dropdowns — ignore SSS. */
 		}
 
 		private function onKeyListener(e:KeyboardEvent):Boolean
@@ -190,20 +184,15 @@ package
 			};
 			if (e.keyCode == Keyboard.ESCAPE)
 			{
-				if (m_pickState != PICK_NONE)
+				if (m_dropPanel)
 				{
-					cancelPick();
+					closeRouteDropdown();
 					return (true);
 				};
 				closeOverlay();
 				return (true);
 			};
-			if (m_pickState == PICK_CHAR && (e.keyCode == Keyboard.SPACE || e.keyCode == Keyboard.ENTER))
-			{
-				lockPickCharacter();
-				return (true);
-			};
-			if (m_pickState != PICK_NONE)
+			if (m_dropPanel)
 			{
 				return (false);
 			};
@@ -263,9 +252,9 @@ package
 			};
 			if (e.keyCode == Keyboard.ESCAPE)
 			{
-				if (m_pickState != PICK_NONE)
+				if (m_dropPanel)
 				{
-					cancelPick();
+					closeRouteDropdown();
 				}
 				else
 				{
@@ -274,13 +263,7 @@ package
 				ctx.cancel = true;
 				ctx.consume = true;
 			}
-			else if (m_pickState == PICK_CHAR && (e.keyCode == Keyboard.SPACE || e.keyCode == Keyboard.ENTER))
-			{
-				lockPickCharacter();
-				ctx.cancel = true;
-				ctx.consume = true;
-			}
-			else if (m_pickState != PICK_NONE)
+			else if (m_dropPanel)
 			{
 				return;
 			}
@@ -689,7 +672,7 @@ package
 			{
 				m_host.setInputBlocked(true);
 			};
-			notifyHost(modeLabel() + ": " + info.statsName + " — Save/Reset S/R · click stock for route");
+			notifyHost(modeLabel() + ": " + info.statsName + " — stock select · Change Char/Stage");
 		}
 
 		private function onWheel(e:MouseEvent):void
@@ -832,10 +815,11 @@ package
 				catch (errRm:*)
 				{
 				};
+				loadRouteFromInfo(String(info.statsName));
+				applyLiveClassicMode(String(info.statsName));
 				/* 4th arg stub=true → CustomMode.startMatch returns without launching. */
 				m_softMode = new ClassicModeClass(game, {}, {"classAPI": modeApi}, true);
 				m_softMode.PreviousMenu = m_softCssMenu;
-				loadRouteFromInfo(String(info.statsName));
 				addEventListener(Event.ENTER_FRAME, onSoftClassicPoll, false, 0, true);
 				gameLog("map soft start char=" + info.statsName + " stub=1");
 				return;
@@ -951,10 +935,26 @@ package
 				m_mapMc = null;
 			};
 			m_paParent = slot;
+			try
+			{
+				m_foeSlot = null;
+				if (render && render["foeContainer"] && render["foeContainer"]["pixelArt0"])
+				{
+					m_foeSlot = render["foeContainer"]["pixelArt0"] as DisplayObjectContainer;
+				};
+				m_matchTf = inner["match_mc"] ? inner["match_mc"]["match"] : null;
+			}
+			catch (errFoe:*)
+			{
+				m_foeSlot = null;
+			};
 			armLiveMapPa(slot, m_softInfo);
 			armExistingMapStocks();
+			applySavedRouteStocks();
+			addRouteButtons();
 			m_softBound = true;
 			gameLog("map via=soft frame=" + frame + " map=" + (m_mapMc ? 1 : 0) + " slots=" + m_routeTeammates.length);
+			selectMapSlot(0);
 		}
 
 		/**
@@ -1957,7 +1957,7 @@ package
 		{
 			var slot:int = -1;
 			var t:*;
-			if (m_pickState != PICK_NONE || m_previewMode != MODE_MAP)
+			if (m_dropPanel || m_previewMode != MODE_MAP)
 			{
 				return;
 			};
@@ -1975,333 +1975,487 @@ package
 				return;
 			};
 			e.stopPropagation();
-			beginPickCharacter(slot);
+			selectMapSlot(slot);
 		}
 
-		private function beginPickCharacter(slot:int):void
+		private function selectMapSlot(slot:int):void
 		{
-			var css:*;
+			var charId:String = null;
+			var stageId:String = null;
+			if (slot < 0)
+			{
+				return;
+			};
+			closeRouteDropdown();
 			m_pickSlot = slot;
-			m_pickChar = null;
-			m_pickState = PICK_CHAR;
-			ensureRouteSlotArrays(slot + 1);
-			if (m_menu)
+			if (slot < m_routeTeammates.length)
 			{
-				m_menu.visible = false;
+				charId = String(m_routeTeammates[slot]);
 			};
-			if (m_overlay)
+			if (slot < m_routeStages.length)
 			{
-				m_overlay.visible = false;
+				stageId = String(m_routeStages[slot]);
 			};
-			css = m_softCssMenu;
-			if (css)
+			m_pickChar = charId;
+			paintSlotPreview(slot, charId, stageId);
+			gameLog("map slot=" + slot + " char=" + String(charId || "?") + " stage=" + String(stageId || "?"));
+			if (m_hint)
 			{
-				try
+				m_hint.text = "Slot " + (slot + 1) + " — Change Character / Stage · Esc closes list";
+			};
+			refreshHud();
+		}
+
+		private function paintSlotPreview(slot:int, charId:String, stageId:String):void
+		{
+			var foe:DisplayObjectContainer = m_foeSlot;
+			if (charId && foe)
+			{
+				installFoePa(foe, charId);
+			};
+			try
+			{
+				if (m_matchTf)
 				{
-					if (css.show)
+					m_matchTf.text = "STAGE " + (slot + 1);
+				};
+			}
+			catch (errM:*)
+			{
+			};
+			showStagePreview(stageId);
+		}
+
+		private function showStagePreview(stageId:String):void
+		{
+			var mc:MovieClip;
+			var holder:Sprite;
+			var tf:TextField;
+			var via:String = "miss";
+			if (m_stagePreview && m_stagePreview.parent)
+			{
+				m_stagePreview.parent.removeChild(m_stagePreview);
+			};
+			m_stagePreview = null;
+			if (!m_overlay)
+			{
+				return;
+			};
+			holder = new Sprite();
+			holder.x = 420;
+			holder.y = 250;
+			holder.graphics.beginFill(0x000000, 0.75);
+			holder.graphics.lineStyle(1, 0xffffff, 0.85);
+			holder.graphics.drawRect(0, 0, 200, 90);
+			holder.graphics.endFill();
+			if (stageId)
+			{
+				mc = getLibraryMc(stageId + "_stage_select");
+				if (!mc)
+				{
+					mc = getLibraryMc(stageId);
+				};
+				if (mc)
+				{
+					try
 					{
-						css.show();
+						mc.gotoAndStop(1);
+					}
+					catch (eGs:*)
+					{
 					};
+					mc.scaleX = 0.55;
+					mc.scaleY = 0.55;
+					mc.x = 100;
+					mc.y = 48;
+					holder.addChild(mc);
+					via = "icon";
 				}
-				catch (errShow:*)
+				else
 				{
-					gameLog("map css show fail: " + errShow);
+					tf = new TextField();
+					tf.defaultTextFormat = new TextFormat("Arial", 12, 0xffffff, true, null, null, null, null, TextFormatAlign.CENTER);
+					tf.width = 200;
+					tf.height = 40;
+					tf.y = 28;
+					tf.mouseEnabled = false;
+					tf.text = stageId;
+					holder.addChild(tf);
+					via = "text";
 				};
 			}
 			else
 			{
-				gameLog("map css miss via=null");
+				tf = new TextField();
+				tf.defaultTextFormat = new TextFormat("Arial", 12, 0xaaaaaa, true, null, null, null, null, TextFormatAlign.CENTER);
+				tf.width = 200;
+				tf.height = 40;
+				tf.y = 28;
+				tf.mouseEnabled = false;
+				tf.text = "(no stage)";
+				holder.addChild(tf);
+				via = "empty";
 			};
-			setCssPortsP1Only(true);
-			if (m_host && m_host.setInputBlocked)
+			m_overlay.addChild(holder);
+			m_stagePreview = holder;
+			gameLog("map stage preview id=" + String(stageId || "") + " via=" + via);
+		}
+
+		private function applySavedRouteStocks():void
+		{
+			var i:int;
+			var charId:String;
+			if (!m_mapMc || m_routeTeammates.length <= 0)
 			{
-				m_host.setInputBlocked(false);
+				return;
 			};
-			gameLog("map stock=" + slot + " pick=char");
-			notifyHost("Pick opponent on CSS (P1) — Space/START locks");
+			i = 0;
+			while (i < m_routeTeammates.length && i < MAP_SLOT_COUNT)
+			{
+				charId = String(m_routeTeammates[i]);
+				if (charId)
+				{
+					refreshMapStockSlot(i, charId);
+				};
+				i++;
+			};
+		}
+
+		private function addRouteButtons():void
+		{
+			if (!m_overlay || m_previewMode != MODE_MAP)
+			{
+				return;
+			};
+			if (m_btnChangeChar && m_btnChangeChar.parent)
+			{
+				m_btnChangeChar.parent.removeChild(m_btnChangeChar);
+			};
+			if (m_btnChangeStage && m_btnChangeStage.parent)
+			{
+				m_btnChangeStage.parent.removeChild(m_btnChangeStage);
+			};
+			m_btnChangeChar = makeWideButton("Change Char", 0x2a4a6a, 230, 56);
+			m_btnChangeStage = makeWideButton("Change Stage", 0x4a2a6a, 340, 56);
+			m_btnChangeChar.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				showRouteDropdown("char");
+			}, false, 0, true);
+			m_btnChangeStage.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				showRouteDropdown("stage");
+			}, false, 0, true);
+			m_overlay.addChild(m_btnChangeChar);
+			m_overlay.addChild(m_btnChangeStage);
+		}
+
+		private function makeWideButton(label:String, color:uint, x:Number, y:Number):Sprite
+		{
+			var s:Sprite = new Sprite();
+			var tf:TextField;
+			s.graphics.beginFill(color, 0.95);
+			s.graphics.lineStyle(1, 0xffffff, 0.9);
+			s.graphics.drawRect(0, 0, 110, 28);
+			s.graphics.endFill();
+			s.x = x;
+			s.y = y;
+			s.buttonMode = true;
+			s.mouseChildren = false;
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 12, 0xffffff, true, null, null, null, null, TextFormatAlign.CENTER);
+			tf.text = label;
+			tf.width = 110;
+			tf.height = 24;
+			tf.y = 4;
+			tf.mouseEnabled = false;
+			s.addChild(tf);
+			return (s);
+		}
+
+		private function showRouteDropdown(kind:String):void
+		{
+			var ids:Array;
+			var panel:Sprite;
+			var list:Sprite;
+			var i:int;
+			var row:Sprite;
+			var tf:TextField;
+			var id:String;
+			var maskSp:Sprite;
+			var scrollY:Object;
+			if (!m_overlay || m_pickSlot < 0)
+			{
+				notifyHost("Click a stock first");
+				return;
+			};
+			closeRouteDropdown();
+			ids = kind == "stage" ? listStageIds() : listCharacterIds();
+			if (!ids || ids.length <= 0)
+			{
+				gameLog("map dropdown empty kind=" + kind);
+				notifyHost("No " + kind + " ids found");
+				return;
+			};
+			m_dropKind = kind;
+			m_pickState = kind == "stage" ? PICK_STAGE : PICK_CHAR;
+			scrollY = {"v": 0};
+			panel = new Sprite();
+			panel.x = 180;
+			panel.y = 90;
+			panel.graphics.beginFill(0x101820, 0.96);
+			panel.graphics.lineStyle(1, 0xffffff, 0.9);
+			panel.graphics.drawRect(0, 0, 280, 220);
+			panel.graphics.endFill();
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 13, 0xffffff, true);
+			tf.text = kind == "stage" ? "Pick stage (Esc)" : "Pick character (Esc)";
+			tf.width = 270;
+			tf.height = 22;
+			tf.x = 6;
+			tf.y = 4;
+			tf.mouseEnabled = false;
+			panel.addChild(tf);
+			list = new Sprite();
+			list.x = 4;
+			list.y = 28;
+			i = 0;
+			while (i < ids.length)
+			{
+				id = String(ids[i]);
+				row = new Sprite();
+				row.graphics.beginFill(i % 2 == 0 ? 0x1a2838 : 0x152030, 1);
+				row.graphics.drawRect(0, 0, 272, 20);
+				row.graphics.endFill();
+				row.y = i * 20;
+				row.buttonMode = true;
+				row.mouseChildren = false;
+				row["__pickId"] = id;
+				row["__pickKind"] = kind;
+				tf = new TextField();
+				tf.defaultTextFormat = new TextFormat("Consolas", 12, 0xffffff);
+				tf.text = id;
+				tf.width = 268;
+				tf.height = 18;
+				tf.x = 4;
+				tf.y = 1;
+				tf.mouseEnabled = false;
+				row.addChild(tf);
+				row.addEventListener(MouseEvent.CLICK, onDropdownRowClick, false, 0, true);
+				list.addChild(row);
+				i++;
+			};
+			maskSp = new Sprite();
+			maskSp.graphics.beginFill(0xff0000, 1);
+			maskSp.graphics.drawRect(0, 0, 272, 180);
+			maskSp.graphics.endFill();
+			maskSp.x = 4;
+			maskSp.y = 28;
+			panel.addChild(list);
+			panel.addChild(maskSp);
+			list.mask = maskSp;
+			panel.addEventListener(MouseEvent.MOUSE_WHEEL, function(ev:MouseEvent):void
+			{
+				var maxScroll:Number = Math.max(0, ids.length * 20 - 180);
+				scrollY.v -= ev.delta * 24;
+				if (scrollY.v < 0)
+				{
+					scrollY.v = 0;
+				};
+				if (scrollY.v > maxScroll)
+				{
+					scrollY.v = maxScroll;
+				};
+				list.y = 28 - Number(scrollY.v);
+				ev.stopPropagation();
+			}, false, 0, true);
+			m_overlay.addChild(panel);
+			m_dropPanel = panel;
+			gameLog("map dropdown kind=" + kind + " n=" + ids.length + " slot=" + m_pickSlot);
 			refreshHud();
-			if (m_hint)
-			{
-				m_hint.text = "CSS P1 only — Space/START lock · Esc cancel";
-			};
 		}
 
-		private function lockPickCharacter():void
+		private function onDropdownRowClick(e:MouseEvent):void
 		{
-			var info:Object;
-			var charId:String = m_pickChar;
-			if (m_pickState != PICK_CHAR)
-			{
-				return;
-			};
-			if (!charId)
-			{
-				info = resolveSelectedCharacter();
-				if (info && info.character)
-				{
-					charId = String(info.character);
-				}
-				else if (m_lastCharacter)
-				{
-					charId = m_lastCharacter;
-				};
-			};
-			if (!charId || charId == "random")
-			{
-				notifyHost("Select a character first");
-				return;
-			};
-			m_pickChar = charId;
-			ensureRouteSlotArrays(m_pickSlot + 1);
-			m_routeTeammates[m_pickSlot] = charId;
-			gameLog("map stock=" + m_pickSlot + " char=" + charId);
-			beginPickStage();
-		}
-
-		private function beginPickStage():void
-		{
-			var MenuController:*;
-			var menu:*;
-			var css:*;
-			m_pickState = PICK_STAGE;
-			setCssPortsP1Only(false);
-			css = m_softCssMenu;
-			if (css)
-			{
-				try
-				{
-					if (css.removeSelf)
-					{
-						css.removeSelf();
-					}
-					else if (css.hide)
-					{
-						css.hide();
-					}
-					else
-					{
-						css.visible = false;
-					};
-				}
-				catch (errCss:*)
-				{
-				};
-			};
+			var row:*;
+			var id:String;
+			var kind:String;
+			row = e.currentTarget;
 			try
 			{
-				MenuController = getDefinitionByName("com.mcleodgaming.ssf2.controllers.MenuController");
-				menu = null;
-				if (MenuController["stageSelectMenu"])
+				id = String(row["__pickId"]);
+				kind = String(row["__pickKind"]);
+			}
+			catch (err:*)
+			{
+				return;
+			};
+			e.stopPropagation();
+			applyRoutePick(kind, id);
+		}
+
+		private function applyRoutePick(kind:String, id:String):void
+		{
+			var slot:int = m_pickSlot;
+			if (slot < 0 || !id || !m_statsName)
+			{
+				return;
+			};
+			ensureRouteSlotArrays(slot + 1);
+			m_routeSeries = String(m_statsName);
+			if (kind == "stage")
+			{
+				m_routeStages[slot] = id;
+				gameLog("map pick stage=" + id);
+			}
+			else
+			{
+				m_routeTeammates[slot] = id;
+				m_pickChar = id;
+				gameLog("map pick char=" + id);
+				refreshMapStockSlot(slot, id);
+			};
+			writeClassicModeLocal(m_statsName);
+			applyLiveClassicMode(m_statsName);
+			gameLog("route save via=map ok=1");
+			closeRouteDropdown();
+			paintSlotPreview(slot, String(m_routeTeammates[slot]), String(m_routeStages[slot]));
+			notifyHost("Slot " + (slot + 1) + ": " + m_routeTeammates[slot] + " @ " + m_routeStages[slot]);
+			refreshHud();
+		}
+
+		private function closeRouteDropdown():void
+		{
+			if (m_dropPanel && m_dropPanel.parent)
+			{
+				m_dropPanel.parent.removeChild(m_dropPanel);
+			};
+			m_dropPanel = null;
+			m_dropKind = null;
+			m_pickState = PICK_NONE;
+		}
+
+		private function listCharacterIds():Array
+		{
+			var Stats:*;
+			var out:Array = [];
+			var seen:Object = {};
+			var list:*;
+			var i:int;
+			var id:String;
+			var data:*;
+			var k:String;
+			try
+			{
+				Stats = getDefinitionByName("com.mcleodgaming.ssf2.engine.Stats");
+				if (Stats && Stats.getCharacterList)
 				{
-					menu = MenuController["stageSelectMenu"];
-				}
-				else if (MenuController["CurrentStageSelectMenu"])
-				{
-					menu = MenuController["CurrentStageSelectMenu"];
-				}
-				else if (MenuController["vsStageMenu"])
-				{
-					menu = MenuController["vsStageMenu"];
-				};
-				if (menu)
-				{
-					m_stageMenu = menu;
-					try
-					{
-						MenuController["CurrentStageSelectMenu"] = menu;
-					}
-					catch (w:*)
-					{
-					};
-					ensureStageSelectGame(menu);
-					try
-					{
-						if (menu.reset)
-						{
-							menu.reset();
-						};
-					}
-					catch (r:*)
-					{
-					};
-					try
-					{
-						if (menu.show)
-						{
-							menu.show();
-						};
-					}
-					catch (s:*)
-					{
-					};
-					notifyHost("Pick a stage — Esc cancel");
-					if (m_hint)
-					{
-						m_hint.text = "Stage Select — click a stage · Esc cancel";
-					};
-					refreshHud();
-					return;
+					list = Stats.getCharacterList(false, true);
 				};
 			}
 			catch (err:*)
 			{
-				gameLog("sss open fail: " + err);
 			};
-			lockPickStage("battlefield");
-		}
-
-		/** StageButton reads LevelData.stage before STAGE_SELECT — keep a live GameObj. */
-		private function ensureStageSelectGame(menu:*):void
-		{
-			var game:*;
-			if (!menu)
+			if (list)
 			{
-				return;
-			};
-			game = null;
-			try
-			{
-				if (m_softCssMenu && m_softCssMenu.GameObj)
+				i = 0;
+				while (i < list.length)
 				{
-					game = m_softCssMenu.GameObj;
-				};
-			}
-			catch (errCss:*)
-			{
-			};
-			if (!game)
-			{
-				try
-				{
-					if (menu.GameObj)
+					id = String(list[i]);
+					i++;
+					if (!id || id == "random" || seen[id])
 					{
-						game = menu.GameObj;
-					}
-					else if (menu.m_currentGame)
-					{
-						game = menu.m_currentGame;
+						continue;
 					};
-				}
-				catch (errMenu:*)
-				{
+					seen[id] = true;
+					out.push(id);
 				};
 			};
-			if (!game)
-			{
-				gameLog("map pick game miss");
-				return;
-			};
+			data = classicModeDataClass();
 			try
 			{
-				if (!game.LevelData)
+				if (data && data.seriesList)
 				{
-					game.LevelData = {
-						"stage": null,
-						"lives": 3,
-						"difficulty": 1
+					for (k in data.seriesList)
+					{
+						id = String(k);
+						if (!id || id == "xp" || seen[id])
+						{
+							continue;
+						};
+						seen[id] = true;
+						out.push(id);
 					};
-					gameLog("map pick LevelData create=1");
 				};
 			}
-			catch (errLd:*)
+			catch (err2:*)
 			{
-				gameLog("map pick LevelData fail err=" + errLd);
 			};
+			out.sort();
+			return (out);
+		}
+
+		private function listStageIds():Array
+		{
+			var ResourceManager:*;
+			var Utils:*;
+			var mappings:Object;
+			var meta:Object;
+			var out:Array = [];
+			var seen:Object = {};
+			var normalObj:Object;
+			var pastObj:Object;
+			var flat:Array;
+			var i:int;
+			var id:String;
+			var k:String;
 			try
 			{
-				menu.GameObj = game;
-			}
-			catch (errGo:*)
-			{
-			};
-			try
-			{
-				menu.m_currentGame = game;
-			}
-			catch (errCg:*)
-			{
-			};
-		}
-
-		private function lockPickStage(stageId:String):void
-		{
-			if (m_pickState != PICK_STAGE && m_pickState != PICK_CHAR)
-			{
-				return;
-			};
-			if (!stageId)
-			{
-				stageId = "battlefield";
-			};
-			ensureRouteSlotArrays(m_pickSlot + 1);
-			m_routeStages[m_pickSlot] = stageId;
-			if (!m_routeSeries || m_routeSeries == "")
-			{
-				m_routeSeries = "misc";
-			};
-			writeClassicModeLocal(m_statsName);
-			applyLiveClassicMode(m_statsName);
-			gameLog("map stock=" + m_pickSlot + " stage=" + stageId);
-			gameLog("route save via=map ok=1");
-			notifyHost("Route slot " + (m_pickSlot + 1) + ": " + m_pickChar + " @ " + stageId);
-			refreshMapStockSlot(m_pickSlot, m_pickChar);
-			finishPickAndShowMap();
-		}
-
-		private function cancelPick():void
-		{
-			gameLog("map pick cancel state=" + m_pickState);
-			finishPickAndShowMap();
-		}
-
-		private function finishPickAndShowMap():void
-		{
-			var css:*;
-			hideStageMenu();
-			setCssPortsP1Only(false);
-			m_pickState = PICK_NONE;
-			m_pickSlot = -1;
-			m_pickChar = null;
-			css = m_softCssMenu;
-			if (css)
-			{
-				try
+				ResourceManager = getDefinitionByName("com.mcleodgaming.ssf2.util.ResourceManager");
+				Utils = getDefinitionByName("com.mcleodgaming.ssf2.util.Utils");
+				mappings = ResourceManager.getResourceByID("mappings");
+				meta = mappings && mappings.getProp ? mappings.getProp("metadata") : null;
+				if (meta && meta.stage_select_screen && Utils)
 				{
-					if (css.removeSelf)
+					normalObj = meta.stage_select_screen.normal;
+					pastObj = meta.stage_select_screen.past;
+					flat = Utils.union(Utils.flatten(Utils.flatten(normalObj.rows as Array).concat(Utils.flatten(pastObj.rows as Array))));
+					i = 0;
+					while (i < flat.length)
 					{
-						css.removeSelf();
-					}
-					else if (css.hide)
-					{
-						css.hide();
-					}
-					else
-					{
-						css.visible = false;
+						id = String(flat[i]);
+						i++;
+						if (!id || id == "xpstage" || id == "random" || seen[id])
+						{
+							continue;
+						};
+						if (meta.stage && !meta.stage[id])
+						{
+							continue;
+						};
+						seen[id] = true;
+						out.push(id);
 					};
-				}
-				catch (errCss:*)
-				{
 				};
-			};
-			if (m_host && m_host.setInputBlocked)
+				if (meta && meta.stage)
+				{
+					for (k in meta.stage)
+					{
+						id = String(k);
+						if (!id || seen[id])
+						{
+							continue;
+						};
+						seen[id] = true;
+						out.push(id);
+					};
+				};
+			}
+			catch (err:*)
 			{
-				m_host.setInputBlocked(true);
+				gameLog("map stage list fail: " + err);
 			};
-			if (m_overlay)
-			{
-				m_overlay.visible = true;
-			};
-			if (m_menu)
-			{
-				m_menu.visible = true;
-			};
-			armExistingMapStocks();
-			if (m_hint)
-			{
-				m_hint.text = "Wheel/+- scale · click stock → CSS → SSS · Tab cycles · Esc";
-			};
-			refreshHud();
+			out.sort();
+			return (out);
 		}
 
 		private function hideStageMenu():void
@@ -2414,6 +2568,10 @@ package
 			}
 			else
 			{
+				if ((!m_routeSeries || m_routeSeries == "misc") && packId)
+				{
+					m_routeSeries = String(packId);
+				};
 				info.classicMode = {
 					"series": m_routeSeries,
 					"teammates": m_routeTeammates.concat(),
@@ -2536,7 +2694,7 @@ package
 		{
 			if (m_pickState != PICK_NONE)
 			{
-				cancelPick();
+				closeRouteDropdown();
 				return;
 			};
 			if (!m_pa)
@@ -3106,14 +3264,20 @@ package
 			{
 				return;
 			};
-			if (m_pickState == PICK_CHAR)
+			if (m_dropPanel && m_dropKind == "char")
 			{
-				m_hud.text = "[Pick char] slot=" + (m_pickSlot + 1) + " char=" + String(m_pickChar || m_lastCharacter || "?");
+				m_hud.text = "[Dropdown char] slot=" + (m_pickSlot + 1);
 				return;
 			};
-			if (m_pickState == PICK_STAGE)
+			if (m_dropPanel && m_dropKind == "stage")
 			{
-				m_hud.text = "[Pick stage] slot=" + (m_pickSlot + 1) + " char=" + String(m_pickChar || "?");
+				m_hud.text = "[Dropdown stage] slot=" + (m_pickSlot + 1);
+				return;
+			};
+			if (m_previewMode == MODE_MAP && m_pickSlot >= 0)
+			{
+				m_hud.text = "[Map slot " + (m_pickSlot + 1) + "] char=" + String(m_pickChar || "?")
+					+ " stage=" + String((m_pickSlot < m_routeStages.length) ? m_routeStages[m_pickSlot] : "?");
 				return;
 			};
 			if (!m_pa)
@@ -3157,7 +3321,7 @@ package
 			tf.x = 10;
 			tf.y = 32;
 			tf.mouseEnabled = false;
-			tf.text = "Wheel/+- · click stock → CSS → SSS · P Mario · Tab cycles · Esc";
+			tf.text = "Wheel/+- · click stock · Change Char/Stage · Tab cycles · Esc";
 			return (tf);
 		}
 
@@ -3186,6 +3350,13 @@ package
 			m_hint = null;
 			m_btnSave = null;
 			m_btnReset = null;
+			m_btnChangeChar = null;
+			m_btnChangeStage = null;
+			m_dropPanel = null;
+			m_dropKind = null;
+			m_stagePreview = null;
+			m_foeSlot = null;
+			m_matchTf = null;
 			m_maskClip = null;
 			m_marioRef = null;
 			m_marioLayer = 0;
