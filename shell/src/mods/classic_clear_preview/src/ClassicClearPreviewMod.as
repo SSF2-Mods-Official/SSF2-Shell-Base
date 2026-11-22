@@ -4094,6 +4094,8 @@ package
 
 		private function resetCurrent():void
 		{
+			var dx:Number = 0;
+			var dy:Number = 0;
 			if (m_pickState != PICK_NONE)
 			{
 				closeRouteDropdown();
@@ -4103,14 +4105,20 @@ package
 			{
 				return;
 			};
+			/* Classic map default matches ensureClassicMapPaDefaults / readViewLocal. */
+			if (m_previewMode == MODE_MAP || viewKey() == "classicMap")
+			{
+				dx = 0;
+				dy = -138;
+			};
 			m_userScale = 1;
-			m_pa.x = m_baseX;
-			m_pa.y = m_baseY;
+			m_pa.x = m_baseX + dx;
+			m_pa.y = m_baseY + dy;
 			m_pa.scaleX = m_fitScale;
 			m_pa.scaleY = m_fitScale;
-			writeViewLocal(m_statsName, viewKey(), 0, 0, 1);
-			gameLog("reset view=" + viewKey());
-			notifyHost("Reset " + viewKey());
+			writeViewLocal(m_statsName, viewKey(), dx, dy, 1);
+			gameLog("reset view=" + viewKey() + " x=" + dx + " y=" + dy);
+			notifyHost("Reset " + viewKey() + (dy != 0 ? " y=" + dy : ""));
 			refreshHud();
 		}
 
