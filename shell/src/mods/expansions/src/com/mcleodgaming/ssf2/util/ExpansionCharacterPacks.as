@@ -652,10 +652,33 @@ package com.mcleodgaming.ssf2.util
          ResourceManager.m_classicDataMerged = true;
       }
 
+      /** Stock ClassicModeData universe keys (not expansion / not named custom). */
+      private static const STOCK_UNIVERSE:Object = {
+         "misc":1,"mario":1,"zelda":1,"pokemon":1,"kirby":1,"metroid":1,"starfox":1,
+         "donkeykong":1,"yoshi":1,"wario":1,"fzero":1,"gameandwatch":1,"sonic":1,
+         "pacman":1,"fireemblem":1,"earthbound":1,"animalcrossing":1,"pikmin":1,
+         "xenoblade":1,"splatoon":1,"arms":1,"banjokazooie":1,"castlevania":1,
+         "megaman":1,"megaMan":1,"streetfighter":1,"finalfantasy":1,"dragonball":1,
+         "naruto":1,"bleach":1,"kingdomhearts":1,"chibirobo":1,"bomberman":1,
+         "persona":1,"talesof":1,"metalgear":1,"kidicarus":1,"punchout":1
+      };
+
+      public static function isStockClassicUniverse(slug:String) : Boolean
+      {
+         return Boolean(slug) && STOCK_UNIVERSE[slug] == 1;
+      }
+
       /** Shared named universes: expansions/classic_universes.json (writable nativePath). */
       public static function classicUniversesFile() : File
       {
          var app:File = File.applicationDirectory.resolvePath("expansions/classic_universes.json");
+         try
+         {
+            return new File(app.nativePath);
+         }
+         catch(err:*)
+         {
+         }
          var writable:File = ExpansionCssSidecars.writableFile(app);
          return writable ? writable : app;
       }
@@ -748,12 +771,14 @@ package com.mcleodgaming.ssf2.util
             stream.open(file,FileMode.WRITE);
             stream.writeUTFBytes(JSON.stringify(disk));
             stream.close();
-            ExpansionResourceLog.rmLog("[xp_classic] universes write ok=1 n=" + countKeys(disk));
+            ExpansionResourceLog.rmLog("[xp_classic] universes write ok=1 n=" + countKeys(disk)
+               + " path=" + (file ? file.nativePath : "?"));
             return true;
          }
          catch(err:*)
          {
-            ExpansionResourceLog.rmLog("[xp_classic] universes write fail: " + err);
+            ExpansionResourceLog.rmLog("[xp_classic] universes write fail: " + err
+               + " path=" + (file ? file.nativePath : "?"));
          }
          return false;
       }
@@ -807,6 +832,8 @@ package com.mcleodgaming.ssf2.util
          var reg:Object = readClassicUniverseRegistry();
          var stages:Array = [];
          var csv:String = stagesCsv != null ? String(stagesCsv) : "";
+         var name:String = null;
+         var existing:Object = null;
          if(!slug || slug.length == 0)
          {
             slug = uniqueUniverseSlug(displayName,reg);
@@ -815,7 +842,15 @@ package com.mcleodgaming.ssf2.util
          {
             stages = csv.split(",");
          }
-         reg[slug] = {"name": displayName && displayName.length > 0 ? displayName : slug, "stages": stages};
+         existing = reg[slug] as Object;
+         name = displayName && displayName.length > 0 ? displayName : slug;
+         /* Keep a human name when recover passes the slug again. */
+         if(Boolean(existing) && existing["name"] != null && String(existing["name"]).length > 0
+            && (!displayName || displayName == slug))
+         {
+            name = String(existing["name"]);
+         }
+         reg[slug] = {"name":name, "stages":stages};
          writeClassicUniverseRegistry(reg);
          return slug;
       }
@@ -1190,14 +1225,19 @@ package com.mcleodgaming.ssf2.util
          series = classic["series"] != null ? String(classic["series"]) : null;
          teammates = classicModeListToCsv(classic["teammates"]);
          stages = classicModeListToCsv(classic["stages"]);
-         /* Named/vanilla: series already in stagesList. Legacy pack-id custom still OK. */
-         if(Boolean(series) && Boolean(stagesList[series]))
+         /* Non-stock series + stages = custom universe — restore pool + registry. */
+         if(Boolean(series) && !isStockClassicUniverse(series) && Boolean(stages) && stages.length > 0)
+         {
+            stagesList[series] = stages;
+            upsertClassicUniverse(series, series, stages);
+         }
+         else if(Boolean(series) && Boolean(stagesList[series]))
          {
             if((!stages || stages.length == 0))
             {
                stages = String(stagesList[series]);
             }
-            else if(isNamedClassicUniverse(series) && Boolean(stages) && stages.length > 0)
+            else if((isNamedClassicUniverse(series) || !isStockClassicUniverse(series)) && Boolean(stages) && stages.length > 0)
             {
                stagesList[series] = stages;
             }

@@ -2083,6 +2083,14 @@ package
 			var fn:Function;
 			var reg:Object;
 			var k:String;
+			var root:File;
+			var listing:Array;
+			var i:int;
+			var folder:File;
+			var info:Object;
+			var classic:Object;
+			var series:String;
+			var stages:String;
 			try
 			{
 				fn = Packs ? Packs["readClassicUniverseRegistry"] as Function : null;
@@ -2096,6 +2104,50 @@ package
 				};
 			}
 			catch (err:*)
+			{
+			};
+			/* Recover customs from character info.json when registry was missing. */
+			try
+			{
+				root = new File(File.applicationDirectory.resolvePath("expansions/character").nativePath);
+				if (!root.exists)
+				{
+					return;
+				};
+				listing = root.getDirectoryListing();
+				fn = Packs ? Packs["isStockClassicUniverse"] as Function : null;
+				i = 0;
+				while (i < listing.length)
+				{
+					folder = listing[i] as File;
+					i++;
+					if (!folder || !folder.isDirectory)
+					{
+						continue;
+					};
+					info = readInfoLocal(folder.name);
+					classic = info ? info.classicMode as Object : null;
+					if (!classic || classic.series == null)
+					{
+						continue;
+					};
+					series = String(classic.series);
+					if (!series)
+					{
+						continue;
+					};
+					if (fn != null && Boolean(fn(series)))
+					{
+						continue;
+					};
+					rememberNamedSlug(series);
+					stages = classic.stages is Array
+						? (classic.stages as Array).join(",")
+						: (classic.stages != null ? String(classic.stages) : "");
+					writeUniversesFileLocal(series, series, stages);
+				};
+			}
+			catch (errScan:*)
 			{
 			};
 		}
@@ -2131,73 +2183,46 @@ package
 			return (false);
 		}
 
-		/** Stock vanilla stage pools — not named registry, not pack-id custom. */
+		/** Stock vanilla stage pools only — everything else is custom. */
 		private function isStockUniverse(slug:String):Boolean
 		{
-			var data:*;
-			var stagesList:Object;
 			var Packs:Class;
-			var isXp:Function = null;
-			var k:String;
-			var found:Boolean = false;
-			if (!slug)
+			var fn:Function;
+			if (!slug || slug == "custom" || (m_statsName != null && slug == m_statsName))
 			{
 				return (false);
 			};
-			if (isNamedClassicUniverse(slug) || (m_statsName != null && slug == m_statsName) || slug == "custom")
+			if (m_namedSlugs[slug] || isNamedClassicUniverse(slug))
 			{
 				return (false);
 			};
 			Packs = expansionPacksClass();
 			try
 			{
-				if (Packs && Packs["isExpansionStatsName"])
+				fn = Packs ? Packs["isStockClassicUniverse"] as Function : null;
+				if (fn != null)
 				{
-					isXp = Packs["isExpansionStatsName"] as Function;
-					if (isXp != null && isXp(slug))
-					{
-						return (false);
-					};
-				};
-			}
-			catch (errXp:*)
-			{
-			};
-			data = classicModeDataClass();
-			try
-			{
-				stagesList = data ? data.stagesList as Object : null;
-				if (stagesList && stagesList[slug] != null && String(stagesList[slug]).length > 0)
-				{
-					/* Stock = in stagesList and not a named slug. */
-					found = true;
-					for (k in m_namedSlugs)
-					{
-						if (k == slug)
-						{
-							return (false);
-						};
-					};
-					return (found && !isNamedClassicUniverse(slug));
+					return (Boolean(fn(slug)));
 				};
 			}
 			catch (err:*)
 			{
 			};
-			/* Unknown key (e.g. series from info.json with empty registry) → treat as custom. */
 			return (false);
 		}
 
-		private function universeDisplayName(slug:String):String
+		private function universeDisplayName(slug:String, withStar:Boolean = false):String
 		{
 			var Packs:Class = expansionPacksClass();
 			var reg:Object;
 			var entry:Object;
 			var fn:Function;
+			var label:String;
 			if (!slug)
 			{
 				return ("");
 			};
+			label = slug;
 			try
 			{
 				fn = Packs ? Packs["readClassicUniverseRegistry"] as Function : null;
@@ -2207,14 +2232,68 @@ package
 					entry = reg && reg[slug] ? reg[slug] as Object : null;
 					if (entry && entry["name"] != null && String(entry["name"]).length > 0)
 					{
-						return (String(entry["name"]));
+						label = String(entry["name"]);
 					};
 				};
 			}
 			catch (err:*)
 			{
 			};
-			return (slug);
+			if (withStar && !isStockUniverse(slug) && slug != UNIVERSE_NEW)
+			{
+				label = label + " *";
+			};
+			return (label);
+		}
+
+		/** Always write registry via nativePath so customs stick across boots. */
+		private function writeUniversesFileLocal(slug:String, displayName:String, stagesCsv:String):Boolean
+		{
+			var file:File;
+			var stream:FileStream;
+			var raw:Object = {};
+			var text:String;
+			var k:String;
+			var stages:Array;
+			var name:String;
+			try
+			{
+				file = new File(File.applicationDirectory.resolvePath("expansions/classic_universes.json").nativePath);
+				if (file.exists)
+				{
+					stream = new FileStream();
+					stream.open(file, FileMode.READ);
+					text = stream.readUTFBytes(stream.bytesAvailable);
+					stream.close();
+					raw = JSON.parse(text) as Object;
+					if (!raw)
+					{
+						raw = {};
+					};
+				};
+				stages = stagesCsv && stagesCsv.length > 0 ? stagesCsv.split(",") : [];
+				name = displayName && displayName.length > 0 ? displayName : slug;
+				if (raw[slug] && raw[slug]["name"] && (!displayName || displayName == slug))
+				{
+					name = String(raw[slug]["name"]);
+				};
+				raw[slug] = {"name": name, "stages": stages};
+				if (!file.parent.exists)
+				{
+					file.parent.createDirectory();
+				};
+				stream = new FileStream();
+				stream.open(file, FileMode.WRITE);
+				stream.writeUTFBytes(JSON.stringify(raw));
+				stream.close();
+				gameLog("universes write ok=1 slug=" + slug + " path=" + file.nativePath);
+				return (true);
+			}
+			catch (err:*)
+			{
+				gameLog("universes write fail: " + err);
+			};
+			return (false);
 		}
 
 		private function upsertNamedUniverse(slug:String, displayName:String, stagesCsv:String):String
@@ -2233,6 +2312,7 @@ package
 			catch (err:*)
 			{
 			};
+			writeUniversesFileLocal(out, displayName, stagesCsv);
 			rememberNamedSlug(out);
 			m_stagesEditable = true;
 			return (out);
@@ -3109,7 +3189,7 @@ package
 			tf.y = 6;
 			tf.mouseEnabled = false;
 			m_poolPanel.addChild(tf);
-			m_btnUniverse = makeWideButton("Universe: " + universeDisplayName(m_universeTemplate), 0x2a4a6a, 78, 4, 200);
+			m_btnUniverse = makeWideButton("Universe: " + universeDisplayName(m_universeTemplate, true), 0x2a4a6a, 78, 4, 220);
 			m_btnUniverse.addEventListener(MouseEvent.CLICK, onUniverseClick, false, 0, false);
 			m_poolPanel.addChild(m_btnUniverse);
 			tf = new TextField();
@@ -3207,7 +3287,7 @@ package
 				try
 				{
 					(m_btnUniverse.getChildAt(0) as TextField).text =
-						"Universe: " + universeDisplayName(m_universeTemplate || m_routeSeries);
+						"Universe: " + universeDisplayName(m_universeTemplate || m_routeSeries, true);
 				}
 				catch (errLab:*)
 				{
@@ -3464,6 +3544,12 @@ package
 			var maskSp:Sprite;
 			var scrollY:Object;
 			var title:String;
+			var back:Sprite;
+			var rowH:int;
+			var panelW:int;
+			var listH:int;
+			var label:String;
+			var icon:DisplayObject;
 			if (!m_overlay)
 			{
 				return;
@@ -3473,8 +3559,9 @@ package
 			{
 				ids = listUniverseKeys();
 				ids.unshift(UNIVERSE_NEW);
-				title = "Universe (+ New… to name one)";
+				title = "Universe  (* = custom)";
 				m_pickState = PICK_UNIVERSE;
+				rowH = 24;
 			}
 			else if (kind == "stage")
 			{
@@ -3484,14 +3571,16 @@ package
 					return;
 				};
 				ids = listStageIds();
-				title = "Add stage (Esc)";
+				title = "Add stage";
 				m_pickState = PICK_STAGE;
+				rowH = 40;
 			}
 			else
 			{
 				ids = listCharacterIds();
-				title = "Add partner (Esc)";
+				title = "Add partner";
 				m_pickState = PICK_CHAR;
+				rowH = 32;
 			};
 			if (!ids || ids.length <= 0)
 			{
@@ -3501,64 +3590,97 @@ package
 			};
 			m_dropKind = kind;
 			scrollY = {"v": 0};
+			panelW = (kind == "stage" || kind == "char") ? 340 : 300;
+			listH = 200;
 			panel = new Sprite();
-			panel.x = 180;
-			panel.y = 90;
-			panel.graphics.beginFill(0x101820, 0.96);
+			panel.x = 160;
+			panel.y = 70;
+			panel.graphics.beginFill(0x101820, 0.97);
 			panel.graphics.lineStyle(1, 0xffffff, 0.9);
-			panel.graphics.drawRect(0, 0, 280, 220);
+			panel.graphics.drawRect(0, 0, panelW, listH + 56);
 			panel.graphics.endFill();
+			back = makeWideButton("← Back", 0x4a2a2a, 6, 4, 88);
+			back.addEventListener(MouseEvent.CLICK, onDropdownBackClick, false, 0, false);
+			panel.addChild(back);
 			tf = new TextField();
 			tf.defaultTextFormat = new TextFormat("Arial", 13, 0xffffff, true);
 			tf.text = title;
-			tf.width = 270;
+			tf.width = panelW - 110;
 			tf.height = 22;
-			tf.x = 6;
-			tf.y = 4;
+			tf.x = 100;
+			tf.y = 8;
 			tf.mouseEnabled = false;
 			panel.addChild(tf);
 			list = new Sprite();
 			list.x = 4;
-			list.y = 28;
+			list.y = 40;
 			i = 0;
 			while (i < ids.length)
 			{
 				id = String(ids[i]);
 				row = new Sprite();
 				row.graphics.beginFill(i % 2 == 0 ? 0x1a2838 : 0x152030, 1);
-				row.graphics.drawRect(0, 0, 272, 20);
+				row.graphics.drawRect(0, 0, panelW - 8, rowH);
 				row.graphics.endFill();
-				row.y = i * 20;
+				row.y = i * rowH;
 				row.buttonMode = true;
-				row.mouseChildren = false;
 				row.name = id;
+				icon = null;
+				if (kind == "char")
+				{
+					icon = makeDropdownStockIcon(id);
+				}
+				else if (kind == "stage")
+				{
+					icon = makeDropdownStageIcon(id);
+				};
+				if (icon)
+				{
+					icon.x = 4;
+					icon.y = 2;
+					row.addChild(icon);
+				};
+				if (kind == "universe" && id == UNIVERSE_NEW)
+				{
+					label = "+ New…";
+				}
+				else if (kind == "universe")
+				{
+					label = universeDisplayName(id, true);
+				}
+				else if (kind == "char")
+				{
+					label = characterDisplayName(id);
+				}
+				else
+				{
+					label = stageDisplayName(id);
+				};
 				tf = new TextField();
-				tf.defaultTextFormat = new TextFormat("Consolas", 12, 0xffffff);
-				tf.text = (kind == "universe" && id == UNIVERSE_NEW)
-					? "+ New…"
-					: (kind == "universe" ? universeDisplayName(id) : id);
-				tf.width = 268;
-				tf.height = 18;
-				tf.x = 4;
-				tf.y = 1;
+				tf.defaultTextFormat = new TextFormat("Arial", 12, 0xffffff);
+				tf.text = label;
+				tf.width = panelW - (icon ? 48 : 16);
+				tf.height = rowH - 4;
+				tf.x = icon ? 40 : 6;
+				tf.y = (rowH - 18) * 0.5;
 				tf.mouseEnabled = false;
 				row.addChild(tf);
-				row.addEventListener(MouseEvent.CLICK, onDropdownRowClick, false, 0, true);
+				row.addEventListener(MouseEvent.CLICK, onDropdownRowClick, false, 0, false);
 				list.addChild(row);
 				i++;
 			};
 			maskSp = new Sprite();
 			maskSp.graphics.beginFill(0xff0000, 1);
-			maskSp.graphics.drawRect(0, 0, 272, 180);
+			maskSp.graphics.drawRect(0, 0, panelW - 8, listH);
 			maskSp.graphics.endFill();
 			maskSp.x = 4;
-			maskSp.y = 28;
+			maskSp.y = 40;
 			panel.addChild(list);
 			panel.addChild(maskSp);
 			list.mask = maskSp;
 			panel.addEventListener(MouseEvent.MOUSE_WHEEL, function(ev:MouseEvent):void
 			{
-				var maxScroll:Number = Math.max(0, ids.length * 20 - 180);
+				var maxScroll:Number = Math.max(0, ids.length * rowH - listH);
 				scrollY.v -= ev.delta * 24;
 				if (scrollY.v < 0)
 				{
@@ -3568,14 +3690,164 @@ package
 				{
 					scrollY.v = maxScroll;
 				};
-				list.y = 28 - Number(scrollY.v);
+				list.y = 40 - Number(scrollY.v);
 				ev.stopImmediatePropagation();
 				ev.stopPropagation();
 			}, false, 0, false);
 			m_overlay.addChild(panel);
 			m_dropPanel = panel;
+			raiseOverlayChrome();
 			gameLog("map dropdown kind=" + kind + " n=" + ids.length);
 			refreshHud();
+		}
+
+		private function onDropdownBackClick(e:MouseEvent):void
+		{
+			if (e)
+			{
+				e.stopPropagation();
+			};
+			closeRouteDropdown();
+			notifyHost("Closed");
+		}
+
+		private function characterDisplayName(id:String):String
+		{
+			var Stats:*;
+			var stats:*;
+			var info:Object;
+			try
+			{
+				Stats = getDefinitionByName("com.mcleodgaming.ssf2.engine.Stats");
+				if (Stats && Stats.getCharacterStats)
+				{
+					stats = Stats.getCharacterStats(id);
+					if (stats && stats.displayName)
+					{
+						return (String(stats.displayName));
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			info = readInfoLocal(id);
+			if (info && info.name)
+			{
+				return (String(info.name));
+			};
+			return (id);
+		}
+
+		private function stageDisplayName(id:String):String
+		{
+			var ResourceManager:*;
+			var mappings:Object;
+			var meta:Object;
+			var row:Object;
+			try
+			{
+				ResourceManager = getDefinitionByName("com.mcleodgaming.ssf2.util.ResourceManager");
+				mappings = ResourceManager.getResourceByID("mappings");
+				meta = mappings && mappings.getProp ? mappings.getProp("metadata") : null;
+				if (meta && meta.stage && meta.stage[id])
+				{
+					row = meta.stage[id];
+					if (row && row.name)
+					{
+						return (String(row.name));
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (id);
+		}
+
+		private function makeDropdownStockIcon(charId:String):DisplayObject
+		{
+			var stock:DisplayObject;
+			var wrap:Sprite;
+			var b:Rectangle;
+			var sc:Number;
+			wrap = new Sprite();
+			wrap.mouseEnabled = false;
+			wrap.mouseChildren = false;
+			stock = getLibraryMc(charId + "_stock");
+			if (!stock)
+			{
+				stock = getLibraryMc("random_stock");
+			};
+			if (!stock)
+			{
+				return (null);
+			};
+			try
+			{
+				if (stock is InteractiveObject)
+				{
+					(stock as InteractiveObject).mouseEnabled = false;
+				};
+			}
+			catch (errM:*)
+			{
+			};
+			b = stock.getBounds(stock);
+			if (b && b.width > 0 && b.height > 0)
+			{
+				sc = Math.min(28 / b.width, 28 / b.height);
+				stock.scaleX = sc;
+				stock.scaleY = sc;
+				stock.x = 14 - (b.x + b.width * 0.5) * sc;
+				stock.y = 14 - (b.y + b.height * 0.5) * sc;
+			};
+			wrap.addChild(stock);
+			return (wrap);
+		}
+
+		private function makeDropdownStageIcon(stageId:String):DisplayObject
+		{
+			var mc:MovieClip;
+			var wrap:Sprite;
+			var b:Rectangle;
+			var sc:Number;
+			wrap = new Sprite();
+			wrap.mouseEnabled = false;
+			wrap.mouseChildren = false;
+			mc = getLibraryMc(stageId + "_stage_select");
+			if (!mc)
+			{
+				mc = getLibraryMc(stageId);
+			};
+			if (!mc)
+			{
+				return (null);
+			};
+			try
+			{
+				mc.gotoAndStop(1);
+			}
+			catch (errG:*)
+			{
+			};
+			mc.mouseEnabled = false;
+			mc.mouseChildren = false;
+			b = opaqueIconBounds(mc);
+			if (!b || b.width < 1)
+			{
+				b = mc.getBounds(mc);
+			};
+			if (b && b.width > 0 && b.height > 0)
+			{
+				sc = Math.min(48 / b.width, 34 / b.height);
+				mc.scaleX = sc;
+				mc.scaleY = sc;
+				mc.x = 24 - (b.x + b.width * 0.5) * sc;
+				mc.y = 18 - (b.y + b.height * 0.5) * sc;
+			};
+			wrap.addChild(mc);
+			return (wrap);
 		}
 
 		private function onDropdownRowClick(e:MouseEvent):void
