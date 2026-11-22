@@ -979,12 +979,12 @@ package
 				m_foeSlot = null;
 			};
 			armLiveMapPa(slot, m_softInfo);
-			recolorAllMapStocksToBase();
+			paintMapAsPickedCharacter();
 			addPoolPanel();
 			m_softBound = true;
 			gameLog("map via=soft frame=" + frame + " map=" + (m_mapMc ? 1 : 0)
 				+ " partners=" + m_routeTeammates.length + " stages=" + m_routeStages.length
-				+ " universe=" + m_universeTemplate);
+				+ " universe=" + m_universeTemplate + " stock=" + String(m_statsName || ""));
 		}
 
 		/**
@@ -2111,69 +2111,76 @@ package
 			};
 		}
 
-		/** Re-paint every sidebar stage stock with base costume (ids from linkage / route). */
-		private function recolorAllMapStocksToBase():void
+		/**
+		 * JUMP preview: every sidebar node + stage-1 foe PA use the picked character's stock / classic.
+		 * Does not change live Classic match data — editor cosmetics only.
+		 */
+		private function paintMapAsPickedCharacter():void
 		{
 			var i:int;
 			var stageNode:*;
-			var container:*;
-			var child:DisplayObject;
-			var j:int;
-			var qn:String;
 			var id:String;
 			var n:int = 0;
-			if (!m_mapMc || !m_mapMc.stages)
+			var stageId:String = null;
+			id = m_statsName;
+			if (!id)
 			{
 				return;
 			};
-			i = 1;
-			while (m_mapMc.stages["stage" + i] && i <= MAP_SLOT_COUNT)
+			if (!m_mapMc || !m_mapMc.stages)
 			{
-				stageNode = m_mapMc.stages["stage" + i];
-				id = null;
-				if ((i - 1) < m_routeTeammates.length && m_routeTeammates[i - 1])
+				gameLog("map stocks pick miss map");
+			}
+			else
+			{
+				i = 1;
+				while (m_mapMc.stages["stage" + i] && i <= MAP_SLOT_COUNT)
 				{
-					id = String(m_routeTeammates[i - 1]);
-				};
-				if (!id)
-				{
-					try
-					{
-						container = stageNode.container != null ? stageNode.container : stageNode;
-						j = 0;
-						while (j < container.numChildren)
-						{
-							child = container.getChildAt(j) as DisplayObject;
-							j++;
-							if (!child)
-							{
-								continue;
-							};
-							qn = getQualifiedClassName(child);
-							if (qn && qn.indexOf("::") >= 0)
-							{
-								qn = qn.split("::")[1];
-							};
-							if (qn && qn.indexOf("_stock") > 0)
-							{
-								id = qn.substring(0, qn.indexOf("_stock"));
-								break;
-							};
-						};
-					}
-					catch (errId:*)
-					{
-					};
-				};
-				if (id)
-				{
+					stageNode = m_mapMc.stages["stage" + i];
 					placeStockOnIcon(stageNode, id);
 					armStockClick(stageNode, i - 1);
 					n++;
+					i++;
 				};
-				i++;
 			};
-			gameLog("map stocks base n=" + n);
+			if (m_routeStages.length > 0)
+			{
+				stageId = String(m_routeStages[0]);
+			};
+			m_pickSlot = 0;
+			m_pickChar = id;
+			/* Foe PA only — skip corner stage chip (pool panel owns that space). */
+			if (m_foeSlot)
+			{
+				installFoePa(m_foeSlot, id);
+			};
+			try
+			{
+				if (m_matchTf)
+				{
+					m_matchTf.text = "STAGE 1";
+				};
+			}
+			catch (errM:*)
+			{
+			};
+			try
+			{
+				if (m_foeTag && m_foeTag["name_txt"])
+				{
+					m_foeTag["name_txt"].text = id;
+				};
+			}
+			catch (errT:*)
+			{
+			};
+			gameLog("map stocks pick id=" + id + " n=" + n + " stage1=" + String(stageId || ""));
+		}
+
+		/** Legacy name — same as paintMapAsPickedCharacter. */
+		private function recolorAllMapStocksToBase():void
+		{
+			paintMapAsPickedCharacter();
 		}
 
 		/** One edited sidebar stock after route pick — leave other live costume stocks alone. */
