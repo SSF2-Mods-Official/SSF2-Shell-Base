@@ -652,10 +652,12 @@ package com.mcleodgaming.ssf2.util
          ResourceManager.m_classicDataMerged = true;
       }
 
-      /** Shared named universes: expansions/classic_universes.json */
+      /** Shared named universes: expansions/classic_universes.json (writable nativePath). */
       public static function classicUniversesFile() : File
       {
-         return File.applicationDirectory.resolvePath("expansions/classic_universes.json");
+         var app:File = File.applicationDirectory.resolvePath("expansions/classic_universes.json");
+         var writable:File = ExpansionCssSidecars.writableFile(app);
+         return writable ? writable : app;
       }
 
       /** slug -> { name, stages:Array } */
@@ -746,6 +748,7 @@ package com.mcleodgaming.ssf2.util
             stream.open(file,FileMode.WRITE);
             stream.writeUTFBytes(JSON.stringify(disk));
             stream.close();
+            ExpansionResourceLog.rmLog("[xp_classic] universes write ok=1 n=" + countKeys(disk));
             return true;
          }
          catch(err:*)
@@ -753,6 +756,21 @@ package com.mcleodgaming.ssf2.util
             ExpansionResourceLog.rmLog("[xp_classic] universes write fail: " + err);
          }
          return false;
+      }
+
+      private static function countKeys(obj:Object) : int
+      {
+         var n:int = 0;
+         var k:String = null;
+         if(!obj)
+         {
+            return 0;
+         }
+         for(k in obj)
+         {
+            n++;
+         }
+         return n;
       }
 
       public static function slugifyUniverseName(displayName:String) : String

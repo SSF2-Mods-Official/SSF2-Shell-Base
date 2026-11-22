@@ -92,6 +92,8 @@ package
 		private var m_routeStages:Array = [];
 		/** Universe key (vanilla slug or named registry slug). */
 		private var m_universeTemplate:String = "misc";
+		/** True when stages row is editable (named / legacy pack-id custom). */
+		private var m_stagesEditable:Boolean = false;
 		private var m_namePrompt:Sprite = null;
 		private var m_nameInput:TextField = null;
 		private var m_pickState:int = PICK_NONE;
@@ -737,6 +739,11 @@ package
 			{
 				return;
 			};
+			/* Dropdown / name prompt owns the wheel — do not scale PA. */
+			if (m_dropPanel || m_namePrompt)
+			{
+				return;
+			};
 			nudgeScale(e.delta > 0 ? 0.05 : -0.05);
 			e.stopPropagation();
 		}
@@ -745,16 +752,82 @@ package
 		{
 			m_btnSave = makeButton("Save (S)", 0x2a6a2a, 10, 56);
 			m_btnReset = makeButton("Reset (R)", 0x6a2a2a, 120, 56);
-			m_btnSave.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
-			{
-				saveCurrent();
-			}, false, 0, true);
-			m_btnReset.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
-			{
-				resetCurrent();
-			}, false, 0, true);
+			/* Strong refs — weak listeners on these closures were GC'd before settle. */
+			m_btnSave.addEventListener(MouseEvent.CLICK, onSaveClick, false, 0, false);
+			m_btnReset.addEventListener(MouseEvent.CLICK, onResetClick, false, 0, false);
 			m_overlay.addChild(m_btnSave);
 			m_overlay.addChild(m_btnReset);
+		}
+
+		private function onSaveClick(e:MouseEvent):void
+		{
+			if (e)
+			{
+				e.stopPropagation();
+			};
+			if (m_dropPanel)
+			{
+				closeRouteDropdown();
+			};
+			saveCurrent();
+		}
+
+		private function onResetClick(e:MouseEvent):void
+		{
+			if (e)
+			{
+				e.stopPropagation();
+			};
+			if (m_dropPanel)
+			{
+				closeRouteDropdown();
+			};
+			resetCurrent();
+		}
+
+		/** Keep Save / Reset / pool chrome above the soft Classic menu. */
+		private function raiseOverlayChrome():void
+		{
+			var root:*;
+			if (!m_overlay)
+			{
+				return;
+			};
+			root = m_overlay.parent;
+			if (root)
+			{
+				root.addChild(m_overlay);
+			};
+			m_overlay.mouseEnabled = false;
+			m_overlay.mouseChildren = true;
+			if (m_btnSave)
+			{
+				m_overlay.addChild(m_btnSave);
+			};
+			if (m_btnReset)
+			{
+				m_overlay.addChild(m_btnReset);
+			};
+			if (m_poolPanel)
+			{
+				m_overlay.addChild(m_poolPanel);
+			};
+			if (m_hud)
+			{
+				m_overlay.addChild(m_hud);
+			};
+			if (m_hint)
+			{
+				m_overlay.addChild(m_hint);
+			};
+			if (m_dropPanel)
+			{
+				m_overlay.addChild(m_dropPanel);
+			};
+			if (m_namePrompt)
+			{
+				m_overlay.addChild(m_namePrompt);
+			};
 		}
 
 		private function makeButton(label:String, color:uint, x:Number, y:Number):Sprite
@@ -1014,6 +1087,7 @@ package
 			armLiveMapPa(slot, m_softInfo);
 			paintMapAsPickedCharacter();
 			addPoolPanel();
+			raiseOverlayChrome();
 			m_softBound = true;
 			gameLog("map via=soft frame=" + frame + " map=" + (m_mapMc ? 1 : 0)
 				+ " partners=" + m_routeTeammates.length + " stages=" + m_routeStages.length
@@ -1264,12 +1338,22 @@ package
 		{
 			var api:*;
 			var css:*;
+			var menu:*;
 			removeEventListener(Event.ENTER_FRAME, onSoftClassicPoll);
+			menu = m_menu;
+			m_menu = null;
 			try
 			{
-				if (m_menu && m_menu.parent)
+				if (menu)
 				{
-					m_menu.parent.removeChild(m_menu);
+					if (menu["removeSelf"])
+					{
+						menu["removeSelf"]();
+					}
+					else if (menu.parent)
+					{
+						menu.parent.removeChild(menu);
+					};
 				};
 			}
 			catch (errMenu:*)
@@ -1284,6 +1368,14 @@ package
 					{
 						api.dispose();
 					};
+					if (m_softMode["removeSelf"])
+					{
+						m_softMode["removeSelf"]();
+					};
+					if (m_softMode["destroy"])
+					{
+						m_softMode["destroy"]();
+					};
 				};
 			}
 			catch (err:*)
@@ -1296,6 +1388,7 @@ package
 			m_softPoll = 0;
 			m_softInfo = null;
 			m_softInner = null;
+			m_mapMc = null;
 			css = m_softCssMenu;
 			m_softCssMenu = null;
 			if (restoreCss && css)
@@ -1305,11 +1398,20 @@ package
 					if (css.show)
 					{
 						css.show();
+					}
+					else if (css["addSelf"])
+					{
+						css["addSelf"]();
 					};
 				}
 				catch (err2:*)
 				{
 				};
+				gameLog("map soft teardown restoreCss=1");
+			}
+			else
+			{
+				gameLog("map soft teardown restoreCss=0");
 			};
 		}
 
@@ -1904,16 +2006,19 @@ package
 			if (isNamedClassicUniverse(m_routeSeries))
 			{
 				m_universeTemplate = m_routeSeries;
+				m_stagesEditable = true;
 				syncStagesFromUniverse();
 			}
 			else if (m_routeSeries == packId || m_routeSeries == "custom")
 			{
 				m_universeTemplate = packId;
 				m_routeSeries = packId;
+				m_stagesEditable = true;
 			}
 			else
 			{
 				m_universeTemplate = m_routeSeries;
+				m_stagesEditable = false;
 				if (!m_universeTemplate)
 				{
 					m_universeTemplate = detectUniverseTemplate();
@@ -1930,6 +2035,10 @@ package
 		/** Editable shared (or legacy pack-id) pool — not a stock vanilla universe. */
 		private function isCustomUniverse():Boolean
 		{
+			if (m_stagesEditable)
+			{
+				return (true);
+			};
 			return (isNamedClassicUniverse(m_universeTemplate)
 				|| isNamedClassicUniverse(m_routeSeries)
 				|| (m_statsName != null && (m_routeSeries == m_statsName || m_universeTemplate == m_statsName)));
@@ -2839,8 +2948,7 @@ package
 			{
 				root.addChild(m_overlay);
 			};
-			m_overlay.mouseEnabled = false;
-			m_overlay.mouseChildren = true;
+			raiseOverlayChrome();
 			if (m_poolPanel && m_poolPanel.parent)
 			{
 				m_poolPanel.parent.removeChild(m_poolPanel);
@@ -2924,8 +3032,10 @@ package
 			{
 				m_overlay.setChildIndex(m_hint, m_overlay.numChildren - 1);
 			};
+			raiseOverlayChrome();
 			gameLog("map pool ui=1 universe=" + m_universeTemplate
-				+ " partners=" + m_routeTeammates.length + " stages=" + m_routeStages.length);
+				+ " partners=" + m_routeTeammates.length + " stages=" + m_routeStages.length
+				+ " edit=" + (isCustomUniverse() ? 1 : 0));
 		}
 
 		private function refreshPoolRows():void
@@ -3200,16 +3310,13 @@ package
 			{
 				return;
 			};
-			if (isNamedClassicUniverse(m_universeTemplate) || isNamedClassicUniverse(m_routeSeries))
+			if (m_stagesEditable || isNamedClassicUniverse(m_universeTemplate) || isNamedClassicUniverse(m_routeSeries)
+				|| (m_statsName && (m_routeSeries == m_statsName || m_universeTemplate == m_statsName)))
 			{
-				m_routeSeries = isNamedClassicUniverse(m_universeTemplate) ? m_universeTemplate : m_routeSeries;
+				m_routeSeries = m_universeTemplate || m_routeSeries || m_statsName;
 				m_universeTemplate = m_routeSeries;
+				m_stagesEditable = true;
 				upsertNamedUniverse(m_routeSeries, universeDisplayName(m_routeSeries), m_routeStages.join(","));
-			}
-			else if (m_statsName && (m_routeSeries == m_statsName || m_universeTemplate == m_statsName))
-			{
-				m_routeSeries = m_statsName;
-				m_universeTemplate = m_statsName;
 			}
 			else
 			{
@@ -3217,6 +3324,7 @@ package
 					? m_universeTemplate
 					: (m_routeSeries && m_routeSeries != m_statsName ? m_routeSeries : "misc");
 				m_universeTemplate = m_routeSeries;
+				m_stagesEditable = false;
 			};
 			writeClassicModeLocal(m_statsName);
 			applyLiveClassicMode(m_statsName);
@@ -3345,8 +3453,9 @@ package
 					scrollY.v = maxScroll;
 				};
 				list.y = 28 - Number(scrollY.v);
+				ev.stopImmediatePropagation();
 				ev.stopPropagation();
-			}, false, 0, true);
+			}, false, 0, false);
 			m_overlay.addChild(panel);
 			m_dropPanel = panel;
 			gameLog("map dropdown kind=" + kind + " n=" + ids.length);
@@ -3404,8 +3513,11 @@ package
 					};
 					m_universeTemplate = id;
 					m_routeSeries = id;
+					m_stagesEditable = isNamedClassicUniverse(id)
+						|| (m_statsName != null && id == m_statsName);
 					gameLog("map pick universe=" + id + " stages=" + m_routeStages.length
-						+ (isNamedClassicUniverse(id) ? " named=1" : ""));
+						+ (m_stagesEditable ? " named=1" : "")
+						+ " edit=" + (m_stagesEditable ? 1 : 0));
 				}
 				else
 				{
@@ -3555,6 +3667,7 @@ package
 			slug = upsertNamedUniverse(slug, name, m_routeStages.join(","));
 			m_universeTemplate = slug;
 			m_routeSeries = slug;
+			m_stagesEditable = true;
 			data = classicModeDataClass();
 			try
 			{
@@ -3568,7 +3681,7 @@ package
 			{
 			};
 			closeNamePrompt();
-			gameLog("map pick universe=" + slug + " named=1 stages=" + m_routeStages.length);
+			gameLog("map pick universe=" + slug + " named=1 stages=" + m_routeStages.length + " edit=1");
 			persistPools("universe-new");
 			notifyHost("Universe: " + name);
 		}
