@@ -628,6 +628,7 @@ package com.mcleodgaming.ssf2.util
          }
          try
          {
+            loadClassicUniversesInto(stagesList);
             root = File.applicationDirectory.resolvePath("expansions/character");
             if(Boolean(root) && Boolean(root.exists) && Boolean(root.isDirectory))
             {
@@ -642,12 +643,297 @@ package com.mcleodgaming.ssf2.util
                fillMissingClassicDefaults(listing,seriesList,teammateList,stagesList);
                ensureClassicMapPaDefaults(listing);
             }
+            mergeStageClassicUniverses(stagesList);
          }
          catch(scanErr:Error)
          {
             ExpansionResourceLog.step("applyClassicJsonPacks scan",scanErr);
          }
          ResourceManager.m_classicDataMerged = true;
+      }
+
+      /** Shared named universes: expansions/classic_universes.json */
+      public static function classicUniversesFile() : File
+      {
+         return File.applicationDirectory.resolvePath("expansions/classic_universes.json");
+      }
+
+      /** slug -> { name, stages:Array } */
+      public static function readClassicUniverseRegistry() : Object
+      {
+         var file:File = classicUniversesFile();
+         var stream:FileStream = null;
+         var text:String = null;
+         var raw:Object = null;
+         var out:Object = {};
+         var k:String = null;
+         var entry:Object = null;
+         var stages:* = null;
+         if(!file || !file.exists)
+         {
+            return out;
+         }
+         try
+         {
+            stream = new FileStream();
+            stream.open(file,FileMode.READ);
+            text = stream.readUTFBytes(stream.bytesAvailable);
+            stream.close();
+            raw = JSON.parse(text) as Object;
+         }
+         catch(err:*)
+         {
+            return out;
+         }
+         if(!raw)
+         {
+            return out;
+         }
+         for(k in raw)
+         {
+            if(!k)
+            {
+               continue;
+            }
+            entry = raw[k] as Object;
+            if(!entry)
+            {
+               continue;
+            }
+            stages = entry["stages"];
+            out[k] = {
+               "name": entry["name"] != null ? String(entry["name"]) : k,
+               "stages": classicModeListToCsv(stages) != null ? classicModeListToCsv(stages).split(",") : []
+            };
+         }
+         return out;
+      }
+
+      public static function writeClassicUniverseRegistry(reg:Object) : Boolean
+      {
+         var file:File = classicUniversesFile();
+         var stream:FileStream = null;
+         var disk:Object = {};
+         var k:String = null;
+         var entry:Object = null;
+         var stages:Array = null;
+         var parent:File = null;
+         if(!reg)
+         {
+            reg = {};
+         }
+         for(k in reg)
+         {
+            entry = reg[k] as Object;
+            if(!entry)
+            {
+               continue;
+            }
+            stages = entry["stages"] is Array ? entry["stages"] as Array : [];
+            disk[k] = {
+               "name": entry["name"] != null ? String(entry["name"]) : k,
+               "stages": stages
+            };
+         }
+         try
+         {
+            parent = file.parent;
+            if(Boolean(parent) && !parent.exists)
+            {
+               parent.createDirectory();
+            }
+            stream = new FileStream();
+            stream.open(file,FileMode.WRITE);
+            stream.writeUTFBytes(JSON.stringify(disk));
+            stream.close();
+            return true;
+         }
+         catch(err:*)
+         {
+            ExpansionResourceLog.rmLog("[xp_classic] universes write fail: " + err);
+         }
+         return false;
+      }
+
+      public static function slugifyUniverseName(displayName:String) : String
+      {
+         var s:String = String(displayName || "").toLowerCase().replace(/[^a-z0-9]+/g,"_");
+         s = s.replace(/^_+|_+$/g,"");
+         if(!s || s.length == 0)
+         {
+            s = "universe";
+         }
+         return s;
+      }
+
+      public static function uniqueUniverseSlug(displayName:String, reg:Object = null) : String
+      {
+         var base:String = slugifyUniverseName(displayName);
+         var slug:String = base;
+         var n:int = 2;
+         if(!reg)
+         {
+            reg = readClassicUniverseRegistry();
+         }
+         while(reg[slug])
+         {
+            slug = base + "_" + n;
+            n++;
+         }
+         return slug;
+      }
+
+      /** Create/update a named universe; returns slug. */
+      public static function upsertClassicUniverse(slug:String, displayName:String, stagesCsv:String) : String
+      {
+         var reg:Object = readClassicUniverseRegistry();
+         var stages:Array = [];
+         var csv:String = stagesCsv != null ? String(stagesCsv) : "";
+         if(!slug || slug.length == 0)
+         {
+            slug = uniqueUniverseSlug(displayName,reg);
+         }
+         if(csv.length > 0)
+         {
+            stages = csv.split(",");
+         }
+         reg[slug] = {"name": displayName && displayName.length > 0 ? displayName : slug, "stages": stages};
+         writeClassicUniverseRegistry(reg);
+         return slug;
+      }
+
+      private static function loadClassicUniversesInto(stagesList:Object) : void
+      {
+         var reg:Object = readClassicUniverseRegistry();
+         var k:String = null;
+         var entry:Object = null;
+         var stages:Array = null;
+         var n:int = 0;
+         for(k in reg)
+         {
+            entry = reg[k] as Object;
+            if(!entry)
+            {
+               continue;
+            }
+            stages = entry["stages"] as Array;
+            if(stages && stages.length > 0)
+            {
+               stagesList[k] = stages.join(",");
+            }
+            else if(!stagesList[k])
+            {
+               stagesList[k] = "";
+            }
+            n++;
+         }
+         ExpansionResourceLog.rmLog("[xp_classic] universes n=" + n + " via=universes");
+      }
+
+      private static function mergeStageClassicUniverses(stagesList:Object) : void
+      {
+         var root:File = null;
+         var listing:Array = null;
+         var i:int = 0;
+         var folder:File = null;
+         var infoFile:File = null;
+         var stream:FileStream = null;
+         var text:String = null;
+         var raw:Object = null;
+         var key:String = null;
+         var stageId:String = null;
+         var csv:String = null;
+         var parts:Array = null;
+         var reg:Object = null;
+         var regDirty:Boolean = false;
+         var entry:Object = null;
+         try
+         {
+            root = File.applicationDirectory.resolvePath("expansions/stages");
+            if(!root || !root.exists || !root.isDirectory)
+            {
+               return;
+            }
+            listing = root.getDirectoryListing();
+            reg = readClassicUniverseRegistry();
+            i = 0;
+            while(i < listing.length)
+            {
+               folder = listing[i] as File;
+               i++;
+               if(!folder || !folder.isDirectory)
+               {
+                  continue;
+               }
+               infoFile = folder.resolvePath("info.json");
+               if(!infoFile.exists)
+               {
+                  continue;
+               }
+               try
+               {
+                  stream = new FileStream();
+                  stream.open(infoFile,FileMode.READ);
+                  text = stream.readUTFBytes(stream.bytesAvailable);
+                  stream.close();
+                  raw = JSON.parse(text) as Object;
+               }
+               catch(parseErr:*)
+               {
+                  raw = null;
+               }
+               if(!raw || raw["classicUniverse"] == null)
+               {
+                  continue;
+               }
+               key = String(raw["classicUniverse"]).replace(/^\s+|\s+$/g,"");
+               if(!key)
+               {
+                  continue;
+               }
+               stageId = raw["id"] != null ? String(raw["id"]) : folder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+               if(!stageId)
+               {
+                  continue;
+               }
+               csv = stagesList[key] != null ? String(stagesList[key]) : "";
+               parts = csv.length > 0 ? csv.split(",") : [];
+               if(parts.indexOf(stageId) < 0)
+               {
+                  parts.push(stageId);
+                  stagesList[key] = parts.join(",");
+                  ExpansionResourceLog.rmLog("[xp_classic] stage=" + stageId + " universe=" + key + " via=stage-universe");
+               }
+               if(reg[key])
+               {
+                  entry = reg[key] as Object;
+                  if(entry && entry["stages"] is Array && (entry["stages"] as Array).indexOf(stageId) < 0)
+                  {
+                     (entry["stages"] as Array).push(stageId);
+                     regDirty = true;
+                  }
+               }
+            }
+            if(regDirty)
+            {
+               writeClassicUniverseRegistry(reg);
+            }
+         }
+         catch(err:*)
+         {
+            ExpansionResourceLog.step("mergeStageClassicUniverses",err as Error);
+         }
+      }
+
+      public static function isNamedClassicUniverse(slug:String) : Boolean
+      {
+         var reg:Object = null;
+         if(!slug)
+         {
+            return false;
+         }
+         reg = readClassicUniverseRegistry();
+         return reg[slug] != null;
       }
 
       /** Sorted vanilla character ids already in seriesList (no xp / expansion folders). */
@@ -886,8 +1172,19 @@ package com.mcleodgaming.ssf2.util
          series = classic["series"] != null ? String(classic["series"]) : null;
          teammates = classicModeListToCsv(classic["teammates"]);
          stages = classicModeListToCsv(classic["stages"]);
-         /* Pack-id series + stages = custom universe (stagesList[packId]). Else vanilla. */
-         if((series == statsName || isExpansionStatsName(series)) && Boolean(stages) && stages.length > 0)
+         /* Named/vanilla: series already in stagesList. Legacy pack-id custom still OK. */
+         if(Boolean(series) && Boolean(stagesList[series]))
+         {
+            if((!stages || stages.length == 0))
+            {
+               stages = String(stagesList[series]);
+            }
+            else if(isNamedClassicUniverse(series) && Boolean(stages) && stages.length > 0)
+            {
+               stagesList[series] = stages;
+            }
+         }
+         else if((series == statsName || isExpansionStatsName(series)) && Boolean(stages) && stages.length > 0)
          {
             series = statsName;
             stagesList[statsName] = stages;
