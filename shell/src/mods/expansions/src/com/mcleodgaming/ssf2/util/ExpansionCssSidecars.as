@@ -28,7 +28,11 @@ package com.mcleodgaming.ssf2.util
          }
          try
          {
-            if(relFile.indexOf("expansions/") == 0)
+            if(relFile.indexOf("expansions/character/") == 0)
+            {
+               folder = File.applicationDirectory.resolvePath(relFile).parent;
+            }
+            else if(relFile.indexOf("expansions/") == 0)
             {
                folder = File.applicationDirectory.resolvePath("expansions/character/" + relFile.substring("expansions/".length)).parent;
             }
@@ -79,6 +83,10 @@ package com.mcleodgaming.ssf2.util
          }
          try
          {
+            if(file.indexOf("expansions/character/") == 0)
+            {
+               return File.applicationDirectory.resolvePath(file).parent;
+            }
             return File.applicationDirectory.resolvePath("expansions/character/" + file.substring("expansions/".length)).parent;
          }
          catch(err:*)
@@ -344,6 +352,22 @@ package com.mcleodgaming.ssf2.util
             }
          }
          writeExpansionCssSidecars(res,stats,String(ResourceManager.m_rosterSeriesIconSvg[id] || ""));
+         try
+         {
+            ExpansionSelectFromHead.ensureFromResource(res);
+         }
+         catch(selectHeadErr:*)
+         {
+            GameLog.write("[real_expansions] select_from_head err id=" + id + " " + selectHeadErr);
+         }
+         try
+         {
+            ExpansionSelectFromHead.ensureHueCostumesBackfill(res);
+         }
+         catch(hueErr:*)
+         {
+            GameLog.write("[real_expansions] costumes hue err id=" + id + " " + hueErr);
+         }
          if(res.Loaded)
          {
             ResourceManager.unloadResource(res);
@@ -431,11 +455,15 @@ package com.mcleodgaming.ssf2.util
                maybeFinish();
             });
          };
+         // Disk scan first so off-CSS packs (Mordecai & Rigby) are queued even if not in pool.
+         queueStampMissingFromDisk(needSwf);
+         // Already-stamped 0.9b packs still missing costumes.json.
+         queueHueCostumeMissingFromDisk(needSwf);
          i = 0;
          while(i < ResourceManager.pool.length)
          {
             res = ResourceManager.pool[i];
-            if(Boolean(res) && res.Type == Resource.CHARACTER)
+            if(Boolean(res) && isExpansionCharacterRes(res))
             {
                try
                {
@@ -444,7 +472,19 @@ package com.mcleodgaming.ssf2.util
                   {
                      folder = expansionPackFolder(res);
                      svgFile = Boolean(folder) ? folder.resolvePath("series_icon.svg") : null;
-                     if(Boolean(folder && applyCssMetaToStats(res.ID,folder) && svgFile) && Boolean(svgFile.exists) && Boolean(loadRosterSeriesIconSvg(res.ID,svgFile)))
+                     if(!ExpansionSelectFromHead.hasStamp(String(res.ID)))
+                     {
+                        bootSelectLog("select_from_head queue id=" + res.ID + " via=pool");
+                        if(res.Loaded)
+                        {
+                           captureAndDisposeExpansionCss(res);
+                        }
+                        else if(needSwf.indexOf(res.ID) < 0)
+                        {
+                           needSwf.push(res.ID);
+                        }
+                     }
+                     else if(Boolean(folder && applyCssMetaToStats(res.ID,folder) && svgFile) && Boolean(svgFile.exists) && Boolean(loadRosterSeriesIconSvg(res.ID,svgFile)))
                      {
                         queueSvgDecode(res.ID);
                      }
@@ -452,7 +492,7 @@ package com.mcleodgaming.ssf2.util
                      {
                         captureAndDisposeExpansionCss(res);
                      }
-                     else
+                     else if(needSwf.indexOf(res.ID) < 0)
                      {
                         needSwf.push(res.ID);
                      }
@@ -460,13 +500,7 @@ package com.mcleodgaming.ssf2.util
                }
                catch(cssErr:*)
                {
-                  try
-                  {
-                     GameLog.write("[ResourceManager] expansion css skip " + res.ID + ": " + cssErr);
-                  }
-                  catch(logErr:*)
-                  {
-                  }
+                  bootSelectLog("expansion css skip " + res.ID + ": " + cssErr);
                }
             }
             i++;
@@ -475,6 +509,7 @@ package com.mcleodgaming.ssf2.util
          {
             var j:int = 0;
             var loaded:Resource = null;
+            bootSelectLog("select_from_head load done n=" + needSwf.length);
             j = 0;
             while(j < needSwf.length)
             {
@@ -483,6 +518,10 @@ package com.mcleodgaming.ssf2.util
                {
                   captureAndDisposeExpansionCss(loaded);
                }
+               else
+               {
+                  bootSelectLog("select_from_head miss id=" + needSwf[j]);
+               }
                j++;
             }
             swfPhaseDone = true;
@@ -490,11 +529,187 @@ package com.mcleodgaming.ssf2.util
          };
          if(needSwf.length == 0)
          {
+            bootSelectLog("select_from_head queue empty");
             swfPhaseDone = true;
             maybeFinish();
             return;
          }
+         bootSelectLog("select_from_head ensure n=" + needSwf.length + " ids=" + needSwf.join(","));
          ModHost.ensureResourcesLoaded(needSwf,afterSwf,afterSwf);
+      }
+
+      private static function bootSelectLog(msg:String):void
+      {
+         var line:String;
+         var MH:Class;
+         line = "[real_expansions] " + msg;
+         try
+         {
+            MH = EngineRefs.ssf2("modhost.ModHost") as Class;
+            if(MH && MH["appendGameLog"])
+            {
+               MH["appendGameLog"](line);
+               return;
+            }
+         }
+         catch(hostErr:*)
+         {
+         }
+         try
+         {
+            GameLog.write(line);
+         }
+         catch(logErr:*)
+         {
+            trace(line);
+         }
+      }
+
+      private static function isExpansionCharacterRes(res:Resource):Boolean
+      {
+         var t:*;
+         if(!res)
+         {
+            return false;
+         }
+         try
+         {
+            t = res.Type;
+            if(t == Resource.CHARACTER)
+            {
+               return true;
+            }
+         }
+         catch(charErr:*)
+         {
+         }
+         try
+         {
+            if(Resource["CHARACTER_EXPANSION"] != null && res.Type == Resource["CHARACTER_EXPANSION"])
+            {
+               return true;
+            }
+         }
+         catch(expErr:*)
+         {
+         }
+         return false;
+      }
+
+      /** Queue every expansions/character pack that still needs select_from_head. */
+      private static function queueStampMissingFromDisk(needSwf:Array):void
+      {
+         var root:File;
+         var listing:Array;
+         var fi:int;
+         var packFolder:File;
+         var pid:String;
+         var pooled:Resource;
+         if(!needSwf)
+         {
+            return;
+         }
+         try
+         {
+            root = File.applicationDirectory.resolvePath("expansions/character");
+            if(!root || !root.exists)
+            {
+               bootSelectLog("select_from_head scan skip reason=no-root");
+               return;
+            }
+            listing = root.getDirectoryListing();
+            fi = 0;
+            while(fi < listing.length)
+            {
+               packFolder = listing[fi] as File;
+               if(packFolder && packFolder.isDirectory && packFolder.name.charAt(0) != "_")
+               {
+                  pid = packFolder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+                  if(pid && !ExpansionSelectFromHead.hasStamp(pid) && needSwf.indexOf(pid) < 0)
+                  {
+                     pooled = ResourceManager.getResourceByID(pid,false);
+                     bootSelectLog("select_from_head queue id=" + pid + " via=scan");
+                     if(Boolean(pooled) && pooled.Loaded)
+                     {
+                        captureAndDisposeExpansionCss(pooled);
+                     }
+                     else
+                     {
+                        needSwf.push(pid);
+                     }
+                  }
+               }
+               fi++;
+            }
+         }
+         catch(packScanErr:*)
+         {
+            bootSelectLog("select_from_head scan err " + packScanErr);
+         }
+      }
+
+      /**
+       * Queue packs that already have a select stamp but still need costumes.json
+       * (beta or 0.9b — ensureHueCostumesBackfill writes AdjustColor slots for both).
+       */
+      private static function queueHueCostumeMissingFromDisk(needSwf:Array):void
+      {
+         var root:File;
+         var listing:Array;
+         var fi:int;
+         var packFolder:File;
+         var pid:String;
+         var pooled:Resource;
+         if(!needSwf)
+         {
+            return;
+         }
+         try
+         {
+            root = File.applicationDirectory.resolvePath("expansions/character");
+            if(!root || !root.exists)
+            {
+               return;
+            }
+            listing = root.getDirectoryListing();
+            fi = 0;
+            while(fi < listing.length)
+            {
+               packFolder = listing[fi] as File;
+               if(packFolder && packFolder.isDirectory && packFolder.name.charAt(0) != "_")
+               {
+                  pid = packFolder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+                  if(pid && ExpansionSelectFromHead.needsHueCostumes(pid) && needSwf.indexOf(pid) < 0)
+                  {
+                     pooled = ResourceManager.getResourceByID(pid,false);
+                     bootSelectLog("select_from_head queue id=" + pid + " via=hue");
+                     if(Boolean(pooled) && pooled.Loaded)
+                     {
+                        try
+                        {
+                           ExpansionSelectFromHead.ensureHueCostumesBackfill(pooled);
+                        }
+                        catch(hueNowErr:*)
+                        {
+                        }
+                        if(ExpansionSelectFromHead.needsHueCostumes(pid))
+                        {
+                           needSwf.push(pid);
+                        }
+                     }
+                     else
+                     {
+                        needSwf.push(pid);
+                     }
+                  }
+               }
+               fi++;
+            }
+         }
+         catch(hueScanErr:*)
+         {
+            bootSelectLog("select_from_head hue-scan err " + hueScanErr);
+         }
       }
 
       public static function loadRealExpansionUiTemplates(onDone:Function = null) : void
