@@ -28,7 +28,7 @@ package
 
 	/**
 	 * JUMP on CSS: Classic map soft-starts real ClassicMode and freezes on match 1.
-	 * Pool editor: universe template (stage pool) + partner pool. Also All-Star / congrats / select.
+	 * Pool editor: vanilla universe or + New custom stage pool + partners. Also All-Star / congrats / select.
 	 */
 	public class ClassicClearPreviewMod extends Sprite
 	{
@@ -1867,18 +1867,33 @@ package
 			};
 			m_routeTeammates = csvOrArrayToList(classic.teammates);
 			m_routeStages = csvOrArrayToList(classic.stages);
-			m_universeTemplate = m_routeSeries;
-			if (!m_universeTemplate || m_universeTemplate == "custom" || m_universeTemplate == packId)
+			/* Pack-id series = custom universe (editable stagesList[packId]). */
+			if (m_routeSeries == packId || m_routeSeries == "custom")
 			{
-				m_universeTemplate = detectUniverseTemplate();
-				if (m_universeTemplate == "custom")
+				m_universeTemplate = "custom";
+				m_routeSeries = packId;
+			}
+			else
+			{
+				m_universeTemplate = m_routeSeries;
+				if (!m_universeTemplate)
 				{
-					m_universeTemplate = "misc";
+					m_universeTemplate = detectUniverseTemplate();
+					if (m_universeTemplate == "custom")
+					{
+						m_universeTemplate = "misc";
+					};
+					m_routeSeries = m_universeTemplate;
 				};
-				m_routeSeries = m_universeTemplate;
+				/* Shared vanilla pool — refresh chips from stagesList[universe]. */
+				syncStagesFromUniverse();
 			};
-			/* Refresh stage chips from shared universe pool when possible. */
-			syncStagesFromUniverse();
+		}
+
+		private function isCustomUniverse():Boolean
+		{
+			return (m_universeTemplate == "custom"
+				|| (m_statsName != null && m_routeSeries == m_statsName));
 		}
 
 		private function syncStagesFromUniverse():void
@@ -2679,7 +2694,20 @@ package
 				m_stagePreview.parent.removeChild(m_stagePreview);
 			};
 			m_stagePreview = null;
-			m_universeTemplate = detectUniverseTemplate();
+			if (m_routeSeries == m_statsName || m_universeTemplate == "custom")
+			{
+				m_universeTemplate = "custom";
+				m_routeSeries = m_statsName;
+			}
+			else if (!m_universeTemplate)
+			{
+				m_universeTemplate = detectUniverseTemplate();
+				if (m_universeTemplate == "custom")
+				{
+					m_universeTemplate = "misc";
+				};
+				m_routeSeries = m_universeTemplate;
+			};
 			m_poolPanel = new Sprite();
 			m_poolPanel.x = 8;
 			m_poolPanel.y = 248;
@@ -2779,12 +2807,21 @@ package
 				m_stageRow.addChild(chip);
 				i++;
 			};
-			/* No per-stage + — change Universe to swap the shared pool. */
+			/* Custom universe: editable stage pool. Vanilla: change Universe to swap. */
+			if (isCustomUniverse())
+			{
+				addBtn = makePlusChip(POOL_STAGE_W, POOL_STAGE_H);
+				addBtn.x = i * (POOL_STAGE_W + 4);
+				addBtn.addEventListener(MouseEvent.CLICK, onAddStageClick, false, 0, true);
+				m_stageRow.addChild(addBtn);
+			};
 			if (m_btnUniverse)
 			{
 				try
 				{
-					(m_btnUniverse.getChildAt(0) as TextField).text = "Universe: " + m_universeTemplate;
+					(m_btnUniverse.getChildAt(0) as TextField).text = isCustomUniverse()
+						? "Universe: custom"
+						: ("Universe: " + m_universeTemplate);
 				}
 				catch (errLab:*)
 				{
@@ -2987,8 +3024,13 @@ package
 			{
 				return;
 			};
-			/* Stage chips are the shared universe pool — not editable here. */
-			notifyHost("Pick a Universe to change stages");
+			if (!isCustomUniverse())
+			{
+				notifyHost("Pick Universe → + New to edit stages");
+				return;
+			};
+			m_routeStages.splice(idx, 1);
+			persistPools("stage-remove");
 		}
 
 		private function persistPools(via:String):void
@@ -2997,17 +3039,24 @@ package
 			{
 				return;
 			};
-			/* series = vanilla universe; never pack id. */
-			m_routeSeries = m_universeTemplate && m_universeTemplate != "custom"
-				? m_universeTemplate
-				: (m_routeSeries && m_routeSeries != m_statsName ? m_routeSeries : "misc");
-			m_universeTemplate = m_routeSeries;
+			if (isCustomUniverse())
+			{
+				m_universeTemplate = "custom";
+				m_routeSeries = m_statsName;
+			}
+			else
+			{
+				m_routeSeries = m_universeTemplate && m_universeTemplate != "custom"
+					? m_universeTemplate
+					: (m_routeSeries && m_routeSeries != m_statsName ? m_routeSeries : "misc");
+				m_universeTemplate = m_routeSeries;
+			};
 			writeClassicModeLocal(m_statsName);
 			applyLiveClassicMode(m_statsName);
 			refreshPoolRows();
 			gameLog("pool save via=" + via + " partners=" + m_routeTeammates.length
 				+ " stages=" + m_routeStages.length + " universe=" + m_universeTemplate);
-			notifyHost("Pools saved (" + m_universeTemplate + ")");
+			notifyHost("Pools saved (" + (isCustomUniverse() ? "custom" : m_universeTemplate) + ")");
 			refreshHud();
 		}
 
@@ -3031,14 +3080,20 @@ package
 			if (kind == "universe")
 			{
 				ids = listUniverseKeys();
-				title = "Universe (shared stage pool)";
+				ids.unshift("custom");
+				title = "Universe (+ New = custom pool)";
 				m_pickState = PICK_UNIVERSE;
 			}
 			else if (kind == "stage")
 			{
-				/* Stages follow the chosen universe — not a custom pack pool. */
-				notifyHost("Pick a Universe to change stages");
-				return;
+				if (!isCustomUniverse())
+				{
+					notifyHost("Pick Universe → + New to edit stages");
+					return;
+				};
+				ids = listStageIds();
+				title = "Add stage (Esc)";
+				m_pickState = PICK_STAGE;
 			}
 			else
 			{
@@ -3087,7 +3142,7 @@ package
 				row.name = id;
 				tf = new TextField();
 				tf.defaultTextFormat = new TextFormat("Consolas", 12, 0xffffff);
-				tf.text = id;
+				tf.text = (kind == "universe" && id == "custom") ? "+ New (custom)" : id;
 				tf.width = 268;
 				tf.height = 18;
 				tf.x = 4;
@@ -3155,6 +3210,20 @@ package
 			};
 			if (kind == "universe")
 			{
+				if (id == "custom")
+				{
+					/* Own pool under stagesList[packId]; keep current stages as a starting copy. */
+					m_universeTemplate = "custom";
+					m_routeSeries = m_statsName;
+					if (m_routeStages.length <= 0)
+					{
+						m_routeStages = csvOrArrayToList("battlefield,smashville");
+					};
+					gameLog("map pick universe=custom stages=" + m_routeStages.length);
+					closeRouteDropdown();
+					persistPools("universe-custom");
+					return;
+				};
 				data = classicModeDataClass();
 				try
 				{
@@ -3184,8 +3253,19 @@ package
 			};
 			if (kind == "stage")
 			{
+				if (!isCustomUniverse())
+				{
+					closeRouteDropdown();
+					notifyHost("Pick Universe → + New to edit stages");
+					return;
+				};
+				if (m_routeStages.indexOf(id) < 0)
+				{
+					m_routeStages.push(id);
+				};
+				gameLog("map pick stage-add=" + id);
 				closeRouteDropdown();
-				notifyHost("Pick a Universe to change stages");
+				persistPools("stage-add");
 				return;
 			};
 			if (m_routeTeammates.indexOf(id) < 0)
@@ -3442,8 +3522,12 @@ package
 			}
 			else
 			{
-				/* Vanilla universe key — share stagesList[series], never pack id. */
-				if (!m_routeSeries || m_routeSeries == packId || m_routeSeries == "custom")
+				if (isCustomUniverse())
+				{
+					m_universeTemplate = "custom";
+					m_routeSeries = packId;
+				}
+				else if (!m_routeSeries || m_routeSeries == packId || m_routeSeries == "custom")
 				{
 					m_routeSeries = m_universeTemplate && m_universeTemplate != "custom"
 						? m_universeTemplate
@@ -3498,17 +3582,35 @@ package
 				};
 				pool.sort();
 				teammates = m_routeTeammates.length > 0 ? m_routeTeammates.join(",") : pool.join(",");
-				if (!m_routeSeries || m_routeSeries == packId || m_routeSeries == "custom")
+				if (isCustomUniverse())
 				{
-					m_routeSeries = m_universeTemplate && m_universeTemplate != "custom"
-						? m_universeTemplate
-						: "misc";
+					m_universeTemplate = "custom";
+					m_routeSeries = packId;
+					seriesList[packId] = packId;
+					teammateList[packId] = teammates;
+					if (stagesList)
+					{
+						stagesList[packId] = m_routeStages.length > 0
+							? m_routeStages.join(",")
+							: "battlefield,smashville";
+					};
+					gameLog("pool live id=" + packId + " series=custom stages="
+						+ m_routeStages.length + " partners=" + m_routeTeammates.length);
+				}
+				else
+				{
+					if (!m_routeSeries || m_routeSeries == packId || m_routeSeries == "custom")
+					{
+						m_routeSeries = m_universeTemplate && m_universeTemplate != "custom"
+							? m_universeTemplate
+							: "misc";
+					};
+					seriesList[packId] = m_routeSeries;
+					teammateList[packId] = teammates;
+					/* Share vanilla stagesList[universe] — do not overwrite. */
+					gameLog("pool live id=" + packId + " series=" + m_routeSeries
+						+ " partners=" + m_routeTeammates.length);
 				};
-				seriesList[packId] = m_routeSeries;
-				teammateList[packId] = teammates;
-				/* Do not overwrite stagesList[universe] — share vanilla pool. */
-				gameLog("pool live id=" + packId + " series=" + m_routeSeries
-					+ " partners=" + m_routeTeammates.length);
 			}
 			catch (err:*)
 			{
@@ -4202,7 +4304,7 @@ package
 			tf.x = 10;
 			tf.y = 32;
 			tf.mouseEnabled = false;
-			tf.text = "Wheel/+- · Universe / Partners / Stages · Tab cycles · Esc";
+			tf.text = "Wheel/+- · Universe (+ New) / Partners / Stages · Tab · Esc";
 			return (tf);
 		}
 

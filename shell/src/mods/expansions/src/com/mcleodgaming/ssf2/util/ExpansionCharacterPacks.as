@@ -886,8 +886,13 @@ package com.mcleodgaming.ssf2.util
          series = classic["series"] != null ? String(classic["series"]) : null;
          teammates = classicModeListToCsv(classic["teammates"]);
          stages = classicModeListToCsv(classic["stages"]);
-         /* Pack-id "custom" series → re-roll a vanilla universe. */
-         if(!series || series.length == 0 || series == statsName || isExpansionStatsName(series) || !stagesList[series])
+         /* Pack-id series + stages = custom universe (stagesList[packId]). Else vanilla. */
+         if((series == statsName || isExpansionStatsName(series)) && Boolean(stages) && stages.length > 0)
+         {
+            series = statsName;
+            stagesList[statsName] = stages;
+         }
+         else if(!series || series.length == 0 || series == statsName || isExpansionStatsName(series) || !stagesList[series])
          {
             displayName = raw["name"] != null ? String(raw["name"]) : statsName;
             route = buildNameClassicRoute(displayName,statsName,seriesList,teammateList,stagesList);
@@ -912,7 +917,10 @@ package com.mcleodgaming.ssf2.util
          }
          seriesList[statsName] = series;
          teammateList[statsName] = teammates;
-         /* Do not write stagesList[series] — share the vanilla universe pool. */
+         if(series == statsName && Boolean(stages) && stages.length > 0)
+         {
+            stagesList[statsName] = stages;
+         };
          stageCount = stages && stages.length > 0 ? stages.split(",").length : 0;
          if(Boolean(classic["addToSeriesCharacters"]) && Boolean(seriesCharList))
          {
