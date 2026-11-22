@@ -44,7 +44,7 @@ package
 		private static const PICK_NONE:int = 0;
 		private static const PICK_CHAR:int = 1;
 		private static const PICK_STAGE:int = 2;
-		private static const MAP_SLOT_COUNT:int = 12;
+		private static const MAP_SLOT_COUNT:int = 13;
 		/** Live folder-UI fit boxes (same as ExpansionFolderUi SLOT_SIZE). */
 		private static const FIT_MAP:Array = [146, 140];
 		private static const FIT_ALLSTAR:Array = [146, 140];

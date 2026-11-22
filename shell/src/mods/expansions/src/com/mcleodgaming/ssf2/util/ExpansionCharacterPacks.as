@@ -716,7 +716,7 @@ package com.mcleodgaming.ssf2.util
       }
 
       /** Classic JUMP map match count — same as ClassicClearPreviewMod.MAP_SLOT_COUNT. */
-      private static const CLASSIC_MAP_ROUTE_LEN:int = 12;
+      private static const CLASSIC_MAP_ROUTE_LEN:int = 13;
 
       /** Grow a CSV with hash picks from pool until want length (keeps existing prefix). */
       private static function padClassicCsv(csv:String, pool:Array, seedKey:String, want:int) : String
@@ -1180,7 +1180,7 @@ package com.mcleodgaming.ssf2.util
          seriesKey = seriesList[statsName] != null ? String(seriesList[statsName]) : statsName;
          if(tmCount < CLASSIC_MAP_ROUTE_LEN)
          {
-            /* Keep existing prefix; append from full route so short vanilla copies reach 12. */
+            /* Keep existing prefix; append from full route so short vanilla copies reach 13. */
             teammatesCsv = padClassicCsv(teammatesCsv,String(route.teammates).split(","),statsName + ":tm",CLASSIC_MAP_ROUTE_LEN);
             classic["teammates"] = teammatesCsv.split(",");
             teammateList[statsName] = teammatesCsv;
