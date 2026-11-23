@@ -22,7 +22,7 @@ package com.mcleodgaming.ssf2.util
       /** Default Classic/All-Star results trophy PA when portraits.results is missing. */
       public static const DEFAULT_RESULTS_X:Number = 0;
       public static const DEFAULT_RESULTS_Y:Number = -38;
-      public static const DEFAULT_RESULTS_SCALE:Number = 1;
+      public static const DEFAULT_RESULTS_SCALE:Number = 2;
 
       public static function viewForSlot(slot:String) : String
       {

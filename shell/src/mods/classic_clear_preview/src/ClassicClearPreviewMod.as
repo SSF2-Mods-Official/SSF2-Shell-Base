@@ -4851,6 +4851,7 @@ package
 				return;
 			};
 			/* Defaults match ExpansionPortraitLayout readView. */
+			m_userScale = 1;
 			if (m_previewMode == MODE_MAP || viewKey() == "classicMap")
 			{
 				dx = 0;
@@ -4860,13 +4861,13 @@ package
 			{
 				dx = 0;
 				dy = -38;
+				m_userScale = 2;
 			};
-			m_userScale = 1;
 			m_pa.x = m_baseX + dx;
 			m_pa.y = m_baseY + dy;
-			m_pa.scaleX = m_fitScale;
-			m_pa.scaleY = m_fitScale;
-			writeViewLocal(m_statsName, viewKey(), dx, dy, 1);
+			m_pa.scaleX = m_fitScale * m_userScale;
+			m_pa.scaleY = m_fitScale * m_userScale;
+			writeViewLocal(m_statsName, viewKey(), dx, dy, m_userScale);
 			gameLog("reset view=" + viewKey() + " x=" + dx + " y=" + dy);
 			notifyHost("Reset " + viewKey() + (dy != 0 ? " y=" + dy : ""));
 			refreshHud();
@@ -5020,7 +5021,7 @@ package
 			var resultsDefault:Boolean = view == "results";
 			var defX:Number = 0;
 			var defY:Number = mapDefault ? -138 : (resultsDefault ? -38 : 0);
-			var defS:Number = 1;
+			var defS:Number = resultsDefault ? 2 : 1;
 			if (!info)
 			{
 				return ({x:defX, y:defY, scale:defS});
