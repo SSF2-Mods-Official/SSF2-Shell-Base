@@ -258,8 +258,6 @@ package com.mcleodgaming.ssf2.util
             if(suffix == "charselect")
             {
                ExpansionPortraitResources.placeCssPa(mc,packId);
-               // Warm FS bust off the CSS paint path so match spawn is not a template-match hitch.
-               ExpansionSelectFromHead.scheduleWarmFsBust(packId);
             }
             /* classic / trophy: apply on wrap PA child after wrapClassicPortraitMC (updateCharPA parks root). */
             if(suffix != "classic" && suffix != "classic_trophy")

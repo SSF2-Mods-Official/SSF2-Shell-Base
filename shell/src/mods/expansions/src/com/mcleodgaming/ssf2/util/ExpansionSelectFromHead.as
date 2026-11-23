@@ -9,7 +9,6 @@ package com.mcleodgaming.ssf2.util
 	import flash.system.*;
 	import flash.text.*;
 	import flash.utils.ByteArray;
-	import flash.utils.setTimeout;
 	import ssf2mm.shared.EngineRefs;
 
 	/**
@@ -3644,11 +3643,8 @@ package com.mcleodgaming.ssf2.util
 			return bd;
 		}
 
-		/** Padded face bust for FS cutin — avoid rematching every Smash. */
+		/** Padded face bust for FS cutin — filled at select_from_head stamp, not on CSS pick. */
 		private static var s_bustCache:Object = {};
-
-		/** In-flight deferred warm (CSS → match). */
-		private static var s_warmPending:Object = {};
 
 		/** Grow the matched face rect so the triangle does not look edge-cropped. */
 		private static const BUST_PAD_FRAC:Number = 0.4;
@@ -3656,15 +3652,11 @@ package com.mcleodgaming.ssf2.util
 		public static const FS_BUST_NAME:String = "fs_bust.png";
 
 		/**
-		 * Folder PA face for FS cutin: disk/memory cache, else match select_src onto charselect.
-		 * Null when either PNG is missing or the match fails. Does not rematch while fs_bust.png
-		 * is still decoding (Loader is async) — CSS warm + disk cover the first Smash.
+		 * Folder PA face for FS cutin: memory or assets/fs_bust.png only.
+		 * Never template-matches here — that hitch froze CSS picks and palette tiles.
 		 */
 		public static function bustFromFolder(packId:String):BitmapData
 		{
-			var chipPa:BitmapData;
-			var charPa:BitmapData;
-			var bust:BitmapData;
 			var cached:BitmapData;
 			if (!packId)
 			{
@@ -3684,31 +3676,12 @@ package com.mcleodgaming.ssf2.util
 			if (Boolean(cached))
 			{
 				s_bustCache[packId] = cached;
-				GameLog.write("[real_expansions] fs bust via=disk id=" + packId);
 				return cached.clone();
 			};
-			if (fsBustFileExists(packId))
-			{
-				// PNG on disk but Loader not finished — do not pay for a second template match.
-				GameLog.write("[real_expansions] fs bust via=pending id=" + packId);
-				return null;
-			};
-			chipPa = ExpansionFolderUi.ensureBd(packId, "select_src");
-			charPa = ExpansionFolderUi.ensureBd(packId, "charselect");
-			if (!chipPa || !charPa)
-			{
-				return null;
-			};
-			bust = cropBustFromCharselect(chipPa, charPa, BUST_PAD_FRAC);
-			if (!bust)
-			{
-				return null;
-			};
-			rememberFsBust(packId, bust);
-			return bust.clone();
+			return null;
 		}
 
-		/** Warm FS bust cache during select_from_head so the first Smash is not a hitch. */
+		/** Stamp-time only: match once and write assets/fs_bust.png. */
 		public static function warmFsBust(packId:String, chipPa:BitmapData, charPa:BitmapData):void
 		{
 			var bust:BitmapData;
@@ -3728,97 +3701,12 @@ package com.mcleodgaming.ssf2.util
 				s_bustCache[packId] = disk;
 				return;
 			};
-			if (fsBustFileExists(packId))
-			{
-				return;
-			};
 			bust = cropBustFromCharselect(chipPa, charPa, BUST_PAD_FRAC);
 			if (!bust)
 			{
 				return;
 			};
 			rememberFsBust(packId, bust);
-		}
-
-		/**
-		 * After CSS paints folder charselect: load fs_bust.png or match once off the paint path
-		 * so Character spawn / first FS does not template-match on the main tick.
-		 */
-		public static function scheduleWarmFsBust(packId:String):void
-		{
-			var disk:BitmapData;
-			if (!packId || Boolean(s_bustCache[packId]) || Boolean(s_warmPending[packId]))
-			{
-				return;
-			};
-			disk = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
-			if (!disk)
-			{
-				ExpansionFolderUi.ensureBd(packId, "fs_bust");
-				disk = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
-			};
-			if (Boolean(disk))
-			{
-				s_bustCache[packId] = disk;
-				return;
-			};
-			s_warmPending[packId] = true;
-			if (fsBustFileExists(packId))
-			{
-				// Wait for Loader COMPLETE, then park in s_bustCache.
-				setTimeout(function ():void
-				{
-					var bd:BitmapData = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
-					if (!bd)
-					{
-						ExpansionFolderUi.ensureBd(packId, "fs_bust");
-						bd = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
-					};
-					if (Boolean(bd))
-					{
-						s_bustCache[packId] = bd;
-						GameLog.write("[real_expansions] fs bust via=disk id=" + packId);
-					};
-					delete s_warmPending[packId];
-				}, 40);
-				return;
-			};
-			setTimeout(function ():void
-			{
-				try
-				{
-					bustFromFolder(packId);
-				}
-				catch (warmErr:*)
-				{
-					GameLog.write("[real_expansions] fs bust warm fail id=" + packId + " err=" + warmErr);
-				}
-				delete s_warmPending[packId];
-			}, 1);
-		}
-
-		private static function fsBustFileExists(packId:String):Boolean
-		{
-			var folder:File;
-			var file:File;
-			if (!packId)
-			{
-				return false;
-			};
-			try
-			{
-				folder = packFolder(packId);
-				if (!folder)
-				{
-					return false;
-				};
-				file = folder.resolvePath("assets/" + FS_BUST_NAME);
-				return Boolean(file) && file.exists;
-			}
-			catch (e:*)
-			{
-			};
-			return false;
 		}
 
 		private static function rememberFsBust(packId:String, bust:BitmapData):void

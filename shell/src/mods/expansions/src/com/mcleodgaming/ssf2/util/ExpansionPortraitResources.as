@@ -372,8 +372,8 @@ package com.mcleodgaming.ssf2.util
       }
 
       /**
-       * Folder charselect Y: nudge, then clamp so the top of the PA does not sit
-       * above the player box (stock masks used to hide that overflow).
+       * Folder charselect: center opaque art on X, nudge/clamp Y, arm slide.
+       * Full PNG center left faces off-center when transparent padding is uneven.
        */
       public static function placeCssPa(mc:MovieClip, statsName:String) : void
       {
@@ -381,10 +381,52 @@ package com.mcleodgaming.ssf2.util
          {
             return;
          }
+         centerCssPaOpaqueX(mc);
          mc.y = getCssPaYNudge(statsName);
          clampCssPaTop(mc);
-         GameLog.write("[real_expansions] css pa y=" + mc.y + " top=" + cssPaTop(mc) + " id=" + statsName);
+         GameLog.write("[real_expansions] css pa y=" + mc.y + " top=" + cssPaTop(mc) + " x=" + mc.x + " id=" + statsName);
          armCssPaSlide(mc);
+      }
+
+      /** Shift bitmap (or wrap) so opaque mid-X sits at local 0. */
+      private static function centerCssPaOpaqueX(mc:MovieClip) : void
+      {
+         var i:int = 0;
+         var bmp:Bitmap = null;
+         var bd:BitmapData = null;
+         var r:Rectangle = null;
+         var b:Rectangle = null;
+         if(!mc)
+         {
+            return;
+         }
+         while(i < mc.numChildren)
+         {
+            bmp = mc.getChildAt(i) as Bitmap;
+            if(Boolean(bmp) && Boolean(bmp.bitmapData))
+            {
+               bd = bmp.bitmapData;
+               r = bd.getColorBoundsRect(0xFF000000,0x00000000,false);
+               if(Boolean(r) && r.width > 1)
+               {
+                  bmp.x = -(r.x + r.width * 0.5) * bmp.scaleX;
+                  return;
+               }
+            }
+            i++;
+         }
+         try
+         {
+            b = mc.getBounds(mc);
+         }
+         catch(boundsErr:*)
+         {
+            return;
+         }
+         if(Boolean(b) && b.width > 1)
+         {
+            mc.x = -(b.x + b.width * 0.5);
+         }
       }
 
       /**

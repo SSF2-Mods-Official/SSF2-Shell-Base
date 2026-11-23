@@ -391,17 +391,26 @@ package com.mcleodgaming.ssf2.util
          }
          else
          {
-            bd = ExpansionFolderUi.ensureBd(statsName,"charselect");
+            // Stamped packs without fs_bust.png: select_src is already the face chip — no match hitch.
+            bd = ExpansionFolderUi.ensureBd(statsName,"select_src");
             if(Boolean(bd))
             {
-               via = "charselect";
+               via = "select_src";
             }
             else
             {
-               bd = ExpansionPortraitResources.getExpansionPABitmapData(statsName);
+               bd = ExpansionFolderUi.ensureBd(statsName,"charselect");
                if(Boolean(bd))
                {
-                  via = "pa";
+                  via = "charselect";
+               }
+               else
+               {
+                  bd = ExpansionPortraitResources.getExpansionPABitmapData(statsName);
+                  if(Boolean(bd))
+                  {
+                     via = "pa";
+                  }
                }
             }
          }
