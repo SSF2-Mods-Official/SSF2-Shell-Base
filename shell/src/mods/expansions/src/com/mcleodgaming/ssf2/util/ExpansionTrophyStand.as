@@ -21,7 +21,7 @@ package com.mcleodgaming.ssf2.util
 	{
 		private static const STAND_TAG:String = "ssf2mm_trophy_stand";
 		private static const STAND_SCALE:Number = 1.35;
-		private static const STAND_Y_DOWN:Number = 40;
+		private static const STAND_Y_DOWN:Number = 41;
 
 		public static function pose(item:*, frame:String):void
 		{
