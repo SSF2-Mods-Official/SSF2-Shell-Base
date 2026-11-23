@@ -4860,7 +4860,7 @@ package
 			else if (viewKey() == "results")
 			{
 				dx = 0;
-				dy = -73;
+				dy = -83;
 				m_userScale = 1.75;
 			};
 			m_pa.x = m_baseX + dx;
@@ -5020,7 +5020,7 @@ package
 			var mapDefault:Boolean = view == "classicMap";
 			var resultsDefault:Boolean = view == "results";
 			var defX:Number = 0;
-			var defY:Number = mapDefault ? -138 : (resultsDefault ? -73 : 0);
+			var defY:Number = mapDefault ? -138 : (resultsDefault ? -83 : 0);
 			var defS:Number = resultsDefault ? 1.75 : 1;
 			if (!info)
 			{
