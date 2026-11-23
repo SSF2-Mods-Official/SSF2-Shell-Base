@@ -36,7 +36,9 @@ package com.mcleodgaming.ssf2.util
          // Legacy fallbacks only (normalize deletes these when charselect exists).
          "select_src": "select_src.png",
          "icon": "icon.png",
-         "stock": "stock.png"
+         "stock": "stock.png",
+         /** Padded face bust for 0.9b FS cutin — written after first match. */
+         "fs_bust": "fs_bust.png"
       };
 
       // CSS applyCssIconScale uses icon_size/42 — select fallbacks must be 42×42 base.
@@ -256,6 +258,8 @@ package com.mcleodgaming.ssf2.util
             if(suffix == "charselect")
             {
                ExpansionPortraitResources.placeCssPa(mc,packId);
+               // Warm FS bust off the CSS paint path so match spawn is not a template-match hitch.
+               ExpansionSelectFromHead.scheduleWarmFsBust(packId);
             }
             /* classic / trophy: apply on wrap PA child after wrapClassicPortraitMC (updateCharPA parks root). */
             if(suffix != "classic" && suffix != "classic_trophy")

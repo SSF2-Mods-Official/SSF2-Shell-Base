@@ -9,6 +9,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.system.*;
 	import flash.text.*;
 	import flash.utils.ByteArray;
+	import flash.utils.setTimeout;
 	import ssf2mm.shared.EngineRefs;
 
 	/**
@@ -3646,12 +3647,18 @@ package com.mcleodgaming.ssf2.util
 		/** Padded face bust for FS cutin — avoid rematching every Smash. */
 		private static var s_bustCache:Object = {};
 
+		/** In-flight deferred warm (CSS → match). */
+		private static var s_warmPending:Object = {};
+
 		/** Grow the matched face rect so the triangle does not look edge-cropped. */
 		private static const BUST_PAD_FRAC:Number = 0.4;
 
+		public static const FS_BUST_NAME:String = "fs_bust.png";
+
 		/**
-		 * Folder PA face for FS cutin: match select_src onto charselect, pad, cache.
-		 * Null when either PNG is missing or the match fails.
+		 * Folder PA face for FS cutin: disk/memory cache, else match select_src onto charselect.
+		 * Null when either PNG is missing or the match fails. Does not rematch while fs_bust.png
+		 * is still decoding (Loader is async) — CSS warm + disk cover the first Smash.
 		 */
 		public static function bustFromFolder(packId:String):BitmapData
 		{
@@ -3669,10 +3676,22 @@ package com.mcleodgaming.ssf2.util
 				return cached.clone();
 			};
 			cached = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
+			if (!cached)
+			{
+				ExpansionFolderUi.ensureBd(packId, "fs_bust");
+				cached = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
+			};
 			if (Boolean(cached))
 			{
 				s_bustCache[packId] = cached;
+				GameLog.write("[real_expansions] fs bust via=disk id=" + packId);
 				return cached.clone();
+			};
+			if (fsBustFileExists(packId))
+			{
+				// PNG on disk but Loader not finished — do not pay for a second template match.
+				GameLog.write("[real_expansions] fs bust via=pending id=" + packId);
+				return null;
 			};
 			chipPa = ExpansionFolderUi.ensureBd(packId, "select_src");
 			charPa = ExpansionFolderUi.ensureBd(packId, "charselect");
@@ -3685,8 +3704,7 @@ package com.mcleodgaming.ssf2.util
 			{
 				return null;
 			};
-			s_bustCache[packId] = bust;
-			ExpansionFolderUi.putBd(packId, "fs_bust", bust);
+			rememberFsBust(packId, bust);
 			return bust.clone();
 		}
 
@@ -3694,7 +3712,23 @@ package com.mcleodgaming.ssf2.util
 		public static function warmFsBust(packId:String, chipPa:BitmapData, charPa:BitmapData):void
 		{
 			var bust:BitmapData;
+			var disk:BitmapData;
 			if (!packId || !chipPa || !charPa || Boolean(s_bustCache[packId]))
+			{
+				return;
+			};
+			disk = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
+			if (!disk)
+			{
+				ExpansionFolderUi.ensureBd(packId, "fs_bust");
+				disk = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
+			};
+			if (Boolean(disk))
+			{
+				s_bustCache[packId] = disk;
+				return;
+			};
+			if (fsBustFileExists(packId))
 			{
 				return;
 			};
@@ -3703,8 +3737,126 @@ package com.mcleodgaming.ssf2.util
 			{
 				return;
 			};
+			rememberFsBust(packId, bust);
+		}
+
+		/**
+		 * After CSS paints folder charselect: load fs_bust.png or match once off the paint path
+		 * so Character spawn / first FS does not template-match on the main tick.
+		 */
+		public static function scheduleWarmFsBust(packId:String):void
+		{
+			var disk:BitmapData;
+			if (!packId || Boolean(s_bustCache[packId]) || Boolean(s_warmPending[packId]))
+			{
+				return;
+			};
+			disk = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
+			if (!disk)
+			{
+				ExpansionFolderUi.ensureBd(packId, "fs_bust");
+				disk = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
+			};
+			if (Boolean(disk))
+			{
+				s_bustCache[packId] = disk;
+				return;
+			};
+			s_warmPending[packId] = true;
+			if (fsBustFileExists(packId))
+			{
+				// Wait for Loader COMPLETE, then park in s_bustCache.
+				setTimeout(function ():void
+				{
+					var bd:BitmapData = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
+					if (!bd)
+					{
+						ExpansionFolderUi.ensureBd(packId, "fs_bust");
+						bd = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
+					};
+					if (Boolean(bd))
+					{
+						s_bustCache[packId] = bd;
+						GameLog.write("[real_expansions] fs bust via=disk id=" + packId);
+					};
+					delete s_warmPending[packId];
+				}, 40);
+				return;
+			};
+			setTimeout(function ():void
+			{
+				try
+				{
+					bustFromFolder(packId);
+				}
+				catch (warmErr:*)
+				{
+					GameLog.write("[real_expansions] fs bust warm fail id=" + packId + " err=" + warmErr);
+				}
+				delete s_warmPending[packId];
+			}, 1);
+		}
+
+		private static function fsBustFileExists(packId:String):Boolean
+		{
+			var folder:File;
+			var file:File;
+			if (!packId)
+			{
+				return false;
+			};
+			try
+			{
+				folder = packFolder(packId);
+				if (!folder)
+				{
+					return false;
+				};
+				file = folder.resolvePath("assets/" + FS_BUST_NAME);
+				return Boolean(file) && file.exists;
+			}
+			catch (e:*)
+			{
+			};
+			return false;
+		}
+
+		private static function rememberFsBust(packId:String, bust:BitmapData):void
+		{
+			var folder:File;
+			var assets:File;
+			var file:File;
+			if (!packId || !bust)
+			{
+				return;
+			};
 			s_bustCache[packId] = bust;
 			ExpansionFolderUi.putBd(packId, "fs_bust", bust);
+			try
+			{
+				folder = packFolder(packId);
+				if (!folder)
+				{
+					return;
+				};
+				assets = ExpansionCssSidecars.writableFile(folder.resolvePath("assets"));
+				if (!assets)
+				{
+					return;
+				};
+				if (!assets.exists)
+				{
+					assets.createDirectory();
+				};
+				file = ExpansionCssSidecars.writableFile(assets.resolvePath(FS_BUST_NAME));
+				if (Boolean(file) && writePng(file, bust))
+				{
+					GameLog.write("[real_expansions] fs bust via=write id=" + packId);
+				};
+			}
+			catch (writeErr:*)
+			{
+			};
 		}
 
 		/**

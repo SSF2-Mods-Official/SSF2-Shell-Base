@@ -18,7 +18,8 @@ package com.mcleodgaming.ssf2.util
       /** Folder PA inside finalsmash_cutin — face bust already centered. */
       private static const FS_CUTIN_SCALE:Number = 1.0;
 
-      private static const FS_CUTIN_X:Number = 0;
+      /** Left of triangle center so the face sits in the wedge (not flush right). */
+      private static const FS_CUTIN_X:Number = -80;
 
       internal static var s_oldAssetId:Object = {};
 
@@ -369,7 +370,7 @@ package com.mcleodgaming.ssf2.util
 
       /**
        * FS triangle content: cached padded face bust (or full charselect).
-       * Scale 1.0, centered. No CSS slide.
+       * Scale 1.0, x −80. No CSS slide.
        */
       private static function makeFsCutinMC(statsName:String) : MovieClip
       {
