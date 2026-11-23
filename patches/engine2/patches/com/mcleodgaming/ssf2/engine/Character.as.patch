@@ -1375,8 +1375,62 @@
 +                        "playerId":this.ID
 +                     });
 =1118
+## private function v9bItemFrameAlias(_:String) : String
+## why: TODO
+@@ 14689 0 da39a3ee5e6b4b0d 46
++      private function v9bItemFrameAlias(n:String) : String
+=607
++         var alias:String = null;
++         if(!n || n.indexOf("item_") != 0 || Utils.hasLabel(m_sprite,n))
+=610
++            return n;
+=612
++         switch(n)
+=610
++            case "item_pickup":
++               alias = Utils.hasLabel(m_sprite,"item") ? "item" : n;
+=3937
++            case "item_jab":
++            case "item_fan":
++            case "item_screw":
++            case "item_bubblebounce":
++               alias = Utils.hasLabel(m_sprite,"a") ? "a" : n;
+=3937
++            case "item_tilt":
++               alias = Utils.hasLabel(m_sprite,"a_forward_tilt") ? "a_forward_tilt" : (Utils.hasLabel(m_sprite,"a_forward") ? "a_forward" : (Utils.hasLabel(m_sprite,"a") ? "a" : n));
+=3937
++            case "item_smash":
++            case "item_homerun":
++            case "item_heavyshoot":
++               alias = Utils.hasLabel(m_sprite,"a_forwardsmash") ? "a_forwardsmash" : (Utils.hasLabel(m_sprite,"a_forward") ? "a_forward" : (Utils.hasLabel(m_sprite,"a") ? "a" : n));
+=3937
++            case "item_dash":
++            case "item_firedash":
++               alias = Utils.hasLabel(m_sprite,"a_forward") ? "a_forward" : (Utils.hasLabel(m_sprite,"a") ? "a" : n);
+=3937
++            case "item_raise":
++               alias = Utils.hasLabel(m_sprite,"a_up") ? "a_up" : (Utils.hasLabel(m_sprite,"a") ? "a" : n);
+=3937
++            case "item_shoot":
++               alias = Utils.hasLabel(m_sprite,"b") ? "b" : (Utils.hasLabel(m_sprite,"a") ? "a" : n);
+=3937
+=1222
++               alias = n;
+=612
++         if(alias != n)
+=610
++            GameLog.write("[v09b] item frame from=" + n + " to=" + alias);
+=612
++         return alias;
+=1056
+=27
 ## override public function playFrame(_:String) : void
 ## why: V9B: only set m_currentAnimationID when Utils.hasLabel (FMC); else tryToGotoAndStop
+@@ 14705 0 da39a3ee5e6b4b0d 4
++         if(Boolean(this.m_characterStats.V9B))
+=610
++            n = this.v9bItemFrameAlias(n);
+=612
 @@ 14709 3 94e824c623d1d39f 15
 +            if(Boolean(this.m_characterStats.V9B))
 =987
@@ -1716,6 +1770,26 @@
 ## why: TODO
 @@ 16454 1 44bbf458eb49b112 1
 +         if(Utils.hasLabel(m_sprite,"toss",true) && !Boolean(this.m_characterStats.V9B))
+@@ 16508 2 679a3fedd1f3e3bf 19
++            // Facing-relative angle + tossItem (single mirror). Absolute angle into
++            // tossItemOld faces then mirrors again, so left-facing throws always went right.
++            if(up)
+=987
++               angle = 90;
+=989
++            else if(down)
+=987
++               angle = 270;
+=989
++            else if(right != left)
+=987
++               angle = right && m_facingForward || left && !m_facingForward ? 20 : 160;
+=989
+=2826
+=987
++               angle = 20;
+=989
++            this.tossItem(angle);
 ## private function m_checkRevival() : void
 ## why: AFTER_RESPAWN hook for mods
 @@ 16614 0 da39a3ee5e6b4b0d 4
