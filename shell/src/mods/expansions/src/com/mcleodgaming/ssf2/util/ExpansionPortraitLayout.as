@@ -21,7 +21,7 @@ package com.mcleodgaming.ssf2.util
       public static const DEFAULT_MAP_SCALE:Number = 1;
       /** Default Classic/All-Star results trophy PA when portraits.results is missing. */
       public static const DEFAULT_RESULTS_X:Number = 0;
-      public static const DEFAULT_RESULTS_Y:Number = -53;
+      public static const DEFAULT_RESULTS_Y:Number = -73;
       public static const DEFAULT_RESULTS_SCALE:Number = 1.75;
 
       public static function viewForSlot(slot:String) : String
