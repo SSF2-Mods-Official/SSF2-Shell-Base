@@ -1989,3 +1989,35 @@
 =612
 +         return _loc3_;
 =1056
+## public function getItem / setLandingLag / flipX / getGrabbedOpponent
+## why: 0.9b timelines call Ext helpers on engine Character (getCharacter returns owner); FMC ships the same safety net
+@@ 17500 0 da39a3ee5e6b4b0d 29
++      
++      public function getItem() : *
++      {
++         return this.getItemAPI();
++      }
++      
++      public function setLandingLag(param1:Boolean) : void
++      {
++         var ext:* = null;
++         ext = this.APIInstance != null ? this.APIInstance.instance : null;
++         if(Boolean(ext) && "setLandingLag" in ext)
++         {
++            ext.setLandingLag(param1);
++         }
++      }
++      
++      public function flipX(param1:Number) : Number
++      {
++         if(this.isFacingRight())
++         {
++            return param1;
++         }
++         return param1 * -1;
++      }
++      
++      public function getGrabbedOpponent() : *
++      {
++         return this.m_grabbed.length == 0 ? null : this.m_grabbed[0];
++      }

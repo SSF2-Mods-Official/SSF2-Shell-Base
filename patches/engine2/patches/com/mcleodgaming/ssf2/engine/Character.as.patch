@@ -2155,7 +2155,7 @@
 +         if(Boolean(!STAGEDATA.IsMenuPreview && !STAGEDATA.Paused && m_player_id > 0 && !STAGEDATA.ReplayMode && STAGEDATA.ReplayDataObj && this.m_key) && Boolean(ModeFeatures.hasFeature(ModeFeatures.ALLOW_REPLAY_RECORD,STAGEDATA.GameRef.GameMode)) && Boolean(this.m_human))
 ## override public function get IsFrozenInTime() : Boolean
 ## why: time stop API for mods (stopTime/resumeTime/applyTimeFreeze); attachEffect hooks + form palette on effects
-@@ 17500 0 da39a3ee5e6b4b0d 136
+@@ 17500 0 da39a3ee5e6b4b0d 153
 =27
 +      override public function get IsFrozenInTime() : Boolean
 =607
@@ -2290,6 +2290,23 @@
 +         if(Boolean(ext) && "setLandingLag" in ext)
 =610
 +            ext.setLandingLag(param1);
+=612
+=1056
+=27
++      public function flipX(param1:Number) : Number
+=607
++         if(this.isFacingRight())
+=610
++         {
++            return param1;
++         }
++         return param1 * -1;
+=612
+=1056
+=27
++      public function getGrabbedOpponent() : *
+=607
++         return this.m_grabbed.length == 0 ? null : this.m_grabbed[0];
 =612
 =1056
 ## class footer
