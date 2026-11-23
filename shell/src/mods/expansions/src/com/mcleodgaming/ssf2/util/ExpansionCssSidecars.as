@@ -738,6 +738,14 @@ package com.mcleodgaming.ssf2.util
          }
          try
          {
+            ExpansionTrophyStand.bakeIfMissing(id);
+         }
+         catch(trophyBakeErr:*)
+         {
+            GameLog.write("[real_expansions] trophy bake err id=" + id + " " + trophyBakeErr);
+         }
+         try
+         {
             GameLog.write("[ResourceManager] dispose before id=" + id + " loaded=" + (res.Loaded ? "1" : "0") + " mc=" + (Boolean(res.MC) ? "1" : "0") + " err=" + (res.HasError ? "1" : "0"));
          }
          catch(dispLogErr:*)

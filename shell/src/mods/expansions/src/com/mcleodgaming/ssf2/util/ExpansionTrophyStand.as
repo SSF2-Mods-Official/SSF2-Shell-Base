@@ -127,6 +127,32 @@ package com.mcleodgaming.ssf2.util
 			bakeAllMissing();
 		}
 
+		/**
+		 * While the fighter SWF is still loaded (CSS capture): write trophy.png if missing.
+		 * Boot bakeAllMissing alone often never finishes a reload after capture dispose.
+		 */
+		public static function bakeIfMissing(packId:String):void
+		{
+			var via:String;
+			if (!packId)
+			{
+				return;
+			};
+			if (hasTrophyPng(packId))
+			{
+				return;
+			};
+			via = bakePackToDisk(packId);
+			if (via)
+			{
+				GameLog.write("[real_expansions] trophy bake write id=" + packId + " via=" + via);
+			}
+			else
+			{
+				GameLog.write("[real_expansions] trophy bake fail id=" + packId);
+			};
+		}
+
 		public static function bakeAllMissing():void
 		{
 			var need:Array;
@@ -137,6 +163,7 @@ package com.mcleodgaming.ssf2.util
 				GameLog.write("[real_expansions] trophy bake n=0 skip=all fail=0");
 				return;
 			};
+			GameLog.write("[real_expansions] trophy bake need n=" + need.length + " ids=" + need.join(","));
 			try
 			{
 				host = EngineRefs.ssf2("modhost.ModHost") as Class;
