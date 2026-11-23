@@ -16,7 +16,7 @@ package com.mcleodgaming.ssf2.util
    public class ExpansionLibraryResources
    {
       /** Folder PA inside finalsmash_cutin: bigger than CSS player-box, nudged left. */
-      private static const FS_CUTIN_SCALE:Number = 2.5;
+      private static const FS_CUTIN_SCALE:Number = 1.25;
 
       private static const FS_CUTIN_X:Number = -80;
 
