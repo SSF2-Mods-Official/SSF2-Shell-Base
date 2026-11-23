@@ -9,6 +9,10 @@
 +   import com.mcleodgaming.ssf2.modhost.*;
 +   import flash.display.*;
 +   import flash.geom.*;
+@@ 27 0 da39a3ee5e6b4b0d 3
+=27
++      private static var s_hitboxMissLogs:int = 0;
++
 @@ 63 0 da39a3ee5e6b4b0d 10
 =27
 +      private var m_formCostumeInjectTicks:int;
@@ -28,6 +32,14 @@
 ## public function Character(_:CharacterData, _:PlayerSetting, _:StageData)
 ## why: expansion characters: fall back to LinkageID2/StatsName/empty MC when linkage is missing; name tag for CPUs too
 @@ 609 5 9b91bc10f4872c5e 0
+@@ 616 0 da39a3ee5e6b4b0d 7
++         try
+=610
++            GameLog.write("[SSF2API] char spawn id=" + (Boolean(stats) ? stats.StatsName : "?") + " classAPI=" + (Boolean(stats) && Boolean(stats.ClassAPI) ? "1" : "0") + " ext=" + (Boolean(m_apiInstance) && Boolean(m_apiInstance.instance) ? "1" : "0"));
+=612
++         catch(spawnLogErr:*)
+=610
+=612
 @@ 634 0 da39a3ee5e6b4b0d 17
 +         if(!tmpMC && Boolean(this.m_characterStats.LinkageID2))
 =610
@@ -56,6 +68,28 @@
 @@ 1056 0 da39a3ee5e6b4b0d 2
 +         this.m_frozenInTime = false;
 +         this.m_frozenInTimeTimer = 0;
+## override public function get CurrentAnimation() : HitBoxAnimation
+## why: log first fall CurrentAnimation misses: early null vs key miss / hasFall
+@@ 1082 1 64cbbe725e82a674 19
++         var key:String = null;
++         var anim:HitBoxAnimation = null;
++         if(m_hitBoxManager == null || m_hitBoxManager.HitBoxAnimationList.length <= 0 || !m_currentAnimationID)
+=610
++            if(Boolean(m_sprite) && m_sprite.currentLabel == "fall" && Character.s_hitboxMissLogs < 5)
+=987
++               ++Character.s_hitboxMissLogs;
++               GameLog.write("[hitbox] currNull early link=" + (Boolean(this.m_characterStats) ? this.m_characterStats.LinkageID : "?") + " id=" + m_currentAnimationID + " label=" + m_sprite.currentLabel + " mgr=" + (m_hitBoxManager == null ? 0 : 1) + " anims=" + (m_hitBoxManager == null ? 0 : m_hitBoxManager.HitBoxAnimationList.length));
+=989
+=1200
+=612
++         key = this.m_characterStats.LinkageID + "_" + m_currentAnimationID;
++         anim = m_hitBoxManager.getHitBoxAnimation(key);
++         if(!anim && Boolean(m_sprite) && m_sprite.currentLabel == "fall" && Character.s_hitboxMissLogs < 5)
+=610
++            ++Character.s_hitboxMissLogs;
++            GameLog.write("[hitbox] currNull key=" + key + " label=" + m_sprite.currentLabel + " xframe=" + m_sprite.xframe + " hasFall=" + (m_hitBoxManager.getHitBoxAnimation(this.m_characterStats.LinkageID + "_fall") != null ? 1 : 0));
+=612
++         return anim;
 ## private function reapplyCostume() : void
 ## why: custom costumes: clear cached form/projectile paints; add carried-costume reapply for linked-form transforms
 @@ 1663 0 da39a3ee5e6b4b0d 33
@@ -942,7 +976,7 @@
 =10241
 =989
 ## private function SpecialAttack() : void
-## why: controller rumble on specials/Final Smash; re-enables default FS cutin fallback (vanilla had `if(false && ...)`)
+## why: FS rumble; FS triangle even when FinalSmashCutin is empty (0.9b); template when named cutin missing
 @@ 10103 0 da39a3ee5e6b4b0d 7
 +         if(Boolean(this.m_human) && this.ID > 0 && this.HasFinalSmash)
 =610
@@ -951,6 +985,8 @@
 +               "playerId":this.ID
 =631
 =612
+@@ 10124 1 d3f63956bd0db2d5 1
++         if(Boolean(this.m_characterStats))
 @@ 10131 1 06200a5e212e2845 1
 +               if(!cutin)
 @@ 10162 0 da39a3ee5e6b4b0d 7
@@ -1341,13 +1377,38 @@
 +                     });
 =1118
 ## override public function playFrame(_:String) : void
-## why: tryToGotoAndStop so a missing label in a mod character SWF doesn't throw
-@@ 14711 1 39f8deb8402e0273 1
-+            Utils.tryToGotoAndStop(m_sprite,n);
+## why: V9B: only set m_currentAnimationID when Utils.hasLabel (FMC); else tryToGotoAndStop
+@@ 14709 3 94e824c623d1d39f 15
++            if(Boolean(this.m_characterStats.V9B))
+=987
++               if(Utils.hasLabel(m_sprite,n))
+=1112
++                  m_currentAnimationID = n;
++                  m_previousAnimation = CurrentFrame;
+=1127
++               Utils.tryToGotoAndStop(m_sprite,n);
+=989
+=2826
+=987
++               m_currentAnimationID = n;
++               m_previousAnimation = CurrentFrame;
++               Utils.tryToGotoAndStop(m_sprite,n);
+=989
 ## override public function stancePlayFrame(_:*) : void
-## why: tryToGotoAndStop so a missing label in a mod character SWF doesn't throw
-@@ 14734 1 d098542e102e3dd2 1
-+            Utils.tryToGotoAndStop(m_sprite.stance,n);
+## why: V9B: set stance.xframe then tryToGotoAndStop (FMC)
+@@ 14734 1 d098542e102e3dd2 12
++            if(Boolean(this.m_characterStats.V9B))
+=987
++               if(m_sprite.stance.xframe != null)
+=1112
++                  m_sprite.stance.xframe = n;
+=1127
++               Utils.tryToGotoAndStop(m_sprite.stance,n);
+=989
+=2826
+=987
++               Utils.tryToGotoAndStop(m_sprite.stance,n);
+=989
 ## private function restartStance() : void
 ## why: tryToGotoAndStop so a mod stance without frame 1 content doesn't throw
 @@ 14744 1 81d38e9e2b0e9001 1
@@ -1601,6 +1662,10 @@
 +                     "fallSpeed":Math.abs(m_ySpeed + m_yKnockback)
 +                  });
 =1127
+## private function checkFatKirby() : void
+## why: TODO
+@@ 15882 1 da0b78d1550b9f42 1
++               else if(inState(CState.HEAVY_LAND) && Utils.hasLabel(m_sprite,"heavyland",true))
 ## private function checkGroundStateChange() : void
 ## why: controller rumble on landing, scaled by fall speed
 @@ 15933 0 da39a3ee5e6b4b0d 8
@@ -1627,6 +1692,8 @@
 =987
 =14370
 =989
+@@ 16012 1 fd3a660c23f85332 1
++            else if(inState(CState.HEAVY_LAND) && Utils.hasLabel(m_sprite,"heavyland",true))
 ## private function m_checkRevival() : void
 ## why: AFTER_RESPAWN hook for mods
 @@ 16614 0 da39a3ee5e6b4b0d 4
