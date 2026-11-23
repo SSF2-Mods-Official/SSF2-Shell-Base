@@ -652,15 +652,15 @@ package com.mcleodgaming.ssf2.util
          ResourceManager.m_classicDataMerged = true;
       }
 
-      /** Stock ClassicModeData universe keys (not expansion / not named custom). */
+      /** Vanilla ClassicModeData.stagesList keys only (not named customs). */
       private static const STOCK_UNIVERSE:Object = {
-         "misc":1,"mario":1,"zelda":1,"pokemon":1,"kirby":1,"metroid":1,"starfox":1,
-         "donkeykong":1,"yoshi":1,"wario":1,"fzero":1,"gameandwatch":1,"sonic":1,
-         "pacman":1,"fireemblem":1,"earthbound":1,"animalcrossing":1,"pikmin":1,
-         "xenoblade":1,"splatoon":1,"arms":1,"banjokazooie":1,"castlevania":1,
-         "megaman":1,"megaMan":1,"streetfighter":1,"finalfantasy":1,"dragonball":1,
-         "naruto":1,"bleach":1,"kingdomhearts":1,"chibirobo":1,"bomberman":1,
-         "persona":1,"talesof":1,"metalgear":1,"kidicarus":1,"punchout":1
+         "smash":1,"zelda":1,"kirby":1,"sonic":1,"mario":1,"kingdomhearts":1,
+         "bleach":1,"naruto":1,"megaman":1,"streetfighter":1,"starfox":1,
+         "talesof":1,"earthbound":1,"donkeykong":1,"wario":1,"yoshi":1,
+         "dragonball":1,"finalfantasy":1,"kidicarus":1,"pokemon":1,"metroid":1,
+         "misc":1,"fzero":1,"fireemblem":1,"bomberman":1,"castlevania":1,
+         "chibirobo":1,"pacman":1,"goldensun":1,"gameandwatch":1,"onepiece":1,
+         "rayman":1
       };
 
       public static function isStockClassicUniverse(slug:String) : Boolean

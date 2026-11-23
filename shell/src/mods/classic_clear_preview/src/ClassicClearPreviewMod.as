@@ -35,14 +35,15 @@ package
 	{
 		private static const UNIVERSE_NEW:String = "__new__";
 		/** Stock Classic universes — only non-stock get `*` / registry entries. */
+		/** Vanilla ClassicModeData.stagesList keys only (not named customs). */
 		private static const STOCK_UNIVERSE:Object = {
-			"misc": 1, "mario": 1, "zelda": 1, "pokemon": 1, "kirby": 1, "metroid": 1, "starfox": 1,
-			"donkeykong": 1, "yoshi": 1, "wario": 1, "fzero": 1, "gameandwatch": 1, "sonic": 1,
-			"pacman": 1, "fireemblem": 1, "earthbound": 1, "animalcrossing": 1, "pikmin": 1,
-			"xenoblade": 1, "splatoon": 1, "arms": 1, "banjokazooie": 1, "castlevania": 1,
-			"megaman": 1, "megaMan": 1, "streetfighter": 1, "finalfantasy": 1, "dragonball": 1,
-			"naruto": 1, "bleach": 1, "kingdomhearts": 1, "chibirobo": 1, "bomberman": 1,
-			"persona": 1, "talesof": 1, "metalgear": 1, "kidicarus": 1, "punchout": 1
+			"smash": 1, "zelda": 1, "kirby": 1, "sonic": 1, "mario": 1, "kingdomhearts": 1,
+			"bleach": 1, "naruto": 1, "megaman": 1, "streetfighter": 1, "starfox": 1,
+			"talesof": 1, "earthbound": 1, "donkeykong": 1, "wario": 1, "yoshi": 1,
+			"dragonball": 1, "finalfantasy": 1, "kidicarus": 1, "pokemon": 1, "metroid": 1,
+			"misc": 1, "fzero": 1, "fireemblem": 1, "bomberman": 1, "castlevania": 1,
+			"chibirobo": 1, "pacman": 1, "goldensun": 1, "gameandwatch": 1, "onepiece": 1,
+			"rayman": 1
 		};
 
 		private static const RESOURCE_CLASSIC:String = "classic_mode";
@@ -57,7 +58,8 @@ package
 		private static const PICK_CHAR:int = 1;
 		private static const PICK_STAGE:int = 2;
 		private static const PICK_UNIVERSE:int = 3;
-		private static const MAP_SLOT_COUNT:int = 13;
+		/** ClassicMode builds 15 matches; sidebar has stage1…stage15. */
+		private static const MAP_SLOT_COUNT:int = 15;
 		private static const POOL_CHIP:Number = 36;
 		private static const POOL_STAGE_W:Number = 52;
 		private static const POOL_STAGE_H:Number = 30;
@@ -725,16 +727,11 @@ package
 					}
 					else
 					{
+						/* Map chrome (HUD / Save / pool) waits for soft settle. */
 						softStartClassicMap(info);
+						return;
 					};
-					m_hud = makeHud();
-					m_hud.mouseEnabled = false;
-					m_overlay.addChild(m_hud);
-					m_hint = makeHint();
-					m_hint.mouseEnabled = false;
-					m_overlay.addChild(m_hint);
-					addActionButtons();
-					refreshHud();
+					showMapEditorChrome(info);
 				});
 			});
 			root.addChild(m_overlay);
@@ -742,7 +739,43 @@ package
 			{
 				m_host.setInputBlocked(true);
 			};
-			notifyHost(modeLabel() + ": " + info.statsName + " — universe + partner pools");
+			if (m_previewMode != MODE_MAP)
+			{
+				notifyHost(modeLabel() + ": " + info.statsName);
+			};
+		}
+
+		/** HUD + Save/Reset + hint — for Classic map, only after soft settle. */
+		private function showMapEditorChrome(info:Object):void
+		{
+			if (!m_overlay)
+			{
+				return;
+			};
+			if (!m_hud)
+			{
+				m_hud = makeHud();
+				m_hud.mouseEnabled = false;
+				m_overlay.addChild(m_hud);
+			};
+			if (!m_hint)
+			{
+				m_hint = makeHint();
+				m_hint.mouseEnabled = false;
+				m_overlay.addChild(m_hint);
+			};
+			if (!m_btnSave || !m_btnReset)
+			{
+				addActionButtons();
+			};
+			refreshHud();
+			raiseOverlayChrome();
+			notifyHost(modeLabel() + ": " + (info && info.statsName ? info.statsName : "")
+				+ (m_previewMode == MODE_MAP ? " — universe + partner pools" : ""));
+			if (m_previewMode == MODE_MAP)
+			{
+				gameLog("map editor ready=1");
+			};
 		}
 
 		private function onWheel(e:MouseEvent):void
@@ -897,6 +930,7 @@ package
 				{
 					gameLog("map soft fail via=no-css");
 					buildPlainBoard(info, "Classic map (no CSS)");
+					showMapEditorChrome(info);
 					return;
 				};
 				game = menu.GameObj;
@@ -905,6 +939,7 @@ package
 				{
 					gameLog("map soft fail via=no-classic_mode");
 					buildPlainBoard(info, "Classic map (no resource)");
+					showMapEditorChrome(info);
 					return;
 				};
 				modeApi = res.getProp("mode");
@@ -912,6 +947,7 @@ package
 				{
 					gameLog("map soft fail via=no-mode-api");
 					buildPlainBoard(info, "Classic map (no mode)");
+					showMapEditorChrome(info);
 					return;
 				};
 				try
@@ -971,6 +1007,7 @@ package
 			};
 			tearDownSoftClassic(false);
 			buildPlainBoard(info, "Classic map (fallback)");
+			showMapEditorChrome(info);
 		}
 
 		private function onSoftClassicPoll(e:Event):void
@@ -993,6 +1030,7 @@ package
 			{
 				removeEventListener(Event.ENTER_FRAME, onSoftClassicPoll);
 				gameLog("map soft timeout poll=" + m_softPoll);
+				showMapEditorChrome(m_softInfo);
 				return;
 			};
 			root = hostRoot();
@@ -1099,7 +1137,7 @@ package
 			armLiveMapPa(slot, m_softInfo);
 			paintMapAsPickedCharacter();
 			addPoolPanel();
-			raiseOverlayChrome();
+			showMapEditorChrome(m_softInfo);
 			m_softBound = true;
 			gameLog("map via=soft frame=" + frame + " map=" + (m_mapMc ? 1 : 0)
 				+ " partners=" + m_routeTeammates.length + " stages=" + m_routeStages.length
@@ -2226,7 +2264,10 @@ package
 				return ("");
 			};
 			label = slug;
-			custom = !isStockUniverseKey(slug) && slug != UNIVERSE_NEW;
+			/* Star only named customs — never stock ClassicModeData keys. */
+			custom = slug != UNIVERSE_NEW && !isStockUniverseKey(slug)
+				&& (Boolean(m_namedSlugs[slug]) || isNamedClassicUniverse(slug)
+					|| (m_statsName != null && slug == m_statsName));
 			try
 			{
 				fn = Packs ? Packs["readClassicUniverseRegistry"] as Function : null;
