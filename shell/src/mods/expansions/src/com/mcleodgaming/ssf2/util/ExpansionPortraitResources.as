@@ -785,6 +785,18 @@ package com.mcleodgaming.ssf2.util
             wrap.addChild(bmp);
             // HQ PNG / 8× capture: fit so max edge ≈ 40 (stock series badge size).
             fitSeriesIconWrap(wrap, blit.bd as BitmapData, blit);
+            try
+            {
+               var sb:Rectangle = wrap.getBounds(wrap);
+               GameLog.write(
+                  "[real_expansions] series thumb id=" + statsName
+                  + " blit=" + bmp.x + "," + bmp.y
+                  + " sc=" + wrap.scaleX
+                  + " box=" + (sb ? (int(sb.x) + "," + int(sb.y) + "," + int(sb.width) + "," + int(sb.height)) : "na"));
+            }
+            catch(seriesLogErr:*)
+            {
+            }
             return wrap;
          }
          svg = String(ResourceManager.m_rosterSeriesIconSvg[statsName] || "");

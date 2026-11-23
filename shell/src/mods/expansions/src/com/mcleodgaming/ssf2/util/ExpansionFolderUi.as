@@ -11,6 +11,7 @@ package com.mcleodgaming.ssf2.util
    import flash.filesystem.FileMode;
    import flash.filesystem.FileStream;
    import flash.geom.Point;
+   import flash.geom.Rectangle;
    import flash.system.LoaderContext;
    import flash.utils.ByteArray;
 
@@ -265,8 +266,46 @@ package com.mcleodgaming.ssf2.util
                ExpansionPortraitLayout.applySlot(mc, packId, suffix);
             }
             GameLog.write("[real_expansions] folder UI HIT " + packId + "_" + suffix + " via=assets/" + via);
+            if(suffix == "select" || suffix == "charselect" || suffix == "event")
+            {
+               logCssThumbBox(packId, suffix, mc);
+            }
          }
          return mc;
+      }
+
+      /** Second-pass CSS thumb debug — which surface is off-center (grid chip vs player PA). */
+      private static function logCssThumbBox(packId:String, suffix:String, mc:MovieClip) : void
+      {
+         var b:Rectangle = null;
+         var bmp:Bitmap = null;
+         var bx:String = "-";
+         if(!mc)
+         {
+            return;
+         }
+         try
+         {
+            b = mc.getBounds(mc);
+         }
+         catch(boundsErr:*)
+         {
+            b = null;
+         }
+         if(mc.numChildren > 0)
+         {
+            bmp = mc.getChildAt(0) as Bitmap;
+         }
+         if(Boolean(bmp))
+         {
+            bx = "bmp=" + (Math.round(bmp.x * 10) / 10) + "," + (Math.round(bmp.y * 10) / 10);
+         }
+         GameLog.write(
+            "[real_expansions] css thumb id=" + packId
+            + " slot=" + suffix
+            + " box=" + (b ? (int(b.x) + "," + int(b.y) + "," + int(b.width) + "," + int(b.height)) : "na")
+            + " xy=" + (Math.round(mc.x * 10) / 10) + "," + (Math.round(mc.y * 10) / 10)
+            + " " + bx);
       }
 
       private static function wrapPixelPerfect(bd:BitmapData) : MovieClip
