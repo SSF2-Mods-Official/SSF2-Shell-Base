@@ -128,9 +128,32 @@ package com.mcleodgaming.ssf2.util
 		public static function hasStamp(packId:String):Boolean
 		{
 			var folder:File = packFolder(packId);
+			var info:File;
+			var stream:FileStream;
+			var text:String;
+			var parsed:Object;
 			if (!folder)
 			{
 				return false;
+			};
+			try
+			{
+				info = ExpansionCssSidecars.writableFile(folder.resolvePath("info.json"));
+				if (info && info.exists)
+				{
+					stream = new FileStream();
+					stream.open(info, FileMode.READ);
+					text = stream.readUTFBytes(stream.bytesAvailable);
+					stream.close();
+					parsed = JSON.parse(text);
+					if (parsed && parsed.selectFromHead)
+					{
+						return true;
+					};
+				};
+			}
+			catch (infoErr:*)
+			{
 			};
 			try
 			{
@@ -172,7 +195,7 @@ package com.mcleodgaming.ssf2.util
 					return null;
 				};
 				step = "label";
-				label = readLabel(packId);
+				label = resolveDisplayName(packId, null);
 				step = "clone";
 				labeled = bd.clone();
 				step = "paint";
@@ -393,10 +416,45 @@ package com.mcleodgaming.ssf2.util
 			var text:String;
 			var meta:File;
 			var parsed:Object;
+			var name:String;
 			folder = packFolder(packId);
 			if (!folder)
 			{
 				return packId;
+			};
+			try
+			{
+				meta = ExpansionCssSidecars.writableFile(folder.resolvePath("info.json"));
+				if (meta && meta.exists)
+				{
+					stream = new FileStream();
+					stream.open(meta, FileMode.READ);
+					text = stream.readUTFBytes(stream.bytesAvailable);
+					stream.close();
+					parsed = JSON.parse(text);
+					if (parsed)
+					{
+						if (parsed.name)
+						{
+							name = cleanDisplayName(String(parsed.name));
+							if (name && !isPlaceholderDisplayName(name, packId))
+							{
+								return name;
+							};
+						};
+						if (parsed.displayName)
+						{
+							name = cleanDisplayName(String(parsed.displayName));
+							if (name && !isPlaceholderDisplayName(name, packId))
+							{
+								return name;
+							};
+						};
+					};
+				};
+			}
+			catch (infoErr:*)
+			{
 			};
 			try
 			{
@@ -407,10 +465,10 @@ package com.mcleodgaming.ssf2.util
 					stream.open(file, FileMode.READ);
 					text = stream.readUTFBytes(stream.bytesAvailable);
 					stream.close();
-					text = text ? text.replace(/^\s+|\s+$/g, "") : "";
-					if (text)
+					name = cleanDisplayName(text);
+					if (name && !isPlaceholderDisplayName(name, packId))
 					{
-						return text;
+						return name;
 					};
 				};
 			}
@@ -429,14 +487,18 @@ package com.mcleodgaming.ssf2.util
 					parsed = JSON.parse(text);
 					if (parsed && parsed.displayName)
 					{
-						return String(parsed.displayName);
+						name = cleanDisplayName(String(parsed.displayName));
+						if (name && !isPlaceholderDisplayName(name, packId))
+						{
+							return name;
+						};
 					};
 				};
 			}
 			catch (metaErr:*)
 			{
 			};
-			return packId;
+			return "";
 		}
 
 		public static function ensureFromResource(res:Resource):Boolean
@@ -476,7 +538,7 @@ package com.mcleodgaming.ssf2.util
 			};
 			assets = ExpansionCssSidecars.writableFile(folder.resolvePath("assets"));
 			stamp = ExpansionCssSidecars.writableFile(folder.resolvePath("assets/" + STAMP_NAME));
-			if (stamp && stamp.exists)
+			if (hasStamp(id))
 			{
 				return false;
 			};
@@ -609,16 +671,16 @@ package com.mcleodgaming.ssf2.util
 					&& writePng(ExpansionCssSidecars.writableFile(assets.resolvePath(SELECT_NAME)), chip);
 				if (wrote)
 				{
-					writeNameFile(ExpansionCssSidecars.writableFile(assets.resolvePath(NAME_FILE)), label);
-					writeStamp(
-						stamp,
-						id,
-						paFull ? paFull.width : pa.width,
-						paFull ? paFull.height : pa.height);
-					ExpansionFolderUi.putBd(id, "select", chip.clone());
-					ExpansionFolderUi.putBd(id, "event", chip.clone());
-					ExpansionFolderUi.putBd(id, "select_src", pa.clone());
-					ExpansionFolderUi.putBd(id, "charselect", (paFull ? paFull : pa).clone());
+					writeInfoStamp(folder, id, label, paFull ? paFull.width : pa.width, paFull ? paFull.height : pa.height);
+					// Legacy .ok kept only as a read fallback until normalize removes it.
+					// Soft extract exits before CSS reads the live cache — skip four clones.
+					if (!ExpansionSoftExtract.active)
+					{
+						ExpansionFolderUi.putBd(id, "select", chip.clone());
+						ExpansionFolderUi.putBd(id, "event", chip.clone());
+						ExpansionFolderUi.putBd(id, "select_src", pa.clone());
+						ExpansionFolderUi.putBd(id, "charselect", (paFull ? paFull : pa).clone());
+					};
 					ensureLog(
 						"id=" + id
 						+ " src_pa=" + pa.width + "x" + pa.height
@@ -626,7 +688,8 @@ package com.mcleodgaming.ssf2.util
 						+ " chip=" + chip.width + "x" + chip.height
 						+ " src=" + paSrc
 						+ " files=select+select_src+charselect"
-						+ " label=\"" + label + "\"");
+						+ " label=\"" + label + "\""
+						+ (ExpansionSoftExtract.active ? " cache=skip" : ""));
 				};
 			}
 			catch (writeErr:*)
@@ -1455,27 +1518,183 @@ package com.mcleodgaming.ssf2.util
 			};
 		}
 
+		/** URL-decode + trim; empty → "". */
+		private static function cleanDisplayName(raw:String):String
+		{
+			var s:String;
+			if (!raw)
+			{
+				return "";
+			};
+			s = String(raw).replace(/^\s+|\s+$/g, "");
+			if (!s)
+			{
+				return "";
+			};
+			try
+			{
+				if (s.indexOf("%") >= 0)
+				{
+					s = decodeURIComponent(s.replace(/\+/g, " "));
+				};
+			}
+			catch (decErr:*)
+			{
+				try
+				{
+					s = unescape(s.replace(/\+/g, " "));
+				}
+				catch (unErr:*)
+				{
+				};
+			};
+			return s.replace(/^\s+|\s+$/g, "");
+		}
+
+		/** True when label is empty or just the pack id (folder / linkage). */
+		private static function isPlaceholderDisplayName(label:String, packId:String):Boolean
+		{
+			var a:String;
+			var b:String;
+			if (!label)
+			{
+				return true;
+			};
+			if (!packId)
+			{
+				return false;
+			};
+			a = label.toLowerCase().replace(/[^a-z0-9]+/g, "");
+			b = packId.toLowerCase().replace(/[^a-z0-9]+/g, "");
+			return a.length == 0 || a == b;
+		}
+
+		/** SWF characters[0].cData.displayName (URL-decoded). */
+		private static function readSwfDisplayName(packId:String, res:Resource):String
+		{
+			var resource:Resource;
+			var chars:Array;
+			var cData:Object;
+			var name:String;
+			resource = res;
+			if (!resource && packId)
+			{
+				try
+				{
+					resource = ResourceManager.getResourceByID(packId) as Resource;
+				}
+				catch (rmErr:*)
+				{
+					resource = null;
+				};
+			};
+			if (!resource || !resource.getProp)
+			{
+				return "";
+			};
+			try
+			{
+				chars = resource.getProp("characters") as Array;
+				if (chars && chars.length > 0 && chars[0] && chars[0].cData)
+				{
+					cData = chars[0].cData as Object;
+					if (cData && cData.displayName != null)
+					{
+						name = cleanDisplayName(String(cData.displayName));
+						if (name && !isPlaceholderDisplayName(name, packId))
+						{
+							return name;
+						};
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return "";
+		}
+
 		private static function resolveDisplayName(packId:String, res:Resource):String
 		{
 			var fromMeta:String;
+			var fromSwf:String;
 			var stats:*;
+			var label:String;
 			fromMeta = readLabel(packId);
-			if (fromMeta && fromMeta != packId)
+			if (fromMeta)
 			{
-				return fromMeta;
+				label = fromMeta;
+			}
+			else
+			{
+				fromSwf = readSwfDisplayName(packId, res);
+				if (fromSwf)
+				{
+					label = fromSwf;
+				}
+				else
+				{
+					try
+					{
+						stats = Stats.getStats(packId, -1);
+						if (stats && stats.DisplayName)
+						{
+							label = cleanDisplayName(String(stats.DisplayName));
+							if (isPlaceholderDisplayName(label, packId))
+							{
+								label = "";
+							};
+						};
+					}
+					catch (statsErr:*)
+					{
+					};
+				};
+			};
+			if (!label)
+			{
+				fromSwf = readSwfDisplayName(packId, res);
+				label = fromSwf ? fromSwf : packId;
+			};
+			syncDisplayName(packId, label);
+			return label;
+		}
+
+		/** Keep info.json name + live Stats.DisplayName on the resolved label. */
+		private static function syncDisplayName(packId:String, label:String):void
+		{
+			var folder:File;
+			var stats:*;
+			var cur:String;
+			var metaName:String;
+			if (!packId || !label || isPlaceholderDisplayName(label, packId))
+			{
+				return;
 			};
 			try
 			{
 				stats = Stats.getStats(packId, -1);
-				if (stats && stats.DisplayName)
+				cur = stats && stats.DisplayName ? cleanDisplayName(String(stats.DisplayName)) : "";
+				if (isPlaceholderDisplayName(cur, packId) || cur.toLowerCase() != label.toLowerCase())
 				{
-					return String(stats.DisplayName);
+					Stats.writeStats({"cData": {
+						"statsName": packId,
+						"displayName": label
+					}});
 				};
 			}
-			catch (statsErr:*)
+			catch (stErr:*)
 			{
 			};
-			return packId;
+			metaName = readLabel(packId);
+			if (!metaName)
+			{
+				folder = packFolder(packId);
+				if (folder)
+				{
+					writeInfoStamp(folder, packId, label, 0, 0);
+				};
+			};
 		}
 
 		private static function writeNameFile(file:File, label:String):void
@@ -1677,14 +1896,30 @@ package com.mcleodgaming.ssf2.util
 			{
 				return null;
 			};
+			// Fast path: layer-delete is the usual winner — try it before masked/flat rasters.
+			bdTop = rasterHideTopmostLayer(obj);
+			areaT = opaqueArtArea(bdTop);
+			artT = countPortraitArtPixels(bdTop);
+			boxU = opaqueBounds(bdTop, 12);
+			areaU = boxU ? boxU.width * boxU.height : 0;
+			if (bdTop && artT >= 64 && areaU >= 64 * 64)
+			{
+				bdTop = dropDisconnectedSideIslands(bdTop);
+				bdTop = trimTransparent(bdTop);
+				ensureLog(
+					"pa_draw src=" + obj.name
+					+ " via=charselect-fast-layer"
+					+ " size=" + bdTop.width + "x" + bdTop.height
+					+ " art=" + artT);
+				return bdTop;
+			};
 			bdMasked = rasterDisplay(obj);
 			if (!bdMasked)
 			{
 				bdMasked = rasterOnStage(obj);
 			};
 			// Empty masked draw = clipDepth. Skip opaqueBounds(null) (#1009) but still
-			// run layer-delete so player-box PA can grow (Eleven 848×946 vs chip 308).
-			// Flat alone matches the chip crop — looks like select.png in the port.
+			// fall through to flat when layer did not expand the canvas.
 			if (bdMasked)
 			{
 				boxM = opaqueBounds(bdMasked, 12);
@@ -1697,12 +1932,9 @@ package com.mcleodgaming.ssf2.util
 				areaM = 0;
 				artM = 0;
 			};
-			bdTop = rasterHideTopmostLayer(obj);
 			bdFlat = rasterWithoutClipDepth(obj);
 			bdUnmask = null;
 			via = "none";
-			areaT = opaqueArtArea(bdTop);
-			artT = countPortraitArtPixels(bdTop);
 			// Layer-delete wins when opaque bounds expand (full body, not just face art).
 			if (bdTop && areaT > areaM * 1.05 && artT >= 64)
 			{
@@ -3734,6 +3966,54 @@ package com.mcleodgaming.ssf2.util
 				stream = new FileStream();
 				stream.open(stamp, FileMode.WRITE);
 				stream.writeUTFBytes("id=" + id + " pa=" + pw + "x" + ph + "\n");
+				stream.close();
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		/** Stamp + display name on info.json (replaces name.txt / select_from_head.ok). */
+		private static function writeInfoStamp(folder:File, id:String, label:String, pw:int, ph:int):void
+		{
+			var info:File;
+			var stream:FileStream;
+			var text:String;
+			var parsed:Object;
+			if (!folder)
+			{
+				return;
+			};
+			try
+			{
+				info = ExpansionCssSidecars.writableFile(folder.resolvePath("info.json"));
+				parsed = {};
+				if (info && info.exists)
+				{
+					stream = new FileStream();
+					stream.open(info, FileMode.READ);
+					text = stream.readUTFBytes(stream.bytesAvailable);
+					stream.close();
+					try
+					{
+						parsed = JSON.parse(text) || {};
+					}
+					catch (parseErr:*)
+					{
+						parsed = {};
+					};
+				};
+				if (label && (!parsed.name || isPlaceholderDisplayName(String(parsed.name), id)))
+				{
+					parsed.name = label;
+				};
+				if (pw > 0 || ph > 0)
+				{
+					parsed.selectFromHead = "id=" + id + " pa=" + pw + "x" + ph;
+				};
+				stream = new FileStream();
+				stream.open(info, FileMode.WRITE);
+				stream.writeUTFBytes(JSON.stringify(parsed));
 				stream.close();
 			}
 			catch (err:*)

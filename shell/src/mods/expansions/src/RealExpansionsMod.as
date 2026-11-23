@@ -5,6 +5,14 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
+	import com.mcleodgaming.ssf2.engine.Stats;
+	import com.mcleodgaming.ssf2.util.ExpansionCharacterPacks;
+	import com.mcleodgaming.ssf2.util.ExpansionFolderUi;
+	import com.mcleodgaming.ssf2.util.ExpansionPortraitLayout;
+	import com.mcleodgaming.ssf2.util.ExpansionPortraitResources;
+	import com.mcleodgaming.ssf2.util.ExpansionSelectFromHead;
+	import com.mcleodgaming.ssf2.util.ExpansionSoftExtract;
+	import com.mcleodgaming.ssf2.util.ExpansionStagePreviewCapture;
 	import ssf2mm.shared.EngineRefs;
 
 	/**
@@ -36,6 +44,7 @@ package
 		private static var s_packIds:Object = {};
 		private static var s_seriesIcon:Object = {};
 		private static var s_uiIds:Array = [];
+		private static var s_packFolders:Object = {};
 
 		private var m_host:*;
 
@@ -60,24 +69,100 @@ package
 					{
 						loadRealExpansionUi(onDone);
 					});
+					host.addHook("RESOURCE_LOADED", onClassicResourceLoaded);
 				}
 				catch (patchErr:*)
 				{
 					trace("[real_expansions] patch failed: " + patchErr);
 				};
+				// classic_mode often loads in the boot queue before this mod hooks RESOURCE_LOADED.
+				ensureClassicDataMerged(host);
+			};
+			try
+			{
+				ExpansionSelectFromHead.preloadDonor();
+			}
+			catch (donorErr:*)
+			{
 			};
 			autoRegisterPacks();
+			try
+			{
+				ExpansionSoftExtract.load();
+			}
+			catch (softErr:*)
+			{
+			};
+			try
+			{
+				// Soft extract captures stages after CSS hydrate so the quiet boot can exit cleanly.
+				if (!ExpansionSoftExtract.active)
+				{
+					ExpansionStagePreviewCapture.start(host);
+				};
+			}
+			catch (prevErr:*)
+			{
+				trace("[real_expansions] stage preview capture failed: " + prevErr);
+			};
 			trace("[real_expansions] boot — drag-and-drop roster slots packs=" + s_uiIds.length);
 		}
 
 		public function onBootEnd():void
 		{
 			m_host = null;
-			s_packIds = {};
+			// Keep s_packFolders / s_packIds — hydrate and select_from_head need them after boot.
 			s_seriesIcon = {};
 			s_uiIds = [];
 			s_dumpedUi = {};
 			trace("[real_expansions] onBootEnd");
+		}
+
+		/** classic_mode loads on Classic entry — merge info.json classicMode then. */
+		private function onClassicResourceLoaded(ctx:Object):void
+		{
+			var id:String;
+			try
+			{
+				id = ctx ? String(ctx.id || ctx.resourceId || "") : "";
+				if (id == "classic_mode")
+				{
+					ExpansionCharacterPacks.applyClassicJsonPacks();
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		/** Preload classic_mode so XP series rows exist before the first Classic ready-confirm. */
+		internal static function ensureClassicDataMerged(host:*):void
+		{
+			try
+			{
+				if (host && host.ensureResourcesLoaded)
+				{
+					host.ensureResourcesLoaded(["classic_mode"], function ():void
+					{
+						try
+						{
+							ExpansionCharacterPacks.applyClassicJsonPacks();
+						}
+						catch (err:*)
+						{
+						};
+					}, function ():void
+					{
+					});
+				}
+				else
+				{
+					ExpansionCharacterPacks.applyClassicJsonPacks();
+				};
+			}
+			catch (err2:*)
+			{
+			};
 		}
 
 		private function autoRegisterPacks():void
@@ -88,6 +173,7 @@ package
 			var i:int;
 			var folder:File;
 			var id:String;
+			var folderId:String;
 			var fighter:File;
 			var rel:String;
 			var hasUi:Boolean;
@@ -133,34 +219,54 @@ package
 						catch (enErr:*)
 						{
 						};
-						id = folder.name.replace(/[^a-zA-Z0-9_]/g, "_");
+						folderId = folder.name.replace(/[^a-zA-Z0-9_]/g, "_");
+						id = folderId;
 						if (id)
 						{
-							hasUi = folder.resolvePath("assets.swf").exists;
+							hasUi = folder.resolvePath("assets").exists
+								|| folder.resolvePath("assets.swf").exists;
+							fighter = resolveFighterFile(folder, id);
+							id = resolvePackId(folder, id, fighter);
 							fighter = resolveFighterFile(folder, id);
 							if ((!hasUi) && (!fighter))
 							{
 								i++;
 								continue;
 							};
+							// Always remember the real folder path (spaces/& vs sanitized id).
+							if (fighter || hasUi)
+							{
+								s_packFolders[id] = folder.nativePath;
+								if (folderId && folderId != id)
+								{
+									s_packFolders[folderId] = folder.nativePath;
+								};
+							};
 							if (hasUi)
 							{
 								uiId = ("ui_tpl_" + id);
-								if (m_host)
+								// Folder PNGs are the UI source. Only register SWF when no assets/ folder.
+								if (m_host && folder.resolvePath("assets.swf").exists
+									&& (!folder.resolvePath("assets").exists))
 								{
 									m_host.addExtraResource(uiId, (("expansions/character/" + folder.name) + "/assets.swf"));
-								};
-								if (s_uiIds.indexOf(uiId) < 0)
-								{
-									s_uiIds.push(uiId);
+									if (s_uiIds.indexOf(uiId) < 0)
+									{
+										s_uiIds.push(uiId);
+									};
 								};
 								s_packIds[id] = uiId;
 							};
 							noteSeriesIconFromFolder(folder, id);
 							if (fighter)
 							{
-								rel = (("expansions/" + folder.name) + "/" + fighter.name);
+								rel = (("expansions/character/" + folder.name) + "/" + fighter.name);
 								ensureCharacterEntry(mappings, id, rel);
+								// Folder casing alias so CSS saves that used Shadow still resolve while SWF id is shadow.
+								if (folderId && folderId != id)
+								{
+									ensureCharacterEntry(mappings, folderId, rel);
+								};
 								if (((mappings.character[id]) && (mappings.character[id].seriesIcon)))
 								{
 									s_seriesIcon[id] = String(mappings.character[id].seriesIcon);
@@ -202,47 +308,93 @@ package
 		public static function loadRealExpansionUi(onDone:Function):void
 		{
 			var host:Class;
-			bootLog("real_expansions ui n=" + s_uiIds.length);
-			if (s_uiIds.length == 0)
+			var folderIds:Array;
+			var id:String;
+			var pending:int;
+			bootLog("real_expansions ui swf=" + s_uiIds.length + " folders=" + countFolderPacks());
+			folderIds = [];
+			for (id in s_packFolders)
 			{
-				if (onDone != null)
+				folderIds.push(id);
+			};
+			pending = folderIds.length;
+			var finishFolders:Function = function ():void
+			{
+				if (s_uiIds.length == 0)
 				{
-					onDone();
+					bootLog("real_expansions ui loaded (folder only)");
+					if (onDone != null)
+					{
+						onDone();
+					};
+					return;
 				};
+				try
+				{
+					host = (EngineRefs.ssf2("modhost.ModHost") as Class);
+					host["ensureResourcesLoaded"](s_uiIds, function ():void
+					{
+						bootLog("real_expansions ui loaded");
+						if (onDone != null)
+						{
+							onDone();
+						};
+					}, function ():void
+					{
+						bootLog("real_expansions ui failed");
+						if (onDone != null)
+						{
+							onDone();
+						};
+					});
+				}
+				catch (loadErr:*)
+				{
+					trace("[real_expansions] loadRealExpansionUi: " + loadErr);
+					if (onDone != null)
+					{
+						onDone();
+					};
+				};
+			};
+			if (pending == 0)
+			{
+				finishFolders();
 				return;
 			};
-			try
+			for each (id in folderIds)
 			{
-				host = (EngineRefs.ssf2("modhost.ModHost") as Class);
-				host["ensureResourcesLoaded"](s_uiIds, function ():void
+				try
 				{
-					bootLog("real_expansions ui loaded");
-					if (UI_DEBUG)
+					ExpansionFolderUi.preloadPack(id, function ():void
 					{
-						trace(("[real_expansions] UI templates loaded: " + s_uiIds.join(",")));
-					};
-					if (onDone != null)
-					{
-						onDone();
-					};
-				}, function ():void
+						pending--;
+						if (pending <= 0)
+						{
+							finishFolders();
+						};
+					});
+				}
+				catch (preErr:*)
 				{
-					bootLog("real_expansions ui failed");
-					trace("[real_expansions] UI template load failed");
-					if (onDone != null)
+					pending--;
+					if (pending <= 0)
 					{
-						onDone();
+						finishFolders();
 					};
-				});
-			}
-			catch (loadErr:*)
-			{
-				trace("[real_expansions] loadRealExpansionUi: " + loadErr);
-				if (onDone != null)
-				{
-					onDone();
 				};
 			};
+		}
+
+		private static function countFolderPacks():int
+		{
+			var n:int = 0;
+			var id:String;
+			for (id in s_packFolders)
+			{
+				n++;
+			};
+			return n;
 		}
 
 		private static function packUiId(id:String):String
@@ -258,6 +410,35 @@ package
 				return (null);
 			};
 			return (String(uiId));
+		}
+
+		/** Native path for pack folder (handles `Mordecai & Rigby` vs id `Mordecai___Rigby`). */
+		public static function packFolderPath(packId:String):String
+		{
+			var path:*;
+			if (!packId)
+			{
+				return (null);
+			};
+			path = s_packFolders[packId];
+			if (((path == null) || (path == undefined) || (path === "")))
+			{
+				return (null);
+			};
+			return (String(path));
+		}
+
+		/** Sanitized pack ids discovered under expansions/character/. */
+		public static function listPackIds():Array
+		{
+			var out:Array;
+			var id:String;
+			out = [];
+			for (id in s_packFolders)
+			{
+				out.push(id);
+			};
+			return (out);
 		}
 
 		/** Also the getLibraryMC patch; ExpansionResources calls it directly. */
@@ -282,12 +463,57 @@ package
 				{
 					id = mcName.substring(0, (mcName.length - tagged.length));
 					uiId = packUiId(id);
-					if (uiId)
+					// Stamped select.png already has PA + baked name — folder PNG only (no assets.swf).
+					if ((suffix == "select" || suffix == "event") && ExpansionSelectFromHead.hasStamp(id))
+					{
+						try
+						{
+							mc = ExpansionFolderUi.tryFolderAssetMC(id, suffix);
+							if (mc)
+							{
+								return (mc);
+							};
+						}
+						catch (stampPngErr:*)
+						{
+						};
+						return (null);
+					};
+					// select/event: assets.swf (DefineText + stock size) before folder PNG.
+					if (uiId && (suffix == "select" || suffix == "event"))
 					{
 						mc = instantiatePackClip(uiId, suffix, id, mcName);
 						if (mc)
 						{
 							return (mc);
+						};
+					};
+					try
+					{
+						mc = ExpansionFolderUi.tryFolderAssetMC(id, suffix);
+						if (mc)
+						{
+							return (finishClassicPortrait(mc, id, suffix));
+						};
+					}
+					catch (folderErr:*)
+					{
+					};
+					// Wait for charselect.png decode — do not fall through to assets.swf.
+					if (suffix == "charselect" && ExpansionFolderUi.folderHasCharselectPng(id))
+					{
+						return (null);
+					};
+					if (uiId)
+					{
+						mc = instantiatePackClip(uiId, suffix, id, mcName);
+						if (mc)
+						{
+							if (suffix == "charselect")
+							{
+								ExpansionPortraitResources.placeCssPa(mc, id);
+							};
+							return (finishClassicPortrait(mc, id, suffix));
 						};
 						if (suffix == "stock")
 						{
@@ -332,6 +558,31 @@ package
 			return (null);
 		}
 
+
+		/**
+		 * classic / classic_trophy: wrap + apply portraits.* on inner PA so updateCharPA
+		 * can park the root at placeholder without wiping the save.
+		 */
+		private static function finishClassicPortrait(mc:MovieClip, packId:String, suffix:String):MovieClip
+		{
+			var view:String;
+			if (!mc)
+			{
+				return (null);
+			};
+			if (suffix != "classic" && suffix != "classic_trophy")
+			{
+				return (mc);
+			};
+			mc = ExpansionPortraitResources.wrapClassicPortraitMC(mc, packId);
+			view = ExpansionPortraitLayout.viewForSuffix("_" + suffix);
+			if (!view)
+			{
+				view = ExpansionPortraitLayout.VIEW_MAP;
+			};
+			ExpansionPortraitResources.applyClassicLayout(mc, packId, view);
+			return (mc);
+		}
 
 		private static function tryFolderStockPng(packId:String):MovieClip
 		{
@@ -406,9 +657,6 @@ package
 
 		private function noteSeriesIconFromFolder(folder:File, id:String):void
 		{
-			var metaFile:File;
-			var stream:FileStream;
-			var text:String;
 			var parsed:Object;
 			if (((!(folder)) || (!(id))))
 			{
@@ -416,16 +664,7 @@ package
 			};
 			try
 			{
-				metaFile = folder.resolvePath("css_meta.json");
-				if (((!(metaFile)) || (!(metaFile.exists))))
-				{
-					return;
-				};
-				stream = new FileStream();
-				stream.open(metaFile, FileMode.READ);
-				text = stream.readUTFBytes(stream.bytesAvailable);
-				stream.close();
-				parsed = (JSON.parse(text) as Object);
+				parsed = readPackInfo(folder);
 				if (((parsed) && (parsed.seriesIcon)))
 				{
 					s_seriesIcon[id] = String(parsed.seriesIcon);
@@ -436,6 +675,110 @@ package
 			};
 		}
 
+		/** Prefer info.json; legacy css_meta.json only when info is missing. */
+		private function readPackInfo(folder:File):Object
+		{
+			var metaFile:File;
+			var stream:FileStream;
+			var text:String;
+			var parsed:Object;
+			if (!folder)
+			{
+				return null;
+			};
+			try
+			{
+				metaFile = folder.resolvePath("info.json");
+				if (!(metaFile && metaFile.exists))
+				{
+					metaFile = folder.resolvePath("css_meta.json");
+				};
+				if (!(metaFile && metaFile.exists))
+				{
+					return null;
+				};
+				stream = new FileStream();
+				stream.open(metaFile, FileMode.READ);
+				text = stream.readUTFBytes(stream.bytesAvailable);
+				stream.close();
+				return (JSON.parse(text) as Object);
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		/**
+		 * Pack id must match the fighter SWF register("id"). Prefer info.json id, then the
+		 * on-disk .swf basename casing, then the folder name.
+		 */
+		private function resolvePackId(folder:File, folderId:String, fighter:File):String
+		{
+			var parsed:Object;
+			var metaId:String;
+			var listing:Array;
+			var i:int;
+			var file:File;
+			var lower:String;
+			var want:String;
+			var base:String;
+			if (!folderId)
+			{
+				return (folderId);
+			};
+			try
+			{
+				parsed = readPackInfo(folder);
+				if (parsed && parsed.id)
+				{
+					metaId = String(parsed.id).replace(/[^a-zA-Z0-9_]/g, "_");
+					if (metaId)
+					{
+						return (metaId);
+					};
+				};
+			}
+			catch (metaErr:*)
+			{
+			};
+			want = (folderId + ".swf").toLowerCase();
+			try
+			{
+				listing = folder.getDirectoryListing();
+				i = 0;
+				while (i < listing.length)
+				{
+					file = (listing[i] as File);
+					if (file && (!file.isDirectory))
+					{
+						lower = file.name.toLowerCase();
+						if (lower == want || lower == (folderId + ".ssf").toLowerCase())
+						{
+							base = file.name.substring(0, file.name.lastIndexOf("."));
+							if (base)
+							{
+								return (base.replace(/[^a-zA-Z0-9_]/g, "_"));
+							};
+						};
+					};
+					i++;
+				};
+			}
+			catch (listErr:*)
+			{
+			};
+			if (fighter && fighter.name)
+			{
+				base = fighter.name.substring(0, fighter.name.lastIndexOf("."));
+				if (base && base.toLowerCase() == folderId.toLowerCase())
+				{
+					return (base.replace(/[^a-zA-Z0-9_]/g, "_"));
+				};
+			};
+			return (folderId);
+		}
+
 		private function resolveFighterFile(folder:File, id:String):File
 		{
 			var listing:Array;
@@ -443,6 +786,31 @@ package
 			var file:File;
 			var lower:String;
 			var preferred:File;
+			var wantSwf:String;
+			var wantSsf:String;
+			wantSwf = (id + ".swf").toLowerCase();
+			wantSsf = (id + ".ssf").toLowerCase();
+			try
+			{
+				listing = folder.getDirectoryListing();
+				i = 0;
+				while (i < listing.length)
+				{
+					file = (listing[i] as File);
+					if (file && (!file.isDirectory))
+					{
+						lower = file.name.toLowerCase();
+						if (lower == wantSsf || lower == wantSwf)
+						{
+							return (file);
+						};
+					};
+					i++;
+				};
+			}
+			catch (listErr:*)
+			{
+			};
 			preferred = folder.resolvePath(id + ".ssf");
 			if (preferred.exists)
 			{
@@ -480,7 +848,8 @@ package
 			};
 			entry = {
 				"file":relFile,
-				"file_pub":relFile
+				"file_pub":relFile,
+				"expansion":true
 			};
 			mappings.character[id] = entry;
 			if (m_host)
@@ -540,7 +909,24 @@ package
 							entry.guid = guid;
 							if (((cData) && (cData.displayName)))
 							{
-								entry.name = cData.displayName;
+								try
+								{
+									entry.name = decodeURIComponent(String(cData.displayName).replace(/\+/g, " "));
+								}
+								catch (dnErr:*)
+								{
+									entry.name = String(cData.displayName);
+								};
+								try
+								{
+									Stats.writeStats({"cData": {
+										"statsName": mapped.ID,
+										"displayName": entry.name
+									}});
+								}
+								catch (stErr:*)
+								{
+								};
 							};
 							if (((cData) && (cData.seriesIcon)))
 							{
