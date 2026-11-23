@@ -3640,6 +3640,27 @@ package com.mcleodgaming.ssf2.util
 		}
 
 		/**
+		 * Folder PA face for FS cutin: match select_src onto charselect, crop that bust.
+		 * Null when either PNG is missing or the match fails.
+		 */
+		public static function bustFromFolder(packId:String):BitmapData
+		{
+			var chipPa:BitmapData;
+			var charPa:BitmapData;
+			if (!packId)
+			{
+				return null;
+			};
+			chipPa = ExpansionFolderUi.ensureBd(packId, "select_src");
+			charPa = ExpansionFolderUi.ensureBd(packId, "charselect");
+			if (!chipPa || !charPa)
+			{
+				return null;
+			};
+			return cropBustFromCharselect(chipPa, charPa);
+		}
+
+		/**
 		 * Lay select_src (hex chip) on charselect to find the head bust, then
 		 * crop that rectangle from charselect (unmasked corners).
 		 */

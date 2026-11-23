@@ -368,8 +368,8 @@ package com.mcleodgaming.ssf2.util
       }
 
       /**
-       * FS triangle content: same folder PA as CSS, scale 2.5 and shift left.
-       * Skips placeCssPa / CSS slide so the clip does not ease in for the HUD.
+       * FS triangle content: prefer select_src bust inside charselect (face in frame),
+       * else full charselect. Scale 2.5 and shift left. No CSS slide.
        */
       private static function makeFsCutinMC(statsName:String) : MovieClip
       {
@@ -378,24 +378,51 @@ package com.mcleodgaming.ssf2.util
          var ref:MovieClip = null;
          var tw:Number = NaN;
          var th:Number = NaN;
+         var via:String = null;
          if(!statsName)
          {
             return null;
          }
-         mc = ExpansionFolderUi.tryFolderAssetMC(statsName,"charselect");
-         if(!mc)
+         bd = ExpansionSelectFromHead.bustFromFolder(statsName);
+         if(Boolean(bd))
          {
-            bd = ExpansionPortraitResources.getExpansionPABitmapData(statsName);
+            via = "bust";
+         }
+         else
+         {
+            bd = ExpansionFolderUi.ensureBd(statsName,"charselect");
             if(Boolean(bd))
             {
-               ref = ResourceManager.getLibraryMC("mario_charselect");
-               if(!ref)
+               via = "charselect";
+            }
+            else
+            {
+               bd = ExpansionPortraitResources.getExpansionPABitmapData(statsName);
+               if(Boolean(bd))
                {
-                  ref = ResourceManager.getLibraryMC("rand_mc");
+                  via = "pa";
                }
-               tw = Boolean(ref) && ref.width > 0 ? ref.width : Number(ResourceManager.FALLBACK_PA_SIZE);
-               th = Boolean(ref) && ref.height > 0 ? ref.height : Number(ResourceManager.FALLBACK_PA_SIZE);
-               mc = ExpansionPortraitResources.bitmapDataToFittedMC(bd,tw,th,ResourceManager.ALIGN_CENTER);
+            }
+         }
+         if(Boolean(bd))
+         {
+            ref = ResourceManager.getLibraryMC("mario_charselect");
+            if(!ref)
+            {
+               ref = ResourceManager.getLibraryMC("rand_mc");
+            }
+            tw = Boolean(ref) && ref.width > 0 ? ref.width : Number(ResourceManager.FALLBACK_PA_SIZE);
+            th = Boolean(ref) && ref.height > 0 ? ref.height : Number(ResourceManager.FALLBACK_PA_SIZE);
+            mc = ExpansionPortraitResources.bitmapDataToFittedMC(bd,tw,th,ResourceManager.ALIGN_CENTER);
+            if(via == "bust")
+            {
+               try
+               {
+                  bd.dispose();
+               }
+               catch(e0:*)
+               {
+               }
             }
          }
          if(!mc)
@@ -406,7 +433,7 @@ package com.mcleodgaming.ssf2.util
          mc.scaleY = FS_CUTIN_SCALE;
          mc.x = FS_CUTIN_X;
          mc.y = 0;
-         GameLog.write("[real_expansions] fs cutin id=" + statsName + " scale=" + FS_CUTIN_SCALE + " x=" + FS_CUTIN_X);
+         GameLog.write("[real_expansions] fs cutin id=" + statsName + " via=" + via + " scale=" + FS_CUTIN_SCALE + " x=" + FS_CUTIN_X);
          return mc;
       }
    }

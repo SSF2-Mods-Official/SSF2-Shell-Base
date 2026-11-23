@@ -76,6 +76,17 @@ package com.mcleodgaming.ssf2.util
          return getBd(packId, slot);
       }
 
+      /** Cached slot, or sync-load from disk once. */
+      public static function ensureBd(packId:String, slot:String) : BitmapData
+      {
+         var bd:BitmapData = getBd(packId, slot);
+         if(Boolean(bd))
+         {
+            return bd;
+         }
+         return loadSlotSync(packId, slot);
+      }
+
       public static function preloadPack(packId:String, onDone:Function = null) : void
       {
          var folder:File = null;
