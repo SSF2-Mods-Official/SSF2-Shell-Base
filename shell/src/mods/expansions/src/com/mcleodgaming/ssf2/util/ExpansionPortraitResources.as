@@ -691,6 +691,32 @@ package com.mcleodgaming.ssf2.util
          return ExpansionLibraryResources.tryGetLibraryMCPatch(seriesIcon);
       }
 
+      private static const SERIES_ICON_DISPLAY_MAX:Number = 40;
+
+      private static function fitSeriesIconWrap(wrap:MovieClip, bd:BitmapData, blit:Object) : void
+      {
+         var edge:Number = NaN;
+         var s:Number = NaN;
+         if(!wrap || !bd)
+         {
+            return;
+         }
+         if(Boolean(blit) && blit.scale != null && !isNaN(Number(blit.scale)) && Number(blit.scale) > 0 && Number(blit.scale) <= 1)
+         {
+            wrap.scaleX = Number(blit.scale);
+            wrap.scaleY = Number(blit.scale);
+            return;
+         }
+         edge = Math.max(bd.width,bd.height);
+         if(edge <= SERIES_ICON_DISPLAY_MAX || edge <= 0)
+         {
+            return;
+         }
+         s = SERIES_ICON_DISPLAY_MAX / edge;
+         wrap.scaleX = s;
+         wrap.scaleY = s;
+      }
+
       public static function getRosterSeriesIconMC(statsName:String) : MovieClip
       {
          var blit:Object = null;
@@ -715,6 +741,8 @@ package com.mcleodgaming.ssf2.util
             bmp.x = Number(blit.x || 0);
             bmp.y = Number(blit.y || 0);
             wrap.addChild(bmp);
+            // HQ PNG / 8× capture: fit so max edge ≈ 40 (stock series badge size).
+            fitSeriesIconWrap(wrap, blit.bd as BitmapData, blit);
             return wrap;
          }
          svg = String(ResourceManager.m_rosterSeriesIconSvg[statsName] || "");

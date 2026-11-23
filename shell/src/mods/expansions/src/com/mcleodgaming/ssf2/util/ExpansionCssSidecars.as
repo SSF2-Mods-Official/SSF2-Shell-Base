@@ -8,6 +8,7 @@ package com.mcleodgaming.ssf2.util
    import flash.display.*;
    import flash.events.*;
    import flash.filesystem.*;
+   import flash.geom.Rectangle;
    import flash.media.*;
    import flash.system.*;
    import flash.utils.ByteArray;
@@ -44,7 +45,12 @@ package com.mcleodgaming.ssf2.util
             {
                return null;
             }
-            metaFile = folder.resolvePath("css_meta.json");
+            // Prefer info.json (css_meta fields merged there); fall back to css_meta.json.
+            metaFile = folder.resolvePath("info.json");
+            if(!metaFile || !metaFile.exists)
+            {
+               metaFile = folder.resolvePath("css_meta.json");
+            }
             if(!metaFile || !metaFile.exists)
             {
                return null;
@@ -58,7 +64,7 @@ package com.mcleodgaming.ssf2.util
             {
                ExpansionLibraryResources.noteOldAssets(Boolean(parsed.id) ? String(parsed.id) : folder.name.replace(/[^a-zA-Z0-9_]/g,"_"),parsed);
             }
-            if(Boolean(parsed) && (Boolean(parsed.displayName) || Boolean(parsed.seriesIcon) || Boolean(parsed.oldassets)))
+            if(Boolean(parsed) && (Boolean(parsed.name) || Boolean(parsed.displayName) || Boolean(parsed.seriesIcon) || Boolean(parsed.oldassets)))
             {
                return parsed;
             }
@@ -109,7 +115,7 @@ package com.mcleodgaming.ssf2.util
          }
          Stats.writeStats({"cData":{
             "statsName":id,
-            "displayName":(Boolean(cache.displayName) ? cache.displayName : id),
+            "displayName":(Boolean(cache.name) ? cache.name : (Boolean(cache.displayName) ? cache.displayName : id)),
             "seriesIcon":cache.seriesIcon || null
          }});
          return true;
@@ -136,6 +142,7 @@ package com.mcleodgaming.ssf2.util
          var stream:FileStream = null;
          var text:String = null;
          var src:File = null;
+         var png:File = null;
          if(!statsName || !file)
          {
             return false;
@@ -143,6 +150,12 @@ package com.mcleodgaming.ssf2.util
          try
          {
             src = writableFile(file);
+            // Prefer real PNG beside a legacy .svg path (or the file itself when .png).
+            png = resolveSeriesIconPng(src);
+            if(Boolean(png) && loadRosterSeriesIconPng(statsName,png))
+            {
+               return true;
+            }
             if(!src || !src.exists)
             {
                return false;
@@ -177,12 +190,196 @@ package com.mcleodgaming.ssf2.util
          return false;
       }
 
+      private static function packHasSeriesIconPng(folder:File) : Boolean
+      {
+         var png:File = null;
+         var stream:FileStream = null;
+         var b0:int = 0;
+         var b1:int = 0;
+         if(!folder)
+         {
+            return false;
+         }
+         png = folder.resolvePath("assets/series_icon.png");
+         if(!png.exists)
+         {
+            png = folder.resolvePath("series_icon.png");
+         }
+         if(!png.exists || png.size < 8)
+         {
+            return false;
+         }
+         try
+         {
+            stream = new FileStream();
+            stream.open(png,FileMode.READ);
+            b0 = stream.readUnsignedByte();
+            b1 = stream.readUnsignedByte();
+            stream.close();
+            return b0 == 0x89 && b1 == 0x50;
+         }
+         catch(err:*)
+         {
+         }
+         return false;
+      }
+
+      private static function resolveSeriesIconPng(file:File) : File
+      {
+         var name:String = null;
+         var parent:File = null;
+         var cand:File = null;
+         if(!file)
+         {
+            return null;
+         }
+         name = String(file.name || "").toLowerCase();
+         if(name == "series_icon.png" && file.exists)
+         {
+            return writableFile(file) || file;
+         }
+         parent = file.parent;
+         if(!parent)
+         {
+            return null;
+         }
+         cand = parent.resolvePath("series_icon.png");
+         if(Boolean(cand) && cand.exists)
+         {
+            return writableFile(cand) || cand;
+         }
+         if(parent.name == "assets")
+         {
+            return null;
+         }
+         cand = parent.resolvePath("assets/series_icon.png");
+         if(Boolean(cand) && cand.exists)
+         {
+            return writableFile(cand) || cand;
+         }
+         return null;
+      }
+
+      public static function loadRosterSeriesIconPng(statsName:String, file:File) : Boolean
+      {
+         var src:File = null;
+         var stream:FileStream = null;
+         var bytes:ByteArray = null;
+         var loader:Loader = null;
+         var head:String = null;
+         if(!statsName || !file)
+         {
+            return false;
+         }
+         try
+         {
+            src = writableFile(file) || file;
+            if(!src.exists)
+            {
+               return false;
+            }
+            stream = new FileStream();
+            stream.open(src,FileMode.READ);
+            bytes = new ByteArray();
+            stream.readBytes(bytes);
+            stream.close();
+            if(!bytes || bytes.length < 8)
+            {
+               return false;
+            }
+            // Misnamed .png that is still SVG text — fall through to svg loader.
+            bytes.position = 0;
+            head = bytes.readUTFBytes(Math.min(64,bytes.length));
+            bytes.position = 0;
+            if(Boolean(head) && head.indexOf("<svg") >= 0)
+            {
+               return false;
+            }
+            if((bytes[0] & 0xff) != 0x89 || bytes[1] != 0x50)
+            {
+               return false;
+            }
+            loader = new Loader();
+            loader.contentLoaderInfo.addEventListener(Event.COMPLETE,function(e:Event):void
+            {
+               var content:* = null;
+               var bd:BitmapData = null;
+               try
+               {
+                  content = e.target.content;
+                  if(content is Bitmap)
+                  {
+                     bd = (content as Bitmap).bitmapData;
+                     if(Boolean(bd))
+                     {
+                        ResourceManager.m_rosterSeriesIconBlit[statsName] = {
+                           "bd":bd.clone(),
+                           "x":0,
+                           "y":0,
+                           "scale":1 / VectorIconSvg.ICON_SCALE
+                        };
+                        GameLog.write("[ResourceManager] Loaded series_icon.png for " + statsName);
+                     }
+                  }
+               }
+               catch(doneErr:*)
+               {
+               }
+            });
+            loader.loadBytes(bytes);
+            return true;
+         }
+         catch(err:*)
+         {
+            try
+            {
+               GameLog.write("[ResourceManager] series_icon.png read failed for " + statsName + ": " + err);
+            }
+            catch(logErr:*)
+            {
+            }
+         }
+         return false;
+      }
+
+      private static function readSeriesIconFromInfo(folder:File) : String
+      {
+         var metaFile:File = null;
+         var stream:FileStream = null;
+         var parsed:Object = null;
+         var name:String = null;
+         if(!folder)
+         {
+            return null;
+         }
+         try
+         {
+            metaFile = folder.resolvePath("info.json");
+            if(!metaFile.exists)
+            {
+               return null;
+            }
+            stream = new FileStream();
+            stream.open(metaFile,FileMode.READ);
+            parsed = JSON.parse(stream.readUTFBytes(stream.bytesAvailable)) as Object;
+            stream.close();
+            name = parsed ? String(parsed.seriesIcon || "") : "";
+            if(Boolean(name) && name != "null" && name != "undefined")
+            {
+               return name;
+            }
+         }
+         catch(err:*)
+         {
+         }
+         return null;
+      }
+
       public static function writeExpansionCssSidecars(res:Resource, stats:CharacterData, svg:String) : void
       {
          var folder:File = null;
          var dest:File = null;
          var metaFile:File = null;
-         var svgFile:File = null;
          var stream:FileStream = null;
          var payload:Object = null;
          var existing:Object = null;
@@ -191,7 +388,7 @@ package com.mcleodgaming.ssf2.util
          {
          id = res ? String(res.ID) : "?";
          folder = expansionPackFolder(res);
-         if(!folder || !stats)
+         if(!folder)
          {
             return;
          }
@@ -200,13 +397,13 @@ package com.mcleodgaming.ssf2.util
          {
             return;
          }
-         payload = {
-            "displayName":(Boolean(stats.DisplayName) ? stats.DisplayName : res.ID),
-            "seriesIcon":(Boolean(stats.SeriesIcon) ? stats.SeriesIcon : null)
-         };
+         // Merge into info.json only when Stats is alive — PNG write still runs on #1009.
+         if(Boolean(stats))
+         {
+         existing = null;
          try
          {
-            metaFile = dest.resolvePath("css_meta.json");
+            metaFile = dest.resolvePath("info.json");
             if(Boolean(metaFile.exists))
             {
                stream = new FileStream();
@@ -219,18 +416,56 @@ package com.mcleodgaming.ssf2.util
          {
             existing = null;
          }
-         if(Boolean(existing) && Boolean(existing.id))
+         if(!existing)
          {
-            payload.id = existing.id;
+            try
+            {
+               metaFile = dest.resolvePath("css_meta.json");
+               if(Boolean(metaFile.exists))
+               {
+                  stream = new FileStream();
+                  stream.open(metaFile,FileMode.READ);
+                  existing = JSON.parse(stream.readUTFBytes(stream.bytesAvailable)) as Object;
+                  stream.close();
+               }
+            }
+            catch(legacyMeta:*)
+            {
+               existing = null;
+            }
          }
-         if(Boolean(existing) && existing.oldassets == true && Boolean(existing.oldassetid))
+         payload = existing ? existing : {};
+         if(payload.displayName)
          {
-            payload.oldassets = true;
-            payload.oldassetid = String(existing.oldassetid);
+            if(!payload.name)
+            {
+               payload.name = payload.displayName;
+            }
+            delete payload.displayName;
+         }
+         if(!payload.name)
+         {
+            payload.name = Boolean(stats.DisplayName) ? stats.DisplayName : res.ID;
+         }
+         if(!payload.seriesIcon && Boolean(stats.SeriesIcon))
+         {
+            payload.seriesIcon = stats.SeriesIcon;
+         }
+         if(!payload.id)
+         {
+            payload.id = res.ID;
+         }
+         if(payload.enabled == null)
+         {
+            payload.enabled = true;
+         }
+         if(!payload.type)
+         {
+            payload.type = "Character";
          }
          try
          {
-            metaFile = dest.resolvePath("css_meta.json");
+            metaFile = dest.resolvePath("info.json");
             stream = new FileStream();
             stream.open(metaFile,FileMode.WRITE);
             stream.writeUTFBytes(JSON.stringify(payload));
@@ -239,25 +474,22 @@ package com.mcleodgaming.ssf2.util
          }
          catch(metaErr:*)
          {
-            GameLog.write("[ResourceManager] css_meta.json write failed for " + res.ID + ": " + metaErr);
-         }
-         if(!svg || !ExpansionPortraitResources.vectorIcon("hasVisibleContent",svg))
-         {
-            return;
+            GameLog.write("[ResourceManager] info.json write failed for " + res.ID + ": " + metaErr);
          }
          try
          {
-            svgFile = dest.resolvePath("series_icon.svg");
-            stream = new FileStream();
-            stream.open(svgFile,FileMode.WRITE);
-            stream.writeUTFBytes(svg);
-            stream.close();
-            GameLog.write("[ResourceManager] Wrote " + svgFile.nativePath);
+            metaFile = dest.resolvePath("css_meta.json");
+            if(Boolean(metaFile.exists))
+            {
+               metaFile.deleteFile();
+               GameLog.write("[ResourceManager] Removed css_meta.json for " + res.ID);
+            }
          }
-         catch(svgErr:*)
+         catch(delMeta:*)
          {
-            GameLog.write("[ResourceManager] series_icon.svg write failed for " + res.ID + ": " + svgErr);
          }
+         }
+         writeSeriesIconPng(dest,String(res.ID),svg);
          }
          catch(sidecarErr:*)
          {
@@ -271,6 +503,106 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
+      private static function writeSeriesIconPng(dest:File, packId:String, svg:String) : void
+      {
+         var blit:Object = null;
+         var assets:File = null;
+         var pngFile:File = null;
+         var svgFile:File = null;
+         var stream:FileStream = null;
+         var bytes:ByteArray = null;
+         var enc:Class = null;
+         if(!dest || !packId)
+         {
+            return;
+         }
+         // svg retained for API compatibility with writeExpansionCssSidecars callers.
+         if(svg)
+         {
+         }
+         blit = ResourceManager.m_rosterSeriesIconBlit[packId];
+         if(!(Boolean(blit) && Boolean(blit.bd)) && Boolean(svg))
+         {
+            // Path SVG captured without blit — rasterize via toMovieClip.
+            try
+            {
+               var mc:MovieClip = null;
+               var capturedSvg:Object = null;
+               mc = ExpansionPortraitResources.vectorIcon("toMovieClip",svg) as MovieClip;
+               if(Boolean(mc))
+               {
+                  capturedSvg = ExpansionPortraitResources.vectorIcon("captureIcon",mc);
+                  if(Boolean(capturedSvg) && Boolean(capturedSvg.blit) && Boolean(capturedSvg.blit.bd))
+                  {
+                     blit = capturedSvg.blit;
+                     ResourceManager.m_rosterSeriesIconBlit[packId] = blit;
+                  }
+               }
+            }
+            catch(svgBlitErr:*)
+            {
+               blit = null;
+            }
+         }
+         if(!(Boolean(blit) && Boolean(blit.bd)))
+         {
+            GameLog.write("[ResourceManager] series_icon.png skip id=" + packId + " via=noblit");
+            return;
+         }
+         try
+         {
+            assets = writableFile(dest.resolvePath("assets")) || dest.resolvePath("assets");
+            if(!assets.exists)
+            {
+               assets.createDirectory();
+            }
+            pngFile = writableFile(assets.resolvePath("series_icon.png")) || assets.resolvePath("series_icon.png");
+            enc = EngineRefs.cls("com.adobe.images.PNGEncoder") as Class;
+            if(!enc)
+            {
+               return;
+            }
+            bytes = enc["encode"](blit.bd) as ByteArray;
+            if(!bytes)
+            {
+               return;
+            }
+            stream = new FileStream();
+            stream.open(pngFile,FileMode.WRITE);
+            stream.writeBytes(bytes);
+            stream.close();
+            GameLog.write("[ResourceManager] Wrote " + pngFile.nativePath);
+         }
+         catch(pngErr:*)
+         {
+            GameLog.write("[ResourceManager] series_icon.png write failed for " + packId + ": " + pngErr);
+            return;
+         }
+         // Drop legacy SVG (root + assets).
+         try
+         {
+            svgFile = dest.resolvePath("series_icon.svg");
+            if(Boolean(svgFile) && svgFile.exists)
+            {
+               svgFile.deleteFile();
+            }
+         }
+         catch(del0:*)
+         {
+         }
+         try
+         {
+            svgFile = dest.resolvePath("assets/series_icon.svg");
+            if(Boolean(svgFile) && svgFile.exists)
+            {
+               svgFile.deleteFile();
+            }
+         }
+         catch(del1:*)
+         {
+         }
+      }
+
       public static function captureAndDisposeExpansionCss(res:Resource) : void
       {
          var stats:CharacterData = null;
@@ -280,6 +612,8 @@ package com.mcleodgaming.ssf2.util
          var captured:Object = null;
          var domain:* = undefined;
          var id:String = "?";
+         var packFolder:File = null;
+         var iconVia:String = null;
          if(!res)
          {
             return;
@@ -312,17 +646,33 @@ package com.mcleodgaming.ssf2.util
          }
          try
          {
-         iconName = Boolean(stats) && Boolean(stats.SeriesIcon) ? stats.SeriesIcon : null;
-         if(Boolean(iconName && iconName != "smash_symbol") && Boolean(iconName != id) && !ResourceManager.m_rosterSeriesIconSvg[id])
+         packFolder = expansionPackFolder(res);
+         iconVia = "stats";
+         iconName = Boolean(stats) && Boolean(stats.SeriesIcon) ? String(stats.SeriesIcon) : null;
+         if(!iconName)
+         {
+            iconName = readSeriesIconFromInfo(packFolder);
+            iconVia = "info";
+         }
+         // Force recapture when disk PNG is missing even if a stale blit sits in memory.
+         if(Boolean(iconName && iconName != "smash_symbol") && Boolean(iconName != id)
+            && (!ResourceManager.m_rosterSeriesIconBlit[id] || !packHasSeriesIconPng(packFolder)))
          {
             try
             {
+               ResourceManager.m_rosterSeriesIconBlit[id] = null;
                if(Boolean(res.MC) && Boolean(res.MC.loaderInfo) && Boolean(res.MC.loaderInfo.applicationDomain))
                {
                   domain = res.MC.loaderInfo.applicationDomain;
-                  if(Boolean(domain.hasDefinition(iconName)))
+                  try
                   {
-                     iconClass = domain.getDefinition(iconName) as Class;
+                     if(Boolean(domain.hasDefinition(iconName)))
+                     {
+                        iconClass = domain.getDefinition(iconName) as Class;
+                     }
+                  }
+                  catch(defErr:*)
+                  {
                   }
                }
                if(!iconClass)
@@ -336,20 +686,38 @@ package com.mcleodgaming.ssf2.util
                if(Boolean(icon))
                {
                   captured = ExpansionPortraitResources.vectorIcon("captureIcon",icon);
-                  if(Boolean(captured) && Boolean(captured.svg) && Boolean(ExpansionPortraitResources.vectorIcon("hasVisibleContent",captured.svg)))
+                  if(Boolean(captured) && Boolean(captured.blit) && Boolean(captured.blit.bd))
+                  {
+                     ResourceManager.m_rosterSeriesIconBlit[res.ID] = captured.blit;
+                     if(Boolean(captured.svg) && Boolean(ExpansionPortraitResources.vectorIcon("hasVisibleContent",captured.svg)))
+                     {
+                        ResourceManager.m_rosterSeriesIconSvg[res.ID] = captured.svg;
+                     }
+                     GameLog.write("[ResourceManager] series_icon capture id=" + id + " via=blit src=" + iconVia);
+                  }
+                  else if(Boolean(captured) && Boolean(captured.svg) && Boolean(ExpansionPortraitResources.vectorIcon("hasVisibleContent",captured.svg)))
                   {
                      ResourceManager.m_rosterSeriesIconSvg[res.ID] = captured.svg;
-                     if(Boolean(captured.blit))
-                     {
-                        ResourceManager.m_rosterSeriesIconBlit[res.ID] = captured.blit;
-                     }
+                     GameLog.write("[ResourceManager] series_icon capture id=" + id + " via=svg-only src=" + iconVia);
                   }
+                  else
+                  {
+                     GameLog.write("[ResourceManager] series_icon capture id=" + id + " via=empty src=" + iconVia);
+                  }
+               }
+               else
+               {
+                  GameLog.write("[ResourceManager] series_icon capture id=" + id + " via=nolib icon=" + iconName + " src=" + iconVia);
                }
             }
             catch(snapErr:*)
             {
-               GameLog.write("[ResourceManager] series SVG capture failed for " + res.ID + ": " + snapErr);
+               GameLog.write("[ResourceManager] series icon capture failed for " + res.ID + ": " + snapErr);
             }
+         }
+         else if(!iconName)
+         {
+            GameLog.write("[ResourceManager] series_icon capture id=" + id + " via=noicon");
          }
          writeExpansionCssSidecars(res,stats,String(ResourceManager.m_rosterSeriesIconSvg[id] || ""));
          try
@@ -392,6 +760,7 @@ package com.mcleodgaming.ssf2.util
          var pendingDecodes:int = 0;
          var swfPhaseDone:Boolean = false;
          var finished:Boolean = false;
+         var userDone:Function = onDone;
          needSwf = null;
          pendingDecodes = 0;
          swfPhaseDone = false;
@@ -420,6 +789,39 @@ package com.mcleodgaming.ssf2.util
          pendingDecodes = 0;
          swfPhaseDone = false;
          finished = false;
+         onDone = function():void
+         {
+            if(ExpansionSoftExtract.active)
+            {
+               try
+               {
+                  // noteCharsDone after win shots — empty stage lists would exit soft extract early.
+                  try
+                  {
+                     ExpansionWinStamp.startExtract(function():void
+                     {
+                        ExpansionSoftExtract.noteCharsDone();
+                        ExpansionStagePreviewCapture.startExtract(null, ExpansionSoftExtract.stageIds);
+                     });
+                  }
+                  catch(winErr:*)
+                  {
+                     bootSelectLog("win stamp err " + winErr);
+                     ExpansionSoftExtract.noteCharsDone();
+                     ExpansionStagePreviewCapture.startExtract(null, ExpansionSoftExtract.stageIds);
+                  }
+               }
+               catch(softAfterErr:*)
+               {
+                  bootSelectLog("soft extract after hydrate err " + softAfterErr);
+                  ExpansionSoftExtract.noteStagesDone();
+               }
+            }
+            if(userDone != null)
+            {
+               userDone();
+            }
+         };
          maybeFinish = function():void
          {
             if(finished)
@@ -455,27 +857,67 @@ package com.mcleodgaming.ssf2.util
                maybeFinish();
             });
          };
-         // Disk scan first so off-CSS packs (Mordecai & Rigby) are queued even if not in pool.
-         queueStampMissingFromDisk(needSwf);
-         // Already-stamped 0.9b packs still missing costumes.json.
-         queueHueCostumeMissingFromDisk(needSwf);
-         i = 0;
-         while(i < ResourceManager.pool.length)
+         // Soft extract: only the job character ids. Normal boot: every missing stamp.
+         if(ExpansionSoftExtract.hasCharacterFilter())
          {
-            res = ResourceManager.pool[i];
-            if(Boolean(res) && isExpansionCharacterRes(res))
+            queueExtractCharacters(needSwf);
+         }
+         else
+         {
+            // Disk scan first so off-CSS packs (Mordecai & Rigby) are queued even if not in pool.
+            queueStampMissingFromDisk(needSwf);
+            // Already-stamped 0.9b packs still missing costumes.json.
+            queueHueCostumeMissingFromDisk(needSwf);
+            i = 0;
+            while(i < ResourceManager.pool.length)
             {
-               try
+               res = ResourceManager.pool[i];
+               if(Boolean(res) && isExpansionCharacterRes(res))
                {
-                  file = String(res.FileName || "");
-                  if(file.indexOf("expansions/") == 0)
+                  try
                   {
-                     folder = expansionPackFolder(res);
-                     svgFile = Boolean(folder) ? folder.resolvePath("series_icon.svg") : null;
-                     if(!ExpansionSelectFromHead.hasStamp(String(res.ID)))
+                     file = String(res.FileName || "");
+                     if(file.indexOf("expansions/") == 0)
                      {
-                        bootSelectLog("select_from_head queue id=" + res.ID + " via=pool");
-                        if(res.Loaded)
+                        folder = expansionPackFolder(res);
+                        svgFile = Boolean(folder) ? folder.resolvePath("assets/series_icon.png") : null;
+                        if(!svgFile || !svgFile.exists)
+                        {
+                           svgFile = Boolean(folder) ? folder.resolvePath("series_icon.svg") : null;
+                        }
+                        if(!svgFile || !svgFile.exists)
+                        {
+                           svgFile = Boolean(folder) ? folder.resolvePath("assets/series_icon.svg") : null;
+                        }
+                        if(!ExpansionSelectFromHead.hasStamp(String(res.ID)))
+                        {
+                           bootSelectLog("select_from_head queue id=" + res.ID + " via=pool");
+                           if(res.Loaded)
+                           {
+                              captureAndDisposeExpansionCss(res);
+                           }
+                           else if(needSwf.indexOf(res.ID) < 0)
+                           {
+                              needSwf.push(res.ID);
+                           }
+                        }
+                        else if(!packHasSeriesIconPng(folder))
+                        {
+                           bootSelectLog("select_from_head queue id=" + res.ID + " via=series_png");
+                           if(res.Loaded)
+                           {
+                              captureAndDisposeExpansionCss(res);
+                           }
+                           else if(needSwf.indexOf(res.ID) < 0)
+                           {
+                              needSwf.push(res.ID);
+                           }
+                        }
+                        else if(Boolean(folder && applyCssMetaToStats(res.ID,folder) && svgFile) && Boolean(loadRosterSeriesIconSvg(res.ID,svgFile)))
+                        {
+                           queueSvgDecode(res.ID);
+                        }
+                        else if(res.Loaded)
                         {
                            captureAndDisposeExpansionCss(res);
                         }
@@ -484,26 +926,14 @@ package com.mcleodgaming.ssf2.util
                            needSwf.push(res.ID);
                         }
                      }
-                     else if(Boolean(folder && applyCssMetaToStats(res.ID,folder) && svgFile) && Boolean(svgFile.exists) && Boolean(loadRosterSeriesIconSvg(res.ID,svgFile)))
-                     {
-                        queueSvgDecode(res.ID);
-                     }
-                     else if(res.Loaded)
-                     {
-                        captureAndDisposeExpansionCss(res);
-                     }
-                     else if(needSwf.indexOf(res.ID) < 0)
-                     {
-                        needSwf.push(res.ID);
-                     }
+                  }
+                  catch(cssErr:*)
+                  {
+                     bootSelectLog("expansion css skip " + res.ID + ": " + cssErr);
                   }
                }
-               catch(cssErr:*)
-               {
-                  bootSelectLog("expansion css skip " + res.ID + ": " + cssErr);
-               }
+               i++;
             }
-            i++;
          }
          afterSwf = function():void
          {
@@ -536,6 +966,66 @@ package com.mcleodgaming.ssf2.util
          }
          bootSelectLog("select_from_head ensure n=" + needSwf.length + " ids=" + needSwf.join(","));
          ModHost.ensureResourcesLoaded(needSwf,afterSwf,afterSwf);
+      }
+
+      private static function queueExtractCharacters(needSwf:Array):void
+      {
+         var root:File;
+         var listing:Array;
+         var fi:int;
+         var packFolder:File;
+         var pid:String;
+         var pooled:Resource;
+         if(!needSwf)
+         {
+            return;
+         }
+         try
+         {
+            root = File.applicationDirectory.resolvePath("expansions/character");
+            if(!root || !root.exists)
+            {
+               return;
+            }
+            listing = root.getDirectoryListing();
+            fi = 0;
+            while(fi < listing.length)
+            {
+               packFolder = listing[fi] as File;
+               fi++;
+               if(!packFolder || !packFolder.isDirectory || packFolder.name.charAt(0) == "_")
+               {
+                  continue;
+               }
+               pid = packFolder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+               if(!pid || (!ExpansionSoftExtract.wantsCharacter(pid) && !ExpansionSoftExtract.wantsCharacter(packFolder.name)))
+               {
+                  continue;
+               }
+               if(ExpansionSelectFromHead.hasStamp(pid) && packHasSeriesIconPng(packFolder))
+               {
+                  continue;
+               }
+               pooled = ResourceManager.getResourceByID(pid,false);
+               if(!pooled)
+               {
+                  pooled = ResourceManager.getResourceByID(packFolder.name,false);
+               }
+               bootSelectLog("select_from_head queue id=" + pid + " via=" + (ExpansionSelectFromHead.hasStamp(pid) ? "extract-series" : "extract"));
+               if(Boolean(pooled) && pooled.Loaded)
+               {
+                  captureAndDisposeExpansionCss(pooled);
+               }
+               else if(needSwf.indexOf(pid) < 0)
+               {
+                  needSwf.push(pid);
+               }
+            }
+         }
+         catch(extractScanErr:*)
+         {
+            bootSelectLog("select_from_head extract-scan err " + extractScanErr);
+         }
       }
 
       private static function bootSelectLog(msg:String):void
@@ -625,10 +1115,11 @@ package com.mcleodgaming.ssf2.util
                if(packFolder && packFolder.isDirectory && packFolder.name.charAt(0) != "_")
                {
                   pid = packFolder.name.replace(/[^a-zA-Z0-9_]/g,"_");
-                  if(pid && !ExpansionSelectFromHead.hasStamp(pid) && needSwf.indexOf(pid) < 0)
+                  if(pid && needSwf.indexOf(pid) < 0
+                     && (!ExpansionSelectFromHead.hasStamp(pid) || !packHasSeriesIconPng(packFolder)))
                   {
                      pooled = ResourceManager.getResourceByID(pid,false);
-                     bootSelectLog("select_from_head queue id=" + pid + " via=scan");
+                     bootSelectLog("select_from_head queue id=" + pid + " via=" + (ExpansionSelectFromHead.hasStamp(pid) ? "scan-series" : "scan"));
                      if(Boolean(pooled) && pooled.Loaded)
                      {
                         captureAndDisposeExpansionCss(pooled);
@@ -742,10 +1233,39 @@ package com.mcleodgaming.ssf2.util
             }
             try
             {
-               ExpansionCharacterPacks.applyClassicJsonPacks();
+               // Preload classic_mode then merge — boot-time call alone sees not-loaded.
+               ModHost.ensureResourcesLoaded(["classic_mode"],function():void
+               {
+                  try
+                  {
+                     ExpansionCharacterPacks.applyClassicJsonPacks();
+                  }
+                  catch(mergeErr:*)
+                  {
+                     GameLog.write("[xp_classic] merge after load failed: " + mergeErr);
+                  }
+               },function():void
+               {
+                  try
+                  {
+                     ExpansionCharacterPacks.applyClassicJsonPacks();
+                  }
+                  catch(mergeErr2:*)
+                  {
+                     GameLog.write("[xp_classic] merge after fail-cb: " + mergeErr2);
+                  }
+               });
             }
             catch(classicErr:*)
             {
+               try
+               {
+                  ExpansionCharacterPacks.applyClassicJsonPacks();
+               }
+               catch(classicErr2:*)
+               {
+                  GameLog.write("[xp_classic] ensure/merge failed: " + classicErr);
+               }
             }
             cbs = ResourceManager.m_realExpansionUiLoadCallbacks;
             ResourceManager.m_realExpansionUiLoadCallbacks = null;

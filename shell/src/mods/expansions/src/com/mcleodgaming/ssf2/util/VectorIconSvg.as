@@ -46,11 +46,15 @@ package com.mcleodgaming.ssf2.util
          return Boolean(captured) ? captured.svg : null;
       }
       
+      /** Raster scale for series_icon.png (display fits max edge ~40). */
+      public static const ICON_SCALE:Number = 8;
+
       public static function captureIcon(root:DisplayObject) : Object
       {
          var bounds:Rectangle = null;
          var parts:Array = null;
          var blit:Object = null;
+         var svg:String = null;
          if(!root)
          {
             return null;
@@ -70,20 +74,22 @@ package com.mcleodgaming.ssf2.util
          }
          parts = [];
          walk(root,new Matrix(),parts);
+         // Always 8× blit for disk PNG — path SVG alone was soft at CSS size.
+         blit = makeBlit(root,bounds,ICON_SCALE);
          if(parts.length > 0)
          {
-            return {
-               "svg":wrapSvg(bounds,parts.join("")),
-               "blit":null
-            };
+            svg = wrapSvg(bounds,parts.join(""));
          }
-         blit = makeBlit(root,bounds);
-         if(!blit)
+         else if(Boolean(blit))
+         {
+            svg = blitSvg(blit);
+         }
+         if(!blit && !svg)
          {
             return null;
          }
          return {
-            "svg":blitSvg(blit),
+            "svg":svg,
             "blit":blit
          };
       }
@@ -376,34 +382,105 @@ package com.mcleodgaming.ssf2.util
          return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"" + num(bounds.x) + " " + num(bounds.y) + " " + num(bounds.width) + " " + num(bounds.height) + "\">" + body + "</svg>";
       }
       
-      private static function makeBlit(root:DisplayObject, bounds:Rectangle) : Object
+      private static function makeBlit(root:DisplayObject, bounds:Rectangle, scale:Number = 1) : Object
       {
          var w:int = 0;
          var h:int = 0;
          var bd:BitmapData = null;
          var m:Matrix = null;
+         var s:Number = NaN;
+         var holder:Sprite = null;
+         var tryScale:Number = NaN;
+         var attempt:int = 0;
+         var scales:Array = null;
          if(!root || !bounds)
          {
             return null;
          }
-         w = Math.max(1,Math.ceil(bounds.width));
-         h = Math.max(1,Math.ceil(bounds.height));
+         s = scale > 0 ? scale : 1;
+         // Off-stage MovieClips often draw empty — hold in a Sprite first.
          try
          {
-            bd = new BitmapData(w,h,true,0);
-            m = new Matrix();
-            m.translate(-bounds.x,-bounds.y);
-            bd.draw(root,m,null,null,null,true);
+            holder = new Sprite();
+            holder.addChild(root);
          }
-         catch(drawErr:*)
+         catch(holdErr:*)
          {
-            return null;
+            holder = null;
          }
-         return {
-            "bd":bd,
-            "x":bounds.x,
-            "y":bounds.y
-         };
+         scales = [s,s * 0.5,1];
+         attempt = 0;
+         while(attempt < scales.length)
+         {
+            tryScale = Number(scales[attempt]);
+            attempt++;
+            if(!(tryScale > 0))
+            {
+               continue;
+            }
+            w = Math.max(1,Math.ceil(bounds.width * tryScale));
+            h = Math.max(1,Math.ceil(bounds.height * tryScale));
+            if(w > 2048 || h > 2048)
+            {
+               continue;
+            }
+            try
+            {
+               bd = new BitmapData(w,h,true,0);
+               m = new Matrix();
+               m.scale(tryScale,tryScale);
+               m.translate(-bounds.x * tryScale,-bounds.y * tryScale);
+               if(Boolean(holder))
+               {
+                  bd.draw(holder,m,null,null,null,true);
+               }
+               else
+               {
+                  bd.draw(root,m,null,null,null,true);
+               }
+               if(blitHasInk(bd))
+               {
+                  return {
+                     "bd":bd,
+                     "x":bounds.x,
+                     "y":bounds.y,
+                     "scale":1 / tryScale
+                  };
+               }
+            }
+            catch(drawErr:*)
+            {
+               bd = null;
+            }
+         }
+         return null;
+      }
+
+      private static function blitHasInk(bd:BitmapData) : Boolean
+      {
+         var x:int = 0;
+         var y:int = 0;
+         var c:uint = 0;
+         if(!bd)
+         {
+            return false;
+         }
+         y = 0;
+         while(y < bd.height)
+         {
+            x = 0;
+            while(x < bd.width)
+            {
+               c = bd.getPixel32(x,y);
+               if(((c >>> 24) & 0xff) > 16)
+               {
+                  return true;
+               }
+               x += Math.max(1,int(bd.width / 16));
+            }
+            y += Math.max(1,int(bd.height / 16));
+         }
+         return false;
       }
       
       private static function blitSvg(blit:Object) : String
