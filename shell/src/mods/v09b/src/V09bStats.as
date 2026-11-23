@@ -96,13 +96,13 @@ package
 			{
 				record.cData.climb_roll_delay = record.cData.roll_delay;
 			};
-			// 0.9b SWFs rarely ship finalSmashCutin — use folder PA (charselect) in the FS triangle.
+			// 0.9b SWFs rarely ship finalSmashCutin — folder PA via _fs_cutin (scaled for the triangle).
 			if (!record.cData.finalSmashCutin)
 			{
 				cutinId = statsName ? String(statsName) : String(record.cData.statsName || "");
 				if (cutinId)
 				{
-					record.cData.finalSmashCutin = cutinId + "_charselect";
+					record.cData.finalSmashCutin = cutinId + "_fs_cutin";
 				}
 				else
 				{

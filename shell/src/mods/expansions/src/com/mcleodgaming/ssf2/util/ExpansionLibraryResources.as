@@ -15,6 +15,11 @@ package com.mcleodgaming.ssf2.util
 
    public class ExpansionLibraryResources
    {
+      /** Folder PA inside finalsmash_cutin: bigger than CSS player-box, nudged left. */
+      private static const FS_CUTIN_SCALE:Number = 2.5;
+
+      private static const FS_CUTIN_X:Number = -80;
+
       internal static var s_oldAssetId:Object = {};
 
       private static var s_oldAssetLogged:Object = {};
@@ -267,6 +272,10 @@ package com.mcleodgaming.ssf2.util
          {
             suffix = "_classic";
          }
+         else if(mcName.indexOf("_fs_cutin") == mcName.length - "_fs_cutin".length)
+         {
+            suffix = "_fs_cutin";
+         }
          else if(mcName.indexOf("_charselect") == mcName.length - "_charselect".length)
          {
             suffix = "_charselect";
@@ -288,13 +297,32 @@ package com.mcleodgaming.ssf2.util
          {
             statsName = resolveXpStatsNameForLibrary();
          }
+         if(suffix == "_fs_cutin")
+         {
+            return makeFsCutinMC(statsName);
+         }
+         if(suffix == "_charselect")
+         {
+            linkageMC = ExpansionPortraitResources.getExpansionCharSelectMC(statsName);
+            if(Boolean(linkageMC))
+            {
+               return linkageMC;
+            }
+         }
          linkageMC = donorLibraryMC(statsName,suffix);
          if(Boolean(linkageMC))
          {
             if(suffix == "_classic" || suffix == "_classic_trophy")
             {
-               return ExpansionPortraitResources.wrapClassicPortraitMC(linkageMC,oldAssetId(statsName));
+               linkageMC = ExpansionPortraitResources.wrapClassicPortraitMC(linkageMC,oldAssetId(statsName));
+               ExpansionPortraitResources.applyClassicLayout(linkageMC, statsName, ExpansionPortraitLayout.viewForSuffix(suffix));
+               return linkageMC;
             }
+            if(suffix == "_charselect")
+            {
+               ExpansionPortraitResources.placeCssPa(linkageMC,statsName);
+            }
+            ExpansionPortraitLayout.applySuffix(linkageMC, statsName, suffix);
             return linkageMC;
          }
          if(Boolean(oldAssetId(statsName)))
@@ -316,6 +344,11 @@ package com.mcleodgaming.ssf2.util
             {
                return linkageMC;
             }
+            linkageMC = ExpansionPortraitResources.tryRealExpansionFolderStockMC(statsName);
+            if(Boolean(linkageMC))
+            {
+               return linkageMC;
+            }
             return ExpansionPortraitResources.instantiateLibraryClass("random_stock");
          }
          if(suffix == "_charselect")
@@ -326,7 +359,55 @@ package com.mcleodgaming.ssf2.util
          {
             return null;
          }
-         return ExpansionPortraitResources.wrapClassicPortraitMC(ExpansionPortraitResources.getExpansionPortraitMC(statsName,ResourceManager.ALIGN_BOTTOM),statsName);
+         linkageMC = ExpansionPortraitResources.wrapClassicPortraitMC(ExpansionPortraitResources.getExpansionPortraitMC(statsName,ResourceManager.ALIGN_BOTTOM),statsName);
+         if(Boolean(linkageMC))
+         {
+            ExpansionPortraitResources.applyClassicLayout(linkageMC, statsName, ExpansionPortraitLayout.viewForSuffix(suffix) || ExpansionPortraitLayout.VIEW_MAP);
+         }
+         return linkageMC;
+      }
+
+      /**
+       * FS triangle content: same folder PA as CSS, scale 2.5 and shift left.
+       * Skips placeCssPa / CSS slide so the clip does not ease in for the HUD.
+       */
+      private static function makeFsCutinMC(statsName:String) : MovieClip
+      {
+         var mc:MovieClip = null;
+         var bd:BitmapData = null;
+         var ref:MovieClip = null;
+         var tw:Number = NaN;
+         var th:Number = NaN;
+         if(!statsName)
+         {
+            return null;
+         }
+         mc = ExpansionFolderUi.tryFolderAssetMC(statsName,"charselect");
+         if(!mc)
+         {
+            bd = ExpansionPortraitResources.getExpansionPABitmapData(statsName);
+            if(Boolean(bd))
+            {
+               ref = ResourceManager.getLibraryMC("mario_charselect");
+               if(!ref)
+               {
+                  ref = ResourceManager.getLibraryMC("rand_mc");
+               }
+               tw = Boolean(ref) && ref.width > 0 ? ref.width : Number(ResourceManager.FALLBACK_PA_SIZE);
+               th = Boolean(ref) && ref.height > 0 ? ref.height : Number(ResourceManager.FALLBACK_PA_SIZE);
+               mc = ExpansionPortraitResources.bitmapDataToFittedMC(bd,tw,th,ResourceManager.ALIGN_CENTER);
+            }
+         }
+         if(!mc)
+         {
+            return null;
+         }
+         mc.scaleX = FS_CUTIN_SCALE;
+         mc.scaleY = FS_CUTIN_SCALE;
+         mc.x = FS_CUTIN_X;
+         mc.y = 0;
+         GameLog.write("[real_expansions] fs cutin id=" + statsName + " scale=" + FS_CUTIN_SCALE + " x=" + FS_CUTIN_X);
+         return mc;
       }
    }
 }
