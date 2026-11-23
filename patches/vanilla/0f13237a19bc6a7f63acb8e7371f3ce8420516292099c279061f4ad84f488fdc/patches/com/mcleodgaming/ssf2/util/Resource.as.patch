@@ -15,7 +15,7 @@
 ## public function Resource(_:String, _:String, _:String, _:String, _:int)
 ## why: mappings: read plaintext data/misc/mappings.json and drop entries whose SWF is missing (logged to game.log)
 @@ 115 1 0573fff3fbad550f 0
-@@ 141 0 da39a3ee5e6b4b0d 180
+@@ 141 0 da39a3ee5e6b4b0d 185
 =141
 =19
 +      private static function tryLoadPlaintextMappingsJson() : Object
@@ -126,13 +126,18 @@
 =117
 +         if(param1 == "character")
 =114
-+            if(param2.indexOf("expansions/") == 0)
++            if(param2.indexOf("expansions/character/") != 0)
 =172
-+               param2 = "expansions/character/" + param2.substring(11);
-=174
-+            else if(param2.indexOf("data/") != 0)
-=172
-+               param2 = "data/character/" + param2;
++            {
++               if(param2.indexOf("expansions/") == 0)
++               {
++                  param2 = "expansions/character/" + param2.substring(11);
++               }
++               else if(param2.indexOf("data/") != 0)
++               {
++                  param2 = "data/character/" + param2;
++               }
++            }
 =174
 =117
 +         else if(param1 == "stage")
@@ -198,7 +203,7 @@
 =117
 ## public function get Location() : String
 ## why: expansion packs: resolve expansions/packs, ssf2mm/ and expansions/ paths for characters and stages
-@@ 191 0 da39a3ee5e6b4b0d 12
+@@ 191 0 da39a3ee5e6b4b0d 16
 +            if(this.m_fileName != null && this.m_fileName.indexOf("expansions/packs/") == 0)
 =172
 +               return prefix + this.m_fileName;
@@ -206,6 +211,10 @@
 +            if(this.m_fileName != null && this.m_fileName.indexOf("ssf2mm/") == 0)
 =172
 +               return prefix + "data/" + this.m_fileName;
+=174
++            if(this.m_fileName != null && this.m_fileName.indexOf("expansions/character/") == 0)
+=172
++               return prefix + this.m_fileName;
 =174
 +            if(this.m_fileName != null && this.m_fileName.indexOf("expansions/") == 0)
 =172
@@ -391,10 +400,11 @@
 @@ 430 1 ca1ad0aff94d977b 1
 +         this.numChildren = this.m_movie.numChildren;
 ## public function unload(_:Boolean = false) : void
-## why: memory: stop/empty the movie and release the Loader via SwfRelease instead of unloadAndStop only
+## why: memory: stop/empty the movie and release the Loader via SwfRelease; also CHARACTER_EXPANSION/STAGE_EXPANSION so versus can reload after CSS dispose
 @@ 464 0 da39a3ee5e6b4b0d 2
 +         var _loc0_:Loader = null;
 +         var _loc1_:MovieClip = null;
+@@ 466 1 e2930f24026ddaa4 0
 @@ 468 1 f0a02a91aefc4015 0
 @@ 471 2 4ea72883188e7d02 4
 +               _loc0_ = this.m_loader;

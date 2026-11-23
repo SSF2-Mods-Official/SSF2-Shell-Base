@@ -400,10 +400,11 @@
 @@ 430 1 ca1ad0aff94d977b 1
 +         this.numChildren = this.m_movie.numChildren;
 ## public function unload(_:Boolean = false) : void
-## why: memory: stop/empty the movie and release the Loader via SwfRelease instead of unloadAndStop only
+## why: memory: stop/empty the movie and release the Loader via SwfRelease; also CHARACTER_EXPANSION/STAGE_EXPANSION so versus can reload after CSS dispose
 @@ 464 0 da39a3ee5e6b4b0d 2
 +         var _loc0_:Loader = null;
 +         var _loc1_:MovieClip = null;
+@@ 466 1 e2930f24026ddaa4 0
 @@ 468 1 f0a02a91aefc4015 0
 @@ 471 2 4ea72883188e7d02 4
 +               _loc0_ = this.m_loader;

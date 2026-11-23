@@ -736,12 +736,28 @@ package com.mcleodgaming.ssf2.util
          {
             GameLog.write("[real_expansions] costumes hue err id=" + id + " " + hueErr);
          }
-         if(res.Loaded)
+         try
          {
-            // Vanilla Resource.unload is a no-op for CHARACTER_EXPANSION, but
-            // unloadResource still tears down the Loader via SwfRelease. Force
-            // Loaded=false so versus reloads the SWF instead of a dead MC.
+            GameLog.write("[ResourceManager] dispose before id=" + id + " loaded=" + (res.Loaded ? "1" : "0") + " mc=" + (Boolean(res.MC) ? "1" : "0") + " err=" + (res.HasError ? "1" : "0"));
+         }
+         catch(dispLogErr:*)
+         {
+         }
+         if(res.Loaded || Boolean(res.MC))
+         {
+            // Resource.unload must release CHARACTER_EXPANSION (new Loader) so
+            // versus loadBytes is not aimed at a dead domain.
             ResourceManager.unloadResource(res);
+            try
+            {
+               if(res.Loaded)
+               {
+                  res.unload();
+               }
+            }
+            catch(unloadErr:*)
+            {
+            }
             try
             {
                res.Loaded = false;
