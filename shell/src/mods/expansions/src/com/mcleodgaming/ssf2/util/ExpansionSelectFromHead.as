@@ -129,13 +129,16 @@ package com.mcleodgaming.ssf2.util
 		{
 			var folder:File = packFolder(packId);
 			var info:File;
+			var selectPng:File;
 			var stream:FileStream;
 			var text:String;
 			var parsed:Object;
+			var stamped:Boolean;
 			if (!folder)
 			{
 				return false;
 			};
+			stamped = false;
 			try
 			{
 				info = ExpansionCssSidecars.writableFile(folder.resolvePath("info.json"));
@@ -148,18 +151,34 @@ package com.mcleodgaming.ssf2.util
 					parsed = JSON.parse(text);
 					if (parsed && parsed.selectFromHead)
 					{
-						return true;
+						stamped = true;
 					};
 				};
 			}
 			catch (infoErr:*)
 			{
 			};
+			if (!stamped)
+			{
+				try
+				{
+					stamped = ExpansionCssSidecars.writableFile(folder.resolvePath("assets/" + STAMP_NAME)).exists;
+				}
+				catch (err:*)
+				{
+				};
+			};
+			if (!stamped)
+			{
+				return false;
+			};
+			// Stamp string alone is not enough — wiped assets/ must rebake select.
 			try
 			{
-				return ExpansionCssSidecars.writableFile(folder.resolvePath("assets/" + STAMP_NAME)).exists;
+				selectPng = ExpansionCssSidecars.writableFile(folder.resolvePath("assets/" + SELECT_NAME));
+				return Boolean(selectPng && selectPng.exists);
 			}
-			catch (err:*)
+			catch (selErr:*)
 			{
 			};
 			return false;
