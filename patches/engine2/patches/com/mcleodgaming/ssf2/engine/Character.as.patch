@@ -31,6 +31,12 @@
 =27
 +      private var m_v9bItemSameLogged:String;
 =27
++      private var m_v9bItemActivated:Boolean;
+=27
++      private var m_v9bItemSwingFrames:int;
+=27
++      private var m_v9bItemChargeLogged:int;
+=27
 @@ 606 0 da39a3ee5e6b4b0d 4
 +      private var m_frozenInTime:Boolean;
 =27
@@ -59,10 +65,13 @@
 =613
 @@ 732 1 f01abd8d833bc037 1
 +         if(Boolean(this.m_playerSettings.name))
-@@ 777 0 da39a3ee5e6b4b0d 3
+@@ 777 0 da39a3ee5e6b4b0d 6
 +         this.m_v9bItemAliasLogged = {};
 +         this.m_v9bItemForceDepth = 0;
 +         this.m_v9bItemSameLogged = null;
++         this.m_v9bItemActivated = false;
++         this.m_v9bItemSwingFrames = 0;
++         this.m_v9bItemChargeLogged = -1;
 @@ 870 0 da39a3ee5e6b4b0d 4
 +         this.m_formCostumeInjectTicks = 0;
 +         this.m_cachedFormInject = null;
@@ -1454,9 +1463,92 @@
 +                        "playerId":this.ID
 +                     });
 =1118
-## private function v9bItemFrameAlias(_:String) : String
-## why: TODO
-@@ 14689 0 da39a3ee5e6b4b0d 45
+## private function v9bItemIsChargeAttack(_:String) : Boolean
+## why: smash/homerun charge without character item_* charging stance
+@@ 14689 0 da39a3ee5e6b4b0d 120
++      private function v9bItemIsChargeAttack(frame:String) : Boolean
+=607
++         return frame == "item_smash" || frame == "item_homerun";
+=1056
+=27
++      private function v9bActivateHeldItem() : void
+=607
++         var inst:* = null;
++         if(this.m_v9bItemActivated || !this.HoldingItem)
+=610
++            return;
+=612
++         inst = this.getItemAPI();
++         if(inst == null)
+=610
++            return;
+=612
++         try
+=610
++            if(inst.activateItem != null)
+=1112
++               inst.activateItem();
++               this.m_v9bItemActivated = true;
++               this.m_v9bItemSwingFrames = 0;
++               GameLog.write("[v09b] item activate frame=" + m_attack.Frame);
+=1127
+=3937
++         catch(err:*)
+=610
++            GameLog.write("[v09b] item activate fail frame=" + m_attack.Frame + " err=" + err);
+=612
+=1056
+=27
++      private function v9bTickHeldItemAttack() : void
+=607
++         var atk:AttackObject = null;
++         var chargeN:int = 0;
++         if(!Boolean(this.m_characterStats.V9B) || !this.HoldingItem || !inState(CState.ATTACKING) || m_attack.Frame == null || m_attack.Frame.indexOf("item_") != 0)
+=610
++            return;
+=612
++         atk = m_attackData.getAttack(m_attack.Frame);
++         if(this.v9bItemIsChargeAttack(m_attack.Frame))
+=610
++            if(!this.m_v9bItemActivated && this.attackButtonsHeld())
+=1112
++               if(atk != null && atk.ChargeTimeMax > 0 && atk.ChargeTime < atk.ChargeTimeMax)
+=1432
++                  this.incrementCharge(m_attack.Frame,m_attack.LinkCharge);
+=1434
++               chargeN = atk != null ? int(atk.ChargeTime) : 0;
++               if(chargeN != this.m_v9bItemChargeLogged && (chargeN == 1 || chargeN % 10 == 0 || atk != null && chargeN >= atk.ChargeTimeMax))
+=1112
++                  this.m_v9bItemChargeLogged = chargeN;
++                  GameLog.write("[v09b] item charge n=" + chargeN + " frame=" + m_attack.Frame);
+=1127
++               return;
+=989
++            if(!this.m_v9bItemActivated)
+=987
++               this.v9bActivateHeldItem();
+=989
++            ++this.m_v9bItemSwingFrames;
++            if(this.m_v9bItemSwingFrames >= 20)
+=987
++               this.endAttack();
+=989
++            return;
+=612
++         if(!this.m_v9bItemActivated && m_attack.ExecTime >= 1)
+=610
++            this.v9bActivateHeldItem();
+=612
++         if(this.m_v9bItemActivated)
+=610
++            ++this.m_v9bItemSwingFrames;
++            if(this.m_v9bItemSwingFrames >= 16)
+=987
++               this.endAttack();
+=989
+=612
+=1056
+=27
 +      private function v9bItemFrameAlias(n:String) : String
 =607
 +         var alias:String = null;
@@ -1511,11 +1603,16 @@
 +         requested = n;
 +         visual = n;
 +         if(Boolean(this.m_characterStats.V9B))
-@@ 14709 3 94e824c623d1d39f 22
+@@ 14709 3 94e824c623d1d39f 26
 +            visual = this.v9bItemFrameAlias(n);
 =612
 +         shouldUpdate = !currentFrameIs(visual);
 +         shouldPlay = m_sprite.xframe != null && visual == m_sprite.xframe;
++         // Keep item_* id even when already on hold "item" (pickup left visual there).
++         if(Boolean(this.m_characterStats.V9B) && requested != null && requested.indexOf("item_") == 0)
+=610
++            m_currentAnimationID = requested;
+=612
 +         if(!currentFrameIs(visual))
 =610
 +            if(Boolean(this.m_characterStats.V9B))

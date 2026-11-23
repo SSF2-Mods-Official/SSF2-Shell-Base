@@ -274,6 +274,123 @@ package
 			return m_wrap ? Boolean(m_wrap.forceAttack(attackName, toFrame, isSpecial)) : false;
 		}
 
+		/** Energy tank / item scripts call these on getOwner() (Ext); sealed Proxy getProperty must not #1069. */
+		public function getStanceMC():*
+		{
+			return m_wrap && ("getStanceMC" in m_wrap) ? m_wrap.getStanceMC() : null;
+		}
+
+		public function stancePlayFrame(frame:*):void
+		{
+			if (m_wrap && ("stancePlayFrame" in m_wrap))
+			{
+				m_wrap.stancePlayFrame(frame);
+			};
+		}
+
+		public function getDamage():Number
+		{
+			return m_wrap && ("getDamage" in m_wrap) ? Number(m_wrap.getDamage()) : 0;
+		}
+
+		public function recover(amount:int):Boolean
+		{
+			return m_wrap && ("recover" in m_wrap) ? Boolean(m_wrap.recover(amount)) : false;
+		}
+
+		public function getCurrentAnimation():String
+		{
+			return m_wrap && ("getCurrentAnimation" in m_wrap) ? String(m_wrap.getCurrentAnimation()) : null;
+		}
+
+		public function dropItem(zDropped:Boolean = false):void
+		{
+			if (m_wrap && ("dropItem" in m_wrap))
+			{
+				m_wrap.dropItem(zDropped);
+			};
+		}
+
+		public function inState(state:*):Boolean
+		{
+			return m_wrap && ("inState" in m_wrap) ? Boolean(m_wrap.inState(state)) : false;
+		}
+
+		public function setSizeStatus(value:int):void
+		{
+			if (m_wrap && ("setSizeStatus" in m_wrap))
+			{
+				m_wrap.setSizeStatus(value);
+			};
+		}
+
+		public function getSizeStatus():int
+		{
+			return m_wrap && ("getSizeStatus" in m_wrap) ? int(m_wrap.getSizeStatus()) : 0;
+		}
+
+		public function getGlobalVariable(name:String):*
+		{
+			return m_wrap && ("getGlobalVariable" in m_wrap) ? m_wrap.getGlobalVariable(name) : null;
+		}
+
+		public function setGlobalVariable(name:String, value:*):void
+		{
+			if (m_wrap && ("setGlobalVariable" in m_wrap))
+			{
+				m_wrap.setGlobalVariable(name, value);
+			};
+		}
+
+		public function updateCharacterStats(statValues:Object):void
+		{
+			if (m_wrap && ("updateCharacterStats" in m_wrap))
+			{
+				m_wrap.updateCharacterStats(statValues);
+			};
+		}
+
+		public function getCharacterStat(statName:String):*
+		{
+			return m_wrap && ("getCharacterStat" in m_wrap) ? m_wrap.getCharacterStat(statName) : null;
+		}
+
+		public function getState():uint
+		{
+			return m_wrap && ("getState" in m_wrap) ? uint(m_wrap.getState()) : 0;
+		}
+
+		public function getMC():*
+		{
+			return m_wrap && ("getMC" in m_wrap) ? m_wrap.getMC() : null;
+		}
+
+		public function grabRelease():void
+		{
+			if (m_wrap && ("grabRelease" in m_wrap))
+			{
+				m_wrap.grabRelease();
+			};
+		}
+
+		public function setYSpeed(value:Number):void
+		{
+			if (m_wrap && ("setYSpeed" in m_wrap))
+			{
+				m_wrap.setYSpeed(value);
+			};
+		}
+
+		public function getX():Number
+		{
+			return m_wrap && ("getX" in m_wrap) ? Number(m_wrap.getX()) : 0;
+		}
+
+		public function getY():Number
+		{
+			return m_wrap && ("getY" in m_wrap) ? Number(m_wrap.getY()) : 0;
+		}
+
 		/** FMC Ext getType → "SSF2Character" / "SSF2Item" / … (callers slice(4)). */
 		public function getType():String
 		{
@@ -650,20 +767,33 @@ package
 		{
 			var key:String;
 			key = name is QName ? QName(name).localName : String(name);
-			if (!m_wrap)
+			if (!m_wrap || !(key in m_wrap))
 			{
-				return null;
+				return undefined;
 			};
-			return m_wrap[key];
+			try
+			{
+				return m_wrap[key];
+			}
+			catch (err:*)
+			{
+				return undefined;
+			};
 		}
 
 		override flash_proxy function setProperty(name:*, value:*):void
 		{
 			var key:String;
 			key = name is QName ? QName(name).localName : String(name);
-			if (m_wrap)
+			if (m_wrap && (key in m_wrap))
 			{
-				m_wrap[key] = value;
+				try
+				{
+					m_wrap[key] = value;
+				}
+				catch (err:*)
+				{
+				};
 			};
 		}
 

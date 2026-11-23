@@ -141,54 +141,41 @@ package
 			return record;
 		}
 
-		/** Beta item scripts forceAttack("item_jab"); 0.9b aData has no those keys. */
-		private static const ITEM_ATTACK_DONORS:Object = {
-			item_jab: "a",
-			item_fan: "a",
-			item_screw: "a",
-			item_bubblebounce: "a",
-			item_tilt: "a_forward_tilt",
-			item_dash: "a_forward",
-			item_firedash: "a_forward",
-			item_smash: "a_forwardsmash",
-			item_homerun: "a_forwardsmash",
-			item_heavyshoot: "a_forwardsmash",
-			item_raise: "a_up",
-			item_shoot: "b"
+		/**
+		 * Beta item scripts forceAttack("item_jab"); 0.9b aData has no those keys.
+		 * Use Mario-shaped templates — do not clone a_forwardsmash/b (chargeClick + specials break charge/shoot).
+		 */
+		private static const ITEM_ATTACK_TEMPLATES:Object = {
+			item_jab: {allowControl:false, maintainSpeed:false, cancelWhenAirborne:true, canFallOff:false, canUseInAir:false},
+			item_fan: {allowControl:false, maintainSpeed:false, cancelWhenAirborne:true, canFallOff:false, canUseInAir:false},
+			item_tilt: {allowControl:false, maintainSpeed:false, cancelWhenAirborne:true, canFallOff:false, canUseInAir:false},
+			item_dash: {allowControl:false, maintainSpeed:false, cancelWhenAirborne:true, canFallOff:false, canUseInAir:false},
+			item_smash: {chargetime_max:40, chargeClick:true, allowControl:false, maintainSpeed:false, cancelWhenAirborne:true, canFallOff:false, canUseInAir:false},
+			item_homerun: {allowControl:false, maintainSpeed:false, cancelWhenAirborne:true, canFallOff:false, canUseInAir:false},
+			item_heavyshoot: {allowControl:false, maintainSpeed:false, canFallOff:false},
+			item_shoot: {allowControl:false, maintainSpeed:false, canFallOff:false},
+			item_raise: {maintainSpeed:false, canFallOff:false},
+			item_screw: {refreshRate:1, allowControl:true, air_ease:0, maintainSpeed:true, cancelWhenAirborne:false, canFallOff:false, canUseInAir:true},
+			item_firedash: {allowControl:false, air_ease:0, maintainSpeed:true, cancelWhenAirborne:false, canFallOff:false, canUseInAir:true},
+			item_bubblebounce: {allowControl:true, air_ease:-1, maintainSpeed:true, cancelWhenAirborne:false, canFallOff:false, canUseInAir:true}
 		};
 
 		private static function ensureItemAttacks(record:Object):void
 		{
 			var name:String;
-			var donor:String;
-			var src:Object;
 			var added:Array;
 			if (!record || !record.aData)
 			{
 				return;
 			};
 			added = [];
-			for (name in ITEM_ATTACK_DONORS)
+			for (name in ITEM_ATTACK_TEMPLATES)
 			{
 				if (record.aData[name])
 				{
 					continue;
 				};
-				donor = String(ITEM_ATTACK_DONORS[name]);
-				src = record.aData[donor];
-				if (!src && donor == "a_forward_tilt")
-				{
-					src = record.aData["a_forward"] || record.aData["a"];
-				};
-				if (!src && donor != "a")
-				{
-					src = record.aData["a"];
-				};
-				if (!src)
-				{
-					continue;
-				};
-				record.aData[name] = cloneObject(src);
+				record.aData[name] = cloneObject(ITEM_ATTACK_TEMPLATES[name]);
 				added.push(name);
 			};
 			if (added.length > 0)
