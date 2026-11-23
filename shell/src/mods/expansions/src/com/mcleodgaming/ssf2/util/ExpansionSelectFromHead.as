@@ -3931,13 +3931,13 @@ package com.mcleodgaming.ssf2.util
 					};
 				};
 			};
-			// Match top below ~35% of charselect is usually suit webbing, not the
-			// head (Spider-Man torso zoom at at=256,243 on a near-square PA).
-			if (bestTw < 4 || bestScore > 120
-				|| bestOy > dsChar.height * 0.35)
+			// Tiny scale is a local texture hit (Spider-Man webbing), not a head align.
+			// Do not reject by Y — that broke good mid-bust packs (Metal Sonic).
+			if (bestTw < 4 || bestScore > 120 || bestScale < 0.5)
 			{
 				ensureLog(
 					"bust via=fail score=" + int(bestScore)
+					+ " scale=" + (Math.round(bestScale * 100) / 100)
 					+ " oy=" + bestOy
 					+ " chip=" + chipPa.width + "x" + chipPa.height
 					+ " char=" + charPa.width + "x" + charPa.height);
