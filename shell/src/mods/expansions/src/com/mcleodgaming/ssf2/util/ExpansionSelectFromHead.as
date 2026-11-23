@@ -3931,8 +3931,8 @@ package com.mcleodgaming.ssf2.util
 					};
 				};
 			};
-			// Tiny scale is a local texture hit (Spider-Man webbing), not a head align.
-			// Do not reject by Y — that broke good mid-bust packs (Metal Sonic).
+			// Tiny scale = local texture (Spider webbing). Tiny crop vs chip =
+			// wrong local hit upscaled to the plate (Metal Sonic chunky select).
 			if (bestTw < 4 || bestScore > 120 || bestScale < 0.5)
 			{
 				ensureLog(
@@ -3953,6 +3953,16 @@ package com.mcleodgaming.ssf2.util
 			cy = int(bestOy * invY);
 			cw = int(bestTw * invX);
 			ch = int(bestTh * invY);
+			if (cw * ch < chipPa.width * chipPa.height * 0.35)
+			{
+				ensureLog(
+					"bust via=fail score=" + int(bestScore)
+					+ " scale=" + (Math.round(bestScale * 100) / 100)
+					+ " crop=" + cw + "x" + ch
+					+ " chip=" + chipPa.width + "x" + chipPa.height
+					+ " char=" + charPa.width + "x" + charPa.height);
+				return null;
+			};
 			if (cw < 2)
 			{
 				cw = 2;

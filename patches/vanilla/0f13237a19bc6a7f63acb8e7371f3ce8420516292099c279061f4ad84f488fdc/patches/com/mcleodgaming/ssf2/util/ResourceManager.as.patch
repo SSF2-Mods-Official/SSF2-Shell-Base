@@ -492,12 +492,13 @@
 +                  "resource":res
 +               });
 +               GameLog.write("[ResourceManager] Loaded: ",res.ID);
-@@ 418 0 da39a3ee5e6b4b0d 5
+@@ 418 0 da39a3ee5e6b4b0d 6
 +               ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +                  "id":res.ID,
 +                  "resource":res,
 +                  "softFail":true
 +               });
++               GameLog.write("[ResourceManager] soft-fail unload id=" + res.ID + " loc=" + res.Location);
 @@ 422 0 da39a3ee5e6b4b0d 5
 +               ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +                  "id":res.ID,
@@ -512,12 +513,13 @@
 +               "resource":res
 +            });
 +            GameLog.write("[ResourceManager] Loaded: ",res);
-@@ 451 0 da39a3ee5e6b4b0d 5
+@@ 451 0 da39a3ee5e6b4b0d 6
 +            ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +               "id":ResourceManager.queue[ResourceManager._loadIndex].ID,
 +               "resource":ResourceManager.queue[ResourceManager._loadIndex],
 +               "softFail":true
 +            });
++            GameLog.write("[ResourceManager] soft-fail unload id=" + ResourceManager.queue[ResourceManager._loadIndex].ID + " loc=" + ResourceManager.queue[ResourceManager._loadIndex].Location);
 @@ 457 0 da39a3ee5e6b4b0d 5
 +            ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +               "id":ResourceManager.queue[ResourceManager._loadIndex].ID,
@@ -726,9 +728,18 @@
 =132
 +                  GameLog.write("[ResourceManager] Warning: Error deinitializing ModAPI for " + res.ID + ": " + error.message);
 =134
-@@ 647 0 da39a3ee5e6b4b0d 4
+@@ 647 0 da39a3ee5e6b4b0d 11
 +            if(res.Type === Resource.STAGE_EXPANSION || res.Type === Resource.CHARACTER_EXPANSION)
 =130
++               try
+=132
++                  res.Loaded = false;
+=134
++               catch(expLoadedErr:*)
+=132
++               {
+=134
++               }
 =727
 =135
 @@ 648 3 8177eb7f2dbf0832 3

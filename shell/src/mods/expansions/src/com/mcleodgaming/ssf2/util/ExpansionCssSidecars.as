@@ -738,7 +738,17 @@ package com.mcleodgaming.ssf2.util
          }
          if(res.Loaded)
          {
+            // Vanilla Resource.unload is a no-op for CHARACTER_EXPANSION, but
+            // unloadResource still tears down the Loader via SwfRelease. Force
+            // Loaded=false so versus reloads the SWF instead of a dead MC.
             ResourceManager.unloadResource(res);
+            try
+            {
+               res.Loaded = false;
+            }
+            catch(loadedErr:*)
+            {
+            }
             GameLog.write("[ResourceManager] Disposed expansion fighter after CSS capture: " + id);
          }
          }

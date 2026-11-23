@@ -648,7 +648,7 @@
   "com/mcleodgaming/ssf2/util/ProfanityFilter.as": "60bf44f3cbc798956003a9c6cada7884ca8de407769434e672e2b4ee1f30c3b1",
   "com/mcleodgaming/ssf2/util/ProfanityFilter_wordfilter.as": "78c73ca1b3a91f6823a07c710a98e9a4986b3383387bbc3897f3d6aefba17b81",
   "com/mcleodgaming/ssf2/util/Resource.as": "675ba6884604492634ba8a7b9efb4e7761965fec394185ab5c697dab2fa24dd0",
-  "com/mcleodgaming/ssf2/util/ResourceManager.as": "bf2eb71fd88db2265a7077751ce3ef6c25d4ecac42980a3fff0be8a940e249fb",
+  "com/mcleodgaming/ssf2/util/ResourceManager.as": "f070454aeaf096aa94fe5578c53df061fbe9644eb15bff2ef2da6c58d7a7beac",
   "com/mcleodgaming/ssf2/util/ResourceManager_manifestJSON.as": "0562bb87168d0e30b8c3850953741c973d50746f8cf1bc1f18f9c95d3e60ec15",
   "com/mcleodgaming/ssf2/util/Rndm.as": "15de3917ab9a32ada4d8ba32bd2c1f372d2d89ff6fd5e5d59fef24dfc6443c74",
   "com/mcleodgaming/ssf2/util/SaveData.as": "435ab8ef3411069911e227b598b409f4cc17dc1e5e0af1e9aca02bde4a7589c9",
