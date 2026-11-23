@@ -80,6 +80,7 @@ package
 			var projectile:*;
 			var item:*;
 			var itemName:*;
+			var cutinId:String;
 			if (!record || !record.cData)
 			{
 				return record;
@@ -95,10 +96,18 @@ package
 			{
 				record.cData.climb_roll_delay = record.cData.roll_delay;
 			};
-			// 0.9b SWFs rarely ship finalSmashCutin — without it SpecialAttack skips the FS triangle.
+			// 0.9b SWFs rarely ship finalSmashCutin — use folder PA (charselect) in the FS triangle.
 			if (!record.cData.finalSmashCutin)
 			{
-				record.cData.finalSmashCutin = "char_fs_cutin_template";
+				cutinId = statsName ? String(statsName) : String(record.cData.statsName || "");
+				if (cutinId)
+				{
+					record.cData.finalSmashCutin = cutinId + "_charselect";
+				}
+				else
+				{
+					record.cData.finalSmashCutin = "char_fs_cutin_template";
+				};
 			};
 			if (record.pData)
 			{
