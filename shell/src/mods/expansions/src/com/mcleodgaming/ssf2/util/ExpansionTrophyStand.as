@@ -288,7 +288,9 @@ package com.mcleodgaming.ssf2.util
 			var names:Array;
 			var i:int;
 			var mc:MovieClip;
+			var pick:MovieClip;
 			var link:String;
+			var cData:*;
 			try
 			{
 				RM = EngineRefs.ResourceManager;
@@ -296,32 +298,65 @@ package com.mcleodgaming.ssf2.util
 				{
 					return null;
 				};
-				names = [packId];
+				names = [];
+				pushName(names, packId);
+				if (packId)
+				{
+					pushName(names, packId.toLowerCase());
+				};
 				try
 				{
 					res = RM.getResourceByID ? RM.getResourceByID(packId, false) : null;
+					if (!res && packId)
+					{
+						res = RM.getResourceByID(packId.toLowerCase(), false);
+					};
 					if (res && res.MC && res.MC.getChar1)
 					{
-						link = String(res.MC.getChar1(null).linkage_id || "");
-						if (link && link != packId)
+						cData = res.MC.getChar1(null);
+						link = "";
+						if (cData)
 						{
-							names.push(link);
+							link = String(cData.linkage_id || "");
+							if (!link && cData.cData)
+							{
+								link = String(cData.cData.linkage_id || "");
+							};
+						};
+						pushName(names, link);
+						if (link)
+						{
+							pushName(names, link.toLowerCase());
 						};
 					};
 				}
 				catch (linkErr:*)
 				{
 				};
+				pick = null;
 				i = 0;
 				while (i < names.length)
 				{
 					mc = RM.getLibraryMC(String(names[i])) as MovieClip;
 					i++;
-					if (mc)
+					if (!mc)
+					{
+						continue;
+					};
+					if (mc["stance"] != null)
 					{
 						return mc;
 					};
+					if (!pick && !isDocTimeline(mc))
+					{
+						pick = mc;
+					}
+					else if (!pick)
+					{
+						pick = mc;
+					};
 				};
+				return pick;
 			}
 			catch (err:*)
 			{
@@ -329,16 +364,56 @@ package com.mcleodgaming.ssf2.util
 			return null;
 		}
 
+		private static function pushName(names:Array, n:String):void
+		{
+			var i:int;
+			if (!n)
+			{
+				return;
+			};
+			i = 0;
+			while (i < names.length)
+			{
+				if (String(names[i]) == n)
+				{
+					return;
+				};
+				i++;
+			};
+			names.push(n);
+		}
+
+		private static function isDocTimeline(mc:MovieClip):Boolean
+		{
+			try
+			{
+				return Boolean(mc && ("getChar1" in mc) && mc["stance"] == null);
+			}
+			catch (err:*)
+			{
+			};
+			return false;
+		}
+
 		/** { bd:BitmapData, via:String } */
 		private static function resolveArt(packId:String, foe:*):Object
 		{
 			var bd:BitmapData;
+			// Live foe first so a boot charselect trophy.png does not stick as PA forever.
+			if (foe)
+			{
+				bd = bakeMidTaunt(packId, foe);
+				if (bd)
+				{
+					return {bd: bd, via: "taunt"};
+				};
+			};
 			bd = ExpansionFolderUi.ensureBd(packId, "trophy");
 			if (bd)
 			{
 				return {bd: bd, via: "trophy.png"};
 			};
-			bd = bakeMidTaunt(packId, foe);
+			bd = bakeMidTaunt(packId, null);
 			if (bd)
 			{
 				return {bd: bd, via: "taunt"};
@@ -359,6 +434,11 @@ package com.mcleodgaming.ssf2.util
 			{
 				src = fighterClip(packId);
 			};
+			if (!src)
+			{
+				GameLog.write("[real_expansions] trophy taunt miss id=" + packId + " why=no-mc");
+				return null;
+			};
 			return rasterMidTauntFromSource(packId, src);
 		}
 
@@ -369,8 +449,10 @@ package com.mcleodgaming.ssf2.util
 			var bd:BitmapData;
 			var file:File;
 			var disposeClone:Boolean;
+			var b:Rectangle;
 			if (!src)
 			{
+				GameLog.write("[real_expansions] trophy taunt miss id=" + packId + " why=no-src");
 				return null;
 			};
 			root = clonePoseClip(src);
@@ -392,10 +474,19 @@ package com.mcleodgaming.ssf2.util
 					gotoMidTaunt(root);
 				};
 				bd = rasterClip(root);
+				if (!bd)
+				{
+					b = root.getBounds(root);
+					GameLog.write("[real_expansions] trophy taunt miss id=" + packId
+						+ " why=tiny stance=" + (stance ? "1" : "0")
+						+ " doc=" + (isDocTimeline(root) ? "1" : "0")
+						+ " w=" + int(b ? b.width : -1)
+						+ " h=" + int(b ? b.height : -1));
+				};
 			}
 			catch (err:*)
 			{
-				GameLog.write("[real_expansions] trophy taunt bake fail id=" + packId + " err=" + err);
+				GameLog.write("[real_expansions] trophy taunt miss id=" + packId + " why=err err=" + err);
 				bd = null;
 			};
 			if (disposeClone)
