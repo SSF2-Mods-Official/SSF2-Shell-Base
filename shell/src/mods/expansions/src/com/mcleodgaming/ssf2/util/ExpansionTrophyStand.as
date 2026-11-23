@@ -20,6 +20,8 @@ package com.mcleodgaming.ssf2.util
 	public class ExpansionTrophyStand
 	{
 		private static const STAND_TAG:String = "ssf2mm_trophy_stand";
+		private static const STAND_SCALE:Number = 1.35;
+		private static const STAND_Y_DOWN:Number = 40;
 
 		public static function pose(item:*, frame:String):void
 		{
@@ -660,8 +662,10 @@ package com.mcleodgaming.ssf2.util
 			bmp = new Bitmap(bd.clone());
 			bmp.name = STAND_TAG;
 			bmp.smoothing = true;
-			bmp.x = -bd.width * 0.5;
-			bmp.y = -bd.height;
+			bmp.scaleX = STAND_SCALE;
+			bmp.scaleY = STAND_SCALE;
+			bmp.x = -bd.width * 0.5 * STAND_SCALE;
+			bmp.y = -bd.height * STAND_SCALE + STAND_Y_DOWN;
 			stand.addChild(bmp);
 			stand.filters = [];
 		}
