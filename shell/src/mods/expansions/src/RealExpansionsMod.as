@@ -13,6 +13,7 @@ package
 	import com.mcleodgaming.ssf2.util.ExpansionSelectFromHead;
 	import com.mcleodgaming.ssf2.util.ExpansionSoftExtract;
 	import com.mcleodgaming.ssf2.util.ExpansionStagePreviewCapture;
+	import com.mcleodgaming.ssf2.util.ExpansionTrophyStand;
 	import com.mcleodgaming.ssf2.util.ExpansionWinStamp;
 	import ssf2mm.shared.EngineRefs;
 
@@ -70,6 +71,7 @@ package
 					{
 						loadRealExpansionUi(onDone);
 					});
+					host.patch("expansions.trophyStandPose", ExpansionTrophyStand.pose);
 					host.addHook("RESOURCE_LOADED", onClassicResourceLoaded);
 				}
 				catch (patchErr:*)
@@ -241,6 +243,13 @@ package
 							fighter = resolveFighterFile(folder, id);
 							id = resolvePackId(folder, id, fighter);
 							fighter = resolveFighterFile(folder, id);
+							// Classic metal-match / announcer token — Metal Sonic must not use id metal.
+							if (id && String(id).toLowerCase() == "metal")
+							{
+								bootLog("skip reserved id=metal folder=" + folder.name);
+								i++;
+								continue;
+							};
 							if ((!hasUi) && (!fighter))
 							{
 								i++;

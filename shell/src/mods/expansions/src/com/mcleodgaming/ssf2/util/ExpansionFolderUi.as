@@ -39,7 +39,9 @@ package com.mcleodgaming.ssf2.util
          "icon": "icon.png",
          "stock": "stock.png",
          /** Padded face bust for 0.9b FS cutin — written after first match. */
-         "fs_bust": "fs_bust.png"
+         "fs_bust": "fs_bust.png",
+         /** In-match Trophy Stand figure (or mid-taunt bake). */
+         "trophy": "trophy.png"
       };
 
       // CSS applyCssIconScale uses icon_size/42 — select fallbacks must be 42×42 base.

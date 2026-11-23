@@ -407,6 +407,106 @@ package
 			return m_wrap && ("getY" in m_wrap) ? Number(m_wrap.getY()) : 0;
 		}
 
+		public function setX(value:Number):void
+		{
+			if (m_wrap && ("setX" in m_wrap))
+			{
+				m_wrap.setX(value);
+			};
+		}
+
+		public function setY(value:Number):void
+		{
+			if (m_wrap && ("setY" in m_wrap))
+			{
+				m_wrap.setY(value);
+			};
+		}
+
+		/** Trophy Stand capture / release (FMC TrophyStand.as). */
+		public function toBarrel(e:* = null):void
+		{
+			if (m_wrap && ("toBarrel" in m_wrap))
+			{
+				m_wrap.toBarrel(e);
+			};
+		}
+
+		public function toFlying(e:* = null):void
+		{
+			if (m_wrap && ("toFlying" in m_wrap))
+			{
+				m_wrap.toFlying(e);
+			};
+		}
+
+		public function toToss(e:* = null):void
+		{
+			if (m_wrap && ("toToss" in m_wrap))
+			{
+				m_wrap.toToss(e);
+			};
+		}
+
+		public function setVisibility(value:Boolean):void
+		{
+			if (m_wrap && ("setVisibility" in m_wrap))
+			{
+				m_wrap.setVisibility(value);
+			};
+		}
+
+		public function resetMovement():void
+		{
+			if (m_wrap && ("resetMovement" in m_wrap))
+			{
+				m_wrap.resetMovement();
+			};
+		}
+
+		public function getPaletteSwapData():Object
+		{
+			return m_wrap && ("getPaletteSwapData" in m_wrap) ? m_wrap.getPaletteSwapData() : null;
+		}
+
+		public function setPaletteSwapData(data:Object):void
+		{
+			if (m_wrap && ("setPaletteSwapData" in m_wrap))
+			{
+				m_wrap.setPaletteSwapData(data);
+			};
+		}
+
+		public function throbDamageCounter():void
+		{
+			if (m_wrap && ("throbDamageCounter" in m_wrap))
+			{
+				m_wrap.throbDamageCounter();
+			};
+		}
+
+		public function applyKnockback(knockback:Number, angle:Number):void
+		{
+			if (m_wrap && ("applyKnockback" in m_wrap))
+			{
+				m_wrap.applyKnockback(knockback, angle);
+			};
+		}
+
+		public function setDamage(value:Number):void
+		{
+			if (m_wrap && ("setDamage" in m_wrap))
+			{
+				m_wrap.setDamage(value);
+			};
+		}
+
+		/** FMC script uses isStandby(); alias matches wrapper. */
+		public function isStandby():Boolean
+		{
+			return isStandBy();
+		}
+
 		/** FMC Ext getType → "SSF2Character" / "SSF2Item" / … (callers slice(4)). */
 		public function getType():String
 		{
