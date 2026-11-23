@@ -137,7 +137,82 @@ package
 					scrubItem(item, String(itemName));
 				};
 			};
+			ensureItemAttacks(record);
 			return record;
+		}
+
+		/** Beta item scripts forceAttack("item_jab"); 0.9b aData has no those keys. */
+		private static const ITEM_ATTACK_DONORS:Object = {
+			item_jab: "a",
+			item_fan: "a",
+			item_screw: "a",
+			item_bubblebounce: "a",
+			item_tilt: "a_forward_tilt",
+			item_dash: "a_forward",
+			item_firedash: "a_forward",
+			item_smash: "a_forwardsmash",
+			item_homerun: "a_forwardsmash",
+			item_heavyshoot: "a_forwardsmash",
+			item_raise: "a_up",
+			item_shoot: "b"
+		};
+
+		private static function ensureItemAttacks(record:Object):void
+		{
+			var name:String;
+			var donor:String;
+			var src:Object;
+			var added:Array;
+			if (!record || !record.aData)
+			{
+				return;
+			};
+			added = [];
+			for (name in ITEM_ATTACK_DONORS)
+			{
+				if (record.aData[name])
+				{
+					continue;
+				};
+				donor = String(ITEM_ATTACK_DONORS[name]);
+				src = record.aData[donor];
+				if (!src && donor == "a_forward_tilt")
+				{
+					src = record.aData["a_forward"] || record.aData["a"];
+				};
+				if (!src && donor != "a")
+				{
+					src = record.aData["a"];
+				};
+				if (!src)
+				{
+					continue;
+				};
+				record.aData[name] = cloneObject(src);
+				added.push(name);
+			};
+			if (added.length > 0)
+			{
+				try
+				{
+					EngineRefs.gameLog("[v09b] item atk id=" + String(record.cData.statsName || "") + " add=" + added.join(","));
+				}
+				catch (err:*)
+				{
+				};
+			};
+		}
+
+		private static function cloneObject(src:Object):Object
+		{
+			var out:Object;
+			var key:*;
+			out = {};
+			for (key in src)
+			{
+				out[key] = src[key];
+			};
+			return out;
 		}
 
 		private static function scrubItem(item:Object, itemName:String):void

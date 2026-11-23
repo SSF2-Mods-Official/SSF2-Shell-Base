@@ -949,18 +949,14 @@
 ## why: BEFORE_THROW hook (mods can cancel/alter throws) + attack rumble
 @@ 9726 0 da39a3ee5e6b4b0d 1
 +         var _loc0_:Object = null;
-@@ 9729 0 da39a3ee5e6b4b0d 2
+@@ 9729 0 da39a3ee5e6b4b0d 1
 +         var itemAliasSkipInterrupt:Boolean = false;
-+         var frameWas:String = null;
-@@ 9732 0 da39a3ee5e6b4b0d 8
+@@ 9732 0 da39a3ee5e6b4b0d 5
 =612
-+         // Item scripts forceAttack("item_jab"); 0.9b has no item_* aData rows.
-+         // After aliasing, skip checkItemInterrupt or forceAttack↔interrupt loops forever.
-+         if(Boolean(this.m_characterStats.V9B) && Boolean(frame))
++         // item_* comes from item FrameInterrupt — skip re-entry. aData rows come from V09bStats.ensureItemAttacks.
++         if(Boolean(this.m_characterStats.V9B) && Boolean(frame) && frame.indexOf("item_") == 0)
 =610
-+            frameWas = frame;
-+            frame = this.v9bItemFrameAlias(frame);
-+            itemAliasSkipInterrupt = frameWas != frame && frameWas.indexOf("item_") == 0;
++            itemAliasSkipInterrupt = true;
 @@ 9746 0 da39a3ee5e6b4b0d 17
 +         if(Boolean(frame) && frame.substring(0,6) == "throw_")
 =610
@@ -1117,22 +1113,36 @@
 =631
 ## override public function forceAttack(_:String, _:* = null, _:Boolean = false) : Boolean
 ## why: TODO
-@@ 11163 0 da39a3ee5e6b4b0d 4
+@@ 11163 1 26704995c7a8e646 8
++         var free:Boolean = false;
++         var ok:Boolean = false;
 +         if(this.m_v9bItemForceDepth > 0)
 =610
 =1276
 =612
-@@ 11166 0 da39a3ee5e6b4b0d 5
-+            if(Boolean(this.m_characterStats.V9B))
++         free = this.inFreeState(CFreeState.ATTACKING | CFreeState.GRABBING);
++         if(free && value != null)
+@@ 11166 0 da39a3ee5e6b4b0d 4
++            if(Boolean(this.m_characterStats.V9B) && value.indexOf("item_") == 0)
 =987
-+               value = this.v9bItemFrameAlias(value);
 +               this.m_v9bItemForceDepth++;
 =989
-@@ 11177 0 da39a3ee5e6b4b0d 4
-=989
-+            if(Boolean(this.m_characterStats.V9B) && this.m_v9bItemForceDepth > 0)
+@@ 11178 1 68cccbb7696f7ebb 10
++            if(this.m_v9bItemForceDepth > 0)
 =987
 +               this.m_v9bItemForceDepth--;
+=989
++            ok = inState(CState.ATTACKING);
++            if(Boolean(this.m_characterStats.V9B) && value.indexOf("item_") == 0)
+=987
++               GameLog.write("[v09b] forceAttack value=" + value + " free=" + (free ? 1 : 0) + " ok=" + (ok ? 1 : 0) + " atk=" + (m_attackData.getAttack(value) != null ? 1 : 0));
+=989
++            if(ok)
+@@ 11194 0 da39a3ee5e6b4b0d 4
+=612
++         else if(Boolean(this.m_characterStats.V9B) && value != null && value.indexOf("item_") == 0)
+=610
++            GameLog.write("[v09b] forceAttack value=" + value + " free=0 ok=0 atk=" + (m_attackData.getAttack(value) != null ? 1 : 0));
 ## public function stealStock() : void
 ## why: route stock gain through STOCK_CHANGE hook so mods/modes can override stock counts
 @@ 11221 0 da39a3ee5e6b4b0d 1
@@ -1419,7 +1429,7 @@
 =1118
 ## private function v9bItemFrameAlias(_:String) : String
 ## why: TODO
-@@ 14689 0 da39a3ee5e6b4b0d 54
+@@ 14689 0 da39a3ee5e6b4b0d 45
 +      private function v9bItemFrameAlias(n:String) : String
 =607
 +         var alias:String = null;
@@ -1436,25 +1446,16 @@
 +            case "item_fan":
 +            case "item_screw":
 +            case "item_bubblebounce":
-+               alias = Utils.hasLabel(m_sprite,"a") ? "a" : n;
-=3937
 +            case "item_tilt":
-+               alias = Utils.hasLabel(m_sprite,"a_forward_tilt") ? "a_forward_tilt" : (Utils.hasLabel(m_sprite,"a_forward") ? "a_forward" : (Utils.hasLabel(m_sprite,"a") ? "a" : n));
-=3937
 +            case "item_smash":
 +            case "item_homerun":
 +            case "item_heavyshoot":
-+               alias = Utils.hasLabel(m_sprite,"a_forwardsmash") ? "a_forwardsmash" : (Utils.hasLabel(m_sprite,"a_forward") ? "a_forward" : (Utils.hasLabel(m_sprite,"a") ? "a" : n));
-=3937
 +            case "item_dash":
 +            case "item_firedash":
-+               alias = Utils.hasLabel(m_sprite,"a_forward") ? "a_forward" : (Utils.hasLabel(m_sprite,"a") ? "a" : n);
-=3937
 +            case "item_raise":
-+               alias = Utils.hasLabel(m_sprite,"a_up") ? "a_up" : (Utils.hasLabel(m_sprite,"a") ? "a" : n);
-=3937
 +            case "item_shoot":
-+               alias = Utils.hasLabel(m_sprite,"b") ? "b" : (Utils.hasLabel(m_sprite,"a") ? "a" : n);
++               // Prefer hold pose so ITEM hitboxes stay on the hand; item SWF owns the hurtboxes.
++               alias = Utils.hasLabel(m_sprite,"item") ? "item" : (Utils.hasLabel(m_sprite,"a") ? "a" : n);
 =3937
 =1222
 +               alias = n;

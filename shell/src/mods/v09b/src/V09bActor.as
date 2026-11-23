@@ -274,6 +274,33 @@ package
 			return m_wrap ? Boolean(m_wrap.forceAttack(attackName, toFrame, isSpecial)) : false;
 		}
 
+		/** FMC Ext getType → "SSF2Character" / "SSF2Item" / … (callers slice(4)). */
+		public function getType():String
+		{
+			if (!m_wrap)
+			{
+				return "SSF2GameObject";
+			};
+			if ("getCharacterStat" in m_wrap)
+			{
+				return "SSF2Character";
+			};
+			if ("getItemStat" in m_wrap)
+			{
+				return "SSF2Item";
+			};
+			if ("getProjectileStat" in m_wrap)
+			{
+				return "SSF2Projectile";
+			};
+			return "SSF2GameObject";
+		}
+
+		public function isDisposed():Boolean
+		{
+			return m_wrap == null;
+		}
+
 		public function killCharacter(effects:Boolean = true, deathBounds:Boolean = false):void
 		{
 			if (m_wrap)
