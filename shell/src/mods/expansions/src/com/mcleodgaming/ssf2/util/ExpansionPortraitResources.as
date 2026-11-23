@@ -780,8 +780,10 @@ package com.mcleodgaming.ssf2.util
             wrap = new MovieClip();
             bmp = new Bitmap(blit.bd as BitmapData);
             bmp.smoothing = true;
-            bmp.x = Number(blit.x || 0);
-            bmp.y = Number(blit.y || 0);
+            // CSS icon slot is center-registered (stock smash_symbol). Disk PNG blit
+            // used x=0,y=0 so the badge's top-left sat on the slot center.
+            bmp.x = -(blit.bd as BitmapData).width * 0.5;
+            bmp.y = -(blit.bd as BitmapData).height * 0.5;
             wrap.addChild(bmp);
             // HQ PNG / 8× capture: fit so max edge ≈ 40 (stock series badge size).
             fitSeriesIconWrap(wrap, blit.bd as BitmapData, blit);
