@@ -24,10 +24,12 @@
 +      public var studioDeepPalettePaint:Boolean = false;
 =27
 +      private var m_cachedInheritProjectilePaint:Object;
-@@ 570 0 da39a3ee5e6b4b0d 4
+@@ 570 0 da39a3ee5e6b4b0d 6
 +      private var m_v9bItemAliasLogged:Object;
 =27
 +      private var m_v9bItemForceDepth:int;
+=27
++      private var m_v9bItemSameLogged:String;
 =27
 @@ 606 0 da39a3ee5e6b4b0d 4
 +      private var m_frozenInTime:Boolean;
@@ -57,9 +59,10 @@
 =613
 @@ 732 1 f01abd8d833bc037 1
 +         if(Boolean(this.m_playerSettings.name))
-@@ 777 0 da39a3ee5e6b4b0d 2
+@@ 777 0 da39a3ee5e6b4b0d 3
 +         this.m_v9bItemAliasLogged = {};
 +         this.m_v9bItemForceDepth = 0;
++         this.m_v9bItemSameLogged = null;
 @@ 870 0 da39a3ee5e6b4b0d 4
 +         this.m_formCostumeInjectTicks = 0;
 +         this.m_cachedFormInject = null;
@@ -70,7 +73,7 @@
 +         this.m_frozenInTimeTimer = 0;
 ## override public function get CurrentAnimation() : HitBoxAnimation
 ## why: log first fall CurrentAnimation misses: early null vs key miss / hasFall
-@@ 1082 1 64cbbe725e82a674 19
+@@ 1082 1 64cbbe725e82a674 28
 +         var key:String = null;
 +         var anim:HitBoxAnimation = null;
 +         if(m_hitBoxManager == null || m_hitBoxManager.HitBoxAnimationList.length <= 0 || !m_currentAnimationID)
@@ -84,6 +87,15 @@
 =612
 +         key = this.m_characterStats.LinkageID + "_" + m_currentAnimationID;
 +         anim = m_hitBoxManager.getHitBoxAnimation(key);
++         // 0.9b keeps m_currentAnimationID as item_* while the timeline shows item/a.
++         if(!anim && Boolean(this.m_characterStats.V9B) && Boolean(m_currentAnimationID) && m_currentAnimationID.indexOf("item_") == 0)
+=610
++            anim = m_hitBoxManager.getHitBoxAnimation(this.m_characterStats.LinkageID + "_item");
++            if(!anim)
+=987
++               anim = m_hitBoxManager.getHitBoxAnimation(this.m_characterStats.LinkageID + "_a");
+=989
+=612
 +         if(!anim && Boolean(m_sprite) && m_sprite.currentLabel == "fall" && Character.s_hitboxMissLogs < 5)
 =610
 +            ++Character.s_hitboxMissLogs;
@@ -1113,12 +1125,26 @@
 =631
 ## override public function forceAttack(_:String, _:* = null, _:Boolean = false) : Boolean
 ## why: TODO
-@@ 11163 1 26704995c7a8e646 8
+@@ 11163 1 26704995c7a8e646 22
 +         var free:Boolean = false;
 +         var ok:Boolean = false;
 +         if(this.m_v9bItemForceDepth > 0)
 =610
 =1276
+=612
++         // Item interrupt re-calls forceAttack every tick while held — do not restart charge/shoot.
++         if(Boolean(this.m_characterStats.V9B) && value != null && value.indexOf("item_") == 0 && inState(CState.ATTACKING) && m_attack.Frame === value)
+=610
+=11726
+=987
+=11728
+=989
++            if(this.m_v9bItemSameLogged != value)
+=987
++               this.m_v9bItemSameLogged = value;
++               GameLog.write("[v09b] forceAttack value=" + value + " same=1");
+=989
+=1267
 =612
 +         free = this.inFreeState(CFreeState.ATTACKING | CFreeState.GRABBING);
 +         if(free && value != null)
@@ -1127,7 +1153,7 @@
 =987
 +               this.m_v9bItemForceDepth++;
 =989
-@@ 11178 1 68cccbb7696f7ebb 10
+@@ 11178 1 68cccbb7696f7ebb 11
 +            if(this.m_v9bItemForceDepth > 0)
 =987
 +               this.m_v9bItemForceDepth--;
@@ -1135,6 +1161,7 @@
 +            ok = inState(CState.ATTACKING);
 +            if(Boolean(this.m_characterStats.V9B) && value.indexOf("item_") == 0)
 =987
++               this.m_v9bItemSameLogged = null;
 +               GameLog.write("[v09b] forceAttack value=" + value + " free=" + (free ? 1 : 0) + " ok=" + (ok ? 1 : 0) + " atk=" + (m_attackData.getAttack(value) != null ? 1 : 0));
 =989
 +            if(ok)
@@ -1477,20 +1504,29 @@
 =27
 ## override public function playFrame(_:String) : void
 ## why: V9B: only set m_currentAnimationID when Utils.hasLabel (FMC); else tryToGotoAndStop
-@@ 14705 0 da39a3ee5e6b4b0d 4
+@@ 14693 0 da39a3ee5e6b4b0d 2
++         var requested:String = null;
++         var visual:String = null;
+@@ 14705 3 154755cc0d8fa106 3
++         requested = n;
++         visual = n;
 +         if(Boolean(this.m_characterStats.V9B))
-=610
-+            n = this.v9bItemFrameAlias(n);
+@@ 14709 3 94e824c623d1d39f 22
++            visual = this.v9bItemFrameAlias(n);
 =612
-@@ 14709 3 94e824c623d1d39f 15
++         shouldUpdate = !currentFrameIs(visual);
++         shouldPlay = m_sprite.xframe != null && visual == m_sprite.xframe;
++         if(!currentFrameIs(visual))
+=610
 +            if(Boolean(this.m_characterStats.V9B))
 =987
-+               if(Utils.hasLabel(m_sprite,n))
++               if(Utils.hasLabel(m_sprite,visual))
 =1112
-+                  m_currentAnimationID = n;
++                  // Keep item_* id for item scripts; timeline shows item/a hold pose.
++                  m_currentAnimationID = requested.indexOf("item_") == 0 ? requested : visual;
 +                  m_previousAnimation = CurrentFrame;
 =1127
-+               Utils.tryToGotoAndStop(m_sprite,n);
++               Utils.tryToGotoAndStop(m_sprite,visual);
 =989
 =2826
 =987
