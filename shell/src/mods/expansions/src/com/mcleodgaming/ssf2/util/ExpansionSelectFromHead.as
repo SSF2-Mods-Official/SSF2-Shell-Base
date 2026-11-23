@@ -25,7 +25,7 @@ package com.mcleodgaming.ssf2.util
 		public static const NAME_FILE:String = "name.txt";
 		/** Legacy marker; needsHueCostumes ignores it so beta packs still get a costumes.json. */
 		public static const HUE_SKIP_NAME:String = "costumes.hue.skip";
-		public static const DONOR_REL:String = "expansions/character/_ui_tpl_donor/select.png";
+		public static const DONOR_REL:String = "data/ssf2mm/expansions/select.png";
 
 		// Donor 44×44: fill the light-blue box including the pale border (not only inner plate).
 		// Inner plate alone was (3,14,38×27); plate+border is (2,13,40×29).

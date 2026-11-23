@@ -13,6 +13,7 @@ package
 	import com.mcleodgaming.ssf2.util.ExpansionSelectFromHead;
 	import com.mcleodgaming.ssf2.util.ExpansionSoftExtract;
 	import com.mcleodgaming.ssf2.util.ExpansionStagePreviewCapture;
+	import com.mcleodgaming.ssf2.util.ExpansionWinStamp;
 	import ssf2mm.shared.EngineRefs;
 
 	/**
@@ -92,6 +93,18 @@ package
 			}
 			catch (softErr:*)
 			{
+			};
+			try
+			{
+				// Soft extract stamps after CSS hydrate; normal boot fills missing / honors force flag.
+				if (!ExpansionSoftExtract.active)
+				{
+					ExpansionWinStamp.stampFromBootFlag();
+				};
+			}
+			catch (winStampErr:*)
+			{
+				trace("[real_expansions] win stamp boot failed: " + winStampErr);
 			};
 			try
 			{
