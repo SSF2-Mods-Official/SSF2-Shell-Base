@@ -5,10 +5,12 @@ package com.mcleodgaming.ssf2.util
 	import flash.display.DisplayObject;
 	import flash.display.FrameLabel;
 	import flash.display.MovieClip;
+	import flash.display.Sprite;
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 	import flash.geom.Matrix;
+	import flash.geom.Point;
 	import flash.geom.Rectangle;
 	import flash.utils.ByteArray;
 
@@ -52,9 +54,10 @@ package com.mcleodgaming.ssf2.util
 			{
 				return;
 			};
+			// Natural paint first; stock TrophyStand applies palette/filters after forceAttack.
 			paintStand(item, art.bd as BitmapData);
 			GameLog.write("[real_expansions] trophy stand id=" + packId + " via=" + String(art.via));
-			scheduleClearFilters(item, art.bd as BitmapData);
+			scheduleCostumePaint(item, foe, packId, art.bd as BitmapData);
 		}
 
 		private static function isExpansionPack(packId:String):Boolean
@@ -299,11 +302,7 @@ package com.mcleodgaming.ssf2.util
 					return null;
 				};
 				names = [];
-				pushName(names, packId);
-				if (packId)
-				{
-					pushName(names, packId.toLowerCase());
-				};
+				pushNameVariants(names, packId);
 				try
 				{
 					res = RM.getResourceByID ? RM.getResourceByID(packId, false) : null;
@@ -311,24 +310,8 @@ package com.mcleodgaming.ssf2.util
 					{
 						res = RM.getResourceByID(packId.toLowerCase(), false);
 					};
-					if (res && res.MC && res.MC.getChar1)
-					{
-						cData = res.MC.getChar1(null);
-						link = "";
-						if (cData)
-						{
-							link = String(cData.linkage_id || "");
-							if (!link && cData.cData)
-							{
-								link = String(cData.cData.linkage_id || "");
-							};
-						};
-						pushName(names, link);
-						if (link)
-						{
-							pushName(names, link.toLowerCase());
-						};
-					};
+					link = linkageFromResource(res, packId);
+					pushNameVariants(names, link);
 				}
 				catch (linkErr:*)
 				{
@@ -356,12 +339,283 @@ package com.mcleodgaming.ssf2.util
 						pick = mc;
 					};
 				};
+				if (pick)
+				{
+					return pick;
+				};
+				pick = fighterFromDomain(res, names);
+				if (pick)
+				{
+					return pick;
+				};
+				GameLog.write("[real_expansions] trophy taunt miss id=" + packId
+					+ " why=no-lib tried=" + names.join(","));
+				return null;
+			}
+			catch (err:*)
+			{
+				GameLog.write("[real_expansions] trophy taunt miss id=" + packId + " why=err err=" + err);
+			};
+			return null;
+		}
+
+		/** Pack SymbolClass often is not in getLibraryMC — new() from the SWF domain. */
+		private static function fighterFromDomain(res:*, names:Array):MovieClip
+		{
+			var domain:*;
+			var i:int;
+			var n:String;
+			var cls:Class;
+			var mc:MovieClip;
+			var pick:MovieClip;
+			var hit:String;
+			try
+			{
+				domain = domainOf(res);
+				if (!domain)
+				{
+					return null;
+				};
+				pick = null;
+				hit = "";
+				i = 0;
+				while (i < names.length)
+				{
+					n = String(names[i]);
+					i++;
+					if (!n)
+					{
+						continue;
+					};
+					try
+					{
+						if (domain.hasDefinition && !domain.hasDefinition(n))
+						{
+							continue;
+						};
+						cls = domain.getDefinition(n) as Class;
+					}
+					catch (defErr:*)
+					{
+						continue;
+					};
+					if (!cls)
+					{
+						continue;
+					};
+					mc = null;
+					try
+					{
+						mc = new cls() as MovieClip;
+					}
+					catch (newErr:*)
+					{
+						try
+						{
+							mc = new cls(null) as MovieClip;
+						}
+						catch (newErr2:*)
+						{
+							continue;
+						};
+					};
+					if (!mc)
+					{
+						continue;
+					};
+					hit = hit ? (hit + "," + n) : n;
+					if (mc["stance"] != null)
+					{
+						GameLog.write("[real_expansions] trophy domain id hit=" + n + " stance=1");
+						return mc;
+					};
+					if (!pick && !isDocTimeline(mc))
+					{
+						pick = mc;
+					}
+					else if (!pick)
+					{
+						pick = mc;
+					};
+				};
+				if (pick)
+				{
+					GameLog.write("[real_expansions] trophy domain id hit=" + hit + " stance=0");
+				};
 				return pick;
 			}
 			catch (err:*)
 			{
 			};
 			return null;
+		}
+
+		private static function domainOf(res:*):*
+		{
+			var mc:*;
+			try
+			{
+				if (!res)
+				{
+					return null;
+				};
+				mc = res.MC;
+				if (!mc)
+				{
+					return null;
+				};
+				if (mc.loaderInfo && mc.loaderInfo.applicationDomain)
+				{
+					return mc.loaderInfo.applicationDomain;
+				};
+				if (mc.content && mc.content.loaderInfo && mc.content.loaderInfo.applicationDomain)
+				{
+					return mc.content.loaderInfo.applicationDomain;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		/**
+		 * Beta: get{id}() / getProp("characters")[0].cData.linkage_id (e.g. silverth → Silver).
+		 * 0.9b: getChar1(null).cData.linkage_id.
+		 */
+		private static function linkageFromResource(res:*, packId:String):String
+		{
+			var mc:*;
+			var chars:*;
+			var row:*;
+			var link:String;
+			var fn:Function;
+			var getter:String;
+			if (!res)
+			{
+				return "";
+			};
+			link = "";
+			try
+			{
+				if (res.getProp)
+				{
+					chars = res.getProp("characters");
+					if (chars && chars.length > 0 && chars[0])
+					{
+						row = chars[0];
+						link = linkageFromCharRow(row);
+						if (link)
+						{
+							return link;
+						};
+					};
+				};
+			}
+			catch (propErr:*)
+			{
+			};
+			mc = res.MC;
+			if (!mc)
+			{
+				return "";
+			};
+			// Beta SSF2Asset: getsilverth / getShadow / …
+			if (packId)
+			{
+				getter = "get" + packId;
+				link = callGetterLinkage(mc, getter);
+				if (link)
+				{
+					return link;
+				};
+				getter = "get" + packId.toLowerCase();
+				link = callGetterLinkage(mc, getter);
+				if (link)
+				{
+					return link;
+				};
+			};
+			// 0.9b timeline
+			link = callGetterLinkage(mc, "getChar1");
+			return link;
+		}
+
+		private static function callGetterLinkage(mc:*, getter:String):String
+		{
+			var fn:Function;
+			var row:*;
+			if (!mc || !getter || !(getter in mc))
+			{
+				return "";
+			};
+			fn = mc[getter] as Function;
+			if (fn == null)
+			{
+				return "";
+			};
+			row = null;
+			try
+			{
+				row = fn.call(mc, null);
+			}
+			catch (oneErr:*)
+			{
+				try
+				{
+					row = fn.call(mc);
+				}
+				catch (zeroErr:*)
+				{
+					return "";
+				};
+			};
+			return linkageFromCharRow(row);
+		}
+
+		private static function linkageFromCharRow(row:*):String
+		{
+			var link:String;
+			if (!row)
+			{
+				return "";
+			};
+			try
+			{
+				link = String(row.linkage_id || "");
+				if (link)
+				{
+					return link;
+				};
+				if (row.cData)
+				{
+					link = String(row.cData.linkage_id || "");
+					if (link)
+					{
+						return link;
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return "";
+		}
+
+		private static function pushNameVariants(names:Array, n:String):void
+		{
+			var cap:String;
+			if (!n)
+			{
+				return;
+			};
+			pushName(names, n);
+			pushName(names, n.toLowerCase());
+			if (n.length > 0)
+			{
+				cap = n.charAt(0).toUpperCase() + n.substring(1);
+				pushName(names, cap);
+			};
 		}
 
 		private static function pushName(names:Array, n:String):void
@@ -716,7 +970,32 @@ package com.mcleodgaming.ssf2.util
 				m.scale(w / b.width, h / b.height);
 			};
 			bd.draw(mc, m, null, null, null, true);
-			return bd;
+			return trimOpaque(bd);
+		}
+
+		/** Drop fully transparent padding (getBounds often includes empty hit area). */
+		private static function trimOpaque(bd:BitmapData):BitmapData
+		{
+			var bounds:Rectangle;
+			var cropped:BitmapData;
+			if (!bd)
+			{
+				return null;
+			};
+			bounds = bd.getColorBoundsRect(0xFF000000, 0x00000000, false);
+			if (!bounds || bounds.width < 2 || bounds.height < 2)
+			{
+				return bd;
+			};
+			if (bounds.x <= 0 && bounds.y <= 0
+				&& bounds.width >= bd.width && bounds.height >= bd.height)
+			{
+				return bd;
+			};
+			cropped = new BitmapData(int(bounds.width), int(bounds.height), true, 0);
+			cropped.copyPixels(bd, bounds, new Point(0, 0));
+			bd.dispose();
+			return cropped;
 		}
 
 		private static function paintStand(item:*, bd:BitmapData):void
@@ -780,7 +1059,11 @@ package com.mcleodgaming.ssf2.util
 			return null;
 		}
 
-		private static function scheduleClearFilters(item:*, bd:BitmapData):void
+		/**
+		 * Stock TrophyStand sets palette + stand.filters after forceAttack.
+		 * Re-paint next tick with those applied into the Bitmap pixels.
+		 */
+		private static function scheduleCostumePaint(item:*, foe:*, packId:String, natural:BitmapData):void
 		{
 			var api:*;
 			try
@@ -790,13 +1073,192 @@ package com.mcleodgaming.ssf2.util
 				{
 					api.createTimer(1, 1, function ():void
 					{
-						paintStand(item, bd);
+						var painted:BitmapData;
+						painted = recolorForCaptive(natural, foe, packId);
+						paintStand(item, painted ? painted : natural);
+						if (painted && painted != natural)
+						{
+							try
+							{
+								painted.dispose();
+							}
+							catch (d0:*)
+							{
+							};
+						};
 					});
 				};
 			}
 			catch (err:*)
 			{
 			};
+		}
+
+		/** Clone natural BD; exact-RGB palette then bake foe MC filters (hue). */
+		private static function recolorForCaptive(natural:BitmapData, foe:*, packId:String):BitmapData
+		{
+			var bd:BitmapData;
+			var pal:Object;
+			var hits:int;
+			var filt:Boolean;
+			var mc:MovieClip;
+			if (!natural)
+			{
+				return null;
+			};
+			bd = natural.clone();
+			hits = 0;
+			filt = false;
+			try
+			{
+				pal = null;
+				if (foe && foe.getPaletteSwapData)
+				{
+					pal = foe.getPaletteSwapData();
+				};
+				if ((!pal || !(pal.colors is Array)) && foe && foe.PaletteSwapData)
+				{
+					pal = foe.PaletteSwapData;
+				};
+				if (pal && pal.colors is Array)
+				{
+					hits = applyExactRgbMap(bd, pal);
+				};
+				mc = foe && foe.getMC ? foe.getMC() as MovieClip : null;
+				if (mc && mc.filters && mc.filters.length > 0)
+				{
+					filt = bakeFiltersOntoBd(bd, mc.filters);
+				};
+				GameLog.write("[real_expansions] trophy costume id=" + packId
+					+ " hits=" + hits + " filt=" + (filt ? "1" : "0"));
+			}
+			catch (err:*)
+			{
+				GameLog.write("[real_expansions] trophy costume id=" + packId + " err=" + err);
+			};
+			if (hits < 1 && !filt)
+			{
+				try
+				{
+					bd.dispose();
+				}
+				catch (d1:*)
+				{
+				};
+				return null;
+			};
+			return bd;
+		}
+
+		private static function applyExactRgbMap(bd:BitmapData, pal:Object):int
+		{
+			var colors:Array;
+			var reps:Array;
+			var map:Object;
+			var i:int;
+			var src:uint;
+			var dst:uint;
+			var srcRgb:uint;
+			var x:int;
+			var y:int;
+			var px:uint;
+			var rgb:uint;
+			var a:uint;
+			var hits:int;
+			var w:int;
+			var h:int;
+			if (!bd || !pal || !(pal.colors is Array) || !(pal.replacements is Array))
+			{
+				return 0;
+			};
+			colors = pal.colors as Array;
+			reps = pal.replacements as Array;
+			map = {};
+			i = 0;
+			while (i < colors.length && i < reps.length)
+			{
+				src = uint(colors[i]);
+				dst = uint(reps[i]);
+				srcRgb = src & 0x00FFFFFF;
+				if (srcRgb != (dst & 0x00FFFFFF))
+				{
+					map[srcRgb] = dst;
+				};
+				i++;
+			};
+			hits = 0;
+			w = bd.width;
+			h = bd.height;
+			y = 0;
+			while (y < h)
+			{
+				x = 0;
+				while (x < w)
+				{
+					px = bd.getPixel32(x, y);
+					a = (px >> 24) & 0xFF;
+					if (a > 0)
+					{
+						rgb = px & 0x00FFFFFF;
+						if (map[rgb] != null)
+						{
+							dst = uint(map[rgb]);
+							if (((dst >> 24) & 0xFF) != 0)
+							{
+								bd.setPixel32(x, y, dst);
+							}
+							else
+							{
+								bd.setPixel32(x, y, (a << 24) | (dst & 0x00FFFFFF));
+							};
+							hits++;
+						};
+					};
+					x++;
+				};
+				y++;
+			};
+			return hits;
+		}
+
+		private static function bakeFiltersOntoBd(bd:BitmapData, filters:Array):Boolean
+		{
+			var bmp:Bitmap;
+			var wrap:Sprite;
+			var out:BitmapData;
+			if (!bd || !filters || filters.length < 1)
+			{
+				return false;
+			};
+			bmp = new Bitmap(bd);
+			wrap = new Sprite();
+			wrap.addChild(bmp);
+			wrap.filters = filters;
+			out = new BitmapData(bd.width, bd.height, true, 0);
+			try
+			{
+				out.draw(wrap);
+				bd.copyPixels(out, out.rect, new Point(0, 0));
+			}
+			catch (err:*)
+			{
+				try
+				{
+					out.dispose();
+				}
+				catch (d0:*)
+				{
+				};
+				return false;
+			};
+			try
+			{
+				out.dispose();
+			}
+			catch (d1:*)
+			{
+			};
+			return true;
 		}
 
 		private static function trophyFile(packId:String):File
