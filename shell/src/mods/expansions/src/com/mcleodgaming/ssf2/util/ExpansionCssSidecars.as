@@ -817,6 +817,26 @@ package com.mcleodgaming.ssf2.util
                   ExpansionSoftExtract.noteStagesDone();
                }
             }
+            else
+            {
+               // Same order as soft extract: PA on disk first, then classic/allstar + trophy.
+               try
+               {
+                  ExpansionWinStamp.stampFromBootFlag();
+               }
+               catch(winBootErr:*)
+               {
+                  bootSelectLog("win stamp boot err " + winBootErr);
+               }
+               try
+               {
+                  ExpansionTrophyStand.bakeAllMissingFromBoot();
+               }
+               catch(trophyBootErr:*)
+               {
+                  bootSelectLog("trophy bake boot err " + trophyBootErr);
+               }
+            }
             if(userDone != null)
             {
                userDone();

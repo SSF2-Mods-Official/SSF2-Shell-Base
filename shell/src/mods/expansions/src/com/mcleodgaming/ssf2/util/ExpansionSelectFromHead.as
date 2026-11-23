@@ -292,7 +292,7 @@ package com.mcleodgaming.ssf2.util
 			{
 				return;
 			};
-			text = label.toUpperCase().replace(/^\s+|\s+$/g, "").replace(/\s+/g, " ");
+			text = label.toUpperCase().replace(/_/g, " ").replace(/^\s+|\s+$/g, "").replace(/\s+/g, " ");
 			words = text.split(" ");
 			letters = text.replace(/ /g, "").length;
 			firstLen = words.length > 0
@@ -1587,9 +1587,22 @@ package com.mcleodgaming.ssf2.util
 			{
 				return false;
 			};
+			if (label.toLowerCase() == packId.toLowerCase())
+			{
+				return true;
+			};
 			a = label.toLowerCase().replace(/[^a-z0-9]+/g, "");
 			b = packId.toLowerCase().replace(/[^a-z0-9]+/g, "");
-			return a.length == 0 || a == b;
+			if (a.length == 0 || a != b)
+			{
+				return a.length == 0;
+			};
+			// Same letters as id, but hyphen/space means a real display name (Spider-Man).
+			if (label.indexOf("-") >= 0 || label.indexOf(" ") >= 0)
+			{
+				return false;
+			};
+			return true;
 		}
 
 		/** SWF characters[0].cData.displayName (URL-decoded). */
@@ -3723,7 +3736,15 @@ package com.mcleodgaming.ssf2.util
 			bust = cropBustFromCharselect(chipPa, charPa, BUST_PAD_FRAC);
 			if (!bust)
 			{
-				return;
+				// Chip PA is already a head bust (select_src) — use it when match fails.
+				try
+				{
+					bust = chipPa.clone();
+				}
+				catch (cloneErr:*)
+				{
+					return;
+				};
 			};
 			rememberFsBust(packId, bust);
 		}
@@ -3910,10 +3931,14 @@ package com.mcleodgaming.ssf2.util
 					};
 				};
 			};
-			if (bestTw < 4 || bestScore > 120)
+			// Match top below ~35% of charselect is usually suit webbing, not the
+			// head (Spider-Man torso zoom at at=256,243 on a near-square PA).
+			if (bestTw < 4 || bestScore > 120
+				|| bestOy > dsChar.height * 0.35)
 			{
 				ensureLog(
 					"bust via=fail score=" + int(bestScore)
+					+ " oy=" + bestOy
 					+ " chip=" + chipPa.width + "x" + chipPa.height
 					+ " char=" + charPa.width + "x" + charPa.height);
 				try { dsChip.dispose(); } catch (a2b:*) {}

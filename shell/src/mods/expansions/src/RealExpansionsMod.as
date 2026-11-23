@@ -98,30 +98,8 @@ package
 			};
 			try
 			{
-				// Soft extract stamps after CSS hydrate; normal boot fills missing / honors force flag.
-				if (!ExpansionSoftExtract.active)
-				{
-					ExpansionWinStamp.stampFromBootFlag();
-				};
-			}
-			catch (winStampErr:*)
-			{
-				trace("[real_expansions] win stamp boot failed: " + winStampErr);
-			};
-			try
-			{
-				if (!ExpansionSoftExtract.active)
-				{
-					ExpansionTrophyStand.bakeAllMissingFromBoot();
-				};
-			}
-			catch (trophyBakeErr:*)
-			{
-				trace("[real_expansions] trophy bake boot failed: " + trophyBakeErr);
-			};
-			try
-			{
 				// Soft extract captures stages after CSS hydrate so the quiet boot can exit cleanly.
+				// Win stamp + trophy bake run from hydrate onDone (need charselect / loaded SWF).
 				if (!ExpansionSoftExtract.active)
 				{
 					ExpansionStagePreviewCapture.start(host);
