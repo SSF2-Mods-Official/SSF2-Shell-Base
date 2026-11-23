@@ -128,6 +128,7 @@ package
 		private var m_foeSlot:DisplayObjectContainer = null;
 		private var m_poolPanel:Sprite = null;
 		private var m_btnUniverse:Sprite = null;
+		private var m_btnRemoveUniverse:Sprite = null;
 		private var m_partnerRow:Sprite = null;
 		private var m_stageRow:Sprite = null;
 		private var m_dropPanel:Sprite = null;
@@ -1138,10 +1139,58 @@ package
 			paintMapAsPickedCharacter();
 			addPoolPanel();
 			showMapEditorChrome(m_softInfo);
+			logLivePoolCheck(String(m_statsName || ""));
 			m_softBound = true;
 			gameLog("map via=soft frame=" + frame + " map=" + (m_mapMc ? 1 : 0)
 				+ " partners=" + m_routeTeammates.length + " stages=" + m_routeStages.length
 				+ " universe=" + m_universeTemplate + " stock=" + String(m_statsName || ""));
+		}
+
+		/** Prove live ClassicModeData pools for this id (same getters Classic uses). */
+		private function logLivePoolCheck(packId:String):void
+		{
+			var ClassicModeClass:Class;
+			var data:*;
+			var series:String = "?";
+			var stage:String = "?";
+			var partner:String = "?";
+			var teammates:String = "?";
+			if (!packId)
+			{
+				return;
+			};
+			try
+			{
+				data = classicModeDataClass();
+				if (data && data.seriesList)
+				{
+					series = data.seriesList[packId] != null ? String(data.seriesList[packId]) : "";
+				};
+				if (data && data.teammateList && data.teammateList[packId] != null)
+				{
+					teammates = String(data.teammateList[packId]);
+				};
+				ClassicModeClass = getDefinitionByName("com.mcleodgaming.ssf2.modes.ClassicMode") as Class;
+				if (ClassicModeClass)
+				{
+					if (ClassicModeClass["getNextStage"] != null)
+					{
+						stage = String(ClassicModeClass["getNextStage"](packId, []));
+					};
+					if (ClassicModeClass["getRandomTeammate"] != null)
+					{
+						partner = String(ClassicModeClass["getRandomTeammate"](packId, []));
+					};
+				};
+			}
+			catch (err:*)
+			{
+				gameLog("pool live fail id=" + packId + " err=" + err);
+				return;
+			};
+			gameLog("pool live id=" + packId + " series=" + series
+				+ " stage=" + stage + " partner=" + partner
+				+ " teammates=" + teammates);
 		}
 
 		/**
@@ -2417,6 +2466,159 @@ package
 			return (out);
 		}
 
+		/** Delete custom universe from registry + live stagesList; retarget packs to misc. */
+		private function removeNamedUniverse(slug:String):void
+		{
+			var Packs:Class;
+			var fn:Function;
+			var data:*;
+			var stagesList:Object;
+			var seriesList:Object;
+			var k:String;
+			var file:File;
+			var stream:FileStream;
+			var raw:Object;
+			var cleaned:Object;
+			var root:File;
+			var listing:Array;
+			var i:int;
+			var folder:File;
+			var info:Object;
+			var classic:Object;
+			if (!slug || isStockUniverseKey(slug) || slug == UNIVERSE_NEW)
+			{
+				notifyHost("Only custom universes can be removed");
+				return;
+			};
+			try
+			{
+				Packs = expansionPacksClass();
+				fn = Packs ? Packs["deleteClassicUniverse"] as Function : null;
+				if (fn != null)
+				{
+					fn(slug);
+				};
+			}
+			catch (errDel:*)
+			{
+			};
+			try
+			{
+				file = new File(File.applicationDirectory.resolvePath("expansions/classic_universes.json").nativePath);
+				if (file.exists)
+				{
+					stream = new FileStream();
+					stream.open(file, FileMode.READ);
+					raw = JSON.parse(stream.readUTFBytes(stream.bytesAvailable)) as Object;
+					stream.close();
+					cleaned = {};
+					for (k in raw)
+					{
+						if (k != slug)
+						{
+							cleaned[k] = raw[k];
+						};
+					};
+					stream = new FileStream();
+					stream.open(file, FileMode.WRITE);
+					stream.writeUTFBytes(JSON.stringify(cleaned));
+					stream.close();
+				};
+			}
+			catch (errFile:*)
+			{
+				gameLog("universes remove file fail: " + errFile);
+			};
+			try
+			{
+				data = classicModeDataClass();
+				stagesList = data ? data.stagesList as Object : null;
+				seriesList = data ? data.seriesList as Object : null;
+				if (stagesList && stagesList[slug] != null)
+				{
+					delete stagesList[slug];
+				};
+				if (seriesList)
+				{
+					for (k in seriesList)
+					{
+						if (String(seriesList[k]) == slug)
+						{
+							seriesList[k] = "misc";
+						};
+					};
+				};
+			}
+			catch (errLive:*)
+			{
+			};
+			try
+			{
+				root = new File(File.applicationDirectory.resolvePath("expansions/character").nativePath);
+				if (root.exists)
+				{
+					listing = root.getDirectoryListing();
+					i = 0;
+					while (i < listing.length)
+					{
+						folder = listing[i] as File;
+						i++;
+						if (!folder || !folder.isDirectory)
+						{
+							continue;
+						};
+						info = readInfoLocal(folder.name);
+						classic = info ? info.classicMode as Object : null;
+						if (!classic || String(classic.series) != slug)
+						{
+							continue;
+						};
+						classic.series = "misc";
+						info.classicMode = classic;
+						try
+						{
+							file = new File(folder.resolvePath("info.json").nativePath);
+							stream = new FileStream();
+							stream.open(file, FileMode.WRITE);
+							stream.writeUTFBytes(JSON.stringify(info));
+							stream.close();
+						}
+						catch (errW:*)
+						{
+						};
+					};
+				};
+			}
+			catch (errScan:*)
+			{
+			};
+			if (m_namedSlugs)
+			{
+				delete m_namedSlugs[slug];
+			};
+			m_universeTemplate = "misc";
+			m_routeSeries = "misc";
+			m_stagesEditable = false;
+			try
+			{
+				data = classicModeDataClass();
+				stagesList = data ? data.stagesList as Object : null;
+				if (stagesList && stagesList["misc"])
+				{
+					m_routeStages = csvOrArrayToList(String(stagesList["misc"]));
+				};
+			}
+			catch (errMisc:*)
+			{
+			};
+			writeClassicModeLocal(m_statsName);
+			applyLiveClassicMode(m_statsName);
+			refreshPoolRows();
+			gameLog("universes remove ok=1 slug=" + slug);
+			notifyHost("Removed universe " + slug);
+			refreshHud();
+		}
+
 		private function uniqueUniverseSlug(displayName:String):String
 		{
 			var Packs:Class = expansionPacksClass();
@@ -3291,6 +3493,10 @@ package
 			m_btnUniverse = makeWideButton("Universe: " + universeDisplayName(m_universeTemplate, true), 0x2a4a6a, 78, 4, 220);
 			m_btnUniverse.addEventListener(MouseEvent.CLICK, onUniverseClick, false, 0, false);
 			m_poolPanel.addChild(m_btnUniverse);
+			m_btnRemoveUniverse = makeWideButton("Remove", 0x6a2a2a, 306, 4, 72);
+			m_btnRemoveUniverse.addEventListener(MouseEvent.CLICK, onRemoveUniverseClick, false, 0, false);
+			m_btnRemoveUniverse.visible = isCustomUniverse();
+			m_poolPanel.addChild(m_btnRemoveUniverse);
 			tf = new TextField();
 			tf.defaultTextFormat = new TextFormat("Arial", 11, 0xaaccff, true);
 			tf.text = "Partners";
@@ -3392,6 +3598,19 @@ package
 				{
 				};
 			};
+			if (m_btnRemoveUniverse)
+			{
+				m_btnRemoveUniverse.visible = isCustomUniverse();
+			};
+		}
+
+		private function onRemoveUniverseClick(e:MouseEvent):void
+		{
+			if (e)
+			{
+				e.stopPropagation();
+			};
+			removeNamedUniverse(m_universeTemplate || m_routeSeries);
 		}
 
 		private function makePlusChip(w:Number, h:Number):Sprite
@@ -4631,11 +4850,16 @@ package
 			{
 				return;
 			};
-			/* Classic map default matches ensureClassicMapPaDefaults / readViewLocal. */
+			/* Defaults match ExpansionPortraitLayout readView. */
 			if (m_previewMode == MODE_MAP || viewKey() == "classicMap")
 			{
 				dx = 0;
 				dy = -138;
+			}
+			else if (viewKey() == "results")
+			{
+				dx = 0;
+				dy = -28;
 			};
 			m_userScale = 1;
 			m_pa.x = m_baseX + dx;
@@ -4793,8 +5017,9 @@ package
 			var portraits:Object;
 			var row:Object;
 			var mapDefault:Boolean = view == "classicMap";
+			var resultsDefault:Boolean = view == "results";
 			var defX:Number = 0;
-			var defY:Number = mapDefault ? -138 : 0;
+			var defY:Number = mapDefault ? -138 : (resultsDefault ? -28 : 0);
 			var defS:Number = 1;
 			if (!info)
 			{
@@ -5289,6 +5514,7 @@ package
 			m_btnReset = null;
 			m_poolPanel = null;
 			m_btnUniverse = null;
+			m_btnRemoveUniverse = null;
 			m_partnerRow = null;
 			m_stageRow = null;
 			m_dropPanel = null;

@@ -19,6 +19,10 @@ package com.mcleodgaming.ssf2.util
       public static const DEFAULT_MAP_X:Number = 0;
       public static const DEFAULT_MAP_Y:Number = -138;
       public static const DEFAULT_MAP_SCALE:Number = 1;
+      /** Default Classic/All-Star results trophy PA when portraits.results is missing. */
+      public static const DEFAULT_RESULTS_X:Number = 0;
+      public static const DEFAULT_RESULTS_Y:Number = -28;
+      public static const DEFAULT_RESULTS_SCALE:Number = 1;
 
       public static function viewForSlot(slot:String) : String
       {
@@ -82,23 +86,36 @@ package com.mcleodgaming.ssf2.util
          var portraits:Object = readPortraits(packId);
          var row:Object;
          var mapDefault:Boolean = view == VIEW_MAP;
+         var resultsDefault:Boolean = view == VIEW_RESULTS;
          if(!view || !portraits)
          {
-            return mapDefault
-               ? {x:DEFAULT_MAP_X, y:DEFAULT_MAP_Y, scale:DEFAULT_MAP_SCALE}
-               : {x:0, y:0, scale:1};
+            if(mapDefault)
+            {
+               return {x:DEFAULT_MAP_X, y:DEFAULT_MAP_Y, scale:DEFAULT_MAP_SCALE};
+            }
+            if(resultsDefault)
+            {
+               return {x:DEFAULT_RESULTS_X, y:DEFAULT_RESULTS_Y, scale:DEFAULT_RESULTS_SCALE};
+            }
+            return {x:0, y:0, scale:1};
          }
          row = portraits[view] as Object;
          if(!row)
          {
-            return mapDefault
-               ? {x:DEFAULT_MAP_X, y:DEFAULT_MAP_Y, scale:DEFAULT_MAP_SCALE}
-               : {x:0, y:0, scale:1};
+            if(mapDefault)
+            {
+               return {x:DEFAULT_MAP_X, y:DEFAULT_MAP_Y, scale:DEFAULT_MAP_SCALE};
+            }
+            if(resultsDefault)
+            {
+               return {x:DEFAULT_RESULTS_X, y:DEFAULT_RESULTS_Y, scale:DEFAULT_RESULTS_SCALE};
+            }
+            return {x:0, y:0, scale:1};
          }
          return {
-            x: Number(row.x != null ? row.x : (mapDefault ? DEFAULT_MAP_X : 0)),
-            y: Number(row.y != null ? row.y : (mapDefault ? DEFAULT_MAP_Y : 0)),
-            scale: Number(row.scale != null && row.scale > 0 ? row.scale : DEFAULT_MAP_SCALE)
+            x: Number(row.x != null ? row.x : (mapDefault ? DEFAULT_MAP_X : (resultsDefault ? DEFAULT_RESULTS_X : 0))),
+            y: Number(row.y != null ? row.y : (mapDefault ? DEFAULT_MAP_Y : (resultsDefault ? DEFAULT_RESULTS_Y : 0))),
+            scale: Number(row.scale != null && row.scale > 0 ? row.scale : (resultsDefault ? DEFAULT_RESULTS_SCALE : DEFAULT_MAP_SCALE))
          };
       }
 
