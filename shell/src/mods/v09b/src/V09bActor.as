@@ -30,6 +30,9 @@ package
 		private static const STATE_CRASH_LAND:uint = 26;
 		private static const STATE_CRASH_GETUP:uint = 27;
 
+		/** FMC Ext $ext: setOwner / spawnAssist need object.$ext.getAPI().owner. */
+		public var $ext:Object;
+
 		private var m_wrap:*;
 		private var m_effects:Array = [];
 		private var m_clearListener:Boolean;
@@ -44,8 +47,14 @@ package
 
 		public function V09bActor(wrap:*)
 		{
+			var self:V09bActor = this;
 			super();
 			m_wrap = wrap;
+			// Same shape as author SSF2BaseAPIObject.$ext → getAPI().owner
+			$ext = {"getAPI": function ():*
+			{
+				return self.extAPI();
+			}};
 			if (!m_logged)
 			{
 				m_logged = true;
@@ -57,6 +66,12 @@ package
 				{
 				};
 			};
+		}
+
+		/** Wrapper returned by $ext.getAPI(); .owner is the engine Character/Item/Projectile. */
+		public function extAPI():*
+		{
+			return m_wrap;
 		}
 
 		private static function api():*
@@ -113,6 +128,7 @@ package
 			stopAutolinkAngle();
 			removeAllEffects();
 			m_wrap = null;
+			$ext = null;
 		}
 
 		public function __dispose():void
