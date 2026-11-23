@@ -619,7 +619,11 @@ package com.mcleodgaming.ssf2.util
 				paFull = null;
 			};
 			// select.png: find head in charselect via select_src overlay, crop that bust.
-			paBust = paFull ? cropBustFromCharselect(pa, paFull) : null;
+			paBust = paFull ? cropBustFromCharselect(pa, paFull, 0) : null;
+			if (paFull && pa)
+			{
+				warmFsBust(id, pa, paFull);
+			};
 			paChip = paintChipExactMap(paBust ? paBust : pa, id);
 			chip = compositeChip(chrome, paChip ? paChip : (paBust ? paBust : pa));
 			if (paChip && paChip != pa && paChip != paBust)
@@ -3639,17 +3643,36 @@ package com.mcleodgaming.ssf2.util
 			return bd;
 		}
 
+		/** Padded face bust for FS cutin — avoid rematching every Smash. */
+		private static var s_bustCache:Object = {};
+
+		/** Grow the matched face rect so the triangle does not look edge-cropped. */
+		private static const BUST_PAD_FRAC:Number = 0.4;
+
 		/**
-		 * Folder PA face for FS cutin: match select_src onto charselect, crop that bust.
+		 * Folder PA face for FS cutin: match select_src onto charselect, pad, cache.
 		 * Null when either PNG is missing or the match fails.
 		 */
 		public static function bustFromFolder(packId:String):BitmapData
 		{
 			var chipPa:BitmapData;
 			var charPa:BitmapData;
+			var bust:BitmapData;
+			var cached:BitmapData;
 			if (!packId)
 			{
 				return null;
+			};
+			cached = s_bustCache[packId] as BitmapData;
+			if (Boolean(cached))
+			{
+				return cached.clone();
+			};
+			cached = ExpansionFolderUi.getBdPublic(packId, "fs_bust");
+			if (Boolean(cached))
+			{
+				s_bustCache[packId] = cached;
+				return cached.clone();
 			};
 			chipPa = ExpansionFolderUi.ensureBd(packId, "select_src");
 			charPa = ExpansionFolderUi.ensureBd(packId, "charselect");
@@ -3657,15 +3680,40 @@ package com.mcleodgaming.ssf2.util
 			{
 				return null;
 			};
-			return cropBustFromCharselect(chipPa, charPa);
+			bust = cropBustFromCharselect(chipPa, charPa, BUST_PAD_FRAC);
+			if (!bust)
+			{
+				return null;
+			};
+			s_bustCache[packId] = bust;
+			ExpansionFolderUi.putBd(packId, "fs_bust", bust);
+			return bust.clone();
+		}
+
+		/** Warm FS bust cache during select_from_head so the first Smash is not a hitch. */
+		public static function warmFsBust(packId:String, chipPa:BitmapData, charPa:BitmapData):void
+		{
+			var bust:BitmapData;
+			if (!packId || !chipPa || !charPa || Boolean(s_bustCache[packId]))
+			{
+				return;
+			};
+			bust = cropBustFromCharselect(chipPa, charPa, BUST_PAD_FRAC);
+			if (!bust)
+			{
+				return;
+			};
+			s_bustCache[packId] = bust;
+			ExpansionFolderUi.putBd(packId, "fs_bust", bust);
 		}
 
 		/**
 		 * Lay select_src (hex chip) on charselect to find the head bust, then
 		 * crop that rectangle from charselect (unmasked corners).
+		 * padFrac grows the rect before crop so the FS triangle is not edge-clipped.
 		 */
 		private static function cropBustFromCharselect(
-			chipPa:BitmapData, charPa:BitmapData):BitmapData
+			chipPa:BitmapData, charPa:BitmapData, padFrac:Number = 0):BitmapData
 		{
 			var dsChip:BitmapData;
 			var dsChar:BitmapData;
@@ -3829,6 +3877,25 @@ package com.mcleodgaming.ssf2.util
 			{
 				ch = 2;
 			};
+			if (padFrac > 0)
+			{
+				var padX:int = int(cw * padFrac);
+				var padY:int = int(ch * padFrac);
+				cx -= padX;
+				cy -= padY;
+				cw += padX * 2;
+				ch += padY * 2;
+				if (cx < 0)
+				{
+					cw += cx;
+					cx = 0;
+				};
+				if (cy < 0)
+				{
+					ch += cy;
+					cy = 0;
+				};
+			};
 			if (cx + cw > charPa.width)
 			{
 				cw = charPa.width - cx;
@@ -3843,17 +3910,22 @@ package com.mcleodgaming.ssf2.util
 			};
 			crop = new BitmapData(cw, ch, true, 0);
 			crop.copyPixels(charPa, new Rectangle(cx, cy, cw, ch), new Point(0, 0));
-			trimmed = trimTransparent(crop);
-			if (trimmed != crop)
+			// Keep shoulder pad for FS; CSS chip path still wants a tight bust — callers pass padFrac=0.
+			if (padFrac <= 0)
 			{
-				try { crop.dispose(); } catch (a4:*) {}
-				crop = trimmed;
+				trimmed = trimTransparent(crop);
+				if (trimmed != crop)
+				{
+					try { crop.dispose(); } catch (a4:*) {}
+					crop = trimmed;
+				};
 			};
 			ensureLog(
 				"bust via=charselect score=" + int(bestScore)
 				+ " scale=" + (Math.round(bestScale * 100) / 100)
 				+ " at=" + cx + "," + cy
 				+ " size=" + crop.width + "x" + crop.height
+				+ " pad=" + (Math.round(padFrac * 100) / 100)
 				+ " chip=" + chipPa.width + "x" + chipPa.height);
 			return crop;
 		}

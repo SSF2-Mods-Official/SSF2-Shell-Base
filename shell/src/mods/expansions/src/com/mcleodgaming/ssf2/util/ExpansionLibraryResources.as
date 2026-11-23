@@ -15,10 +15,10 @@ package com.mcleodgaming.ssf2.util
 
    public class ExpansionLibraryResources
    {
-      /** Folder PA inside finalsmash_cutin: bigger than CSS player-box, nudged left. */
+      /** Folder PA inside finalsmash_cutin — face bust already centered. */
       private static const FS_CUTIN_SCALE:Number = 1.0;
 
-      private static const FS_CUTIN_X:Number = -80;
+      private static const FS_CUTIN_X:Number = 0;
 
       internal static var s_oldAssetId:Object = {};
 
@@ -368,8 +368,8 @@ package com.mcleodgaming.ssf2.util
       }
 
       /**
-       * FS triangle content: prefer select_src bust inside charselect (face in frame),
-       * else full charselect. Scale 2.5 and shift left. No CSS slide.
+       * FS triangle content: cached padded face bust (or full charselect).
+       * Scale 1.0, centered. No CSS slide.
        */
       private static function makeFsCutinMC(statsName:String) : MovieClip
       {
