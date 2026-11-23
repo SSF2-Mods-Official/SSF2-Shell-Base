@@ -56,7 +56,7 @@
 =15
 +      public static var m_expansionClassicPaYNudge:Object = {};
 =15
-+      public static const FALLBACK_STOCK_SIZE:Number = 24;
++      public static const FALLBACK_STOCK_SIZE:Number = 60;
 =15
 +      public static const FALLBACK_PA_SIZE:Number = 100;
 =15
@@ -485,22 +485,20 @@
 +         if(res.Type === Resource.STAGE || res.Type === Resource.STAGE_EXPANSION)
 @@ 369 22 bff9eded5e5a1806 0
 ## private static function handleLoaded(_:Resource) : void
-## why: mods: RESOURCE_LOADED/RESOURCE_FAILED hooks and load result lines in game.log
-@@ 403 0 da39a3ee5e6b4b0d 4
+## why: mods: RESOURCE_LOADED/RESOURCE_FAILED hooks and load result lines in game.log; skip duplicate register
+@@ 403 3 20bb689e968a1755 6
 +               if(!ResourceManager.resourcesHash[res.ID])
-=66
 +               {
 +                  ResourceManager.resources.push(res);
 +                  ResourceManager.resourcesHash[res.ID] = res;
 +                  ResourceManager.cacheLibrary(res);
++               }
 @@ 406 1 bd7caec935a73c0d 5
 +               ModHost.runHook(ModHooks.RESOURCE_LOADED,{
 +                  "id":res.ID,
 +                  "resource":res
 +               });
 +               GameLog.write("[ResourceManager] Loaded: ",res.ID);
-+               }
-=69
 @@ 418 0 da39a3ee5e6b4b0d 6
 +               ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +                  "id":res.ID,
@@ -569,7 +567,7 @@
 +                  if(Boolean(Main.DEBUG) && Boolean(MenuController.debugConsole) && Boolean(MenuController.debugConsole.Alerts))
 @@ 571 1 b5fc53ede791121b 1
 +               if(Boolean(Main.DEBUG) && Boolean(MenuController.debugConsole) && Boolean(MenuController.debugConsole.Alerts))
-@@ 577 0 da39a3ee5e6b4b0d 61
+@@ 577 0 da39a3ee5e6b4b0d 67
 +         if(Boolean(resource.MC) && "initModAPI" in resource.MC)
 =66
 +            try

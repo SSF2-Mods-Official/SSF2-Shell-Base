@@ -977,7 +977,7 @@
 +               "playerId":this.ID
 =631
 =612
-@@ 10124 1 d3f63956bd0db2d5 1
+@@ 10123 1 d3f63956bd0db2d5 1
 +         if(Boolean(this.m_characterStats))
 @@ 10131 1 06200a5e212e2845 1
 +               if(!cutin)
