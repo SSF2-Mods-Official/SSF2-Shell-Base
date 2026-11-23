@@ -103,6 +103,230 @@ package com.mcleodgaming.ssf2.util
 			return "";
 		}
 
+		/**
+		 * Boot: fill assets/trophy.png for every pack that lacks one.
+		 * Loads fighter SWFs, mid-taunt raster; charselect copy if taunt fails.
+		 */
+		public static function bakeAllMissingFromBoot():void
+		{
+			try
+			{
+				if (ExpansionSoftExtract.active)
+				{
+					return;
+				};
+			}
+			catch (softErr:*)
+			{
+			};
+			bakeAllMissing();
+		}
+
+		public static function bakeAllMissing():void
+		{
+			var need:Array;
+			var host:Class;
+			need = packsMissingTrophy();
+			if (need.length == 0)
+			{
+				GameLog.write("[real_expansions] trophy bake n=0 skip=all fail=0");
+				return;
+			};
+			try
+			{
+				host = EngineRefs.ssf2("modhost.ModHost") as Class;
+				if (host && host["ensureResourcesLoaded"])
+				{
+					host["ensureResourcesLoaded"](need, function ():void
+					{
+						stampLoadedPacks(need);
+					}, function ():void
+					{
+						stampLoadedPacks(need);
+					});
+					return;
+				};
+			}
+			catch (loadErr:*)
+			{
+				GameLog.write("[real_expansions] trophy bake load fail " + loadErr);
+			};
+			stampLoadedPacks(need);
+		}
+
+		private static function packsMissingTrophy():Array
+		{
+			var root:File;
+			var listing:Array;
+			var out:Array;
+			var i:int;
+			var folder:File;
+			var pid:String;
+			var trophy:File;
+			out = [];
+			try
+			{
+				root = File.applicationDirectory.resolvePath("expansions/character");
+				if (!root.exists || !root.isDirectory)
+				{
+					return out;
+				};
+				listing = root.getDirectoryListing();
+				i = 0;
+				while (i < listing.length)
+				{
+					folder = listing[i] as File;
+					i++;
+					if (!folder || !folder.isDirectory || folder.name.charAt(0) == "_")
+					{
+						continue;
+					};
+					pid = folder.name.replace(/[^a-zA-Z0-9_]/g, "_");
+					if (!pid)
+					{
+						continue;
+					};
+					try
+					{
+						if (!ExpansionSoftExtract.wantsCharacter(pid)
+							&& !ExpansionSoftExtract.wantsCharacter(folder.name))
+						{
+							continue;
+						};
+					}
+					catch (softErr:*)
+					{
+					};
+					trophy = folder.resolvePath("assets/trophy.png");
+					if (trophy && trophy.exists)
+					{
+						continue;
+					};
+					out.push(pid);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return out;
+		}
+
+		private static function stampLoadedPacks(ids:Array):void
+		{
+			var i:int;
+			var id:String;
+			var done:int;
+			var skip:int;
+			var fail:int;
+			var via:String;
+			done = 0;
+			skip = 0;
+			fail = 0;
+			i = 0;
+			while (i < ids.length)
+			{
+				id = String(ids[i]);
+				i++;
+				if (hasTrophyPng(id))
+				{
+					skip++;
+					continue;
+				};
+				via = bakePackToDisk(id);
+				if (via)
+				{
+					done++;
+					GameLog.write("[real_expansions] trophy bake write id=" + id + " via=" + via);
+				}
+				else
+				{
+					fail++;
+				};
+			};
+			GameLog.write("[real_expansions] trophy bake n=" + done + " skip=" + skip + " fail=" + fail);
+		}
+
+		private static function hasTrophyPng(packId:String):Boolean
+		{
+			var file:File;
+			file = trophyFile(packId);
+			return Boolean(file && file.exists);
+		}
+
+		/** Returns via string, or null. */
+		private static function bakePackToDisk(packId:String):String
+		{
+			var bd:BitmapData;
+			var mc:MovieClip;
+			var file:File;
+			mc = fighterClip(packId);
+			bd = rasterMidTauntFromSource(packId, mc);
+			if (!bd)
+			{
+				bd = ExpansionFolderUi.ensureBd(packId, "charselect");
+				if (bd)
+				{
+					bd = bd.clone();
+					ExpansionFolderUi.putBd(packId, "trophy", bd);
+					file = trophyFile(packId);
+					if (file && writePng(file, bd))
+					{
+						return "charselect";
+					};
+				};
+				return null;
+			};
+			return "taunt";
+		}
+
+		private static function fighterClip(packId:String):MovieClip
+		{
+			var RM:*;
+			var res:*;
+			var names:Array;
+			var i:int;
+			var mc:MovieClip;
+			var link:String;
+			try
+			{
+				RM = EngineRefs.ResourceManager;
+				if (!RM || !RM.getLibraryMC)
+				{
+					return null;
+				};
+				names = [packId];
+				try
+				{
+					res = RM.getResourceByID ? RM.getResourceByID(packId, false) : null;
+					if (res && res.MC && res.MC.getChar1)
+					{
+						link = String(res.MC.getChar1(null).linkage_id || "");
+						if (link && link != packId)
+						{
+							names.push(link);
+						};
+					};
+				}
+				catch (linkErr:*)
+				{
+				};
+				i = 0;
+				while (i < names.length)
+				{
+					mc = RM.getLibraryMC(String(names[i])) as MovieClip;
+					i++;
+					if (mc)
+					{
+						return mc;
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
 		/** { bd:BitmapData, via:String } */
 		private static function resolveArt(packId:String, foe:*):Object
 		{
@@ -128,16 +352,27 @@ package com.mcleodgaming.ssf2.util
 		private static function bakeMidTaunt(packId:String, foe:*):BitmapData
 		{
 			var src:MovieClip;
+			src = foe && foe.getMC ? foe.getMC() as MovieClip : null;
+			if (!src)
+			{
+				src = fighterClip(packId);
+			};
+			return rasterMidTauntFromSource(packId, src);
+		}
+
+		private static function rasterMidTauntFromSource(packId:String, src:MovieClip):BitmapData
+		{
 			var root:MovieClip;
 			var stance:MovieClip;
 			var bd:BitmapData;
 			var file:File;
-			src = foe && foe.getMC ? foe.getMC() as MovieClip : null;
+			var disposeClone:Boolean;
 			if (!src)
 			{
 				return null;
 			};
 			root = clonePoseClip(src);
+			disposeClone = Boolean(root);
 			if (!root)
 			{
 				root = src;
@@ -161,11 +396,14 @@ package com.mcleodgaming.ssf2.util
 				GameLog.write("[real_expansions] trophy taunt bake fail id=" + packId + " err=" + err);
 				bd = null;
 			};
-			if (root != src && root.parent)
+			if (disposeClone)
 			{
 				try
 				{
-					root.parent.removeChild(root);
+					if (root.parent)
+					{
+						root.parent.removeChild(root);
+					};
 				}
 				catch (rmErr:*)
 				{
@@ -179,7 +417,7 @@ package com.mcleodgaming.ssf2.util
 			file = trophyFile(packId);
 			if (file && writePng(file, bd))
 			{
-				GameLog.write("[real_expansions] trophy bake write id=" + packId + " via=taunt");
+				/* caller logs batch summary or pose path */
 			};
 			return bd;
 		}

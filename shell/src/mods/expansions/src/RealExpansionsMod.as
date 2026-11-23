@@ -110,6 +110,17 @@ package
 			};
 			try
 			{
+				if (!ExpansionSoftExtract.active)
+				{
+					ExpansionTrophyStand.bakeAllMissingFromBoot();
+				};
+			}
+			catch (trophyBakeErr:*)
+			{
+				trace("[real_expansions] trophy bake boot failed: " + trophyBakeErr);
+			};
+			try
+			{
 				// Soft extract captures stages after CSS hydrate so the quiet boot can exit cleanly.
 				if (!ExpansionSoftExtract.active)
 				{
