@@ -356,6 +356,13 @@
 +         if(Boolean(this.m_characterStats.V9B) && this.HoldingItem && inState(CState.ATTACKING))
 @@ 6850 0 da39a3ee5e6b4b0d 1
 +            this.v9bTickHeldItemAttack();
+## private function forceEndAttack() : void
+## why: TODO
+@@ 8366 0 da39a3ee5e6b4b0d 4
++         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && Boolean(m_attack.Frame) && m_attack.Frame.indexOf("item_") == 0)
+=610
++            GameLog.write("[v09b] item endAttack frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime + " st=" + (inState(CState.ATTACKING) ? 1 : 0));
+=612
 ## public function fireProjectile(_:*, _:Number = 0, _:Number = 0, _:Boolean = false, _:Object = null) : Projectile
 ## why: BEFORE/AFTER_PROJECTILE_SPAWN hooks so mods can cancel or alter projectiles; locals renumbered
 @@ 8601 1 6003018af370cd9f 1
@@ -1174,7 +1181,7 @@
 =631
 ## override public function forceAttack(_:String, _:* = null, _:Boolean = false) : Boolean
 ## why: TODO
-@@ 11163 1 26704995c7a8e646 22
+@@ 11163 1 26704995c7a8e646 27
 +         var free:Boolean = false;
 +         var ok:Boolean = false;
 +         if(this.m_v9bItemForceDepth > 0)
@@ -1196,6 +1203,11 @@
 =1267
 =612
 +         free = this.inFreeState(CFreeState.ATTACKING | CFreeState.GRABBING);
++         if(Boolean(this.m_characterStats.V9B) && value != null && value.indexOf("item_") == 0)
+=610
++            // Why same=1 missed: need attacking + matching Frame. Charge dies if Attack restarts.
++            GameLog.write("[v09b] forceAttack value=" + value + " same=0 st=" + (inState(CState.ATTACKING) ? 1 : 0) + " frame=" + (m_attack.Frame != null ? m_attack.Frame : "null") + " free=" + (free ? 1 : 0));
+=612
 +         if(free && value != null)
 @@ 11166 0 da39a3ee5e6b4b0d 4
 +            if(Boolean(this.m_characterStats.V9B) && value.indexOf("item_") == 0)
@@ -1211,7 +1223,7 @@
 +            if(Boolean(this.m_characterStats.V9B) && value.indexOf("item_") == 0)
 =987
 +               this.m_v9bItemSameLogged = null;
-+               GameLog.write("[v09b] forceAttack value=" + value + " free=" + (free ? 1 : 0) + " ok=" + (ok ? 1 : 0) + " atk=" + (m_attackData.getAttack(value) != null ? 1 : 0));
++               GameLog.write("[v09b] forceAttack value=" + value + " free=" + (free ? 1 : 0) + " ok=" + (ok ? 1 : 0) + " atk=" + (m_attackData.getAttack(value) != null ? 1 : 0) + " type=" + m_attack.AttackType);
 =989
 +            if(ok)
 @@ 11194 0 da39a3ee5e6b4b0d 4
@@ -1511,7 +1523,7 @@
 =1118
 ## private function v9bItemIsChargeAttack(_:String) : Boolean
 ## why: smash/homerun charge without character item_* charging stance
-@@ 14689 0 da39a3ee5e6b4b0d 128
+@@ 14689 0 da39a3ee5e6b4b0d 129
 +      private function v9bItemIsChargeAttack(frame:String) : Boolean
 =607
 +         return frame == "item_smash" || frame == "item_homerun";
@@ -1566,12 +1578,13 @@
 +               if(chargeN != this.m_v9bItemChargeLogged && (chargeN == 1 || chargeN % 10 == 0 || atk != null && chargeN >= atk.ChargeTimeMax))
 =1112
 +                  this.m_v9bItemChargeLogged = chargeN;
-+                  GameLog.write("[v09b] item charge n=" + chargeN + " frame=" + m_attack.Frame);
++                  GameLog.write("[v09b] item charge n=" + chargeN + " max=" + (atk != null ? int(atk.ChargeTimeMax) : 0) + " hold=1 type=" + m_attack.AttackType + " frame=" + m_attack.Frame);
 =1127
 =1223
 =989
 +            if(!this.m_v9bItemActivated)
 =987
++               GameLog.write("[v09b] item charge release hold=0 type=" + m_attack.AttackType + " n=" + (atk != null ? int(atk.ChargeTime) : 0) + " frame=" + m_attack.Frame);
 +               this.v9bActivateHeldItem();
 =989
 +            ++this.m_v9bItemSwingFrames;

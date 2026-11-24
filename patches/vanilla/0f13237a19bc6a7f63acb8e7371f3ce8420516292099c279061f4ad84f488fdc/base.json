@@ -507,7 +507,7 @@
         "com/mcleodgaming/ssf2/engine/AttackObject.as": "c91f639fbb70a38e10c179ec07faba47ea295e45a8f5b09ae9fe4feee5a07602",
         "com/mcleodgaming/ssf2/engine/AttackState.as": "4aa23235870e0a29d2984359e2022b93eb141c66de9e0d68cdc25358f9744f0b",
         "com/mcleodgaming/ssf2/engine/Beacon.as": "da102aa7137b251e5bde41c4fded6c03fe9c2a4f8afd7d3a81604bdb09fbf709",
-        "com/mcleodgaming/ssf2/engine/Character.as": "bad3b2b7d4a0027a4085a0c493327eeda7561d1ca41cd077bb52656a6826b6b9",
+        "com/mcleodgaming/ssf2/engine/Character.as": "2ff9d75964f92aebd4f8ab95f1addbff78c82d220d8f244d97d134da9e27ee2c",
         "com/mcleodgaming/ssf2/engine/CharacterData.as": "73e15823160f1e811c36584400e3ccd42837a9fa657a281727b1226af43ac76e",
         "com/mcleodgaming/ssf2/engine/Collision.as": "663574e682c5df7ce60ac065455a4f2f057f4b3f003ca52b4021811bba2930c1",
         "com/mcleodgaming/ssf2/engine/CustomMatch.as": "e057e26725ac1a8ea9d534a65167d17111debf57d1bb05612e0bc80475c36ec4",
