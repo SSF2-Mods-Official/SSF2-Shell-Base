@@ -189,7 +189,26 @@
 +                     _loc0_ = _loc0_.parent;
 +                  }
 =524
-@@ 161 1 7123377a51bd9a2e 45
+@@ 160 0 da39a3ee5e6b4b0d 18
+=91
+=84
++               // Projectile UID / timeline uid — resolve owner Character.
++               var go:InteractiveSprite = _api.getGameObjectByUID(id);
++               if(go is Projectile)
+=522
++                  var own:* = Projectile(go).getOwner();
++                  if(own is Character)
++                  {
++                     gameObject = Character(own).APIInstance;
++                     if(s_getCharacterMissLog < 8)
++                     {
++                        s_getCharacterMissLog++;
++                        GameLog.write("[SSF2API] getCharacter via=proj-uid uid=" + id);
++                     }
++                  }
+=524
+=86
+@@ 161 1 7123377a51bd9a2e 88
 +         // Timeline clips often carry a stale uid that is not Character.UID — MC walk.
 +         if(!gameObject && Boolean(subject_mc))
 =74
@@ -217,6 +236,49 @@
 =95
 =84
 =97
+=86
++            if(!gameObject)
+=84
++               var proj:Projectile = _api.getProjectileByMC(subject_mc);
++               if(!proj)
+=522
++                  _loc0_ = subject_mc.parent;
++                  while(Boolean(_loc0_) && !proj)
++                  {
++                     if(_loc0_ is MovieClip)
++                     {
++                        proj = _api.getProjectileByMC(MovieClip(_loc0_));
++                     }
++                     _loc0_ = _loc0_.parent;
++                  }
+=524
++               if(Boolean(proj))
+=522
++                  var own2:* = proj.getOwner();
++                  if(own2 is Character)
++                  {
++                     gameObject = Character(own2).APIInstance;
++                     if(s_getCharacterMissLog < 8)
++                     {
++                        s_getCharacterMissLog++;
++                        GameLog.write("[SSF2API] getCharacter via=proj-owner uid=" + id);
++                     }
++                  }
+=524
+=86
+=76
++         // Marth-style scripts stamp player slot as uid when Character.UID differs.
++         if(!gameObject && id >= 1 && id <= 8)
+=74
++            instance = _api.getPlayerByID(id);
+=95
+=84
+=97
++               if(s_getCharacterMissLog < 8)
+=522
++                  s_getCharacterMissLog++;
++                  GameLog.write("[SSF2API] getCharacter via=player-id uid=" + id);
+=524
 =86
 =76
 +         // Prefer Ext (.instance); wrapper-only return flooded Shadow with #1009.
