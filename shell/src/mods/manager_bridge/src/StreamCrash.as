@@ -36,6 +36,9 @@ package
 		private var m_crashNotifyId:String;
 		private var m_crashNotifyMeaning:String;
 		private var m_crashNotifyLogPath:String;
+		/** 0.9b hitbox bake frame-script #1009s in one match-load window. */
+		private var m_hitboxBake1009Count:int;
+		private var m_hitboxBake1009Ms:int;
 
 		public function StreamCrash(owner:Ssf2StreamMod)
 		{
@@ -47,6 +50,8 @@ package
 			m_uncaughtRecoverAttempted = false;
 			m_uncaughtExiting = false;
 			m_uncaughtSameMs = 0;
+			m_hitboxBake1009Count = 0;
+			m_hitboxBake1009Ms = 0;
 			m_crashNotifyHead = "";
 			m_crashNotifyId = "";
 			m_crashNotifyMeaning = "";
@@ -98,6 +103,13 @@ package
 					}
 					catch (stErr:*)
 					{
+					};
+					// 0.9b smash/projectile clips throw #1009 in frame1 while HitBoxManager
+					// seeks labels (no live API). Match already stays up; collapse the spam.
+					if (String(errorId) == "1009" && isHitboxBakeStack(stack))
+					{
+						noteHitboxBake1009(stack);
+						return;
 					};
 					// Release builds often leave message as bare "Error #1069".
 					try
@@ -170,6 +182,10 @@ package
 					{
 						log("UNCAUGHT stack: (unavailable without debugger)");
 					};
+					if (errorId == "1009")
+					{
+						logMatchContextOn1009();
+					};
 					writeLastError(body, stack);
 				};
 				handleUncaughtStorm(head, errorId, stack);
@@ -201,6 +217,67 @@ package
 				return false;
 			};
 			return stack.indexOf("MatchResultsMenu") >= 0 && stack.indexOf("playSound") >= 0;
+		}
+
+		/** HitBoxManager.getOrCreate → gotoAndStop → pack frame1 (Metal Sonic smash, knuxbomb, …). */
+		private function isHitboxBakeStack(stack:String):Boolean
+		{
+			if (!stack || stack.length < 1)
+			{
+				return false;
+			};
+			return stack.indexOf("HitBoxManager") >= 0 && stack.indexOf("getOrCreate") >= 0;
+		}
+
+		private function noteHitboxBake1009(stack:String):void
+		{
+			var now:int;
+			var tip:String;
+			now = getTimer();
+			if (m_hitboxBake1009Ms < 1 || (now - m_hitboxBake1009Ms) > 15000)
+			{
+				m_hitboxBake1009Count = 0;
+				m_hitboxBake1009Ms = now;
+			};
+			m_hitboxBake1009Count++;
+			if (m_hitboxBake1009Count == 1)
+			{
+				tip = stackSplitFrameTip(stack);
+				log("uncaught tolerate — hitbox bake #1009 (0.9b frame script"
+					+ (tip ? " @" + tip : "") + ")");
+			}
+			else if (m_hitboxBake1009Count == 2 || (m_hitboxBake1009Count % 8) == 0)
+			{
+				log("uncaught tolerate — hitbox bake #1009 n=" + m_hitboxBake1009Count);
+			};
+		}
+
+		private function stackSplitFrameTip(stack:String):String
+		{
+			var line:String;
+			var i:int;
+			var lines:Array;
+			if (!stack)
+			{
+				return "";
+			};
+			lines = stack.split("\n");
+			i = 0;
+			while (i < lines.length)
+			{
+				line = String(lines[i] || "");
+				if (line.indexOf("frame1") >= 0 || line.indexOf("/frame") >= 0)
+				{
+					line = line.replace(/^\s+at\s+/i, "");
+					if (line.length > 80)
+					{
+						line = line.substr(0, 80);
+					};
+					return line;
+				};
+				i++;
+			};
+			return "";
 		}
 
 		/**
@@ -290,6 +367,79 @@ package
 			};
 		}
 
+		/**
+		 * Empty-stack #1009 has no frame name. Dump each fighter's getStateInfo so the
+		 * next Shadow match shows who was attacking / which stance frame blew up.
+		 */
+		private function logMatchContextOn1009():void
+		{
+			var GC:Class;
+			var sd:*;
+			var chars:*;
+			var i:int;
+			var ch:*;
+			var id:String;
+			var info:String;
+			var n:int;
+			try
+			{
+				GC = EngineRefs.GameController as Class;
+				sd = GC ? GC["stageData"] : null;
+				if (!sd)
+				{
+					log("UNCAUGHT ctx stage=0 started=" + (GC && Boolean(GC["isStarted"]) ? 1 : 0));
+					return;
+				};
+				chars = sd.Characters;
+				n = chars ? int(chars.length) : 0;
+				log("UNCAUGHT ctx stage=1 chars=" + n);
+				i = 0;
+				while (i < n && i < 8)
+				{
+					ch = chars[i];
+					id = "?";
+					info = "";
+					try
+					{
+						if (ch && ("CurrentStatsName" in ch))
+						{
+							id = String(ch.CurrentStatsName);
+						}
+						else if (ch && ("StatsName" in ch))
+						{
+							id = String(ch.StatsName);
+						};
+					}
+					catch (idErr:*)
+					{
+					};
+					try
+					{
+						if (ch && ("getStateInfo" in ch))
+						{
+							info = String(ch.getStateInfo());
+						};
+					}
+					catch (stErr:*)
+					{
+						info = "err=" + stErr;
+					};
+					log("UNCAUGHT ctx i=" + i + " id=" + id + " " + info);
+					i++;
+				};
+			}
+			catch (ctxErr:*)
+			{
+				try
+				{
+					log("UNCAUGHT ctx fail " + ctxErr);
+				}
+				catch (ignore:*)
+				{
+				};
+			};
+		}
+
 		/** True when StageData is up (loading or live). Menu screens have no StageData. */
 		private function isLiveMatchContext():Boolean
 		{
@@ -303,11 +453,19 @@ package
 					return (false);
 				};
 				sd = GC["stageData"];
-				if (!sd)
+				if (sd)
 				{
-					return (false);
+					return (true);
 				};
-				return (true);
+				// StageData assigns GameController.stageData only after its constructor
+				// returns. Hitbox preload (getOrCreate → new knuxbomb → frame1) runs
+				// inside that ctor. 0.9b clips call getProjectile before a live self
+				// exists and #1009; FMC keeps going. isStarted is already true here.
+				if (Boolean(GC["isStarted"]))
+				{
+					return (true);
+				};
+				return (false);
 			}
 			catch (err:*)
 			{
