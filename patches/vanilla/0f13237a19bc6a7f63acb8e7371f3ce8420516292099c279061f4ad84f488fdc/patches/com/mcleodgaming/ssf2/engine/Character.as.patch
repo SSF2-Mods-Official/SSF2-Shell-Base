@@ -1027,6 +1027,12 @@
 +                  "playerId":this.ID
 =10241
 =989
+@@ 9967 1 562ba78fed4fdfbf 5
++               // Hold item "done" on frame 1 ends ATTACKING the same tick — charge never reaches same=1.
++               if(!(Boolean(this.m_characterStats.V9B) && Boolean(frame) && frame.indexOf("item_") == 0))
+=1112
++                  this.stancePlayFrame(1);
+=1127
 ## private function SpecialAttack() : void
 ## why: FS rumble; FS triangle even when FinalSmashCutin is empty (0.9b); template when named cutin missing
 @@ 10103 0 da39a3ee5e6b4b0d 7
