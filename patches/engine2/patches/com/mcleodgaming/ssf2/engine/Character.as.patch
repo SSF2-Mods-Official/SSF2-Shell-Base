@@ -82,7 +82,7 @@
 +         this.m_frozenInTimeTimer = 0;
 ## override public function get CurrentAnimation() : HitBoxAnimation
 ## why: log first fall CurrentAnimation misses: early null vs key miss / hasFall
-@@ 1082 1 64cbbe725e82a674 28
+@@ 1082 1 64cbbe725e82a674 38
 +         var key:String = null;
 +         var anim:HitBoxAnimation = null;
 +         if(m_hitBoxManager == null || m_hitBoxManager.HitBoxAnimationList.length <= 0 || !m_currentAnimationID)
@@ -111,6 +111,16 @@
 +            GameLog.write("[hitbox] currNull key=" + key + " label=" + m_sprite.currentLabel + " xframe=" + m_sprite.xframe + " hasFall=" + (m_hitBoxManager.getHitBoxAnimation(this.m_characterStats.LinkageID + "_fall") != null ? 1 : 0));
 =612
 +         return anim;
+=1056
+=27
++      // Hold item sets xframe=item; energy tank / shoot scripts need item_raise / item_shoot.
++      override public function get CurrentFrame() : String
+=607
++         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && Boolean(m_currentAnimationID) && m_currentAnimationID.indexOf("item_") == 0)
+=610
++            return m_currentAnimationID;
+=612
++         return super.CurrentFrame;
 ## private function reapplyCostume() : void
 ## why: custom costumes: clear cached form/projectile paints; add carried-costume reapply for linked-form transforms
 @@ 1663 0 da39a3ee5e6b4b0d 33
@@ -340,6 +350,12 @@
 +            "character":this,
 +            "ledge":ledge
 =720
+## private function m_charAttack() : void
+## why: TODO
+@@ 6848 1 6fcd0bd27ecb6695 1
++         if(Boolean(this.m_characterStats.V9B) && this.HoldingItem && inState(CState.ATTACKING))
+@@ 6850 0 da39a3ee5e6b4b0d 1
++            this.v9bTickHeldItemAttack();
 ## public function fireProjectile(_:*, _:Number = 0, _:Number = 0, _:Boolean = false, _:Object = null) : Projectile
 ## why: BEFORE/AFTER_PROJECTILE_SPAWN hooks so mods can cancel or alter projectiles; locals renumbered
 @@ 8601 1 6003018af370cd9f 1
@@ -972,12 +988,15 @@
 +         var _loc0_:Object = null;
 @@ 9729 0 da39a3ee5e6b4b0d 1
 +         var itemAliasSkipInterrupt:Boolean = false;
-@@ 9732 0 da39a3ee5e6b4b0d 5
+@@ 9732 0 da39a3ee5e6b4b0d 8
 =612
 +         // item_* comes from item FrameInterrupt — skip re-entry. aData rows come from V09bStats.ensureItemAttacks.
 +         if(Boolean(this.m_characterStats.V9B) && Boolean(frame) && frame.indexOf("item_") == 0)
 =610
 +            itemAliasSkipInterrupt = true;
++            this.m_v9bItemActivated = false;
++            this.m_v9bItemSwingFrames = 0;
++            this.m_v9bItemChargeLogged = -1;
 @@ 9746 0 da39a3ee5e6b4b0d 17
 +         if(Boolean(frame) && frame.substring(0,6) == "throw_")
 =610
@@ -1091,6 +1110,21 @@
 +                  "power":attackDamage.Power
 =10241
 =989
+## override public function reactionCatch(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
+## why: TODO
+@@ 10790 0 da39a3ee5e6b4b0d 1
++         var ok:Boolean = false;
+@@ 10799 1 b202aa2ac865e783 10
++            ok = this.itemPickupAnimationCheck();
++            if(Boolean(this.m_characterStats.V9B))
+=987
++               GameLog.write("[v09b] pickup try id=" + this.m_characterStats.LinkageID + " btn=1 free=1 can=1 ok=" + (ok ? 1 : 0) + " type=" + this.m_itemPrePickup.ItemStats.Type);
+=989
++            return ok;
+=612
++         if(Boolean(this.m_characterStats.V9B) && catchButtonPressed)
+=610
++            GameLog.write("[v09b] pickup miss id=" + this.m_characterStats.LinkageID + " free=" + (otherReasons ? 1 : 0) + " hold=" + (this.m_characterStats.CanHoldItems ? 1 : 0) + " can=" + (this.m_itemPrePickup.CanPickup ? 1 : 0) + " own=" + (this.m_item == null ? 0 : 1) + " dead=" + (this.m_itemPrePickup.Dead ? 1 : 0) + " taken=" + (this.m_itemPrePickup.PickedUp ? 1 : 0));
 ## private function itemPickupAnimationCheck() : Boolean
 ## why: FMC: call pickupItem after ITEM_PICKUP; 0.9b has no item_pickup stance scripts
 @@ 10813 0 da39a3ee5e6b4b0d 2
