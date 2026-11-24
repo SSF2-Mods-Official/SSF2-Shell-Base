@@ -682,7 +682,17 @@ package
 			{
 				return (true);
 			};
-			if (hasStageSelectClip(id) || mod.m_catalog.hasStageFile(id))
+			// Mapped / registry stages are addable without getLibraryMC. Probing
+			// id_stage_select instantiates expansion PNG previews and stalls Add.
+			if (mappings && mappings.stage && mappings.stage[id])
+			{
+				return (true);
+			};
+			if (mod.m_catalog.isRegistryStage(id))
+			{
+				return (true);
+			};
+			if (mod.m_catalog.hasStageFile(id))
 			{
 				return (true);
 			};
@@ -691,6 +701,7 @@ package
 
 		internal function isExtraAddStage(id:String):Boolean
 		{
+			var mappings:Object;
 			if (!id || id == "random" || id == "xpstage")
 			{
 				return (false);
@@ -699,7 +710,8 @@ package
 			{
 				return (false);
 			};
-			if (hasStageSelectClip(id))
+			mappings = EditorEngine.mappings();
+			if (mappings && mappings.stage && mappings.stage[id])
 			{
 				return (false);
 			};

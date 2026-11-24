@@ -10,6 +10,7 @@ package
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFieldType;
 	import flash.text.TextFormat;
+	import flash.utils.getTimer;
 
 	/**
 	 * The Add stages popup: paged tiles of unused stages, Add All, the Extras and Training
@@ -250,10 +251,12 @@ package
 			var pageSize:int;
 			var shown:int;
 			var title:TextField;
+			var t0:int;
 			if (!mod.m_addPopup)
 			{
 				return;
 			};
+			t0 = getTimer();
 			clearAddHolds();
 			ids = mod.m_catalog.unusedIds();
 			pageSize = addPageSize();
@@ -286,6 +289,7 @@ package
 				i++;
 			};
 			syncAddPageControls();
+			mod.log("add popup unused=" + ids.length + " shown=" + shown + " ms=" + (getTimer() - t0));
 		}
 
 		private function makeAddHold(id:String):Sprite
@@ -301,7 +305,12 @@ package
 			hold.graphics.lineStyle(1, 0xE8A020, 0.7);
 			hold.graphics.drawRoundRect(0, 0, StageEditorMod.ADD_TILE_W, StageEditorMod.ADD_TILE_H, 4, 4);
 			hold.graphics.endFill();
-			mc = EditorEngine.libraryMC(id + "_stage_select");
+			// Stock only: getLibraryMC for expansion ids sync-reads stagepreview.png.
+			mc = null;
+			if (mod.m_catalog.isRegistryStage(id) || id == "random")
+			{
+				mc = EditorEngine.libraryMC(id + "_stage_select");
+			};
 			if (mc)
 			{
 				try
