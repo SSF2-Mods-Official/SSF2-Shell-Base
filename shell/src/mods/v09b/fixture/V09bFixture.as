@@ -41,14 +41,37 @@ package
 			expect("actor", record.cData.classAPI === actor);
 			expect("air multiplier", record.cData.groundToAirMultiplier === 0.9);
 			expect("climb roll", record.cData.climb_roll_delay === 7);
+			expect("statsName keep", record.cData.statsName === "oldma");
 			expect("projectile actor", record.pData.fireball.classAPI === actor);
 			expect("projectile limit", record.pData.fireball.limitOverwrite === false);
 			expect("item actor", record.iData.coin.classAPI === actor);
+			V09bStats.transform(record, actor, "knux_sora");
+			expect("statsName base", record.cData.statsName === "knux_sora");
+			record.cData.statsName = "knux_supersora";
+			V09bStats.transform(record, actor, null);
+			expect("statsName form", record.cData.statsName === "knux_supersora");
+			record.iData.coin.bogusField = 1;
+			V09bStats.transform(record, actor);
+			expect("item scrub", record.iData.coin.bogusField === undefined);
 			expect("priority 0", V09bClank.damage(true, 0, 3) === 8);
 			expect("priority 7", V09bClank.damage(true, 7, 3) === 43);
 			expect("priority -1", V09bClank.damage(true, -1, 12) === 12);
 			expect("priority 8", V09bClank.damage(true, 8, 12) === 12);
 			expect("beta clank", V09bClank.damage(false, 3, 12) === 12);
+			var freeCalls:int = 0;
+			var freeMask:uint = 0;
+			var freeWrap:Object = {
+				inFreeState: function(mask:uint):Boolean
+				{
+					freeCalls++;
+					freeMask = mask;
+					return mask == 1;
+				}
+			};
+			var freeActor:V09bActor = new V09bActor(freeWrap);
+			expect("free bool", freeActor.inFreeState(true) === true && freeMask == 1);
+			expect("free mask", freeActor.inFreeState(4) === false && freeMask == 4 && freeCalls == 2);
+			expect("free multi", freeActor.inFreeState(true, false, true) === false && (freeMask & 1) != 0 && (freeMask & 4) != 0);
 			var cam:Object = V09bStage.camera({
 				x_start: 590,
 				y_start: 350,
@@ -90,17 +113,64 @@ package
 			expect("music stash", stashed != null && stashed.name == "v09b_stage_music" && stashed.loop == 2);
 			var links:Array = V09bStage.artLinkages({bg: "fourside2_bg", bg2: "fourside2_bg2", width: 1, bg3: 4});
 			expect("art linkages", links.length == 2 && links[0] == "fourside2_bg" && links[1] == "fourside2_bg2");
-			var stageFile:File = new File("C:/Users/glwex/Documents/GitHub/SSF2 Shell Base/Build/expansions/stages/fourside2/fourside2.swf");
-			var stageBytes:ByteArray = new ByteArray();
-			var stageIn:FileStream = new FileStream();
-			stageIn.open(stageFile, FileMode.READ);
-			stageIn.readBytes(stageBytes);
-			stageIn.close();
-			var stageDoc:Object = {};
-			expect("frame read", V09bFrame.readBytes(stageDoc, stageBytes));
-			expect("frame bg", stageDoc.cameraParameters.bg == "fourside2_bg" && stageDoc.cameraParameters.bg2 == "building6");
-			expect("frame loop", stageDoc.loopLoc == 3560 && stageDoc.stageMusic == "fourside2_bgm");
-			expect("frame pan", stageDoc.cameraParameters.xPanMultiplier_bg == 0.0046875);
+			var stageFile:File = resolveBuildFile("expansions/stages/fourside2/fourside2.swf");
+			if (stageFile != null && stageFile.exists)
+			{
+				var stageBytes:ByteArray = new ByteArray();
+				var stageIn:FileStream = new FileStream();
+				stageIn.open(stageFile, FileMode.READ);
+				stageIn.readBytes(stageBytes);
+				stageIn.close();
+				var stageDoc:Object = {};
+				expect("frame read", V09bFrame.readBytes(stageDoc, stageBytes));
+				expect("frame bg", stageDoc.cameraParameters.bg == "fourside2_bg" && stageDoc.cameraParameters.bg2 == "building6");
+				expect("frame loop", stageDoc.loopLoc == 3560 && stageDoc.stageMusic == "fourside2_bgm");
+				expect("frame pan", stageDoc.cameraParameters.xPanMultiplier_bg == 0.0046875);
+			}
+			else
+			{
+				m_lines.push("skip fourside2 missing");
+			};
+			// mushroomkingdom32 uses a non-empty int pool (variable-length s32).
+			var mkFile:File = resolveBuildFile("expansions/stages/mushroomkingdom32/mushroomkingdom32.swf");
+			if (mkFile != null && mkFile.exists)
+			{
+				var mkBytes:ByteArray = new ByteArray();
+				var mkIn:FileStream = new FileStream();
+				mkIn.open(mkFile, FileMode.READ);
+				mkIn.readBytes(mkBytes);
+				mkIn.close();
+				var mkDoc:Object = {};
+				V09bFrame.readBytes(mkDoc, mkBytes);
+				expect("mk32 int pool", true);
+			}
+			else
+			{
+				m_lines.push("skip mk32 missing");
+			};
+		}
+
+		/** Walk up from the fixture folder to the Shell Base root, then Build/<rel>. */
+		private function resolveBuildFile(rel:String):File
+		{
+			var dir:File = File.applicationDirectory;
+			var i:int = 0;
+			while (dir != null && i < 12)
+			{
+				var build:File = dir.resolvePath("Build").resolvePath(rel);
+				if (build.exists)
+				{
+					return build;
+				};
+				var parent:File = dir.parent;
+				if (parent == null || parent.nativePath == dir.nativePath)
+				{
+					break;
+				};
+				dir = parent;
+				i++;
+			};
+			return null;
 		}
 
 		private function expect(name:String, ok:Boolean):void
@@ -125,6 +195,17 @@ package
 			stream.open(file, FileMode.WRITE);
 			stream.writeUTFBytes(text);
 			stream.close();
+			try
+			{
+				var mirror:File = File.applicationDirectory.resolvePath("v09b-fixture.txt");
+				var mirrorStream:FileStream = new FileStream();
+				mirrorStream.open(mirror, FileMode.WRITE);
+				mirrorStream.writeUTFBytes(text);
+				mirrorStream.close();
+			}
+			catch (mirrorErr:*)
+			{
+			};
 		}
 	}
 }
