@@ -5635,7 +5635,14 @@
 +            if(param2 && this.m_item == null)
 @@ 11340 1 ead6a41a85d9af8c 1
 +               this.m_item = _loc6_;
-@@ 11347 1 6376e41ec3698bab 1
+@@ 11347 1 6376e41ec3698bab 8
++         try
+=610
++            GameLog.write("[SSF2API] char generateItem id=" + param1 + " hold=" + (param2 ? 1 : 0) + " ok=" + (_loc6_ != null ? 1 : 0) + " pid=" + m_player_id + " held=" + (this.m_item != null ? 1 : 0) + " data=" + (param3 && m_attackData && m_attackData.getItem(param1) != null ? 1 : 0));
+=612
++         catch(genLogErr:*)
+=610
+=612
 +         return _loc6_;
 ## public function generateCharacterItem(_:String, _:String, _:Boolean = false) : Item
 ## why: TODO
