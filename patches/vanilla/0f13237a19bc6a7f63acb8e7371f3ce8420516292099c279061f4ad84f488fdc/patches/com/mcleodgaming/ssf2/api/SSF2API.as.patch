@@ -195,6 +195,9 @@
 +                     _loc0_ = _loc0_.parent;
 +                  }
 =524
+@@ 153 1 e4046b689ca4f6b3 2
++         // uid 0 is unset on item/bomb timeline clips — not a real Character.UID.
++         if(id > 0)
 @@ 160 0 da39a3ee5e6b4b0d 18
 =91
 =84
@@ -214,7 +217,7 @@
 +                  }
 =524
 =86
-@@ 161 1 7123377a51bd9a2e 88
+@@ 161 1 7123377a51bd9a2e 167
 +         // Timeline clips often carry a stale uid that is not Character.UID — MC walk.
 +         if(!gameObject && Boolean(subject_mc))
 =74
@@ -284,6 +287,85 @@
 =522
 +                  s_getCharacterMissLog++;
 +                  GameLog.write("[SSF2API] getCharacter via=player-id uid=" + id);
+=524
+=86
+=76
++         // Bomb / item frame scripts call getCharacter(this.uid) with uid=0 during Item ctor
++         // (holder not set yet) or on nested clips — resolve via spawn owner / item holder.
++         if(!gameObject)
+=74
++            var itemChar:Character = null;
++            var itemVia:String = null;
++            var itemRef:Item = null;
++            var pidTry:int = 0;
++            if(Boolean(Item.s_spawnOwnerChar))
+=84
++               itemChar = Item.s_spawnOwnerChar;
++               itemVia = "item-spawn";
+=86
++            if(!itemChar)
+=84
++               itemRef = Item.s_playFrameOwner;
++               if(!itemRef && Boolean(subject_mc) && Boolean(_api.ItemsRef) && Boolean(_api.ItemsRef.ItemsInUse))
+=522
++                  var itemsArr:* = _api.ItemsRef.ItemsInUse;
++                  var ii:int = 0;
++                  var tryIt:Item = null;
++                  var tryRoot:MovieClip = null;
++                  for(ii = 0; ii < itemsArr.length; ii++)
++                  {
++                     tryIt = itemsArr[ii] as Item;
++                     if(!tryIt)
++                     {
++                        continue;
++                     }
++                     tryRoot = tryIt.MC;
++                     if(Boolean(tryRoot) && (tryRoot == subject_mc || tryRoot.contains(subject_mc)))
++                     {
++                        itemRef = tryIt;
++                        break;
++                     }
++                     tryRoot = tryIt.Stance;
++                     if(Boolean(tryRoot) && (tryRoot == subject_mc || tryRoot.contains(subject_mc)))
++                     {
++                        itemRef = tryIt;
++                        break;
++                     }
++                  }
+=524
++               if(Boolean(itemRef))
+=522
++                  itemChar = itemRef.getHolder();
++                  if(Boolean(itemChar))
++                  {
++                     itemVia = "item-holder";
++                  }
++                  else if(itemRef.getOwner() is Character)
++                  {
++                     itemChar = Character(itemRef.getOwner());
++                     itemVia = "item-owner";
++                  }
++                  else
++                  {
++                     pidTry = itemRef.OriginalPlayerID > 0 ? itemRef.OriginalPlayerID : itemRef.PlayerID;
++                     if(pidTry >= 1 && pidTry <= 8)
++                     {
++                        itemChar = _api.getPlayerByID(pidTry) as Character;
++                        if(Boolean(itemChar))
++                        {
++                           itemVia = "item-pid";
++                        }
++                     }
++                  }
+=524
+=86
++            if(Boolean(itemChar))
+=84
++               gameObject = itemChar.APIInstance;
++               if(s_getCharacterMissLog < 8)
+=522
++                  s_getCharacterMissLog++;
++                  GameLog.write("[SSF2API] getCharacter via=" + itemVia + " uid=" + id);
 =524
 =86
 =76

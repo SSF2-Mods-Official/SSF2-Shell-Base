@@ -5595,29 +5595,42 @@
 @@ 11308 2 82b699c3528bdf04 2
 +            _loc7_.x = m_sprite.x + HitBoxSprite(this.CurrentAnimation.getHitBoxes(CurrentFrameNum,HitBoxSprite.ITEM)[0]).xreg * m_sprite.scaleX;
 +            _loc7_.y = m_sprite.y + HitBoxSprite(this.CurrentAnimation.getHitBoxes(CurrentFrameNum,HitBoxSprite.ITEM)[0]).yreg * m_sprite.scaleY;
-@@ 11311 1 20c04448685a243c 1
-+         if(param3)
-@@ 11315 1 c746f1c6ef104ce5 2
-+               _loc5_ = 0;
-+               while(_loc5_ < STAGEDATA.Players.length)
+@@ 11311 1 20c04448685a243c 2
++         Item.s_spawnOwnerChar = this;
++         try
+@@ 11313 1 525eb500cbafcfac 1
++            if(param3)
+@@ 11315 1 c746f1c6ef104ce5 1
++               if(this.m_characterStats.StatsName === "kirby" && Boolean(this.m_currentPower))
 @@ 11317 2 c3c46c61c6986beb 2
-+                  _loc8_ = STAGEDATA.Players[_loc5_];
-+                  if(Boolean(_loc8_) && _loc8_.StatsName === this.m_currentPower)
-@@ 11320 1 d68a4d17b42e5e88 1
-+                     _loc6_ = STAGEDATA.ItemsRef.generateItemObj(_loc8_.AttackDataObj.getItem(param1),_loc7_.x,_loc7_.y);
-@@ 11323 0 da39a3ee5e6b4b0d 1
-+                  _loc5_++;
-@@ 11325 1 9bc40d5841b3caa9 1
-+            _loc6_ = _loc6_ || STAGEDATA.ItemsRef.generateItemObj(m_attackData.getItem(param1),_loc7_.x,_loc7_.y);
++                  _loc5_ = 0;
++                  while(_loc5_ < STAGEDATA.Players.length)
+@@ 11320 2 e14e6c294240dce5 7
++                     _loc8_ = STAGEDATA.Players[_loc5_];
++                     if(Boolean(_loc8_) && _loc8_.StatsName === this.m_currentPower)
+=2157
++                        _loc6_ = STAGEDATA.ItemsRef.generateItemObj(_loc8_.AttackDataObj.getItem(param1),_loc7_.x,_loc7_.y);
++                        break;
+=2162
++                     _loc5_++;
+@@ 11324 0 da39a3ee5e6b4b0d 1
++               _loc6_ = _loc6_ || STAGEDATA.ItemsRef.generateItemObj(m_attackData.getItem(param1),_loc7_.x,_loc7_.y);
+@@ 11325 1 9bc40d5841b3caa9 8
++            else if(param1 === "random")
+=987
++               _loc6_ = STAGEDATA.ItemsRef.makeItem(_loc7_.x,_loc7_.y);
+=989
+=2826
+=987
++               _loc6_ = STAGEDATA.ItemsRef.generateItemObj(STAGEDATA.ItemsRef.getItemByLinkage(param1,!param4),_loc7_.x,_loc7_.y);
+=989
 @@ 11327 1 94ccbc1e27a337f7 1
-+         else if(param1 === "random")
++         finally
 @@ 11329 1 a9bcd56d0f55fbcd 1
-+            _loc6_ = STAGEDATA.ItemsRef.makeItem(_loc7_.x,_loc7_.y);
-@@ 11333 1 65752a9b16761434 1
-+            _loc6_ = STAGEDATA.ItemsRef.generateItemObj(STAGEDATA.ItemsRef.getItemByLinkage(param1,!param4),_loc7_.x,_loc7_.y);
-@@ 11335 1 21d11e0b71af839f 1
++            Item.s_spawnOwnerChar = null;
+@@ 11331 1 82da0e41f1155653 1
 +         if(_loc6_ != null)
-@@ 11337 2 9ffe152b53ec573c 2
+@@ 11333 6 b86f658688caa7f7 2
 +            _loc6_.OriginalPlayerID = m_player_id;
 +            if(param2 && this.m_item == null)
 @@ 11340 1 ead6a41a85d9af8c 1
