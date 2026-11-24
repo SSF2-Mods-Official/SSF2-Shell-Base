@@ -160,12 +160,10 @@ package com.mcleodgaming.ssf2.util
 
       public static function tryRealExpansionFolderStockMC(statsName:String) : MovieClip
       {
-         var folder:File = null;
          if(Boolean(ExpansionLibraryResources.oldAssetId(statsName)))
          {
             return null;
          }
-         var stockFile:File = null;
          if(!statsName)
          {
             return null;
@@ -174,38 +172,56 @@ package com.mcleodgaming.ssf2.util
          {
             return getExpansionStockMC(statsName);
          }
+         // Use packFolder (space folders) + select_src stock temp — never underscore-only path.
+         return ExpansionFolderUi.tryFolderAssetMC(statsName,"stock");
+      }
+
+      /** After select_src decode, force HUD stock icons to re-fetch `_stock`. */
+      public static function refreshMatchStockIcons(statsName:String) : void
+      {
+         var sd:* = undefined;
+         var players:* = undefined;
+         var i:int = 0;
+         var ch:* = undefined;
+         var name:String = null;
+         var icon:* = undefined;
+         var n:int = 0;
+         if(!statsName)
+         {
+            return;
+         }
          try
          {
-            folder = File.applicationDirectory.resolvePath("expansions/character/" + statsName);
-            if(!folder || !folder.exists || !folder.isDirectory)
+            sd = GameController.stageData;
+            if(!sd || !sd.Players)
             {
-               return null;
+               return;
             }
-            stockFile = folder.resolvePath("assets/stock.png");
-            if(!stockFile.exists)
+            players = sd.Players;
+            i = 0;
+            while(i < players.length)
             {
-               stockFile = folder.resolvePath("stock.png");
+               ch = players[i];
+               if(Boolean(ch) && ch.getCharacterStat is Function)
+               {
+                  name = String(ch.getCharacterStat("statsName") || "");
+                  if(name == statsName && ch.updateCharacterStats is Function)
+                  {
+                     icon = ch.getCharacterStat("seriesIcon");
+                     ch.updateCharacterStats({"seriesIcon":icon != null ? icon : " "});
+                     n++;
+                  }
+               }
+               i++;
             }
-            if(!stockFile.exists)
+            if(n > 0)
             {
-               /* stock temp until pack ships stock.png (rename from stock_template.png). */
-               stockFile = folder.resolvePath("assets/select_src.png");
-            }
-            if(!stockFile.exists)
-            {
-               return null;
-            }
-            ExpansionCharacterPacks.loadExpansionPng(statsName,stockFile,false);
-            if(shouldTraceUiLink(statsName))
-            {
-               GameLog.write("[ResourceManager] real expansion stock via=" + stockFile.name + " -> " + statsName);
+               GameLog.write("[real_expansions] stock refresh id=" + statsName + " n=" + n);
             }
          }
          catch(err:*)
          {
-            return null;
          }
-         return getExpansionStockMC(statsName);
       }
 
       public static function tryInstantiateRealExpansionAssets(statsName:String, suffix:String) : MovieClip

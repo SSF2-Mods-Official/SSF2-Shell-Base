@@ -478,6 +478,11 @@ package
 					{
 						return (null);
 					};
+					// Wait for stock.png / select_src stock temp — do not stick on lives text.
+					if (suffix == "stock" && (ExpansionFolderUi.folderHasStockPng(id) || ExpansionFolderUi.folderHasSelectSrcPng(id)))
+					{
+						return (null);
+					};
 					if (uiId)
 					{
 						mc = instantiatePackClip(uiId, suffix, id, mcName);

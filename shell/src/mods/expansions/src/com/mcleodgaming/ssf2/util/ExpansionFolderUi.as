@@ -419,6 +419,20 @@ package com.mcleodgaming.ssf2.util
          return Boolean(file) && file.exists;
       }
 
+      /** True when assets/select_src.png exists (HUD stock temp when stock.png is absent). */
+      public static function folderHasSelectSrcPng(packId:String) : Boolean
+      {
+         var folder:File = null;
+         var file:File = null;
+         folder = packFolder(packId);
+         if(!folder)
+         {
+            return false;
+         }
+         file = folder.resolvePath("assets/select_src.png");
+         return Boolean(file) && file.exists;
+      }
+
       private static function cacheKey(packId:String, slot:String) : String
       {
          return packId + "::" + slot;
@@ -546,10 +560,19 @@ package com.mcleodgaming.ssf2.util
                            s_bd[cacheKey(packId, "charselect")] = bd;
                         }
                      }
-                     // First CSS pick often races decode (no boot preloadPack). Re-paint ports.
+                     // Warm stock temp while CSS chips/PA decode — match HUD must not race loadBytes.
+                     if((slot == "select" || slot == "charselect") && !folderHasStockPng(packId))
+                     {
+                        ensureLoading(packId, "select_src");
+                     }
+                     // First CSS pick / stock HUD often race decode (no boot preloadPack).
                      if(slot == "charselect" || slot == "select_src")
                      {
                         ExpansionPortraitResources.refreshCssPortraitIfSelected(packId);
+                     }
+                     if(slot == "select_src" || slot == "stock")
+                     {
+                        ExpansionPortraitResources.refreshMatchStockIcons(packId);
                      }
                   }
                }
