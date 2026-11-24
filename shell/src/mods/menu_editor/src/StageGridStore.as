@@ -303,12 +303,15 @@ package
 			{
 				id = extras[i] ? String(extras[i].id) : "";
 				i++;
-				if (!id || used[id] || seen[id])
+				// Only skip when already on the grid. `seen` alone used to block re-place
+				// after a pack reinstall or a manual remove from Stage Select.
+				if (!id || used[id])
 				{
 					continue;
 				};
 				if (!tryPlaceOnFirstOpenPage(id))
 				{
+					mod.log("auto-place full id=" + id);
 					continue;
 				};
 				used[id] = true;

@@ -387,6 +387,10 @@ package com.mcleodgaming.ssf2.util
                {
                   ExpansionAudioResources.loadExpansionAnnouncer(statsName,announcerFile);
                }
+               else
+               {
+                  ExpansionAudioResources.ensurePackAnnouncer(statsName);
+               }
             }
             j++;
          }
@@ -650,6 +654,56 @@ package com.mcleodgaming.ssf2.util
             ExpansionResourceLog.step("applyClassicJsonPacks scan",scanErr);
          }
          ResourceManager.m_classicDataMerged = true;
+         probeLiveClassicPools(domain,stagesList,teammateList,seriesList);
+      }
+
+      /** Sample getNextStage / getRandomTeammate for known custom-universe packs. */
+      private static function probeLiveClassicPools(domain:ApplicationDomain, stagesList:Object, teammateList:Object, seriesList:Object) : void
+      {
+         var ClassicModeClass:Class = null;
+         var ids:Array = ["Sanji","Deku","ladydimitrescu"];
+         var i:int = 0;
+         var id:String = null;
+         var series:String = null;
+         var stage:String = null;
+         var partner:String = null;
+         var pool:String = null;
+         if(!domain || !domain.hasDefinition("ClassicMode"))
+         {
+            return;
+         }
+         try
+         {
+            ClassicModeClass = domain.getDefinition("ClassicMode") as Class;
+         }
+         catch(err:*)
+         {
+            return;
+         }
+         if(!ClassicModeClass)
+         {
+            return;
+         }
+         i = 0;
+         while(i < ids.length)
+         {
+            id = String(ids[i]);
+            i++;
+            try
+            {
+               series = seriesList && seriesList[id] != null ? String(seriesList[id]) : "";
+               pool = series && stagesList && stagesList[series] != null ? String(stagesList[series]) : "";
+               stage = ClassicModeClass["getNextStage"] != null ? String(ClassicModeClass["getNextStage"](id,[])) : "";
+               partner = ClassicModeClass["getRandomTeammate"] != null ? String(ClassicModeClass["getRandomTeammate"](id,[])) : "";
+               ExpansionResourceLog.rmLog("[xp_classic] probe id=" + id + " series=" + series
+                  + " pool=" + pool + " stage=" + stage + " partner=" + partner
+                  + " teammates=" + (teammateList && teammateList[id] != null ? String(teammateList[id]) : ""));
+            }
+            catch(probeErr:*)
+            {
+               ExpansionResourceLog.rmLog("[xp_classic] probe fail id=" + id + " err=" + probeErr);
+            }
+         }
       }
 
       /** Vanilla ClassicModeData.stagesList keys only (not named customs). */
@@ -861,6 +915,23 @@ package com.mcleodgaming.ssf2.util
          reg[slug] = {"name":name, "stages":stages};
          writeClassicUniverseRegistry(reg);
          return slug;
+      }
+
+      /** Drop a named custom universe from the registry (stock keys ignored). */
+      public static function deleteClassicUniverse(slug:String) : Boolean
+      {
+         var reg:Object = null;
+         if(!slug || isStockClassicUniverse(slug))
+         {
+            return false;
+         }
+         reg = readClassicUniverseRegistry();
+         if(!reg || !reg[slug])
+         {
+            return false;
+         }
+         delete reg[slug];
+         return writeClassicUniverseRegistry(reg);
       }
 
       private static function loadClassicUniversesInto(stagesList:Object) : void
@@ -1293,7 +1364,9 @@ package com.mcleodgaming.ssf2.util
                seriesCharList[series] = existingSeriesChars.length > 0 ? existingSeriesChars + "," + statsName : statsName;
             }
          }
-         ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " series=" + series + " teammates=" + teammates.split(",").length + " stages=" + stageCount + " via=info");
+         ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " series=" + series
+            + " teammates=" + teammates + " stages=" + (stages != null ? stages : "")
+            + " nT=" + teammates.split(",").length + " nS=" + stageCount + " via=info");
       }
 
       private static function classicModeListToCsv(value:*) : String
@@ -1667,13 +1740,16 @@ package com.mcleodgaming.ssf2.util
             });
          }
          // Same door as ResourceManager.handleLoaded: CSS ensure must run
-         // validateResource so v09b.characters / expansion stats land before match.
-         if(res.Type == Resource.CHARACTER_EXPANSION || res.Type == Resource.STAGE_EXPANSION)
+         // validateResource so Stats.writeStats lands before match. Stock CHARACTER
+         // too — unloadResource calls Stats.clearStats, and a second CSS reload
+         // via ensureResourcesLoaded never hit handleLoaded.
+         if(!ResourceManager.validateResource(res))
          {
-            if(!ResourceManager.validateResource(res))
-            {
-               GameLog.write("[ResourceManager] registerLoaded validate fail id=" + res.ID);
-            }
+            GameLog.write("[ResourceManager] registerLoaded validate fail id=" + res.ID + " type=" + res.Type);
+         }
+         else if(res.Type == Resource.CHARACTER || res.Type == Resource.CHARACTER_EXPANSION)
+         {
+            GameLog.write("[ResourceManager] registerLoaded validate ok id=" + res.ID + " type=" + res.Type);
          }
       }
 

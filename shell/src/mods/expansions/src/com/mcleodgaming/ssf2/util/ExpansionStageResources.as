@@ -121,12 +121,13 @@ package com.mcleodgaming.ssf2.util
                      continue;
                   }
                   // One id → one folder. Prefer a folder named like the id over a leftover
-                  // display-name pack (Downtown Highrise vs centralhighway2).
+                  // display-name pack (Downtown Highrise vs centralhighway2). Otherwise
+                  // uniqueExpansionId already bumped (Luigi's Mansion vs emeraldcave2).
                   if(m_stageById[id])
                   {
                      if(!shouldReplaceStageEntry(m_stageById[id], folder.name, id))
                      {
-                        ExpansionResourceLog.rmLog("[ResourceManager] Skipped stage folder (id already claimed): " + folder.name + " id=" + id);
+                        ExpansionResourceLog.rmLog("[ResourceManager] Stage folder kept prior claim id=" + id + " skip=" + folder.name);
                         continue;
                      }
                      removeStageExpansionEntry(id);
@@ -340,25 +341,67 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
-      /** A folder whose id is already a Beta stage keeps the Beta file and takes the next free id. */
+      /**
+       * Next free stage id: skip stock resources and ids already claimed by another
+       * expansion folder. Same folder may reclaim its own id.
+       */
       private static function uniqueExpansionId(preferred:String, folderName:String) : String
       {
+         var stem:String = null;
          var id:String = null;
          var n:int = 0;
-         var existing:Resource = null;
+         if(!preferred)
+         {
+            return null;
+         }
+         stem = preferred.replace(/\d+$/,"");
+         if(!stem)
+         {
+            stem = preferred;
+         }
          id = preferred;
          n = 2;
-         while(n < 30)
+         while(n < 100)
          {
-            existing = ResourceManager.getResourceByID(id) as Resource;
-            if(!existing || String(existing.FileName || "").indexOf("expansions/stages/") == 0)
+            if(isUsableExpansionId(id,folderName))
             {
+               if(id != preferred)
+               {
+                  ExpansionResourceLog.rmLog("[ResourceManager] Stage folder id bump from=" + preferred + " to=" + id + " folder=" + folderName);
+               }
                return id;
             }
-            id = folderName + String(n);
+            id = stem + String(n);
             n++;
          }
          return null;
+      }
+
+      private static function isUsableExpansionId(id:String, folderName:String) : Boolean
+      {
+         var existing:Resource = null;
+         var claimed:Object = null;
+         var path:String = null;
+         if(!isValidStageFolderId(id))
+         {
+            return false;
+         }
+         claimed = m_stageById[id];
+         if(claimed)
+         {
+            return stageEntryFolderName(claimed) == folderName;
+         }
+         existing = ResourceManager.getResourceByID(id) as Resource;
+         if(!existing)
+         {
+            return true;
+         }
+         path = String(existing.FileName || "");
+         if(path.indexOf("expansions/stages/") != 0)
+         {
+            return false;
+         }
+         return path.indexOf("expansions/stages/" + folderName + "/") == 0;
       }
 
       private static function injectStageMapping(id:String, name:String, rel:String) : void
