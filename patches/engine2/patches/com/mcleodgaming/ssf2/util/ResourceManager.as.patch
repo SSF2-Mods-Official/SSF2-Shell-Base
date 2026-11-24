@@ -44,7 +44,7 @@
 =15
 +      public static var m_expansionStockBitmapData:Object = {};
 =15
-+      public static const UI_LINK_DEBUG:Boolean = true;
++      public static const UI_LINK_DEBUG:Boolean = false;
 =15
 +      public static var m_expansionPABitmapData:Object = {};
 =15
@@ -373,7 +373,7 @@
 @@ 167 1 9d17b8e4b9891052 1
 +            GameLog.write("[ResourceManager] Error, resource " + resource.ID + " has already been added");
 @@ 173 1 7be281a70ee250b8 1
-+            GameLog.write("[ResourceManager] Added resource: " + resource.ID);
++            if(false) GameLog.write("[ResourceManager] Added resource: " + resource.ID);
 ## public static function queueResources(_:Array) : void
 ## why: game.log queue events, promote already-loaded res, RESOURCE_QUEUED hook; expansion player/loaded-resource doors
 @@ 189 1 48aba739009de545 1
@@ -387,7 +387,7 @@
 +                  "id":resourceList[i],
 +                  "resource":ResourceManager.poolHash[resourceList[i]]
 +               });
-+               GameLog.write("[ResourceManager] Queued resource: " + resourceList[i]);
++               if(false) GameLog.write("[ResourceManager] Queued resource: " + resourceList[i]);
 @@ 206 0 da39a3ee5e6b4b0d 10
 =55
 =15
@@ -402,11 +402,11 @@
 ## public static function queueRequiredResources() : void
 ## why: write queued required resources to game.log
 @@ 218 1 c55b0f3049e5f580 1
-+               GameLog.write("[ResourceManager] Queued resource: " + resource.ID);
++               if(false) GameLog.write("[ResourceManager] Queued resource: " + resource.ID);
 ## public static function flushAllResources(_:Boolean = false) : void
 ## why: write unloaded resources to game.log
 @@ 233 1 fa6a97f595f63d7c 1
-+               GameLog.write("[ResourceManager] Unloaded resource: " + resource.ID);
++               if(false) GameLog.write("[ResourceManager] Unloaded resource: " + resource.ID);
 ## public static function shouldDropResource(_:Resource) : Boolean
 ## why: memory: decide which resources a flush may drop (only unqueued character/stage/music)
 @@ 238 0 da39a3ee5e6b4b0d 17
@@ -434,7 +434,7 @@
 @@ 244 1 9d68f5c2bfa71be9 1
 +            if(ResourceManager.shouldDropResource(resource))
 @@ 246 0 da39a3ee5e6b4b0d 1
-+               GameLog.write("[ResourceManager] Unloaded resource: " + resource.ID);
++               if(false) GameLog.write("[ResourceManager] Unloaded resource: " + resource.ID);
 @@ 248 1 fa6a97f595f63d7c 1
 +               _loc0_++;
 @@ 251 0 da39a3ee5e6b4b0d 1
@@ -442,7 +442,7 @@
 ## public static function flushLoadQueue() : void
 ## why: write load-queue removals to game.log
 @@ 262 1 ea776ab2686498f9 1
-+            GameLog.write("[ResourceManager] Removed resource from loading queue: " + resource.ID);
++            if(false) GameLog.write("[ResourceManager] Removed resource from loading queue: " + resource.ID);
 ## public static function pruneLoadQueue() : void
 ## why: expansion stages: pick stage music when pruning; game.log; checkMissingEmptyFrameOnes door
 @@ 279 0 da39a3ee5e6b4b0d 4
@@ -451,7 +451,7 @@
 +                  ResourceManager.checkMusicToLoad(resource);
 =134
 @@ 282 1 7501b5d808c7d46d 1
-+               GameLog.write("[ResourceManager] Removed already loaded resource from loading queue: " + resource.ID);
++               if(false) GameLog.write("[ResourceManager] Removed already loaded resource from loading queue: " + resource.ID);
 @@ 285 0 da39a3ee5e6b4b0d 5
 =55
 =15
@@ -474,9 +474,9 @@
 @@ 319 0 da39a3ee5e6b4b0d 1
 +                     checkMissingEmptyFrameOnes();
 @@ 321 1 d413708a9a47c7f7 1
-+                  GameLog.write("[ResourceManager] Finished loading all resources.");
++                  if(false) GameLog.write("[ResourceManager] Finished loading all resources.");
 @@ 326 2 f44a6dad0a027193 2
-+               GameLog.write("[ResourceManager] Started loading resource: ",ResourceManager.queue[i].ID);
++               if(false) GameLog.write("[ResourceManager] Started loading resource: ",ResourceManager.queue[i].ID);
 +               if(Boolean(ResourceManager.queue[i].Loaded) && (ResourceManager.queue[i].Type === Resource.STAGE || ResourceManager.queue[i].Type === Resource.STAGE_EXPANSION))
 ## public static function checkMusicToLoad(_:Resource) : void
 ## why: expansion stages: pick music for STAGE_EXPANSION too; drop dead 'if(false && ...)' block
@@ -491,7 +491,7 @@
 +                  "id":res.ID,
 +                  "resource":res
 +               });
-+               GameLog.write("[ResourceManager] Loaded: ",res.ID);
++               if(false) GameLog.write("[ResourceManager] Loaded: ",res.ID);
 @@ 418 0 da39a3ee5e6b4b0d 6
 +               ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +                  "id":res.ID,
@@ -512,7 +512,7 @@
 +               "id":res.ID,
 +               "resource":res
 +            });
-+            GameLog.write("[ResourceManager] Loaded: ",res);
++            if(false) GameLog.write("[ResourceManager] Loaded: ",res);
 @@ 451 0 da39a3ee5e6b4b0d 6
 +            ModHost.runHook(ModHooks.RESOURCE_FAILED,{
 +               "id":ResourceManager.queue[ResourceManager._loadIndex].ID,
@@ -531,13 +531,13 @@
 ## private static function loadNext() : void
 ## why: game.log load lines, expansion-stage music, missing-frame check and RESOURCE_POOL_READY hook (sequential load)
 @@ 471 2 9e17fd9c62f5e0e3 2
-+            GameLog.write("[ResourceManager] Started loading resource: ",ResourceManager.queue[ResourceManager._loadIndex].ID);
++            if(false) GameLog.write("[ResourceManager] Started loading resource: ",ResourceManager.queue[ResourceManager._loadIndex].ID);
 +            if(Boolean(ResourceManager.queue[ResourceManager._loadIndex].Loaded) && (ResourceManager.queue[ResourceManager._loadIndex].Type === Resource.STAGE || ResourceManager.queue[ResourceManager._loadIndex].Type === Resource.STAGE_EXPANSION))
 @@ 493 0 da39a3ee5e6b4b0d 2
 +               checkMissingEmptyFrameOnes();
 +               ModHost.runHook(ModHooks.RESOURCE_POOL_READY,{"multimode":false});
 @@ 497 1 f8f1f89fd77da263 1
-+               GameLog.write("[ResourceManager] Finished loading all resources.");
++               if(false) GameLog.write("[ResourceManager] Finished loading all resources.");
 @@ 501 1 b8ffe2294e81039c 1
 +               GameLog.write("[ResourceManager] Unable to load all resources.");
 ## public static function validateResource(_:Resource) : Boolean
@@ -567,7 +567,7 @@
 =130
 +               apiFunc = resource.MC["initModAPI"] as Function;
 +               apiFunc(SSF2API);
-+               GameLog.write("[ResourceManager] Initialized ModAPI for resource: " + resource.ID);
++               if(false) GameLog.write("[ResourceManager] Initialized ModAPI for resource: " + resource.ID);
 =135
 +            catch(error:Error)
 =130
@@ -722,7 +722,7 @@
 =132
 +                  _loc3_ = res.MC["deinitModAPI"] as Function;
 +                  _loc3_();
-+                  GameLog.write("[ResourceManager] Deinitialized ModAPI for resource: " + res.ID);
++                  if(false) GameLog.write("[ResourceManager] Deinitialized ModAPI for resource: " + res.ID);
 =134
 +               catch(error:Error)
 =132

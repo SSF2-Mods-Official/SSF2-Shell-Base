@@ -1,80 +1,30 @@
 # com/mcleodgaming/ssf2/engine/HitBoxManager.as
 ## class header
-## why: controllers import for the debugConsole warning
-@@ 0 31 d7571b1bdf8bf766 35
-+package com.mcleodgaming.ssf2.engine
-
-+{
-
-+   import com.mcleodgaming.ssf2.util.ResourceManager;
-
-+   import com.mcleodgaming.ssf2.util.Utils;
-
-+   import flash.desktop.Clipboard;
-
-+   import flash.desktop.ClipboardFormats;
-
-+   import flash.display.FrameLabel;
-+   import flash.display.MovieClip;
-
+## why: TODO
+@@ 2 4 3887c62dcdbf958d 4
 +   import com.mcleodgaming.ssf2.controllers.*;
-
 +   import com.mcleodgaming.ssf2.util.*;
-
 +   import flash.desktop.*;
-
-+   
-
-+   public class HitBoxManager
-
-+   {
-
-+      
-
-+      private static var m_hitBoxManagerList:Object = {};
-
-+      
-
-+      private var m_name:String;
-
-+      
-
-+      private var m_hitBoxAnimationList:Vector.<HitBoxAnimation>;
-
-+      
-
-+      private var m_hitBoxAnimationIndexes:Array;
-
-+      
-
-+      private var m_hasHitBoxes:Boolean;
-
-+      
-
-+      public function HitBoxManager(name:String)
-
-+      {
-
-+         super();
-
-+         this.m_name = name;
-
-+         m_hitBoxManagerList[name] = this;
-
-+         this.m_hasHitBoxes = false;
-
-+         this.m_hitBoxAnimationList = new Vector.<HitBoxAnimation>();
-
-+         this.m_hitBoxAnimationIndexes = new Array();
-
-+      }
-
-+      
-
++   import flash.display.FrameLabel;
+## public function HitBoxManager(_:String)
+## why: TODO
+@@ 21 1 3c70dd93381aa66a 1
++      public function HitBoxManager(param1:String)
+@@ 24 2 b330e0016f6a3b41 2
++         this.m_name = param1;
++         m_hitBoxManagerList[param1] = this;
 ## public static function getOrCreate(_:String) : HitBoxManager
-## why: FMC 9b currentLabels; log registered labels / create fail / no-stance (fall miss)
-@@ 37 0 da39a3ee5e6b4b0d 3
+## why: TODO
+@@ 31 1 cae0dd8bab38b1ce 1
++      public static function getOrCreate(param1:String) : HitBoxManager
+@@ 33 0 da39a3ee5e6b4b0d 3
+=34
 +         var label:FrameLabel = null;
++         var linkageID:String = param1;
+@@ 34 1 a2556ab47f09efa6 1
+=42
+@@ 37 0 da39a3ee5e6b4b0d 3
++         label = null;
 +         var registered:Array = null;
 +         var created:HitBoxAnimation = null;
 @@ 44 0 da39a3ee5e6b4b0d 1
@@ -95,7 +45,8 @@
 =56
 +            catch(seekErr:Error)
 =50
-+               if(false) GameLog.write("[hitbox] seek id=" + linkageID + " frame=" + (i + 1) + " err=" + seekErr.errorID);=56
++               if(false) GameLog.write("[hitbox] seek id=" + linkageID + " frame=" + (i + 1) + " err=" + seekErr.errorID);
+=56
 +            if(Boolean(tmpMC) && Boolean(tmpMC.stance))
 =50
 +               Utils.removeActionScript(tmpMC.stance);
@@ -111,7 +62,8 @@
 +                     }
 +                     catch(createErr:Error)
 +                     {
-+                        if(false) GameLog.write("[hitbox] create fail id=" + linkageID + " label=" + label.name + " frame=" + (i + 1) + " err=" + createErr.errorID + " " + createErr.message);+                     }
++                        if(false) GameLog.write("[hitbox] create fail id=" + linkageID + " label=" + label.name + " frame=" + (i + 1) + " err=" + createErr.errorID + " " + createErr.message);
++                     }
 =97
 =55
 =56
@@ -121,160 +73,66 @@
 =52
 +                  if(label.frame == i + 1)
 =95
-+                     if(false) GameLog.write("[hitbox] skip id=" + linkageID + " label=" + label.name + " frame=" + (i + 1) + " no-stance");=97
++                     if(false) GameLog.write("[hitbox] skip id=" + linkageID + " label=" + label.name + " frame=" + (i + 1) + " no-stance");
+=97
 @@ 59 0 da39a3ee5e6b4b0d 4
 +         if(Boolean(tmpMC))
 =38
 +            GameLog.write("[hitbox] getOrCreate id=" + linkageID + " frames=" + tmpMC.totalFrames + " labels=" + tmpMC.currentLabels.length + " anims=" + hitBoxManager.HitBoxAnimationList.length + " fall=" + (registered.indexOf("fall") >= 0 ? 1 : 0) + " got=" + registered.join(","));
 =40
-## class footer
-## why: TODO
-@@ 62 69 9f0c4c73b9b74711 74
+@@ 60 0 da39a3ee5e6b4b0d 5
+=29
+=10
 +      public static function createEmpty(param1:String) : HitBoxManager
-
-+      {
-
+=22
 +         return new HitBoxManager((param1 || "unknown") + ".__menu_preview_empty");
-
-+      }
-
-+      
-
-+      public static function clearCache() : void
-
-+      {
-
-+         m_hitBoxManagerList = {};
-
-+         HitBoxAnimation.AnimationsList.splice(0,HitBoxAnimation.AnimationsList.length);
-
-+      }
-
-+      
-
-+      public static function get HitBoxManageList() : Object
-
-+      {
-
-+         return m_hitBoxManagerList;
-
-+      }
-
-+      
-
-+      public static function dump() : String
-
-+      {
-
-+         var i:* = undefined;
-
-+         var manager:HitBoxManager = null;
-
-+         var j:int = 0;
-
-+         var k:int = 0;
-
-+         var hitBoxes:Vector.<HitBoxSprite> = null;
-
-+         var l:int = 0;
-
-+         var result:String = "";
-
-+         var hitBoxTypes:Vector.<Object> = HitBoxAnimation.HitBoxTypes;
-
-+         for(i in m_hitBoxManagerList)
-
-+         {
-
-+            result += "Manager " + i + ":\r\n";
-
-+            result += "--------------------------------";
-
-+            manager = m_hitBoxManagerList[i];
-
-+            for(j = 0; j < manager.HitBoxAnimationList.length; j++)
-
-+            {
-
-+               result += "Animation " + manager.HitBoxAnimationList[j].Name + ":\r\n";
-
-+               for(k = 0; k < hitBoxTypes.length; k++)
-
-+               {
-
-+                  hitBoxes = manager.HitBoxAnimationList[j].getAllHitBoxesOfType(hitBoxTypes[k].type);
-
-+                  for(l = 0; l < hitBoxes.length; l++)
-
-+                  {
-
-+                     result += "Hitbox { name:" + hitBoxTypes[k].name + " rect: " + hitBoxes[l].BoundingBox + " }\r\n";
-
-+                  }
-
-+               }
-
-+            }
-
-+         }
-
-+         Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT,result);
-
-+         return result;
-
-+      }
-
-+      
-
-+      public function get HasHitBoxes() : Boolean
-
-+      {
-
-+         return this.m_hasHitBoxes;
-
-+      }
-
-+      
-
-+      public function get HitBoxAnimationList() : Vector.<HitBoxAnimation>
-
-+      {
-
-+         return this.m_hitBoxAnimationList;
-
-+      }
-
-+      
-
-+      public function addHitBoxAnimation(hitBoxAnimation:HitBoxAnimation) : void
-
-+      {
-
-+         this.m_hitBoxAnimationList.push(hitBoxAnimation);
-
-+         this.m_hitBoxAnimationIndexes[hitBoxAnimation.Name] = this.m_hitBoxAnimationList.length - 1;
-
-+         if(Boolean(hitBoxAnimation.TotalHitboxes))
-
-+         {
-
-+            this.m_hasHitBoxes = true;
-
-+         }
-
-+      }
-
-+      
-
-+      public function getHitBoxAnimation(name:String) : HitBoxAnimation
-
-+      {
-
-+         return this.m_hitBoxAnimationIndexes[name] !== undefined ? this.m_hitBoxAnimationList[this.m_hitBoxAnimationIndexes[name]] : null;
-
-+      }
-
-+   }
-
-+}
-
+## public static function dump() : String
+## why: TODO
+@@ 75 9 c8ed8684ed2487ab 9
++         var _loc1_:* = undefined;
++         var _loc2_:HitBoxManager = null;
++         var _loc3_:int = 0;
++         var _loc4_:int = 0;
++         var _loc5_:Vector.<HitBoxSprite> = null;
++         var _loc6_:int = 0;
++         var _loc7_:String = "";
++         var _loc8_:Vector.<Object> = HitBoxAnimation.HitBoxTypes;
++         for(_loc1_ in m_hitBoxManagerList)
+@@ 85 4 2ccf443fa4421bb5 5
++            _loc7_ += "Manager " + _loc1_ + ":\r\n";
++            _loc7_ += "--------------------------------";
++            _loc2_ = m_hitBoxManagerList[_loc1_];
++            _loc3_ = 0;
++            while(_loc3_ < _loc2_.HitBoxAnimationList.length)
+@@ 90 2 58ac5259bdcf0122 3
++               _loc7_ += "Animation " + _loc2_.HitBoxAnimationList[_loc3_].Name + ":\r\n";
++               _loc4_ = 0;
++               while(_loc4_ < _loc8_.length)
+@@ 93 2 262c3925bcfd9bb7 3
++                  _loc5_ = _loc2_.HitBoxAnimationList[_loc3_].getAllHitBoxesOfType(_loc8_[_loc4_].type);
++                  _loc6_ = 0;
++                  while(_loc6_ < _loc5_.length)
+@@ 96 1 8a0f8394a90d1486 2
++                     _loc7_ += "Hitbox { name:" + _loc8_[_loc4_].name + " rect: " + _loc5_[_loc6_].BoundingBox + " }\r\n";
++                     _loc6_++;
+@@ 98 0 da39a3ee5e6b4b0d 1
++                  _loc4_++;
+@@ 99 0 da39a3ee5e6b4b0d 1
++               _loc3_++;
+@@ 101 2 81c7ac0937a437ac 2
++         Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT,_loc7_);
++         return _loc7_;
+## public function addHitBoxAnimation(_:HitBoxAnimation) : void
+## why: TODO
+@@ 115 1 c6f4b9cb042f17ec 1
++      public function addHitBoxAnimation(param1:HitBoxAnimation) : void
+@@ 117 3 1e59ab9749820e7a 3
++         this.m_hitBoxAnimationList.push(param1);
++         this.m_hitBoxAnimationIndexes[param1.Name] = this.m_hitBoxAnimationList.length - 1;
++         if(Boolean(param1.TotalHitboxes))
+## public function getHitBoxAnimation(_:String) : HitBoxAnimation
+## why: TODO
+@@ 125 1 1eff651e35d63a2f 1
++      public function getHitBoxAnimation(param1:String) : HitBoxAnimation
+@@ 127 1 ad46e6d538209068 1
++         return this.m_hitBoxAnimationIndexes[param1] !== undefined ? this.m_hitBoxAnimationList[this.m_hitBoxAnimationIndexes[param1]] : null;

@@ -36,7 +36,7 @@ package
 		private static const MARK:String = "__cssSpritePreview";
 		private static const PA_MARK:String = "__cssSpritePA";
 		private static const API_MARK:String = "__cssSpriteAPI";
-		private static const DEBUG:Boolean = true;
+		private static const DEBUG:Boolean = false;
 
 		private var m_host:*;
 		private var m_slots:Object = {};

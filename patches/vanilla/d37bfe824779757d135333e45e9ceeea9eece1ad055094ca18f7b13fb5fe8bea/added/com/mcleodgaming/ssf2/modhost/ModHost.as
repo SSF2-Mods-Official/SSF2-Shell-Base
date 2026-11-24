@@ -74,10 +74,18 @@ package com.mcleodgaming.ssf2.modhost
       private static var m_playerExt:Object = {};
       
       private static const UI_INST_DEBUG:Boolean = false;
+
+      /** folderPath -> enabled (from info.json). Avoids re-reading JSON for every pack on boot/CSS. */
+      private static var s_folderInfoEnabledCache:Object = {};
       
       public function ModHost()
       {
          super();
+      }
+
+      public static function clearFolderInfoEnabledCache() : void
+      {
+         s_folderInfoEnabledCache = {};
       }
       
       public static function getAPIVersion() : String
@@ -447,21 +455,24 @@ package com.mcleodgaming.ssf2.modhost
       public static function folderInfoEnabled(param1:String) : Boolean
       {
          var stream:FileStream = null;
-         stream = null;
-         stream = null;
          var folderPath:String = param1;
          var file:File = null;
-         stream = null;
          var data:Object = null;
+         var enabled:Boolean = true;
          if(!folderPath)
          {
             return true;
+         }
+         if(s_folderInfoEnabledCache[folderPath] !== undefined)
+         {
+            return Boolean(s_folderInfoEnabledCache[folderPath]);
          }
          try
          {
             file = new File(folderPath).resolvePath("info.json");
             if(!file.exists)
             {
+               s_folderInfoEnabledCache[folderPath] = true;
                return true;
             }
             stream = new FileStream();
@@ -470,7 +481,7 @@ package com.mcleodgaming.ssf2.modhost
             stream.close();
             if(Boolean(data) && data.enabled === false)
             {
-               return false;
+               enabled = false;
             }
          }
          catch(err:*)
@@ -485,8 +496,10 @@ package com.mcleodgaming.ssf2.modhost
             catch(closeErr:*)
             {
             }
+            enabled = true;
          }
-         return true;
+         s_folderInfoEnabledCache[folderPath] = enabled;
+         return enabled;
       }
       
       public static function folderInfoHasEnabled(param1:String) : Boolean

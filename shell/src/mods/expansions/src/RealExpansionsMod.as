@@ -319,80 +319,43 @@ package
 		public static function loadRealExpansionUi(onDone:Function):void
 		{
 			var host:Class;
-			var folderIds:Array;
-			var id:String;
-			var pending:int;
-			bootLog("real_expansions ui swf=" + s_uiIds.length + " folders=" + countFolderPacks());
-			folderIds = [];
-			for (id in s_packFolders)
+			// Do not preload every pack's PNGs here — with ~1000 folders that stalls CSS.
+			// ExpansionFolderUi loads select/stock on demand via tryFolderAssetMC / ensureBd.
+			bootLog("real_expansions ui swf=" + s_uiIds.length + " folders=" + countFolderPacks() + " preload=0");
+			if (s_uiIds.length == 0)
 			{
-				folderIds.push(id);
-			};
-			pending = folderIds.length;
-			var finishFolders:Function = function ():void
-			{
-				if (s_uiIds.length == 0)
+				bootLog("real_expansions ui loaded (folder only)");
+				if (onDone != null)
 				{
-					bootLog("real_expansions ui loaded (folder only)");
-					if (onDone != null)
-					{
-						onDone();
-					};
-					return;
+					onDone();
 				};
-				try
-				{
-					host = (EngineRefs.ssf2("modhost.ModHost") as Class);
-					host["ensureResourcesLoaded"](s_uiIds, function ():void
-					{
-						bootLog("real_expansions ui loaded");
-						if (onDone != null)
-						{
-							onDone();
-						};
-					}, function ():void
-					{
-						bootLog("real_expansions ui failed");
-						if (onDone != null)
-						{
-							onDone();
-						};
-					});
-				}
-				catch (loadErr:*)
-				{
-					trace("[real_expansions] loadRealExpansionUi: " + loadErr);
-					if (onDone != null)
-					{
-						onDone();
-					};
-				};
-			};
-			if (pending == 0)
-			{
-				finishFolders();
 				return;
 			};
-			for each (id in folderIds)
+			try
 			{
-				try
+				host = (EngineRefs.ssf2("modhost.ModHost") as Class);
+				host["ensureResourcesLoaded"](s_uiIds, function ():void
 				{
-					ExpansionFolderUi.preloadPack(id, function ():void
+					bootLog("real_expansions ui loaded");
+					if (onDone != null)
 					{
-						pending--;
-						if (pending <= 0)
-						{
-							finishFolders();
-						};
-					});
-				}
-				catch (preErr:*)
-				{
-					pending--;
-					if (pending <= 0)
-					{
-						finishFolders();
+						onDone();
 					};
+				}, function ():void
+				{
+					bootLog("real_expansions ui failed");
+					if (onDone != null)
+					{
+						onDone();
+					};
+				});
+			}
+			catch (loadErr:*)
+			{
+				trace("[real_expansions] loadRealExpansionUi: " + loadErr);
+				if (onDone != null)
+				{
+					onDone();
 				};
 			};
 		}

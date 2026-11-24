@@ -967,17 +967,13 @@ package com.mcleodgaming.ssf2.util
                               needSwf.push(res.ID);
                            }
                         }
-                        else if(Boolean(folder && applyCssMetaToStats(res.ID,folder) && svgFile) && Boolean(loadRosterSeriesIconSvg(res.ID,svgFile)))
+                        else
                         {
-                           queueSvgDecode(res.ID);
-                        }
-                        else if(res.Loaded)
-                        {
-                           captureAndDisposeExpansionCss(res);
-                        }
-                        else if(needSwf.indexOf(res.ID) < 0)
-                        {
-                           needSwf.push(res.ID);
+                           // Stamped + series_icon on disk: never force-load the fighter SWF.
+                           if(Boolean(folder && applyCssMetaToStats(res.ID,folder) && svgFile) && Boolean(loadRosterSeriesIconSvg(res.ID,svgFile)))
+                           {
+                              queueSvgDecode(res.ID);
+                           }
                         }
                      }
                   }
