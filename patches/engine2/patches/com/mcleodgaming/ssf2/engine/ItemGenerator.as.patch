@@ -42,3 +42,19 @@
 +            if(ModHost.runHook(ModHooks.BEFORE_ITEM_SPAWN,_loc0_))
 =107
 +               return false;
+## public function getItemByMC(_:MovieClip) : Item
+## why: TODO
+@@ 668 0 da39a3ee5e6b4b0d 1
++         var root:MovieClip = null;
+@@ 670 1 477fad330c93b2aa 11
++            if(!this.m_itemsInUse[i])
+=107
++               continue;
+=129
++            root = this.m_itemsInUse[i].MC;
++            if(Boolean(root) && (root == mc || root.contains(mc)))
+=107
+=660
+=129
++            root = this.m_itemsInUse[i].Stance;
++            if(Boolean(root) && (root == mc || root.contains(mc)))
