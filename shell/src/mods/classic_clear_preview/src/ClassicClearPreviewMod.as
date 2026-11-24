@@ -28,7 +28,7 @@ package
 	import flash.utils.getQualifiedClassName;
 
 	/**
-	 * JUMP on CSS: Classic map soft-starts real ClassicMode and freezes on match 1.
+	 * JUMP2 on CSS: Classic map soft-starts real ClassicMode and freezes on match 1.
 	 * Pool editor: vanilla or named shared universes (+ New… name) + partners. Also All-Star / congrats / select.
 	 */
 	public class ClassicClearPreviewMod extends Sprite
@@ -167,7 +167,7 @@ package
 			host.addHook("MENU_SHOW", onMenuShowAttach);
 			host.addKeyListener(onKeyListener);
 			attachFrame();
-			gameLog("boot — JUMP soft Classic map-1; pool editor; Save/Reset S/R");
+			gameLog("boot — JUMP2 soft Classic map-1; pool editor; Save/Reset S/R");
 		}
 
 		public function onBootEnd():void
@@ -395,7 +395,7 @@ package
 
 		private function onEnterFrame(e:Event):void
 		{
-			var jump:Boolean = anyJumpDown();
+			var jump:Boolean = anyJump2Down();
 			if (m_overlay && m_menu && m_frameWait > 0)
 			{
 				m_frameWait--;
@@ -420,7 +420,8 @@ package
 			refreshHud();
 		}
 
-		private function anyJumpDown():Boolean
+		/** JUMP2 only — JUMP1 stays free for CSS costume alts. */
+		private function anyJump2Down():Boolean
 		{
 			var SaveData:*;
 			var list:*;
@@ -437,7 +438,7 @@ package
 				for (i = 0; i < list.length; i++)
 				{
 					c = list[i];
-					if (c && (c.IsDown(c._JUMP) || c.IsDown(c._JUMP2)))
+					if (c && c.IsDown(c._JUMP2))
 					{
 						return (true);
 					};

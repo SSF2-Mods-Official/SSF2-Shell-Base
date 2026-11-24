@@ -422,13 +422,14 @@ package com.mcleodgaming.ssf2.modhost
          {
             return false;
          }
+         // info.json "enabled" wins for essential too (e.g. css_sprite_preview off by default).
+         if(folderInfoHasEnabled(_loc3_.folderPath))
+         {
+            return folderInfoEnabled(_loc3_.folderPath);
+         }
          if(_loc3_.essential)
          {
             return true;
-         }
-         if(Boolean(_loc3_) && folderInfoHasEnabled(_loc3_.folderPath))
-         {
-            return folderInfoEnabled(_loc3_.folderPath);
          }
          ensureModsOption();
          _loc2_ = SaveData.ModEnabled;
@@ -436,7 +437,6 @@ package com.mcleodgaming.ssf2.modhost
          {
             return Boolean(_loc2_[param1]);
          }
-         _loc3_ = m_mods[param1] as ModInfo;
          if(Boolean(_loc3_))
          {
             return _loc3_.enabledByDefault;
@@ -1338,7 +1338,9 @@ package com.mcleodgaming.ssf2.modhost
                "displayName":(Boolean(cssCache) && Boolean(cssCache.displayName) ? cssCache.displayName : (entry["name"] != null ? entry["name"] : id)),
                "seriesIcon":(Boolean(cssCache) && Boolean(cssCache.seriesIcon) ? cssCache.seriesIcon : entry["seriesIcon"] || null)
             }});
-            res = new Resource(id,file,filePub,guid,Resource.CHARACTER);
+            // Real expansions under expansions/character/ are CHARACTER_EXPANSION so
+            // validateResource runs v09b.characters for 0.9b SWFs (getChar1).
+            res = new Resource(id,file,filePub,guid,entry["expansion"] ? Resource.CHARACTER_EXPANSION : Resource.CHARACTER);
             res.SoftFail = true;
             ResourceManager.addResource(res);
             if(Boolean(ResourceManager.manifestJSONData))

@@ -1,0 +1,15 @@
+{
+  "name": "CSS Sprite Preview",
+  "creator": "SSF2 Mod Manager",
+  "type": "Mod",
+  "description": "CSS player boxes show the fighter sprite. Hold TAUNT for playground. Use Classic Clear Preview (JUMP2) for congrats / asset positioning. Off by default.",
+  "enabled": false,
+  "settings": [
+    {
+      "id": "clickDrag",
+      "label": "Click and drag sprites",
+      "type": "bool",
+      "value": "false"
+    }
+  ]
+}
