@@ -376,8 +376,8 @@
 ## private function forceEndAttack() : void
 ## why: TODO
 @@ 8366 0 da39a3ee5e6b4b0d 10
-+         // Hold item "done"/scripts call endAttack at exec=2 — only v9bTick may end item_*.
-+         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && Boolean(m_attack.Frame) && m_attack.Frame.indexOf("item_") == 0 && !this.m_v9bItemAllowEnd)
++         // Hold item "done" ends charge smash at exec=2 — only v9bTick may end smash/homerun. Jab/tilt end normally.
++         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && Boolean(m_attack.Frame) && this.v9bItemIsChargeAttack(m_attack.Frame) && !this.m_v9bItemAllowEnd)
 =610
 +            GameLog.write("[v09b] item endAttack skipped frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime);
 =2046
@@ -1619,19 +1619,10 @@
 =989
 =2046
 =612
++         // Jab/tilt/raise/shoot: activate once; script endAttack/toIdle finish so pummel is not locked.
 +         if(!this.m_v9bItemActivated && m_attack.ExecTime >= 1)
 =610
 +            this.v9bActivateHeldItem();
-=612
-+         if(this.m_v9bItemActivated)
-=610
-+            ++this.m_v9bItemSwingFrames;
-+            if(this.m_v9bItemSwingFrames >= 16)
-=987
-+               this.m_v9bItemAllowEnd = true;
-=11500
-+               this.m_v9bItemAllowEnd = false;
-=989
 =612
 =1056
 +
@@ -2039,8 +2030,8 @@
 ## public function toIdle(_:* = null) : void
 ## why: TODO
 @@ 16338 0 da39a3ee5e6b4b0d 6
-+         // Hold item timeline "done" calls toIdle — that was ending item_* every tick (exec=2).
-+         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && inState(CState.ATTACKING) && Boolean(m_attack.Frame) && m_attack.Frame.indexOf("item_") == 0)
++         // Hold item "done" toIdle would kill smash charge every tick — jab/tilt must still toIdle for pummel.
++         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && inState(CState.ATTACKING) && Boolean(m_attack.Frame) && this.v9bItemIsChargeAttack(m_attack.Frame))
 =610
 +            GameLog.write("[v09b] item toIdle skipped frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime);
 =2046
