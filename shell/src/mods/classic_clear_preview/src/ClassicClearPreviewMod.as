@@ -1067,10 +1067,6 @@ package
 			};
 			if (!slot)
 			{
-				if ((m_softPoll % 30) == 0)
-				{
-					gameLog("map soft wait paint frame=" + frame + " total=" + inner.totalFrames + " render=" + (render ? 1 : 0));
-				};
 				return;
 			};
 			/*
