@@ -1,36 +1,280 @@
 # com/mcleodgaming/ssf2/engine/HitBoxManager.as
 ## class header
 ## why: controllers import for the debugConsole warning
-@@ 7 0 da39a3ee5e6b4b0d 3
+@@ 0 31 d7571b1bdf8bf766 35
++package com.mcleodgaming.ssf2.engine
+
++{
+
++   import com.mcleodgaming.ssf2.util.ResourceManager;
+
++   import com.mcleodgaming.ssf2.util.Utils;
+
++   import flash.desktop.Clipboard;
+
++   import flash.desktop.ClipboardFormats;
+
++   import flash.display.FrameLabel;
++   import flash.display.MovieClip;
+
 +   import com.mcleodgaming.ssf2.controllers.*;
+
 +   import com.mcleodgaming.ssf2.util.*;
+
 +   import flash.desktop.*;
+
++   
+
++   public class HitBoxManager
+
++   {
+
++      
+
++      private static var m_hitBoxManagerList:Object = {};
+
++      
+
++      private var m_name:String;
+
++      
+
++      private var m_hitBoxAnimationList:Vector.<HitBoxAnimation>;
+
++      
+
++      private var m_hitBoxAnimationIndexes:Array;
+
++      
+
++      private var m_hasHitBoxes:Boolean;
+
++      
+
++      public function HitBoxManager(name:String)
+
++      {
+
++         super();
+
++         this.m_name = name;
+
++         m_hitBoxManagerList[name] = this;
+
++         this.m_hasHitBoxes = false;
+
++         this.m_hitBoxAnimationList = new Vector.<HitBoxAnimation>();
+
++         this.m_hitBoxAnimationIndexes = new Array();
+
++      }
+
++      
+
 ## public static function getOrCreate(_:String) : HitBoxManager
-## why: warn on missing hitbox linkage, strip MC scripts, guard gotoAndStop; createEmpty for menu preview
-@@ 45 0 da39a3ee5e6b4b0d 11
+## why: FMC 9b currentLabels; log registered labels / create fail / no-stance (fall miss)
+@@ 37 0 da39a3ee5e6b4b0d 3
++         var label:FrameLabel = null;
++         var registered:Array = null;
++         var created:HitBoxAnimation = null;
+@@ 44 0 da39a3ee5e6b4b0d 1
++         registered = [];
+@@ 45 0 da39a3ee5e6b4b0d 8
 +         if(!tmpMC)
 =38
 +            if(Boolean(MenuController.debugConsole))
 =50
 +               MenuController.debugConsole.alert("Warning, cannot find MovieClip with linkage id \'" + linkageID + "\' so hitbox data could not be loaded!");
 =56
++            GameLog.write("[hitbox] getOrCreate id=" + linkageID + " mc=0");
 =40
-+         else
-=38
-+            Utils.removeActionScript(tmpMC);
-=40
-@@ 48 1 2e259928b4e18d3e 8
-+            Utils.removeActionScript(tmpMC);
+@@ 48 2 8f9920b5e758b189 1
 +            try
-=50
+@@ 51 1 043cf7c837bf1056 10
 +               tmpMC.gotoAndStop(i + 1);
 =56
 +            catch(seekErr:Error)
 =50
++               if(false) GameLog.write("[hitbox] seek id=" + linkageID + " frame=" + (i + 1) + " err=" + seekErr.errorID);=56
++            if(Boolean(tmpMC) && Boolean(tmpMC.stance))
+=50
++               Utils.removeActionScript(tmpMC.stance);
++               for each(label in tmpMC.currentLabels)
+@@ 53 2 3996e1774319d58b 23
++                  if(label.frame == i + 1)
+=95
++                     try
++                     {
++                        created = HitBoxAnimation.createHitBoxAnimation(linkageID + "_" + label.name,tmpMC.stance,tmpMC);
++                        hitBoxManager.addHitBoxAnimation(created);
++                        registered.push(label.name);
++                     }
++                     catch(createErr:Error)
++                     {
++                        if(false) GameLog.write("[hitbox] create fail id=" + linkageID + " label=" + label.name + " frame=" + (i + 1) + " err=" + createErr.errorID + " " + createErr.message);+                     }
+=97
+=55
 =56
-@@ 60 0 da39a3ee5e6b4b0d 5
-=29
-=10
++            else if(Boolean(tmpMC))
+=50
++               for each(label in tmpMC.currentLabels)
+=52
++                  if(label.frame == i + 1)
+=95
++                     if(false) GameLog.write("[hitbox] skip id=" + linkageID + " label=" + label.name + " frame=" + (i + 1) + " no-stance");=97
+@@ 59 0 da39a3ee5e6b4b0d 4
++         if(Boolean(tmpMC))
+=38
++            GameLog.write("[hitbox] getOrCreate id=" + linkageID + " frames=" + tmpMC.totalFrames + " labels=" + tmpMC.currentLabels.length + " anims=" + hitBoxManager.HitBoxAnimationList.length + " fall=" + (registered.indexOf("fall") >= 0 ? 1 : 0) + " got=" + registered.join(","));
+=40
+## class footer
+## why: TODO
+@@ 62 69 9f0c4c73b9b74711 74
 +      public static function createEmpty(param1:String) : HitBoxManager
-=22
+
++      {
+
 +         return new HitBoxManager((param1 || "unknown") + ".__menu_preview_empty");
+
++      }
+
++      
+
++      public static function clearCache() : void
+
++      {
+
++         m_hitBoxManagerList = {};
+
++         HitBoxAnimation.AnimationsList.splice(0,HitBoxAnimation.AnimationsList.length);
+
++      }
+
++      
+
++      public static function get HitBoxManageList() : Object
+
++      {
+
++         return m_hitBoxManagerList;
+
++      }
+
++      
+
++      public static function dump() : String
+
++      {
+
++         var i:* = undefined;
+
++         var manager:HitBoxManager = null;
+
++         var j:int = 0;
+
++         var k:int = 0;
+
++         var hitBoxes:Vector.<HitBoxSprite> = null;
+
++         var l:int = 0;
+
++         var result:String = "";
+
++         var hitBoxTypes:Vector.<Object> = HitBoxAnimation.HitBoxTypes;
+
++         for(i in m_hitBoxManagerList)
+
++         {
+
++            result += "Manager " + i + ":\r\n";
+
++            result += "--------------------------------";
+
++            manager = m_hitBoxManagerList[i];
+
++            for(j = 0; j < manager.HitBoxAnimationList.length; j++)
+
++            {
+
++               result += "Animation " + manager.HitBoxAnimationList[j].Name + ":\r\n";
+
++               for(k = 0; k < hitBoxTypes.length; k++)
+
++               {
+
++                  hitBoxes = manager.HitBoxAnimationList[j].getAllHitBoxesOfType(hitBoxTypes[k].type);
+
++                  for(l = 0; l < hitBoxes.length; l++)
+
++                  {
+
++                     result += "Hitbox { name:" + hitBoxTypes[k].name + " rect: " + hitBoxes[l].BoundingBox + " }\r\n";
+
++                  }
+
++               }
+
++            }
+
++         }
+
++         Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT,result);
+
++         return result;
+
++      }
+
++      
+
++      public function get HasHitBoxes() : Boolean
+
++      {
+
++         return this.m_hasHitBoxes;
+
++      }
+
++      
+
++      public function get HitBoxAnimationList() : Vector.<HitBoxAnimation>
+
++      {
+
++         return this.m_hitBoxAnimationList;
+
++      }
+
++      
+
++      public function addHitBoxAnimation(hitBoxAnimation:HitBoxAnimation) : void
+
++      {
+
++         this.m_hitBoxAnimationList.push(hitBoxAnimation);
+
++         this.m_hitBoxAnimationIndexes[hitBoxAnimation.Name] = this.m_hitBoxAnimationList.length - 1;
+
++         if(Boolean(hitBoxAnimation.TotalHitboxes))
+
++         {
+
++            this.m_hasHitBoxes = true;
+
++         }
+
++      }
+
++      
+
++      public function getHitBoxAnimation(name:String) : HitBoxAnimation
+
++      {
+
++         return this.m_hitBoxAnimationIndexes[name] !== undefined ? this.m_hitBoxAnimationList[this.m_hitBoxAnimationIndexes[name]] : null;
+
++      }
+
++   }
+
++}
+

@@ -3288,14 +3288,11 @@ package
 			{
 				return;
 			};
-			try
+			if (!Utils || !("replacePaletteDeep" in Utils))
 			{
-				Utils.replacePaletteDeep(stance, paint, 16, true, false, false);
-			}
-			catch (err:*)
-			{
-				dbg("paintStance FAIL: " + err, true);
+				return;
 			};
+			// replacePaletteDeep walks the full stance SWF — stubbed in Shell; never call it here.
 		}
 
 		/**

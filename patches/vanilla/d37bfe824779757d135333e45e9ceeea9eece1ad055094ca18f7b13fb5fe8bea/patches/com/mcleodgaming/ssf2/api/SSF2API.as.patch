@@ -13,9 +13,11 @@
 +   import com.mcleodgaming.ssf2.util.*;
 +   import flash.display.*;
 +   import flash.geom.*;
-@@ 32 0 da39a3ee5e6b4b0d 2
+@@ 32 0 da39a3ee5e6b4b0d 4
 =30
 +      private static var _menuPreview:Object;
+=30
++      private static var s_getCharacterMissLog:int = 0;
 ## public static function deinit() : void
 ## why: menu preview: enable/disable with stub camera and stage for character scripts
 @@ 53 1 cf53903569af5bd7 126
@@ -146,7 +148,7 @@
 +            "CornerY":0
 =700
 ## public static function getCharacter(_:*) : *
-## why: menu preview support; resolve a character from nested clips via parent chain
+## why: parent walk + Ext-first return; miss/no-ext GameLog for Shadow #1009
 @@ 117 0 da39a3ee5e6b4b0d 1
 +         var _loc0_:DisplayObject = null;
 @@ 118 1 0612b330549ba675 1
@@ -187,8 +189,23 @@
 +                     _loc0_ = _loc0_.parent;
 +                  }
 =524
-@@ 161 1 7123377a51bd9a2e 1
-+         return Boolean(gameObject) ? gameObject.instance || gameObject : null;
+@@ 161 1 7123377a51bd9a2e 16
++         // Prefer Ext (.instance); wrapper-only return flooded Shadow with #1009.
++         if(!gameObject)
+=74
++            if(s_getCharacterMissLog < 8)
+=84
++               s_getCharacterMissLog++;
++               GameLog.write("[SSF2API] getCharacter miss uid=" + id + " live=" + (isApiLive() ? 1 : 0));
+=86
+=75
+=76
++         if(!gameObject.instance && s_getCharacterMissLog < 8)
+=74
++            s_getCharacterMissLog++;
++            GameLog.write("[SSF2API] getCharacter no-ext uid=" + id);
+=76
++         return gameObject.instance || gameObject;
 ## public static function getStage() : *
 ## why: menu preview: return stub stage; null-safe outside a match
 @@ 463 1 0612b330549ba675 1

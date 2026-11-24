@@ -40,9 +40,8 @@
 +                  displayName = StageSelectMenu.displayName(this.m_stageID);
 ## override protected function button_CLICK(_:MouseEvent) : void
 ## why: modhost: STAGE_SELECT hook (cancel, stage editor), rumble, queue expansion chars, QUEUE_MATCH_RESOURCES
-@@ 90 0 da39a3ee5e6b4b0d 3
+@@ 90 0 da39a3ee5e6b4b0d 2
 +         var hookCtx:Object = null;
-+         var prevStage:* = undefined;
 +         var _loc0_:MouseEvent = e;
 @@ 93 0 da39a3ee5e6b4b0d 11
 +            if(Boolean(ModHost.getSessionFlag("stage_editor.editing")))
@@ -56,12 +55,9 @@
 +               });
 =96
 =38
-@@ 98 0 da39a3ee5e6b4b0d 15
-+            prevStage = this.m_currentGame.LevelData.stage;
-=100
-=101
+@@ 98 0 da39a3ee5e6b4b0d 18
 +            hookCtx = {
-+               "stageId":this.m_currentGame.LevelData.stage,
++               "stageId":this.m_stageID,
 +               "requestedId":this.m_stageID,
 +               "game":this.m_currentGame,
 +               "cancel":false
@@ -69,9 +65,15 @@
 +            if(Boolean(ModHost.runHook(ModHooks.STAGE_SELECT,hookCtx)) || Boolean(hookCtx.cancel))
 =35
 +               GameController.isStarted = false;
-+               this.m_currentGame.LevelData.stage = prevStage;
 =96
 =38
++            if(!(Boolean(this.m_currentGame) && Boolean(this.m_currentGame.LevelData)))
+=35
++               SoundQueue.instance.playSoundEffect("menu_error");
+=96
+=38
+=100
+=101
 @@ 100 2 2e2f9e518548a512 4
 +            ModHost.runHook(ModHooks.RUMBLE,{
 +               "kind":"menu",

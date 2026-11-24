@@ -17,6 +17,8 @@ package com.mcleodgaming.ssf2.util
       private static var m_data:Object = null;
       private static var m_picks:Object = {};
       private static var m_costumes:Object = {};
+      /** Cap eager Sound decode on apply — remaining clips load on first play. */
+      private static const MAX_SOUND_PRELOAD:int = 16;
       /** linkage → relative path under applicationDirectory (sound-only alts). */
       private static var m_soundFiles:Object = {};
       /** path → Sound cache */
@@ -192,10 +194,16 @@ package com.mcleodgaming.ssf2.util
          return next;
       }
 
-      /** CSS portrait label: costume-tied name, or jump name with (i/total), or null for stock. */
+      /** CSS portrait label: when the character has jump alts, always "Name i/n" (stock = 1). */
       public static function label(player:int, character:String, stockName:String) : String
       {
          var costumeEntry:Object = costumeMatch(player,character);
+         var list:Array = null;
+         var alt:int = 0;
+         var total:int = 0;
+         var idx:int = 0;
+         var base:String = null;
+         var entry:Object = null;
          if(costumeEntry)
          {
             if(costumeEntry.name && String(costumeEntry.name).length > 0)
@@ -204,19 +212,25 @@ package com.mcleodgaming.ssf2.util
             }
             return (stockName ? stockName : character) + " Alt";
          }
-         var alt:int = picked(player,character);
-         var list:Array = cycleList(character);
-         if(alt <= 0 || alt > list.length)
+         list = cycleList(character);
+         if(!list || list.length <= 0)
          {
             return null;
          }
-         var entry:Object = list[alt - 1];
-         var total:int = list.length;
-         if(entry && entry.name && String(entry.name).length > 0)
+         alt = picked(player,character);
+         total = list.length + 1;
+         idx = alt <= 0 || alt > list.length ? 1 : alt + 1;
+         base = stockName && String(stockName).length > 0 ? String(stockName) : character;
+         if(alt > 0 && alt <= list.length)
          {
-            return String(entry.name) + " (" + alt + "/" + total + ")";
+            entry = list[alt - 1];
+            if(entry && entry.name && String(entry.name).length > 0)
+            {
+               base = String(entry.name);
+            }
          }
-         return (stockName ? stockName : character) + " Alt " + alt + "/" + total;
+         GameLog.write("[alts] label p=" + player + " " + base + " " + idx + "/" + total);
+         return base + " " + idx + "/" + total;
       }
 
       /** Match HUD name when no nametag: active alt name only (no i/total). Null → use stock DisplayName. */
@@ -581,6 +595,18 @@ package com.mcleodgaming.ssf2.util
             }
          }
          GameLog.write("[alts] sounds replaced=" + n + " folder=" + folderRel);
+         // Start loads now so CSS / first attack do not wait on the first getLibrarySound.
+         n = 0;
+         for(k in m_soundFiles)
+         {
+            if(n >= MAX_SOUND_PRELOAD)
+            {
+               GameLog.write("[alts] sounds preload cap=" + MAX_SOUND_PRELOAD + " folder=" + folderRel);
+               break;
+            }
+            ensureDiskSound(String(m_soundFiles[k]));
+            n++;
+         }
       }
 
       private static function isReplacedName(replaced:Object, fileName:String) : Boolean
@@ -624,7 +650,7 @@ package com.mcleodgaming.ssf2.util
          return path.replace(/\\/g,"/");
       }
 
-      /** Lazy-load one disk Sound; if still buffering, return null so stock SWF plays this time. */
+      /** Lazy-load one disk Sound. Return it even while buffering so stock is not used for the first play. */
       private static function ensureDiskSound(rel:String) : Sound
       {
          var s:Sound = null;
@@ -636,10 +662,6 @@ package com.mcleodgaming.ssf2.util
          s = m_soundCache[rel] as Sound;
          if(s)
          {
-            if(s.bytesTotal > 0 && s.bytesLoaded < s.bytesTotal)
-            {
-               return null;
-            }
             return s;
          }
          try
@@ -654,10 +676,6 @@ package com.mcleodgaming.ssf2.util
             s.load(new URLRequest(f.url));
             m_soundCache[rel] = s;
             GameLog.write("[alts] sound load path=" + rel);
-            if(s.bytesTotal > 0 && s.bytesLoaded < s.bytesTotal)
-            {
-               return null;
-            }
             return s;
          }
          catch(err:*)

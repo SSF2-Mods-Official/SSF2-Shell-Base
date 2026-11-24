@@ -17,6 +17,8 @@ package com.mcleodgaming.ssf2.util
       private static var m_data:Object = null;
       private static var m_picks:Object = {};
       private static var m_costumes:Object = {};
+      /** Cap eager Sound decode on apply — remaining clips load on first play. */
+      private static const MAX_SOUND_PRELOAD:int = 16;
       /** linkage → relative path under applicationDirectory (sound-only alts). */
       private static var m_soundFiles:Object = {};
       /** path → Sound cache */
@@ -594,9 +596,16 @@ package com.mcleodgaming.ssf2.util
          }
          GameLog.write("[alts] sounds replaced=" + n + " folder=" + folderRel);
          // Start loads now so CSS / first attack do not wait on the first getLibrarySound.
+         n = 0;
          for(k in m_soundFiles)
          {
+            if(n >= MAX_SOUND_PRELOAD)
+            {
+               GameLog.write("[alts] sounds preload cap=" + MAX_SOUND_PRELOAD + " folder=" + folderRel);
+               break;
+            }
             ensureDiskSound(String(m_soundFiles[k]));
+            n++;
          }
       }
 

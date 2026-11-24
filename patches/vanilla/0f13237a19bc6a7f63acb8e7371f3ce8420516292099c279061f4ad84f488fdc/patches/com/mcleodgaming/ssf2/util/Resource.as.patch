@@ -317,7 +317,7 @@
 +            this.m_fileName = _loc3_;
 =117
 ## public function load(_:Function = null, _:Function = null) : void
-## why: load whichever of .ssf or .swf exists on disk
+## why: load whichever of .ssf or .swf exists on disk; already-loaded callback lives in engine2-only until next shellbase rebaseline
 @@ 324 0 da39a3ee5e6b4b0d 1
 +            this.useFileThatExists();
 ## private function initialLoadComplete(_:Event) : void

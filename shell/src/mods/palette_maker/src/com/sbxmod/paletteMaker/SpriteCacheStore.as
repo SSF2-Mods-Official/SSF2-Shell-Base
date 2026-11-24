@@ -1,6 +1,7 @@
 package com.sbxmod.paletteMaker
 {
 	import ssf2mm.shared.JsonFile;
+	import ssf2mm.shared.EngineRefs;
 	import ssf2mm.shared.HsvWheel;
 	import flash.events.Event;
 	import flash.events.IOErrorEvent;
@@ -1308,6 +1309,17 @@ package com.sbxmod.paletteMaker
 				scanName = statsName;
 			};
 			CacheWarmPreload.invalidateWarmFreshnessMemo(statsName);
+			try
+			{
+				var RM:* = EngineRefs.ResourceManager;
+				if (RM && ("clearMergedCostumeCache" in RM))
+				{
+					RM.clearMergedCostumeCache(statsName);
+				}
+			}
+			catch (rmInvErr:*)
+			{
+			}
 			cacheDebugLog("invalidateCharacterCaches stats=" + statsName + " scan=" + scanName);
 		}
 
