@@ -133,6 +133,10 @@
 =395
 +            hitStun = int(_loc0_.hitStun);
 +            paralysis = int(_loc0_.paralysis);
+## public function setYSpeed(_:Number) : void
+## why: FMC optional absolute so Character/9b timelines do not #1063 Expected 1 got 2
+@@ 2364 1 50df91f1ae9ffef7 1
++      public function setYSpeed(amount:Number, absolute:Boolean = true) : void
 ## public function playFrame(_:String) : void
 ## why: tryToGotoAndStop so a missing label in a mod SWF doesn't throw
 @@ 3749 1 d7616cbd96657109 1

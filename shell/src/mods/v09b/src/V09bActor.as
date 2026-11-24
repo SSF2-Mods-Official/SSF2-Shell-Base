@@ -389,11 +389,11 @@ package
 			};
 		}
 
-		public function setYSpeed(value:Number):void
+		public function setYSpeed(value:Number, absolute:Boolean = true):void
 		{
 			if (m_wrap && ("setYSpeed" in m_wrap))
 			{
-				m_wrap.setYSpeed(value);
+				m_wrap.setYSpeed(value, absolute);
 			};
 		}
 

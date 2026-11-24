@@ -24,6 +24,19 @@
 +      public var studioDeepPalettePaint:Boolean = false;
 =27
 +      private var m_cachedInheritProjectilePaint:Object;
+@@ 570 0 da39a3ee5e6b4b0d 12
++      private var m_v9bItemAliasLogged:Object;
+=27
++      private var m_v9bItemForceDepth:int;
+=27
++      private var m_v9bItemSameLogged:String;
+=27
++      private var m_v9bItemActivated:Boolean;
+=27
++      private var m_v9bItemSwingFrames:int;
+=27
++      private var m_v9bItemChargeLogged:int;
+=27
 @@ 606 0 da39a3ee5e6b4b0d 4
 +      private var m_frozenInTime:Boolean;
 =27
@@ -52,6 +65,13 @@
 =613
 @@ 732 1 f01abd8d833bc037 1
 +         if(Boolean(this.m_playerSettings.name))
+@@ 777 0 da39a3ee5e6b4b0d 6
++         this.m_v9bItemAliasLogged = {};
++         this.m_v9bItemForceDepth = 0;
++         this.m_v9bItemSameLogged = null;
++         this.m_v9bItemActivated = false;
++         this.m_v9bItemSwingFrames = 0;
++         this.m_v9bItemChargeLogged = -1;
 @@ 870 0 da39a3ee5e6b4b0d 4
 +         this.m_formCostumeInjectTicks = 0;
 +         this.m_cachedFormInject = null;
@@ -62,7 +82,7 @@
 +         this.m_frozenInTimeTimer = 0;
 ## override public function get CurrentAnimation() : HitBoxAnimation
 ## why: log first fall CurrentAnimation misses: early null vs key miss / hasFall
-@@ 1082 1 64cbbe725e82a674 19
+@@ 1082 1 64cbbe725e82a674 28
 +         var key:String = null;
 +         var anim:HitBoxAnimation = null;
 +         if(m_hitBoxManager == null || m_hitBoxManager.HitBoxAnimationList.length <= 0 || !m_currentAnimationID)
@@ -76,6 +96,15 @@
 =612
 +         key = this.m_characterStats.LinkageID + "_" + m_currentAnimationID;
 +         anim = m_hitBoxManager.getHitBoxAnimation(key);
++         // 0.9b keeps m_currentAnimationID as item_* while the timeline shows item/a.
++         if(!anim && Boolean(this.m_characterStats.V9B) && Boolean(m_currentAnimationID) && m_currentAnimationID.indexOf("item_") == 0)
+=610
++            anim = m_hitBoxManager.getHitBoxAnimation(this.m_characterStats.LinkageID + "_item");
++            if(!anim)
+=987
++               anim = m_hitBoxManager.getHitBoxAnimation(this.m_characterStats.LinkageID + "_a");
+=989
+=612
 +         if(!anim && Boolean(m_sprite) && m_sprite.currentLabel == "fall" && Character.s_hitboxMissLogs < 5)
 =610
 +            ++Character.s_hitboxMissLogs;
@@ -941,8 +970,15 @@
 ## why: BEFORE_THROW hook (mods can cancel/alter throws) + attack rumble
 @@ 9726 0 da39a3ee5e6b4b0d 1
 +         var _loc0_:Object = null;
-@@ 9745 0 da39a3ee5e6b4b0d 17
+@@ 9729 0 da39a3ee5e6b4b0d 1
++         var itemAliasSkipInterrupt:Boolean = false;
+@@ 9732 0 da39a3ee5e6b4b0d 5
 =612
++         // item_* comes from item FrameInterrupt — skip re-entry. aData rows come from V09bStats.ensureItemAttacks.
++         if(Boolean(this.m_characterStats.V9B) && Boolean(frame) && frame.indexOf("item_") == 0)
+=610
++            itemAliasSkipInterrupt = true;
+@@ 9746 0 da39a3ee5e6b4b0d 17
 +         if(Boolean(frame) && frame.substring(0,6) == "throw_")
 =610
 +            _loc0_ = {
@@ -959,6 +995,11 @@
 +            frame = _loc0_.frame;
 +            Atktype = Number(_loc0_.Atktype);
 +            cStick = Boolean(_loc0_.cStick);
+=612
+@@ 9749 1 d254ac5f22635331 1
++         if(!atkObj || atkObj.IsDisabled)
+@@ 9753 1 8562c6a26ea17ba6 1
++         if(!itemAliasSkipInterrupt && !inState(CState.HOVER) && !(this.m_itemJustPickedUp && (frame === "a_forward" || frame === "a_air")) && this.checkItemInterrupt(frame,1,cStick))
 @@ 9957 0 da39a3ee5e6b4b0d 7
 +            if(Boolean(this.m_human) && this.ID > 0)
 =987
@@ -1050,6 +1091,13 @@
 +                  "power":attackDamage.Power
 =10241
 =989
+## private function itemPickupAnimationCheck() : Boolean
+## why: FMC: call pickupItem after ITEM_PICKUP; 0.9b has no item_pickup stance scripts
+@@ 10813 0 da39a3ee5e6b4b0d 2
++            // FMC: call pickupItem here. Vanilla returned false and relied on item_pickup
++            // stance scripts; 0.9b has no item_pickup frames so the grab never attached.
+@@ 10814 1 2c8516d2400163bf 1
++            return this.pickupItem();
 ## public function pickupItem() : Boolean
 ## why: BEFORE/AFTER_ITEM_PICKUP hooks + item pickup rumble
 @@ 10821 0 da39a3ee5e6b4b0d 1
@@ -1084,6 +1132,53 @@
 +               "character":this,
 +               "item":this.m_itemPrePickup
 =631
+## override public function forceAttack(_:String, _:* = null, _:Boolean = false) : Boolean
+## why: TODO
+@@ 11163 1 26704995c7a8e646 22
++         var free:Boolean = false;
++         var ok:Boolean = false;
++         if(this.m_v9bItemForceDepth > 0)
+=610
+=1276
+=612
++         // Item interrupt re-calls forceAttack every tick while held — do not restart charge/shoot.
++         if(Boolean(this.m_characterStats.V9B) && value != null && value.indexOf("item_") == 0 && inState(CState.ATTACKING) && m_attack.Frame === value)
+=610
+=11726
+=987
+=11728
+=989
++            if(this.m_v9bItemSameLogged != value)
+=987
++               this.m_v9bItemSameLogged = value;
++               GameLog.write("[v09b] forceAttack value=" + value + " same=1");
+=989
+=1267
+=612
++         free = this.inFreeState(CFreeState.ATTACKING | CFreeState.GRABBING);
++         if(free && value != null)
+@@ 11166 0 da39a3ee5e6b4b0d 4
++            if(Boolean(this.m_characterStats.V9B) && value.indexOf("item_") == 0)
+=987
++               this.m_v9bItemForceDepth++;
+=989
+@@ 11178 1 68cccbb7696f7ebb 11
++            if(this.m_v9bItemForceDepth > 0)
+=987
++               this.m_v9bItemForceDepth--;
+=989
++            ok = inState(CState.ATTACKING);
++            if(Boolean(this.m_characterStats.V9B) && value.indexOf("item_") == 0)
+=987
++               this.m_v9bItemSameLogged = null;
++               GameLog.write("[v09b] forceAttack value=" + value + " free=" + (free ? 1 : 0) + " ok=" + (ok ? 1 : 0) + " atk=" + (m_attackData.getAttack(value) != null ? 1 : 0));
+=989
++            if(ok)
+@@ 11194 0 da39a3ee5e6b4b0d 4
+=612
++         else if(Boolean(this.m_characterStats.V9B) && value != null && value.indexOf("item_") == 0)
+=610
++            GameLog.write("[v09b] forceAttack value=" + value + " free=0 ok=0 atk=" + (m_attackData.getAttack(value) != null ? 1 : 0));
 ## public function stealStock() : void
 ## why: route stock gain through STOCK_CHANGE hook so mods/modes can override stock counts
 @@ 11221 0 da39a3ee5e6b4b0d 1
@@ -1114,6 +1209,12 @@
 +            return int(_loc3_.stocks);
 =612
 +         return param1;
+## override public function setYSpeed(_:Number, _:Boolean = true) : void
+## why: TODO
+@@ 11438 1 2ba78a98cd38d6c2 1
++      override public function setYSpeed(amount:Number, absolute:Boolean = true) : void
+@@ 11448 1 f48750422af3ce3c 1
++         super.setYSpeed(amount,absolute);
 ## override public function takeDamage(_:AttackDamage, _:HitBoxSprite = null) : Boolean
 ## why: BEFORE_APPLY_DAMAGE hook (mods can cancel hits) + damage/meteor rumble; rest is local renumbering
 @@ 12187 0 da39a3ee5e6b4b0d 11
@@ -1368,17 +1469,167 @@
 +                        "playerId":this.ID
 +                     });
 =1118
+## private function v9bItemIsChargeAttack(_:String) : Boolean
+## why: smash/homerun charge without character item_* charging stance
+@@ 14689 0 da39a3ee5e6b4b0d 128
++      private function v9bItemIsChargeAttack(frame:String) : Boolean
+=607
++         return frame == "item_smash" || frame == "item_homerun";
+=1056
+=27
++      private function v9bActivateHeldItem() : void
+=607
++         var inst:* = null;
++         if(this.m_v9bItemActivated || !this.HoldingItem)
+=610
+=2046
+=612
++         inst = this.getItemAPI();
++         if(inst == null)
+=610
+=2046
+=612
++         try
+=610
++            if(inst.activateItem != null)
+=1112
++               inst.activateItem();
++               this.m_v9bItemActivated = true;
++               this.m_v9bItemSwingFrames = 0;
++               GameLog.write("[v09b] item activate frame=" + m_attack.Frame);
+=1127
+=612
++         catch(err:*)
+=610
++            GameLog.write("[v09b] item activate fail frame=" + m_attack.Frame + " err=" + err);
+=612
+=1056
+=27
++      private function v9bTickHeldItemAttack() : void
+=607
++         var atk:AttackObject = null;
++         var chargeN:int = 0;
++         if(!Boolean(this.m_characterStats.V9B) || !this.HoldingItem || !inState(CState.ATTACKING) || m_attack.Frame == null || m_attack.Frame.indexOf("item_") != 0)
+=610
+=2046
+=612
++         atk = m_attackData.getAttack(m_attack.Frame);
++         if(this.v9bItemIsChargeAttack(m_attack.Frame))
+=610
++            if(!this.m_v9bItemActivated && this.attackButtonsHeld())
+=987
++               if(atk != null && atk.ChargeTimeMax > 0 && atk.ChargeTime < atk.ChargeTimeMax)
+=1112
+=7241
+=1127
++               chargeN = atk != null ? int(atk.ChargeTime) : 0;
++               if(chargeN != this.m_v9bItemChargeLogged && (chargeN == 1 || chargeN % 10 == 0 || atk != null && chargeN >= atk.ChargeTimeMax))
+=1112
++                  this.m_v9bItemChargeLogged = chargeN;
++                  GameLog.write("[v09b] item charge n=" + chargeN + " frame=" + m_attack.Frame);
+=1127
+=1223
+=989
++            if(!this.m_v9bItemActivated)
+=987
++               this.v9bActivateHeldItem();
+=989
++            ++this.m_v9bItemSwingFrames;
++            if(this.m_v9bItemSwingFrames >= 20)
+=987
+=11500
+=989
+=2046
+=612
++         if(!this.m_v9bItemActivated && m_attack.ExecTime >= 1)
+=610
++            this.v9bActivateHeldItem();
+=612
++         if(this.m_v9bItemActivated)
+=610
++            ++this.m_v9bItemSwingFrames;
++            if(this.m_v9bItemSwingFrames >= 16)
+=987
+=11500
+=989
+=612
+=1056
++
++      private function v9bItemFrameAlias(n:String) : String
+=607
++         var alias:String = null;
++         if(!n || n.indexOf("item_") != 0 || Utils.hasLabel(m_sprite,n))
+=610
++            return n;
+=612
++         switch(n)
+=610
++            case "item_pickup":
++               alias = Utils.hasLabel(m_sprite,"item") ? "item" : n;
+=3937
++            case "item_jab":
++            case "item_fan":
++            case "item_screw":
++            case "item_bubblebounce":
++            case "item_tilt":
++            case "item_smash":
++            case "item_homerun":
++            case "item_heavyshoot":
++            case "item_dash":
++            case "item_firedash":
++            case "item_raise":
++            case "item_shoot":
++               // Prefer hold pose so ITEM hitboxes stay on the hand; item SWF owns the hurtboxes.
++               alias = Utils.hasLabel(m_sprite,"item") ? "item" : (Utils.hasLabel(m_sprite,"a") ? "a" : n);
+=3937
+=1222
++               alias = n;
+=612
++         if(alias != n)
+=610
++            if(!this.m_v9bItemAliasLogged)
+=987
++               this.m_v9bItemAliasLogged = {};
+=989
++            if(!this.m_v9bItemAliasLogged[n + ">" + alias])
+=987
++               this.m_v9bItemAliasLogged[n + ">" + alias] = 1;
++               GameLog.write("[v09b] item frame from=" + n + " to=" + alias);
+=989
+=612
++         return alias;
+=1056
+=27
 ## override public function playFrame(_:String) : void
 ## why: V9B: only set m_currentAnimationID when Utils.hasLabel (FMC); else tryToGotoAndStop
-@@ 14709 3 94e824c623d1d39f 15
+@@ 14693 0 da39a3ee5e6b4b0d 2
++         var requested:String = null;
++         var visual:String = null;
+@@ 14705 3 154755cc0d8fa106 3
++         requested = n;
++         visual = n;
++         if(Boolean(this.m_characterStats.V9B))
+@@ 14709 3 94e824c623d1d39f 27
++            visual = this.v9bItemFrameAlias(n);
+=612
++         shouldUpdate = !currentFrameIs(visual);
++         shouldPlay = m_sprite.xframe != null && visual == m_sprite.xframe;
++         // Keep item_* id even when already on hold "item" (pickup left visual there).
++         if(Boolean(this.m_characterStats.V9B) && requested != null && requested.indexOf("item_") == 0)
+=610
++            m_currentAnimationID = requested;
+=612
++         if(!currentFrameIs(visual))
+=610
 +            if(Boolean(this.m_characterStats.V9B))
 =987
-+               if(Utils.hasLabel(m_sprite,n))
++               if(Utils.hasLabel(m_sprite,visual))
 =1112
-+                  m_currentAnimationID = n;
++                  // Keep item_* id for item scripts; timeline shows item/a hold pose.
++                  m_currentAnimationID = requested.indexOf("item_") == 0 ? requested : visual;
 +                  m_previousAnimation = CurrentFrame;
 =1127
-+               Utils.tryToGotoAndStop(m_sprite,n);
++               Utils.tryToGotoAndStop(m_sprite,visual);
 =989
 =2826
 =987
@@ -1686,6 +1937,49 @@
 =989
 @@ 16012 1 fd3a660c23f85332 1
 +            else if(inState(CState.HEAVY_LAND) && Utils.hasLabel(m_sprite,"heavyland",true))
+@@ 16163 1 6c53799fc217b67c 2
++            // FMC: 0.9b fighters drive toss from scripts; do not force toss / toss_air labels.
++            if(!currentFrameIs("toss") && !currentFrameIs("toss_air") && !Boolean(this.m_characterStats.V9B))
+@@ 16169 1 83a07063e8bd7313 1
++               else if(Utils.hasLabel(m_sprite,"toss",true))
+@@ 16177 1 3619c4690b0a2c6b 13
++            // FMC: 0.9b often has "item" not "item_pickup" — missing label froze the fighter.
++            if(Utils.hasLabel(m_sprite,"item_pickup"))
+=987
++               this.playFrame("item_pickup");
+=989
++            else if(Utils.hasLabel(m_sprite,"item"))
+=987
++               this.playFrame("item");
+=989
+=2826
+=987
+=15126
+=989
+## public function toToss(_:* = null) : void
+## why: TODO
+@@ 16454 1 44bbf458eb49b112 1
++         if(Utils.hasLabel(m_sprite,"toss",true) && !Boolean(this.m_characterStats.V9B))
+@@ 16508 2 679a3fedd1f3e3bf 19
++            // Facing-relative angle + tossItem (single mirror). Absolute angle into
++            // tossItemOld faces then mirrors again, so left-facing throws always went right.
++            if(up)
+=987
++               angle = 90;
+=989
++            else if(down)
+=987
++               angle = 270;
+=989
++            else if(right != left)
+=987
++               angle = right && m_facingForward || left && !m_facingForward ? 20 : 160;
+=989
+=2826
+=987
++               angle = 20;
+=989
++            this.tossItem(angle);
 ## private function m_checkRevival() : void
 ## why: AFTER_RESPAWN hook for mods
 @@ 16614 0 da39a3ee5e6b4b0d 4
@@ -1867,7 +2161,7 @@
 +         if(Boolean(!STAGEDATA.IsMenuPreview && !STAGEDATA.Paused && m_player_id > 0 && !STAGEDATA.ReplayMode && STAGEDATA.ReplayDataObj && this.m_key) && Boolean(ModeFeatures.hasFeature(ModeFeatures.ALLOW_REPLAY_RECORD,STAGEDATA.GameRef.GameMode)) && Boolean(this.m_human))
 ## override public function get IsFrozenInTime() : Boolean
 ## why: time stop API for mods (stopTime/resumeTime/applyTimeFreeze); attachEffect hooks + form palette on effects
-@@ 17500 0 da39a3ee5e6b4b0d 121
+@@ 17500 0 da39a3ee5e6b4b0d 150
 =27
 +      override public function get IsFrozenInTime() : Boolean
 =607
@@ -1989,35 +2283,32 @@
 =612
 +         return _loc3_;
 =1056
-## public function getItem / setLandingLag / flipX / getGrabbedOpponent
-## why: 0.9b timelines call Ext helpers on engine Character (getCharacter returns owner); FMC ships the same safety net
-@@ 17500 0 da39a3ee5e6b4b0d 29
-+      
+=27
 +      public function getItem() : *
-+      {
+=607
 +         return this.getItemAPI();
-+      }
-+      
+=1056
+=27
 +      public function setLandingLag(param1:Boolean) : void
-+      {
+=607
 +         var ext:* = null;
 +         ext = this.APIInstance != null ? this.APIInstance.instance : null;
 +         if(Boolean(ext) && "setLandingLag" in ext)
-+         {
+=610
 +            ext.setLandingLag(param1);
-+         }
-+      }
-+      
+=612
+=1056
+=27
 +      public function flipX(param1:Number) : Number
-+      {
+=607
 +         if(this.isFacingRight())
-+         {
+=610
 +            return param1;
-+         }
+=612
 +         return param1 * -1;
-+      }
-+      
+=1056
++
 +      public function getGrabbedOpponent() : *
-+      {
+=607
 +         return this.m_grabbed.length == 0 ? null : this.m_grabbed[0];
-+      }
+=1056

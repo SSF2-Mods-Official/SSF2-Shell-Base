@@ -12,7 +12,7 @@
 @@ 27 0 da39a3ee5e6b4b0d 3
 =27
 +      private static var s_hitboxMissLogs:int = 0;
-=17502
++
 @@ 63 0 da39a3ee5e6b4b0d 10
 =27
 +      private var m_formCostumeInjectTicks:int;
@@ -24,7 +24,7 @@
 +      public var studioDeepPalettePaint:Boolean = false;
 =27
 +      private var m_cachedInheritProjectilePaint:Object;
-@@ 570 0 da39a3ee5e6b4b0d 6
+@@ 570 0 da39a3ee5e6b4b0d 12
 +      private var m_v9bItemAliasLogged:Object;
 =27
 +      private var m_v9bItemForceDepth:int;
@@ -1092,7 +1092,7 @@
 =10241
 =989
 ## private function itemPickupAnimationCheck() : Boolean
-## why: TODO
+## why: FMC: call pickupItem after ITEM_PICKUP; 0.9b has no item_pickup stance scripts
 @@ 10813 0 da39a3ee5e6b4b0d 2
 +            // FMC: call pickupItem here. Vanilla returned false and relied on item_pickup
 +            // stance scripts; 0.9b has no item_pickup frames so the grab never attached.
@@ -1209,6 +1209,12 @@
 +            return int(_loc3_.stocks);
 =612
 +         return param1;
+## override public function setYSpeed(_:Number, _:Boolean = true) : void
+## why: TODO
+@@ 11438 1 2ba78a98cd38d6c2 1
++      override public function setYSpeed(amount:Number, absolute:Boolean = true) : void
+@@ 11448 1 f48750422af3ce3c 1
++         super.setYSpeed(amount,absolute);
 ## override public function takeDamage(_:AttackDamage, _:HitBoxSprite = null) : Boolean
 ## why: BEFORE_APPLY_DAMAGE hook (mods can cancel hits) + damage/meteor rumble; rest is local renumbering
 @@ 12187 0 da39a3ee5e6b4b0d 11
@@ -1465,7 +1471,7 @@
 =1118
 ## private function v9bItemIsChargeAttack(_:String) : Boolean
 ## why: smash/homerun charge without character item_* charging stance
-@@ 14689 0 da39a3ee5e6b4b0d 120
+@@ 14689 0 da39a3ee5e6b4b0d 128
 +      private function v9bItemIsChargeAttack(frame:String) : Boolean
 =607
 +         return frame == "item_smash" || frame == "item_homerun";
@@ -1476,12 +1482,12 @@
 +         var inst:* = null;
 +         if(this.m_v9bItemActivated || !this.HoldingItem)
 =610
-+            return;
+=2046
 =612
 +         inst = this.getItemAPI();
 +         if(inst == null)
 =610
-+            return;
+=2046
 =612
 +         try
 =610
@@ -1492,7 +1498,7 @@
 +               this.m_v9bItemSwingFrames = 0;
 +               GameLog.write("[v09b] item activate frame=" + m_attack.Frame);
 =1127
-=3937
+=612
 +         catch(err:*)
 =610
 +            GameLog.write("[v09b] item activate fail frame=" + m_attack.Frame + " err=" + err);
@@ -1505,24 +1511,24 @@
 +         var chargeN:int = 0;
 +         if(!Boolean(this.m_characterStats.V9B) || !this.HoldingItem || !inState(CState.ATTACKING) || m_attack.Frame == null || m_attack.Frame.indexOf("item_") != 0)
 =610
-+            return;
+=2046
 =612
 +         atk = m_attackData.getAttack(m_attack.Frame);
 +         if(this.v9bItemIsChargeAttack(m_attack.Frame))
 =610
 +            if(!this.m_v9bItemActivated && this.attackButtonsHeld())
-=1112
+=987
 +               if(atk != null && atk.ChargeTimeMax > 0 && atk.ChargeTime < atk.ChargeTimeMax)
-=1432
-+                  this.incrementCharge(m_attack.Frame,m_attack.LinkCharge);
-=1434
+=1112
+=7241
+=1127
 +               chargeN = atk != null ? int(atk.ChargeTime) : 0;
 +               if(chargeN != this.m_v9bItemChargeLogged && (chargeN == 1 || chargeN % 10 == 0 || atk != null && chargeN >= atk.ChargeTimeMax))
 =1112
 +                  this.m_v9bItemChargeLogged = chargeN;
 +                  GameLog.write("[v09b] item charge n=" + chargeN + " frame=" + m_attack.Frame);
 =1127
-+               return;
+=1223
 =989
 +            if(!this.m_v9bItemActivated)
 =987
@@ -1531,9 +1537,9 @@
 +            ++this.m_v9bItemSwingFrames;
 +            if(this.m_v9bItemSwingFrames >= 20)
 =987
-+               this.endAttack();
+=11500
 =989
-+            return;
+=2046
 =612
 +         if(!this.m_v9bItemActivated && m_attack.ExecTime >= 1)
 =610
@@ -1544,11 +1550,11 @@
 +            ++this.m_v9bItemSwingFrames;
 +            if(this.m_v9bItemSwingFrames >= 16)
 =987
-+               this.endAttack();
+=11500
 =989
 =612
 =1056
-=27
++
 +      private function v9bItemFrameAlias(n:String) : String
 =607
 +         var alias:String = null;
@@ -1603,7 +1609,7 @@
 +         requested = n;
 +         visual = n;
 +         if(Boolean(this.m_characterStats.V9B))
-@@ 14709 3 94e824c623d1d39f 26
+@@ 14709 3 94e824c623d1d39f 27
 +            visual = this.v9bItemFrameAlias(n);
 =612
 +         shouldUpdate = !currentFrameIs(visual);
@@ -2155,7 +2161,7 @@
 +         if(Boolean(!STAGEDATA.IsMenuPreview && !STAGEDATA.Paused && m_player_id > 0 && !STAGEDATA.ReplayMode && STAGEDATA.ReplayDataObj && this.m_key) && Boolean(ModeFeatures.hasFeature(ModeFeatures.ALLOW_REPLAY_RECORD,STAGEDATA.GameRef.GameMode)) && Boolean(this.m_human))
 ## override public function get IsFrozenInTime() : Boolean
 ## why: time stop API for mods (stopTime/resumeTime/applyTimeFreeze); attachEffect hooks + form palette on effects
-@@ 17500 0 da39a3ee5e6b4b0d 153
+@@ 17500 0 da39a3ee5e6b4b0d 150
 =27
 +      override public function get IsFrozenInTime() : Boolean
 =607
@@ -2297,18 +2303,12 @@
 =607
 +         if(this.isFacingRight())
 =610
-+         {
 +            return param1;
-+         }
-+         return param1 * -1;
 =612
++         return param1 * -1;
 =1056
-=27
++
 +      public function getGrabbedOpponent() : *
 =607
 +         return this.m_grabbed.length == 0 ? null : this.m_grabbed[0];
-=612
 =1056
-## class footer
-## why: TODO
-@@ 17502 1 adc83b19e793491b 0
