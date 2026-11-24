@@ -2404,6 +2404,15 @@
 +                  _loc5_.y = OverlayY + Utils.safeRandomInteger(-8,8);
 +                  _loc5_.rotation = Utils.safeRandomInteger(0,360);
 +                  _loc5_.alpha = 0.5;
+## public function isStandBy() : Boolean
+## why: TODO
+@@ 6351 0 da39a3ee5e6b4b0d 6
++      // FMC / 0.9b timelines (Pikachu_C moveTelly) call isStandBy on getCharacter result.
++      public function isStandBy() : Boolean
+=607
++         return this.isStandby();
+=1056
+=27
 ## public function releaseOpponent(_:int = -1) : void
 ## why: TODO
 @@ 6362 1 19bb266219b8265a 1
