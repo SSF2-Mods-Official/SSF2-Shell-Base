@@ -24,7 +24,7 @@
 +      public var studioDeepPalettePaint:Boolean = false;
 =27
 +      private var m_cachedInheritProjectilePaint:Object;
-@@ 570 0 da39a3ee5e6b4b0d 12
+@@ 570 0 da39a3ee5e6b4b0d 14
 +      private var m_v9bItemAliasLogged:Object;
 =27
 +      private var m_v9bItemForceDepth:int;
@@ -36,6 +36,8 @@
 +      private var m_v9bItemSwingFrames:int;
 =27
 +      private var m_v9bItemChargeLogged:int;
+=27
++      private var m_v9bItemAllowEnd:Boolean;
 =27
 @@ 606 0 da39a3ee5e6b4b0d 4
 +      private var m_frozenInTime:Boolean;
@@ -65,13 +67,14 @@
 =613
 @@ 732 1 f01abd8d833bc037 1
 +         if(Boolean(this.m_playerSettings.name))
-@@ 777 0 da39a3ee5e6b4b0d 6
+@@ 777 0 da39a3ee5e6b4b0d 7
 +         this.m_v9bItemAliasLogged = {};
 +         this.m_v9bItemForceDepth = 0;
 +         this.m_v9bItemSameLogged = null;
 +         this.m_v9bItemActivated = false;
 +         this.m_v9bItemSwingFrames = 0;
 +         this.m_v9bItemChargeLogged = -1;
++         this.m_v9bItemAllowEnd = false;
 @@ 870 0 da39a3ee5e6b4b0d 4
 +         this.m_formCostumeInjectTicks = 0;
 +         this.m_cachedFormInject = null;
@@ -372,7 +375,13 @@
 =989
 ## private function forceEndAttack() : void
 ## why: TODO
-@@ 8366 0 da39a3ee5e6b4b0d 4
+@@ 8366 0 da39a3ee5e6b4b0d 10
++         // Hold item "done"/scripts call endAttack at exec=2 — only v9bTick may end item_*.
++         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && Boolean(m_attack.Frame) && m_attack.Frame.indexOf("item_") == 0 && !this.m_v9bItemAllowEnd)
+=610
++            GameLog.write("[v09b] item endAttack skipped frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime);
+=2046
+=612
 +         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && Boolean(m_attack.Frame) && m_attack.Frame.indexOf("item_") == 0)
 =610
 +            GameLog.write("[v09b] item endAttack frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime + " st=" + (inState(CState.ATTACKING) ? 1 : 0));
@@ -1537,7 +1546,7 @@
 =1118
 ## private function v9bItemIsChargeAttack(_:String) : Boolean
 ## why: smash/homerun charge without character item_* charging stance
-@@ 14689 0 da39a3ee5e6b4b0d 129
+@@ 14689 0 da39a3ee5e6b4b0d 133
 +      private function v9bItemIsChargeAttack(frame:String) : Boolean
 =607
 +         return frame == "item_smash" || frame == "item_homerun";
@@ -1604,7 +1613,9 @@
 +            ++this.m_v9bItemSwingFrames;
 +            if(this.m_v9bItemSwingFrames >= 20)
 =987
++               this.m_v9bItemAllowEnd = true;
 =11500
++               this.m_v9bItemAllowEnd = false;
 =989
 =2046
 =612
@@ -1617,7 +1628,9 @@
 +            ++this.m_v9bItemSwingFrames;
 +            if(this.m_v9bItemSwingFrames >= 16)
 =987
++               this.m_v9bItemAllowEnd = true;
 =11500
++               this.m_v9bItemAllowEnd = false;
 =989
 =612
 =1056
