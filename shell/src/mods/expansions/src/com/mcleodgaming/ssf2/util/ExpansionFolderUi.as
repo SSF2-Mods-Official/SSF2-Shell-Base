@@ -546,6 +546,11 @@ package com.mcleodgaming.ssf2.util
                            s_bd[cacheKey(packId, "charselect")] = bd;
                         }
                      }
+                     // First CSS pick often races decode (no boot preloadPack). Re-paint ports.
+                     if(slot == "charselect" || slot == "select_src")
+                     {
+                        ExpansionPortraitResources.refreshCssPortraitIfSelected(packId);
+                     }
                   }
                }
                catch(decodeErr:*)

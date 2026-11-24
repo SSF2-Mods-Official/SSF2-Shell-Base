@@ -849,6 +849,7 @@ package com.mcleodgaming.ssf2.util
          var i:int = 0;
          var settings:* = undefined;
          var expansion:Number = NaN;
+         var n:int = 0;
          if(!statsName)
          {
             return;
@@ -868,8 +869,13 @@ package com.mcleodgaming.ssf2.util
                {
                   expansion = settings.expansion != null ? Number(settings.expansion) : -1;
                   menu.changePic(i + 1,statsName,expansion);
+                  n++;
                }
                i++;
+            }
+            if(n > 0)
+            {
+               GameLog.write("[real_expansions] css pa refresh id=" + statsName + " ports=" + n);
             }
          }
          catch(err:*)
