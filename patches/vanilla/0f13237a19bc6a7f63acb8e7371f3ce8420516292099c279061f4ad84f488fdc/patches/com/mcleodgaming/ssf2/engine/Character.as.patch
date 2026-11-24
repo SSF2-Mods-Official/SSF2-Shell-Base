@@ -365,6 +365,11 @@
 =987
 =7839
 =989
+@@ 7712 1 459400df4a651616 4
++            if(!(Boolean(this.m_characterStats.V9B) && Boolean(m_attack.Frame) && m_attack.Frame.indexOf("item_") == 0))
+=987
+=7839
+=989
 ## private function forceEndAttack() : void
 ## why: TODO
 @@ 8366 0 da39a3ee5e6b4b0d 4
@@ -2018,6 +2023,15 @@
 =987
 =15126
 =989
+## public function toIdle(_:* = null) : void
+## why: TODO
+@@ 16338 0 da39a3ee5e6b4b0d 6
++         // Hold item timeline "done" calls toIdle — that was ending item_* every tick (exec=2).
++         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && inState(CState.ATTACKING) && Boolean(m_attack.Frame) && m_attack.Frame.indexOf("item_") == 0)
+=610
++            GameLog.write("[v09b] item toIdle skipped frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime);
+=2046
+=612
 ## public function toToss(_:* = null) : void
 ## why: TODO
 @@ 16454 1 44bbf458eb49b112 1
