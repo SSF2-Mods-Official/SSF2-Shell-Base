@@ -131,6 +131,8 @@ package com.mcleodgaming.ssf2.util
          if(costumes.length > 0)
          {
             ResourceManager.m_expansionCostumeData[statsName] = costumes;
+            noteExpansionCostumeId(statsName);
+            clearMergedCostumeCache(statsName);
             GameLog.write("[ResourceManager] Loaded costumes (" + costumes.length + ") for " + statsName + " from " + file.name);
          }
          if(Boolean(metal))
@@ -422,13 +424,52 @@ package com.mcleodgaming.ssf2.util
          return charName;
       }
 
+      private static var s_expansionCostumeIds:Object = {};
+      /** Merged costume list by stats name. Cleared on load/append/custom save. */
+      private static var s_mergedCostumeCache:Object = {};
+
+      private static function noteExpansionCostumeId(statsName:String) : void
+      {
+         if(statsName)
+         {
+            s_expansionCostumeIds[statsName] = true;
+         }
+      }
+
+      public static function clearMergedCostumeCache(statsName:String = null) : void
+      {
+         if(statsName)
+         {
+            delete s_mergedCostumeCache[statsName];
+            return;
+         }
+         s_mergedCostumeCache = {};
+      }
+
       public static function getMergedCostumeList(charName:String) : Array
       {
          var baseList:Array = null;
          var merged:Array = null;
+         var fromExpansion:* = undefined;
          var costumeData:Object = ResourceManager.getResourceByID("misc").getProp("metadata").costume_data;
          charName = resolveCostumeStatsName(charName);
+         if(charName && s_mergedCostumeCache[charName] is Array)
+         {
+            return s_mergedCostumeCache[charName] as Array;
+         }
          baseList = Boolean(costumeData) && costumeData[charName] is Array ? costumeData[charName] as Array : [];
+         // Sidecar load may land in m_expansionCostumeData before append; prefer that when misc is empty.
+         try
+         {
+            fromExpansion = ResourceManager.m_expansionCostumeData[charName];
+            if((!baseList || baseList.length < 1) && fromExpansion is Array && (fromExpansion as Array).length > 0)
+            {
+               baseList = fromExpansion as Array;
+            }
+         }
+         catch(expListErr:*)
+         {
+         }
          merged = ModHost.applyPatch(ModPatches.MERGE_COSTUME_LIST,[charName,baseList],function(n:String, b:Array):Array
          {
             var out:* = b || [];
@@ -458,6 +499,10 @@ package com.mcleodgaming.ssf2.util
             "charName":charName,
             "list":merged
          });
+         if(charName)
+         {
+            s_mergedCostumeCache[charName] = merged;
+         }
          return merged;
       }
 
@@ -544,13 +589,30 @@ package com.mcleodgaming.ssf2.util
          var id:String = null;
          var costumeList:Array = ResourceManager.getResourceByID("misc").getProp("metadata").costume_data;
          var metalCostumeList:Object = ResourceManager.getResourceByID("misc").getProp("metadata").metal_costume_data;
-         for(id in ResourceManager.m_expansionCostumeData)
+         var n:int = 0;
+         clearMergedCostumeCache();
+         // Tracked ids first — string keys on Array can be missed by for-in alone.
+         for(id in s_expansionCostumeIds)
          {
             if(Boolean(ExpansionLibraryResources.oldAssetId(id)))
             {
                continue;
             }
+            if(Boolean(ResourceManager.m_expansionCostumeData[id]))
+            {
+               costumeList[id] = ResourceManager.m_expansionCostumeData[id];
+               n++;
+            }
+         }
+         for(id in ResourceManager.m_expansionCostumeData)
+         {
+            if(Boolean(s_expansionCostumeIds[id]) || Boolean(ExpansionLibraryResources.oldAssetId(id)))
+            {
+               continue;
+            }
             costumeList[id] = ResourceManager.m_expansionCostumeData[id];
+            noteExpansionCostumeId(id);
+            n++;
          }
          for(id in ResourceManager.m_expansionMetalCostumeData)
          {
@@ -559,6 +621,13 @@ package com.mcleodgaming.ssf2.util
                continue;
             }
             metalCostumeList[id] = ResourceManager.m_expansionMetalCostumeData[id];
+         }
+         try
+         {
+            GameLog.write("[ResourceManager] appendExpansionCostumes n=" + n);
+         }
+         catch(logErr:*)
+         {
          }
          for(id in ExpansionLibraryResources.s_oldAssetId)
          {
@@ -581,6 +650,7 @@ package com.mcleodgaming.ssf2.util
             return;
          }
          ResourceManager.m_expansionCostumeData[statsName] = costumes;
+         noteExpansionCostumeId(statsName);
       }
    }
 }

@@ -200,6 +200,9 @@ package com.mcleodgaming.ssf2.util
             return ExpansionCostumeResources.resolveCostumeStatsName(a);
          case "getMergedCostumeList":
             return ExpansionCostumeResources.getMergedCostumeList(a);
+         case "clearMergedCostumeCache":
+            ExpansionCostumeResources.clearMergedCostumeCache(a != null ? String(a) : null);
+            return null;
          case "buildSelectableTeamMetalSlots":
             return ExpansionCostumeResources.buildSelectableTeamMetalSlots(a, b);
          case "metalCostumeHasPalette":

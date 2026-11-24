@@ -1344,17 +1344,74 @@ package com.sbxmod.paletteMaker
 			return Ssf2.ResourceManager.getLibraryMC("smash_icon");
 		}
 	
+		private static var s_tilePaLogged:Object = {};
+
+		/** Costume-tile PA must sit at origin. classicMap / placeCssPa park art above `ph`. */
+		private static function parkPixelArtForTile(mc:MovieClip):void
+		{
+			var inner:*;
+			if (!mc)
+			{
+				return;
+			};
+			mc.x = 0;
+			mc.y = 0;
+			mc.scaleX = 1;
+			mc.scaleY = 1;
+			try
+			{
+				inner = mc.getChildByName("PA");
+				if (inner)
+				{
+					inner.x = 0;
+					inner.y = 0;
+					inner.scaleX = 1;
+					inner.scaleY = 1;
+				};
+			}
+			catch (parkErr:Error)
+			{
+			};
+		}
+
+		private static function noteTilePa(via:String, statsName:String):void
+		{
+			var key:String = via + "|" + statsName;
+			if (s_tilePaLogged[key])
+			{
+				return;
+			};
+			s_tilePaLogged[key] = true;
+			Ssf2.gameLog("[palette_maker] tile pa via=" + via + " id=" + statsName);
+		}
+
 		public static function getPixelArt(statsName:String, applyDefaultColor:Boolean=false):MovieClip
 		{
-			var PA:MovieClip = Ssf2.ResourceManager.getExpansionPortraitMC(statsName);
+			var PA:MovieClip = null;
 			var paintName:String = statsName;
+			var via:String = "none";
+			// Tiles need _charselect. getExpansionPortraitMC applies classicMap (y≈-138) and hides art in ph.
+			try
+			{
+				PA = Ssf2.ResourceManager.getExpansionCharSelectMC(statsName) as MovieClip;
+				if (PA)
+				{
+					via = "charselect";
+				};
+			}
+			catch (expPaErr:Error)
+			{
+				PA = null;
+			};
 			if (PA)
 			{
+				parkPixelArtForTile(PA);
+				noteTilePa(via, statsName);
 				if (applyDefaultColor)
 				{
 					Ssf2.Utils.setColorFilterCharacter(PA, -1, paintName, -1, false);
 				};
-				return (PA);
+				return PA;
 			};
 			if (statsName == "gigabowser")
 			{
@@ -1362,19 +1419,30 @@ package com.sbxmod.paletteMaker
 					|| Ssf2.ResourceManager.getLibraryMC("giga_bowser_classic_trophy")
 					|| Ssf2.ResourceManager.getLibraryMC("gigabowser_classic_trophy");
 				paintName = "bowser";
+				if (PA)
+				{
+					via = "giga";
+				};
 			};
 			if (!PA)
 			{
 				PA = Ssf2.ResourceManager.getLibraryMC(statsName + "_charselect");
+				if (PA)
+				{
+					via = "library";
+				};
 			};
 			if(PA)
 			{
+				parkPixelArtForTile(PA);
+				noteTilePa(via, statsName);
 				if(applyDefaultColor)
 				{
 					Ssf2.Utils.setColorFilterCharacter(PA, -1, paintName, -1, false);
 				};
 				return PA;
 			};
+			noteTilePa("rand", statsName);
 			return Ssf2.ResourceManager.getLibraryMC("rand_mc");
 		}
 		
@@ -1468,6 +1536,16 @@ package com.sbxmod.paletteMaker
 		public static function saveCostume(statsName:String, costumeName:String, paletteData:Object, authorName:String=null, keepColorVaultId:Boolean=true, saveToPartnerForms:Boolean=false, atIndex:int=-1):int 
 		{
 			var folder:File = COSTUME_FOLDER;
+			try
+			{
+				if (Ssf2.ResourceManager["clearMergedCostumeCache"] != null)
+				{
+					Ssf2.ResourceManager["clearMergedCostumeCache"](statsName);
+				};
+			}
+			catch (cacheClearErr:*)
+			{
+			};
 			paletteData = repairCostumeData(paletteData);
 			delete paletteData["team"];
 			delete paletteData["cssTeam"];
