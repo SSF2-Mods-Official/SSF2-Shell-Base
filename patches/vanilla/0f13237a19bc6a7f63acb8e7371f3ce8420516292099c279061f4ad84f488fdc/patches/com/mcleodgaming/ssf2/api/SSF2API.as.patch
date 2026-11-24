@@ -355,7 +355,7 @@
 =84
 +               // Stale / non-item uid on a parent — do not skip MC lookup.
 +               id = -1;
-@@ 308 1 7123377a51bd9a2e 67
+@@ 308 1 7123377a51bd9a2e 74
 +         // Timeline clip uid missed ByUID — still try MC / parent walk.
 +         if(!gameObject && Boolean(subject_mc))
 =74
@@ -407,6 +407,13 @@
 =84
 =97
 =86
+=76
++         // bomb_held frame1 during Item.Attack: clip parent is still null — contains cannot see it.
++         if(!gameObject && Boolean(Item.s_playFrameOwner))
+=74
++            instance = Item.s_playFrameOwner;
++            gameObject = instance.APIInstance;
++            via = "attack-ctor";
 =76
 +         if(Boolean(gameObject))
 =74
