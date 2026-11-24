@@ -486,7 +486,32 @@ package com.mcleodgaming.ssf2.util
          {
             paintStagePreview(icon,File(entry.preview),w,h);
          }
+         else
+         {
+            ensurePreviewBorder(icon,w,h);
+         }
          return icon;
+      }
+
+      /** Black frame on top of the PNG (children sit above parent graphics). */
+      private static function ensurePreviewBorder(host:DisplayObjectContainer, w:Number, h:Number) : void
+      {
+         var old:DisplayObject = null;
+         var edge:Shape = null;
+         if(!host)
+         {
+            return;
+         }
+         old = host.getChildByName("previewBorder");
+         if(old && old.parent)
+         {
+            old.parent.removeChild(old);
+         }
+         edge = new Shape();
+         edge.name = "previewBorder";
+         edge.graphics.lineStyle(2,0,1);
+         edge.graphics.drawRoundRect(-w * 0.5,-h * 0.5,w,h,4,4);
+         host.addChild(edge);
       }
 
       private static function paintStagePreview(icon:MovieClip, file:File, w:Number, h:Number) : void
@@ -507,6 +532,7 @@ package com.mcleodgaming.ssf2.util
                var bmp:Bitmap = loader.content as Bitmap;
                if(!bmp)
                {
+                  ensurePreviewBorder(icon,w,h);
                   return;
                }
                bmp.smoothing = true;
@@ -515,11 +541,13 @@ package com.mcleodgaming.ssf2.util
                bmp.x = -w * 0.5;
                bmp.y = -h * 0.5;
                icon.addChild(bmp);
+               ensurePreviewBorder(icon,w,h);
             });
             loader.loadBytes(bytes);
          }
          catch(err:Error)
          {
+            ensurePreviewBorder(icon,w,h);
          }
       }
 
@@ -569,6 +597,10 @@ package com.mcleodgaming.ssf2.util
          if(entry && entry.preview is File && File(entry.preview).exists)
          {
             paintStagePreview(overlay,File(entry.preview),w,h);
+         }
+         else
+         {
+            ensurePreviewBorder(overlay,w,h);
          }
          previewer.addChild(overlay);
       }
