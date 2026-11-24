@@ -105,7 +105,7 @@ package
 					bare = dom.hasDefinition("SSF2Event") ? 1 : 0;
 					pkg = dom.hasDefinition("com.mcleodgaming.ssf2api.core.SSF2Event") ? 1 : 0;
 					stub = dom.hasDefinition("StubMain") ? 1 : 0;
-					if (bare == 0 || !dom.hasDefinition("SSF2API"))
+					if (bare == 0 || !dom.hasDefinition("SSF2API") || !dom.hasDefinition("InteractiveSprite"))
 					{
 						V09bSsf2EventInject.ensureInDomain(dom, id);
 					};

@@ -11,10 +11,10 @@ package
 	import flash.utils.setTimeout;
 
 	/**
-	 * Puts default-package SSF2Event + SSF2API on a target ApplicationDomain so
-	 * timeline Multinames resolve. Engine inject alone does not stop #1065;
-	 * character-domain ensure covers merges that never registered. See Dev Wiki
-	 * v09b-compat (SSF2Event and bare SSF2API).
+	 * Puts default-package SSF2Event + SSF2API + InteractiveSprite on a target
+	 * ApplicationDomain so timeline Multinames resolve. Engine inject alone
+	 * does not stop #1065; character-domain ensure covers merges that never
+	 * registered. See Dev Wiki v09b-compat (SSF2Event, bare SSF2API, InteractiveSprite).
 	 */
 	public class V09bSsf2EventInject
 	{
@@ -40,14 +40,15 @@ package
 		}
 
 		/**
-		 * If the character SWF domain lacks default-package SSF2Event or SSF2API,
-		 * load the stub into that domain. Call from V09bLoad.characters before
-		 * timelines run.
+		 * If the character SWF domain lacks default-package SSF2Event, SSF2API,
+		 * or InteractiveSprite, load the stub into that domain. Call from
+		 * V09bLoad.characters before timelines run.
 		 */
 		public static function ensureInDomain(domain:ApplicationDomain, id:String = ""):void
 		{
 			var bareEvent:int;
 			var bareApi:int;
+			var bareSprite:int;
 			var pkg:int;
 			var stub:int;
 			if (!domain)
@@ -59,6 +60,7 @@ package
 			{
 				bareEvent = domain.hasDefinition("SSF2Event") ? 1 : 0;
 				bareApi = domain.hasDefinition("SSF2API") ? 1 : 0;
+				bareSprite = domain.hasDefinition("InteractiveSprite") ? 1 : 0;
 				pkg = domain.hasDefinition("com.mcleodgaming.ssf2api.core.SSF2Event") ? 1 : 0;
 				stub = domain.hasDefinition("StubMain") ? 1 : 0;
 			}
@@ -67,12 +69,12 @@ package
 				log("[v09b] SSF2Event char id=" + id + " err=" + err);
 				return;
 			};
-			if (bareEvent == 1 && bareApi == 1)
+			if (bareEvent == 1 && bareApi == 1 && bareSprite == 1)
 			{
-				log("[v09b] SSF2Event char id=" + id + " bare=1 api=1 pkg=" + pkg + " stub=" + stub + " via=have");
+				log("[v09b] SSF2Event char id=" + id + " bare=1 api=1 sprite=1 pkg=" + pkg + " stub=" + stub + " via=have");
 				return;
 			};
-			log("[v09b] SSF2Event char id=" + id + " bare=" + bareEvent + " api=" + bareApi + " pkg=" + pkg + " stub=" + stub + " via=need");
+			log("[v09b] SSF2Event char id=" + id + " bare=" + bareEvent + " api=" + bareApi + " sprite=" + bareSprite + " pkg=" + pkg + " stub=" + stub + " via=need");
 			loadInto(domain, "char:" + id);
 		}
 
@@ -89,7 +91,8 @@ package
 				log("[v09b] SSF2Event inject ok=0 via=no-domain");
 				return;
 			};
-			if (engineDomain.hasDefinition("SSF2Event") && engineDomain.hasDefinition("SSF2API"))
+			if (engineDomain.hasDefinition("SSF2Event") && engineDomain.hasDefinition("SSF2API")
+				&& engineDomain.hasDefinition("InteractiveSprite"))
 			{
 				log("[v09b] SSF2Event inject ok=1 via=already");
 				return;
@@ -167,14 +170,16 @@ package
 					delete s_pending[e.target];
 				};
 				dom = e && e.target ? e.target.applicationDomain as ApplicationDomain : null;
-				if (dom && dom.hasDefinition("SSF2Event") && dom.hasDefinition("SSF2API"))
+				if (dom && dom.hasDefinition("SSF2Event") && dom.hasDefinition("SSF2API")
+					&& dom.hasDefinition("InteractiveSprite"))
 				{
 					ok = 1;
 				}
 				else if (dom)
 				{
 					log("[v09b] SSF2Event inject partial event=" + (dom.hasDefinition("SSF2Event") ? 1 : 0)
-						+ " api=" + (dom.hasDefinition("SSF2API") ? 1 : 0) + " via=" + tag);
+						+ " api=" + (dom.hasDefinition("SSF2API") ? 1 : 0)
+						+ " sprite=" + (dom.hasDefinition("InteractiveSprite") ? 1 : 0) + " via=" + tag);
 				};
 			}
 			catch (_:*)
