@@ -356,6 +356,15 @@
 +         if(Boolean(this.m_characterStats.V9B) && this.HoldingItem && inState(CState.ATTACKING))
 @@ 6850 0 da39a3ee5e6b4b0d 1
 +            this.v9bTickHeldItemAttack();
+## private function performAttackChecks() : void
+## why: TODO
+@@ 7706 0 da39a3ee5e6b4b0d 1
++         // Hold item returns to stand/fall while m_attack.Frame stays item_* — do not kill charge/shoot.
+@@ 7708 1 459400df4a651616 4
++            if(!(Boolean(this.m_characterStats.V9B) && Boolean(m_attack.Frame) && m_attack.Frame.indexOf("item_") == 0))
+=987
+=7839
+=989
 ## private function forceEndAttack() : void
 ## why: TODO
 @@ 8366 0 da39a3ee5e6b4b0d 4
