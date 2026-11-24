@@ -22,6 +22,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import uuid
 import zlib
 from pathlib import Path
 
@@ -1252,14 +1253,91 @@ def reset_out(out):
     out.mkdir(parents=True, exist_ok=True)
 
 
+def _expansions_locked(expansions):
+    """True when a live process likely has Build/expansions open (SSF2 / Manager)."""
+    try:
+        import subprocess
+        out = subprocess.check_output(
+            ["tasklist", "/FO", "CSV", "/NH"],
+            text=True,
+            errors="ignore",
+        )
+        for name in ("SSF2.exe", "SSF2ModManager.exe", "adl.exe"):
+            if name.lower() in out.lower():
+                return name
+    except Exception:
+        pass
+    # Probe: create+delete a temp file under expansions (fails when the tree is locked hard).
+    probe = expansions / ".shellbase_stash_probe"
+    try:
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+    except OSError:
+        return "filesystem"
+    return None
+
+
 def stash_expansions(out):
-    """Move Build/expansions aside so reset_out does not delete imported packs."""
+    """Copy Build/expansions aside so reset_out does not delete imported packs.
+
+    Never use shutil.move: on Windows a failed rename falls back to copy+rmtree and
+    can wipe Build/expansions while SSF2 or Mod Manager still has folders open.
+    """
     expansions = out / "expansions"
     if not expansions.is_dir():
         return None
+    locked = _expansions_locked(expansions)
+    if locked:
+        raise SystemExit(
+            "refusing to stash Build/expansions: %s still has it open. "
+            "Fully quit SSF2 and SSF2 Mod Manager, then rebuild."
+            % locked
+        )
     stash = Path(tempfile.mkdtemp(prefix="shellbase-keep-expansions-"))
-    shutil.move(str(expansions), str(stash / "expansions"))
-    log("kept expansions aside (%d entries)" % sum(1 for _ in (stash / "expansions").iterdir()))
+    dest = stash / "expansions"
+    try:
+        shutil.copytree(expansions, dest, dirs_exist_ok=False)
+    except OSError as e:
+        shutil.rmtree(stash, ignore_errors=True)
+        raise SystemExit(
+            "could not copy Build/expansions aside (%s). "
+            "Quit anything using that folder and retry — source was left untouched."
+            % e
+        )
+    src_n = sum(1 for _ in expansions.iterdir())
+    dst_n = sum(1 for _ in dest.iterdir())
+    if dst_n < 1 or dst_n < src_n:
+        shutil.rmtree(stash, ignore_errors=True)
+        raise SystemExit(
+            "stash copy looked incomplete (src=%d dest=%d); leaving Build/expansions alone"
+            % (src_n, dst_n)
+        )
+    # Only remove the live tree after a verified copy. Prefer rename of the folder
+    # itself; if that fails, delete children one-by-one and abort on lock (source
+    # remains in the stash either way).
+    try:
+        tmp_gone = out / ("expansions_prewipe_%s" % uuid.uuid4().hex[:8])
+        expansions.rename(tmp_gone)
+        shutil.rmtree(tmp_gone, ignore_errors=True)
+    except OSError:
+        for item in list(expansions.iterdir()):
+            try:
+                if item.is_dir():
+                    shutil.rmtree(item)
+                else:
+                    item.unlink()
+            except OSError as e:
+                raise SystemExit(
+                    "Build/expansions is locked while clearing after stash (%s: %s). "
+                    "Your packs are safe in %s — copy that folder back to Build/expansions, "
+                    "quit SSF2/Mod Manager, then rebuild."
+                    % (item.name, e, dest)
+                )
+        try:
+            expansions.rmdir()
+        except OSError:
+            pass
+    log("kept expansions aside (%d entries) via=%s" % (dst_n, stash.name))
     return stash
 
 
@@ -1283,7 +1361,11 @@ def restore_expansions(out, stash):
             n += 1
         log("restored expansions entries=%d" % n)
     finally:
-        shutil.rmtree(stash, ignore_errors=True)
+        # Keep the stash if restore failed mid-way so packs are not lost.
+        try:
+            shutil.rmtree(stash, ignore_errors=True)
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------- commands
