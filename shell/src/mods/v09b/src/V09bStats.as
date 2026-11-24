@@ -5,11 +5,11 @@ package
 	/**
 	 * A 0.9b getChar record uses the same cData / aData / pData / iData shape as a
 	 * beta character. The match loader still needs the 0.9b flag, the actor class,
-	 * and two stats beta renamed.
+	 * and remaps for stats beta renamed or deleted.
 	 *
-	 * ItemData.importData uses this["m_"+key] on a sealed class; a missing field
-	 * throws Error #1069 before the "doesn't exist" branch. Drop unknown iData
-	 * keys here so beta import matches FMC's soft skip.
+	 * ItemData / ProjectileAttack / AttackObject.importData use this["m_"+key] on
+	 * sealed classes; a missing field throws Error #1069 before the soft branch.
+	 * Remap recoverable keys, then drop the rest so import matches FMC's soft skip.
 	 */
 	public class V09bStats
 	{
@@ -75,11 +75,191 @@ package
 			projectiles: true
 		};
 
+		/** Keys ProjectileAttack + InteractiveSpriteStats accept. */
+		private static const PROJECTILE_FIELDS:Object = {
+			classAPI: true,
+			width: true,
+			height: true,
+			weight1: true,
+			linkage_id: true,
+			gravity: true,
+			max_ySpeed: true,
+			max_projectile: true,
+			ghost: true,
+			surviveDeathBounds: true,
+			canReceiveKnockback: true,
+			canReceiveDamage: true,
+			canReceiveHits: true,
+			bypassCollisionTesting: true,
+			shadow: true,
+			reflection: true,
+			stamina: true,
+			knee_x_offset: true,
+			knee_y_offset: true,
+			hurtByOwner: true,
+			hurtByTeam: true,
+			statsName: true,
+			inheritPalette: true,
+			time_max: true,
+			xdecay: true,
+			trailEffect: true,
+			trailEffectInterval: true,
+			trailEffectRotate: true,
+			homingSpeed: true,
+			homingEase: true,
+			xspeed: true,
+			yspeed: true,
+			calcAngle: true,
+			influenceXMovement: true,
+			influenceYMovement: true,
+			influenceXFactor: true,
+			influenceYFactor: true,
+			controlInitDirection: true,
+			controlDirection: true,
+			rocketSpeed: true,
+			rocketDecay: true,
+			rocketAngleAbsolute: true,
+			rocketRotation: true,
+			rotate: true,
+			cancel: true,
+			cancelSoundOnEnd: true,
+			cancelVoiceOnEnd: true,
+			maxgravity: true,
+			rideGround: true,
+			disableHurtSound: true,
+			disableHurtFallOff: true,
+			disableLastHitUpdate: true,
+			stale: true,
+			pushCharacters: true,
+			bounce: true,
+			bounce_decay: true,
+			bounce_limit: true,
+			bounce_max_height: true,
+			followUser: true,
+			xoffset: true,
+			yoffset: true,
+			canBeReversed: true,
+			canBeAbsorbed: true,
+			canBePocketed: true,
+			sticky: true,
+			latch: true,
+			latch_x_offset: true,
+			latch_y_offset: true,
+			suction: true,
+			boomerang: true,
+			limit: true,
+			limitOverwrite: true,
+			linkAttackID: true,
+			lockTrajectory: true,
+			canFallOff: true,
+			noFlip: true,
+			lockSize: true,
+			dangerous: true,
+			suspend: true,
+			sizeStatus: true
+		};
+
+		/** Keys AttackObject accepts (plus attackBoxes / attackVoice|SoundN_id patterns). */
+		private static const ATTACK_FIELDS:Object = {
+			name: true,
+			refreshRate: true,
+			resetMovement: true,
+			attackDelay: true,
+			cancel: true,
+			cancelWhenAirborne: true,
+			cancelSoundOnEnd: true,
+			cancelVoiceOnEnd: true,
+			jumpCancel: true,
+			jumpCancelAttack: true,
+			doubleJumpCancel: true,
+			doubleJumpCancelAttack: true,
+			airCancel: true,
+			airCancelSpecial: true,
+			mustCharge: true,
+			xVelocityDecay: true,
+			yVelocityDecay: true,
+			xSpeedAccel: true,
+			xSpeedAccelAir: true,
+			xSpeedDecay: true,
+			xSpeedDecayAir: true,
+			conserveJumpConstant: true,
+			invincible: true,
+			superArmor: true,
+			heavyArmor: true,
+			launchResistance: true,
+			air_ease: true,
+			hit_ease: true,
+			xSpeedCap: true,
+			allowControl: true,
+			allowControlGround: true,
+			chargetime: true,
+			chargetime_max: true,
+			charge_retain: true,
+			linkCharge: true,
+			combo_max: true,
+			forceComboContinue: true,
+			forceUseAtMaxCharge: true,
+			forceGrabbable: true,
+			holdRepeat: true,
+			rotate: true,
+			stale: true,
+			flip: true,
+			canBeAbsorbed: true,
+			canFallOff: true,
+			canGrabInverseLedges: true,
+			forceFallthrough: true,
+			hitEffect: true,
+			disableOnHit: true,
+			maintainSpeed: true,
+			jumpFrame: true,
+			parentAttack: true,
+			secondaryAttack: true,
+			isHorizontalRecoveryMove: true,
+			isRecoveryMove: true,
+			isLongRangeMove: true,
+			disableForCPU: true,
+			cpuAttackQueue: true,
+			facedLedgesOnly: true,
+			chargeInAir: true,
+			canUseInAir: true,
+			allowJump: true,
+			allowFastFall: true,
+			allowRun: true,
+			allowTurn: true,
+			allowDoubleJump: true,
+			allowFullInterrupt: true,
+			linkFrames: true,
+			isDisabled: true,
+			enabled: true,
+			disableMove: true,
+			reenableEffect: true,
+			reenableTimer: true,
+			reenableTimerCount: true,
+			disableJump: true,
+			controlDirection: true,
+			homingSpeed: true,
+			chargeClick: true,
+			lastUsed: true,
+			lastUsed_previous: true,
+			customChargeGlow: true,
+			useChargeBar: true,
+			lock_x_target: true,
+			lock_y_target: true,
+			ledgeFrame: true,
+			ignorePlatformInfluence: true,
+			IASA: true,
+			grabBehind: true,
+			attackBoxes: true,
+			attackVoices: true,
+			attackSounds: true
+		};
+
 		public static function transform(record:Object, actor:Object, statsName:String = null):Object
 		{
 			var projectile:*;
 			var item:*;
 			var itemName:*;
+			var attackName:*;
 			var cutinId:String;
 			if (!record || !record.cData)
 			{
@@ -122,6 +302,7 @@ package
 					{
 						projectile.limitOverwrite = false;
 					};
+					scrubProjectile(projectile);
 				};
 			};
 			if (record.iData)
@@ -135,6 +316,17 @@ package
 					};
 					item.classAPI = actor;
 					scrubItem(item, String(itemName));
+				};
+			};
+			if (record.aData)
+			{
+				for (attackName in record.aData)
+				{
+					if (!record.aData[attackName] || !(record.aData[attackName] is Object))
+					{
+						continue;
+					};
+					scrubAttack(record.aData[attackName], String(attackName));
 				};
 			};
 			ensureItemAttacks(record);
@@ -206,7 +398,52 @@ package
 		{
 			var key:*;
 			var drop:Array;
+			var remap:Array;
+			var bounceVal:Number;
 			drop = [];
+			remap = [];
+			// 0.9b iData uses throwSpeed; beta ItemData declares tossSpeed.
+			if (item["throwSpeed"] != null && item["tossSpeed"] == null)
+			{
+				item["tossSpeed"] = item["throwSpeed"];
+				remap.push("throwSpeed:tossSpeed");
+			};
+			if (item["ricochet"] != null && (item["bounce"] == null || item["bounce"] === 0))
+			{
+				bounceVal = Number(item["ricochet"]);
+				if (isNaN(bounceVal) || item["ricochet"] === true)
+				{
+					bounceVal = 4;
+				};
+				if (bounceVal > 0)
+				{
+					item["bounce"] = bounceVal;
+					remap.push("ricochet:bounce");
+				};
+			};
+			if ((item["midairPickup"] || item["autopickup"]) && !item["canPickup"])
+			{
+				item["canPickup"] = true;
+				remap.push((item["midairPickup"] ? "midairPickup" : "autopickup") + ":canPickup");
+			};
+			if (item["ability"] != null)
+			{
+				if (String(item["ability"]).toLowerCase() == "attack" && item["canAttackWith"] == null)
+				{
+					item["canAttackWith"] = true;
+					remap.push("ability:canAttackWith");
+				};
+			};
+			if (item["isHeavy"] && item["canRunWith"] == null)
+			{
+				item["canRunWith"] = false;
+				remap.push("isHeavy:canRunWith");
+			};
+			if (item["dieInAir"] && item["surviveDeathBounds"] == null)
+			{
+				item["surviveDeathBounds"] = false;
+				remap.push("dieInAir:surviveDeathBounds");
+			};
 			for (key in item)
 			{
 				if (ITEM_FIELDS[key])
@@ -220,15 +457,69 @@ package
 				drop.push(key);
 				delete item[key];
 			};
-			if (drop.length > 0)
+			logScrub("item scrub id=" + itemName, remap, drop);
+		}
+
+		private static function scrubProjectile(proj:Object):void
+		{
+			var key:*;
+			var drop:Array;
+			var id:String;
+			drop = [];
+			id = String(proj["statsName"] || proj["linkage_id"] || "proj");
+			for (key in proj)
 			{
-				try
+				if (PROJECTILE_FIELDS[key])
 				{
-					EngineRefs.gameLog("[v09b] item scrub id=" + itemName + " drop=" + drop.join(","));
-				}
-				catch (err:*)
-				{
+					continue;
 				};
+				if (String(key).indexOf("attack_") == 0)
+				{
+					continue;
+				};
+				drop.push(key);
+				delete proj[key];
+			};
+			logScrub("proj scrub id=" + id, null, drop);
+		}
+
+		private static function scrubAttack(attack:Object, attackName:String):void
+		{
+			var key:*;
+			var drop:Array;
+			var name:String;
+			drop = [];
+			for (key in attack)
+			{
+				name = String(key);
+				if (ATTACK_FIELDS[key])
+				{
+					continue;
+				};
+				if (name.match(/^attackVoice\d+_id$/) || name.match(/^attackSound\d+_id$/))
+				{
+					continue;
+				};
+				drop.push(key);
+				delete attack[key];
+			};
+			logScrub("atk scrub id=" + attackName, null, drop);
+		}
+
+		private static function logScrub(prefix:String, remap:Array, drop:Array):void
+		{
+			if ((!remap || remap.length == 0) && (!drop || drop.length == 0))
+			{
+				return;
+			};
+			try
+			{
+				EngineRefs.gameLog("[v09b] " + prefix
+					+ (remap && remap.length > 0 ? " remap=" + remap.join(",") : "")
+					+ (drop && drop.length > 0 ? " drop=" + drop.join(",") : ""));
+			}
+			catch (err:*)
+			{
 			};
 		}
 	}

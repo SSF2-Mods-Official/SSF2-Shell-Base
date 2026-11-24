@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "source-path": ["."],
+    "output": "../assets/ssf2event_stub.swf",
+    "target-player": "32.0",
+    "swf-version": 44,
+    "optimize": true,
+    "debug": false,
+    "warnings": false,
+    "strict": false
+  },
+  "mainClass": "StubMain",
+  "config": "air"
+}

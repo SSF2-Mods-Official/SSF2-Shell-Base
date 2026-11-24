@@ -249,5 +249,161 @@ package
 			{
 			};
 		}
+
+		public static function attachEffect(id:*, options:Object = null):*
+		{
+			return eng()["attachEffect"](id, options);
+		}
+
+		public static function attachEffectOverlay(id:*, options:Object = null):*
+		{
+			return eng()["attachEffectOverlay"](id, options);
+		}
+
+		public static function getProjectiles():Array
+		{
+			return eng()["getProjectiles"]() as Array;
+		}
+
+		public static function getItems():Array
+		{
+			return eng()["getItems"]() as Array;
+		}
+
+		public static function getEnemies():Array
+		{
+			return eng()["getEnemies"]() as Array;
+		}
+
+		public static function getPlatforms(options:Object = null):Array
+		{
+			return eng()["getPlatforms"](options) as Array;
+		}
+
+		public static function getTargets():Array
+		{
+			return eng()["getTargets"]() as Array;
+		}
+
+		public static function hitTestGround(x:Number, y:Number, options:Object = null):*
+		{
+			return eng()["hitTestGround"](x, y, options);
+		}
+
+		public static function hitTestGroundBetweenPoints(p1:*, p2:*, options:Object = null):*
+		{
+			return eng()["hitTestGroundBetweenPoints"](p1, p2, options);
+		}
+
+		public static function hitboxTest(firstObject:*, firstObjectType:uint, secondObject:*, secondObjectType:uint):Array
+		{
+			return eng()["hitboxTest"](firstObject, firstObjectType, secondObject, secondObjectType) as Array;
+		}
+
+		public static function generateItem(id:String, x:Number, y:Number, forceGenerate:Boolean = false):*
+		{
+			return eng()["generateItem"](id, x, y, forceGenerate);
+		}
+
+		public static function makeItem(id:String, x:Number, y:Number, forceGenerate:Boolean = false):*
+		{
+			return generateItem(id, x, y, forceGenerate);
+		}
+
+		public static function spawnProjectile(projectile:Class, owner:* = null):*
+		{
+			return eng()["spawnProjectile"](projectile, owner);
+		}
+
+		public static function spawnItem(item:Class):*
+		{
+			return eng()["spawnItem"](item);
+		}
+
+		public static function spawnEnemy(enemy:*):*
+		{
+			return eng()["spawnEnemy"](enemy);
+		}
+
+		public static function spawnCharacter(character:Class):*
+		{
+			return eng()["spawnCharacter"](character);
+		}
+
+		public static function playMusic(linkage:String, loop:int = 0):void
+		{
+			eng()["playMusic"](linkage, loop);
+		}
+
+		public static function stopMusic():void
+		{
+			eng()["stopMusic"]();
+		}
+
+		public static function getCurrentMusicInfo():Object
+		{
+			return eng()["getCurrentMusicInfo"]() as Object;
+		}
+
+		public static function getElapsedFrames():int
+		{
+			return int(eng()["getElapsedFrames"]());
+		}
+
+		public static function getCharacterStats(statsName:String):Object
+		{
+			return eng()["getCharacterStats"](statsName) as Object;
+		}
+
+		public static function getMCByLinkageName(linkage:String):*
+		{
+			return eng()["getMCByLinkageName"](linkage);
+		}
+
+		public static function isHazardsOn():Boolean
+		{
+			return Boolean(eng()["isHazardsOn"]());
+		}
+
+		public static function calculateKnockback(kb:Number, power:Number, wdsk:Number, attackdamage:Number, victimdamage:Number, weight1:Number, charging:Boolean):Number
+		{
+			return Number(eng()["calculateKnockback"](kb, power, wdsk, attackdamage, victimdamage, weight1, charging));
+		}
+
+		public static function calculateChargeDamage(obj:Object):Number
+		{
+			return Number(eng()["calculateChargeDamage"](obj));
+		}
+
+		public static function getTimestamp():Date
+		{
+			return eng()["getTimestamp"]() as Date;
+		}
+
+		public static function setCamStageFocus(length:int):void
+		{
+			eng()["setCamStageFocus"](length);
+		}
+
+		public static function removeCamStageFocus():void
+		{
+			eng()["removeCamStageFocus"]();
+		}
+
+		public static function getProp(prop:String):*
+		{
+			var API:* = eng();
+			var stage:*;
+			if ("getProp" in API)
+			{
+				return API["getProp"](prop);
+			};
+			stage = API["getStage"]();
+			if (stage && ("getProp" in stage))
+			{
+				return stage.getProp(prop);
+			};
+			return null;
+		}
 	}
 }

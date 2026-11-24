@@ -6,10 +6,9 @@ package
 	import ssf2mm.shared.EngineRefs;
 
 	/**
-	 * Class handed to a 0.9b file's initAPI. The file's own SSF2API stub stores
-	 * this class and calls it. Older stubs already split a null owner off the
-	 * arguments. Newer stubs pass the owner through, so listeners and timers
-	 * accept both shapes.
+	 * Class handed to a 0.9b file's initAPI (FMC's SSF2API9B role). Stubs that
+	 * always forward owner-first calls land here. getCharacter / getProjectile
+	 * return the engine InteractiveSprite, matching FMC Adapt.
 	 */
 	public class V09bApi
 	{
@@ -74,22 +73,48 @@ package
 
 		public static function getCharacter(subject:*):*
 		{
-			return SSF2API.getCharacter(subject);
+			return engineOf(SSF2API.getCharacter(subject));
 		}
 
 		public static function getProjectile(subject:*):*
 		{
-			return SSF2API.getProjectile(subject);
+			return engineOf(SSF2API.getProjectile(subject));
 		}
 
 		public static function getItem(subject:*):*
 		{
-			return SSF2API.getItem(subject);
+			return engineOf(SSF2API.getItem(subject));
 		}
 
 		public static function getEnemy(subject:*):*
 		{
-			return SSF2API.getEnemy(subject);
+			return engineOf(SSF2API.getEnemy(subject));
+		}
+
+		/** Engine InteractiveSprite behind an Ext (FMC Adapt get* return). */
+		public static function getCharacterEngine(subject:*):*
+		{
+			return engineOf(SSF2API.getCharacter(subject));
+		}
+
+		/** Ext → .owner (engine). Already-engine subjects pass through. */
+		private static function engineOf(subject:*):*
+		{
+			if (!subject)
+			{
+				return null;
+			};
+			try
+			{
+				if ("owner" in subject && subject.owner)
+				{
+					return subject.owner;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return subject;
 		}
 
 		public static function getPlayers():Array
@@ -110,6 +135,12 @@ package
 		public static function getCamBounds():*
 		{
 			return SSF2API.getCamBounds();
+		}
+
+		/** 0.9b timelines call SSF2API.getCamera(); Adapt name is the same on beta. */
+		public static function getCamera():*
+		{
+			return SSF2API.getCamera();
 		}
 
 		public static function getDeathBounds():*
@@ -172,77 +203,117 @@ package
 			SSF2API.fixBG();
 		}
 
-		public static function addEventListener(a:*, b:* = null, c:* = null, d:* = null):void
+		/** FMC SSF2API9B: owner-first. Null owner → stage bus. String-first keeps the updated stub's null path. */
+		public static function addEventListener(owner:*, type:* = null, func:* = null, options:* = null):void
 		{
-			if (a == null || a is String)
+			var branch:String;
+			if (!isReady())
 			{
-				if (a == null && b is String)
-				{
-					SSF2API.addEventListener(String(b), c as Function, d);
-				}
-				else if (a is String)
-				{
-					SSF2API.addEventListener(String(a), b as Function, c);
-				};
 				return;
 			};
-			a.addEventListener(String(b), c as Function, d);
+			if (owner is String)
+			{
+				branch = "str";
+				SSF2API.addEventListener(String(owner), type as Function, func);
+			}
+			else if (owner)
+			{
+				branch = "own";
+				owner.addEventListener(String(type), func as Function, options);
+			}
+			else
+			{
+				branch = "stage";
+				SSF2API.addEventListener(String(type), func as Function, options);
+			};
+			try
+			{
+				EngineRefs.gameLog("[v09b] listen branch=" + branch + " type=" + String(type) + " owner=" + (owner ? typeof owner : "null"));
+			}
+			catch (logErr:*)
+			{
+			};
 		}
 
-		public static function removeEventListener(a:*, b:* = null, c:* = null):void
+		public static function hasEventListener(owner:*, type:*, func:* = null):Boolean
 		{
-			if (a == null || a is String)
+			if (owner is String)
 			{
-				if (a == null && b is String)
-				{
-					SSF2API.removeEventListener(String(b), c as Function);
-				}
-				else if (a is String)
-				{
-					SSF2API.removeEventListener(String(a), b as Function);
-				};
+				return SSF2API.hasEventListener(String(owner), type as Function);
+			};
+			if (owner)
+			{
+				return Boolean(owner.hasEventListener(String(type), func as Function));
+			};
+			return SSF2API.hasEventListener(String(type), func as Function);
+		}
+
+		public static function removeEventListener(owner:*, type:* = null, func:* = null):void
+		{
+			if (!isReady())
+			{
 				return;
 			};
-			a.removeEventListener(String(b), c as Function);
+			if (owner is String)
+			{
+				SSF2API.removeEventListener(String(owner), type as Function);
+				return;
+			};
+			if (owner)
+			{
+				owner.removeEventListener(String(type), func as Function);
+			}
+			else
+			{
+				SSF2API.removeEventListener(String(type), func as Function);
+			};
 		}
 
-		public static function createTimer(a:*, b:* = null, c:* = null, d:* = null, e:* = null):void
+		public static function createTimer(owner:*, interval:* = null, repeats:* = null, func:* = null, options:* = null):void
 		{
 			var stage:*;
-			stage = matchStage();
-			if (a == null || a is int || a is Number)
+			if (!isReady())
 			{
+				return;
+			};
+			if (owner == null || owner is int || owner is Number)
+			{
+				stage = matchStage();
 				if (!stage)
 				{
 					return;
 				};
-				if (a == null && (b is int || b is Number))
+				if (owner == null)
 				{
-					stage.createTimer(int(b), int(c), d as Function, e);
+					stage.createTimer(int(interval), int(repeats), func as Function, options);
 				}
 				else
 				{
-					stage.createTimer(int(a), int(b), c as Function, d);
+					stage.createTimer(int(owner), int(interval), repeats as Function, func);
 				};
 				return;
 			};
-			a.createTimer(int(b), int(c), d as Function, e);
+			owner.createTimer(int(interval), int(repeats), func as Function, options);
 		}
 
-		public static function destroyTimer(a:*, b:* = null):void
+		public static function destroyTimer(owner:*, func:* = null):void
 		{
 			var stage:*;
-			stage = matchStage();
-			if (a == null || a is Function)
+			if (!isReady())
 			{
+				return;
+			};
+			if (owner == null || owner is Function)
+			{
+				stage = matchStage();
 				if (!stage)
 				{
 					return;
 				};
-				stage.destroyTimer(a == null ? b as Function : a as Function);
+				stage.destroyTimer(owner == null ? func as Function : owner as Function);
 				return;
 			};
-			a.destroyTimer(b as Function);
+			owner.destroyTimer(func as Function);
 		}
 
 		private static function matchStage():*
@@ -297,6 +368,326 @@ package
 		public static function spawnItem(item:Class):*
 		{
 			return SSF2API.spawnItem(item);
+		}
+
+		public static function spawnEnemy(enemy:*):*
+		{
+			return call("spawnEnemy", [enemy]);
+		}
+
+		public static function spawnCharacter(character:Class):*
+		{
+			return call("spawnCharacter", [character]);
+		}
+
+		public static function spawnAssist(cls:Class, owner:* = null):*
+		{
+			return call("spawnAssist", [cls, owner]);
+		}
+
+		public static function spawnPokemon(cls:Class, owner:* = null):*
+		{
+			return call("spawnPokemon", [cls, owner]);
+		}
+
+		public static function spawnPlatform(platform:Class, solidTerrain:Boolean = true):*
+		{
+			return call("spawnPlatform", [platform, solidTerrain]);
+		}
+
+		public static function spawnCollisionBoundary(collisionBoundary:Class):*
+		{
+			return call("spawnCollisionBoundary", [collisionBoundary]);
+		}
+
+		public static function getProjectiles():Array
+		{
+			return call("getProjectiles") as Array;
+		}
+
+		public static function getItems():Array
+		{
+			return call("getItems") as Array;
+		}
+
+		public static function getEnemies():Array
+		{
+			return call("getEnemies") as Array;
+		}
+
+		public static function getPlatforms(options:Object = null):Array
+		{
+			return call("getPlatforms", [options]) as Array;
+		}
+
+		public static function getPlatform(subject:*):*
+		{
+			return call("getPlatform", [subject]);
+		}
+
+		public static function getTarget(subject:*):*
+		{
+			return call("getTarget", [subject]);
+		}
+
+		public static function getTargets():Array
+		{
+			return call("getTargets") as Array;
+		}
+
+		public static function getCollisionBoundary(subject:*):*
+		{
+			return call("getCollisionBoundary", [subject]);
+		}
+
+		public static function hitTestGround(x:Number, y:Number, options:Object = null):*
+		{
+			return call("hitTestGround", [x, y, options]);
+		}
+
+		public static function hitTestGroundBetweenPoints(p1:*, p2:*, options:Object = null):*
+		{
+			return call("hitTestGroundBetweenPoints", [p1, p2, options]);
+		}
+
+		public static function getPlatformBetweenPoints(p1:*, p2:*, options:Object = null):*
+		{
+			return call("getPlatformBetweenPoints", [p1, p2, options]);
+		}
+
+		public static function hitboxTest(firstObject:*, firstObjectType:uint, secondObject:*, secondObjectType:uint):Array
+		{
+			return call("hitboxTest", [firstObject, firstObjectType, secondObject, secondObjectType]) as Array;
+		}
+
+		public static function generateItem(id:String, x:Number, y:Number, forceGenerate:Boolean = false):*
+		{
+			return call("generateItem", [id, x, y, forceGenerate]);
+		}
+
+		/** Alias some 0.9b packs use for generateItem. */
+		public static function makeItem(id:String, x:Number, y:Number, forceGenerate:Boolean = false):*
+		{
+			return generateItem(id, x, y, forceGenerate);
+		}
+
+		public static function playMusic(linkage:String, loop:int = 0):void
+		{
+			call("playMusic", [linkage, loop]);
+		}
+
+		public static function stopMusic():void
+		{
+			call("stopMusic");
+		}
+
+		public static function getCurrentMusicInfo():Object
+		{
+			return call("getCurrentMusicInfo") as Object;
+		}
+
+		public static function getElapsedFrames():int
+		{
+			return int(call("getElapsedFrames"));
+		}
+
+		public static function getCharacterStats(statsName:String):Object
+		{
+			return call("getCharacterStats", [statsName]) as Object;
+		}
+
+		public static function getMCByLinkageName(linkage:String):MovieClip
+		{
+			return call("getMCByLinkageName", [linkage]) as MovieClip;
+		}
+
+		public static function getCostumeData(statsName:String, team:int, num:int = -1):Object
+		{
+			return call("getCostumeData", [statsName, team, num]) as Object;
+		}
+
+		public static function getMetalCostume(statsName:String):Object
+		{
+			return call("getMetalCostume", [statsName]) as Object;
+		}
+
+		public static function setCamStageFocus(length:int):void
+		{
+			call("setCamStageFocus", [length]);
+		}
+
+		public static function removeCamStageFocus():void
+		{
+			call("removeCamStageFocus");
+		}
+
+		public static function addTimedCameraTarget(subject:*, length:int):void
+		{
+			call("addTimedCameraTarget", [subject, length]);
+		}
+
+		public static function removeTimedCameraTarget(subject:*):void
+		{
+			call("removeTimedCameraTarget", [subject]);
+		}
+
+		public static function calculateSelfHitStun(selfHitStun:Number, damage:Number):Number
+		{
+			return Number(call("calculateSelfHitStun", [selfHitStun, damage]));
+		}
+
+		public static function calculateKnockbackVelocity(knockback:Number):Number
+		{
+			return Number(call("calculateKnockbackVelocity", [knockback]));
+		}
+
+		public static function getUID():int
+		{
+			return int(call("getUID"));
+		}
+
+		public static function generateUID():int
+		{
+			return int(call("generateUID"));
+		}
+
+		public static function getProp(prop:String):*
+		{
+			var stage:*;
+			var result:*;
+			result = call("getProp", [prop]);
+			if (result != null)
+			{
+				return result;
+			};
+			stage = getStage();
+			if (stage && ("getProp" in stage))
+			{
+				return stage.getProp(prop);
+			};
+			return null;
+		}
+
+		public static function isGameStarted():Boolean
+		{
+			return Boolean(call("isGameStarted"));
+		}
+
+		public static function isGameEnded():Boolean
+		{
+			return Boolean(call("isGameEnded"));
+		}
+
+		public static function isDebug():Boolean
+		{
+			return Boolean(call("isDebug"));
+		}
+
+		public static function isFSCutscenePlaying():Boolean
+		{
+			return Boolean(call("isFSCutscenePlaying"));
+		}
+
+		public static function getGameSettings():Object
+		{
+			return call("getGameSettings") as Object;
+		}
+
+		public static function getMatchSettings():Object
+		{
+			return call("getMatchSettings") as Object;
+		}
+
+		public static function getQualitySettings():Object
+		{
+			return call("getQualitySettings") as Object;
+		}
+
+		public static function getWinners():Array
+		{
+			return call("getWinners") as Array;
+		}
+
+		public static function getLosers():Array
+		{
+			return call("getLosers") as Array;
+		}
+
+		public static function getRandomAssist():Class
+		{
+			return call("getRandomAssist") as Class;
+		}
+
+		public static function getRandomPokemon():Class
+		{
+			return call("getRandomPokemon") as Class;
+		}
+
+		public static function currentActiveFinalSmash():*
+		{
+			return call("currentActiveFinalSmash");
+		}
+
+		public static function getSmashBallInstance():*
+		{
+			return call("getSmashBallInstance");
+		}
+
+		public static function freezeInputs(frozenStatus:Boolean):void
+		{
+			call("freezeInputs", [frozenStatus]);
+		}
+
+		public static function endGame(options:Object = null):void
+		{
+			call("endGame", [options]);
+		}
+
+		public static function getGameTimer():*
+		{
+			return call("getGameTimer");
+		}
+
+		public static function getGlobalVar(name:String):*
+		{
+			return call("getGlobalVar", [name]);
+		}
+
+		public static function setGlobalVar(name:String, value:*):void
+		{
+			call("setGlobalVar", [name, value]);
+		}
+
+		public static function setColorFilters(mc:*, filters:*):void
+		{
+			call("setColorFilters", [mc, filters]);
+		}
+
+		/** Safe forward: missing engine method logs once-style and returns null. */
+		private static function call(name:String, args:Array = null):*
+		{
+			var fn:*;
+			try
+			{
+				fn = SSF2API[name];
+				if (fn == null)
+				{
+					EngineRefs.gameLog("[v09b] api miss name=" + name);
+					return null;
+				};
+				return fn.apply(null, args);
+			}
+			catch (err:*)
+			{
+				try
+				{
+					EngineRefs.gameLog("[v09b] api err name=" + name + " " + String(err));
+				}
+				catch (logErr:*)
+				{
+				};
+				return null;
+			};
 		}
 	}
 }
