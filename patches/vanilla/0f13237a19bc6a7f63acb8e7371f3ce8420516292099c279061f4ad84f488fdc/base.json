@@ -518,7 +518,7 @@
   "com/mcleodgaming/ssf2/engine/HitBoxProcessor.as": "d61a27e12fbe59f1755fe36b31db192fcdac3a048fd7b885492d7ec376cdf370",
   "com/mcleodgaming/ssf2/engine/HitBoxProcessorNode.as": "40de720fc52f407957912a4444c95d2a4fab477ea362112cb1152d202d6d55dd",
   "com/mcleodgaming/ssf2/engine/HitBoxSprite.as": "e6d0947b5d4692cbef29b6b67a2a9c7373c188dae12f8c9139394fe943a5eb7b",
-  "com/mcleodgaming/ssf2/engine/InteractiveSprite.as": "419178818c84251ad370127d1fd8da1b534a27768fe106dcee4f2e40649c987a",
+  "com/mcleodgaming/ssf2/engine/InteractiveSprite.as": "055698db997ecc1347afe771af95afcc56c812fb9c5613ae6a02bdf005306a1b",
   "com/mcleodgaming/ssf2/engine/InteractiveSpriteStats.as": "732a09ca3012f3eeff3d7d7f91bde03638bb65051133bf1740f69ab94b7e4f66",
   "com/mcleodgaming/ssf2/engine/ItemData.as": "d5ce6e4b89c5ab8353f1ea5041f254f940d6ac79172d764a0556a091a7840749",
   "com/mcleodgaming/ssf2/engine/ItemGenerator.as": "704d7086fc05d31c2a9a1c1fb4832e3285481b6f69f8b077a31914394406bfe5",

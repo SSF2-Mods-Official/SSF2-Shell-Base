@@ -317,6 +317,8 @@ package
 				m_crashNotifyId = errorId || "";
 				log("uncaught tolerate — stay in match count=" + m_uncaughtStormCount
 					+ " id=" + (errorId || "?"));
+				// Decision facts for first-use hitch: which fighter/frame was live.
+				logMatchContextOn1009();
 				scheduleBlackScreenWatch();
 				return;
 			};
