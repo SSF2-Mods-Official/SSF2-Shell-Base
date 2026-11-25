@@ -859,6 +859,9 @@ package com.mcleodgaming.ssf2.util
          return TRACE_UI_LINKS && ResourceManager.UI_LINK_DEBUG && Boolean(name);
       }
 
+      /** Same CSS surfaces as menu_editor CssGridLayout — Current can lag after mode switch. */
+      private static const CSS_MENU_KEYS:Array = ["CurrentCharacterSelectMenu","trainingMenu","vsMenu","classicMenu","allstarMenu","onlineCharacterMenu","eventMatchCharacterMenu"];
+
       public static function refreshCssPortraitIfSelected(statsName:String) : void
       {
          var menu:* = undefined;
@@ -872,8 +875,8 @@ package com.mcleodgaming.ssf2.util
          }
          try
          {
-            menu = MenuController.CurrentCharacterSelectMenu;
-            if(!menu || !menu.isOnscreen() || !menu.GameObj || !menu.GameObj.PlayerSettings)
+            menu = cssMenuForPortraitRefresh();
+            if(!menu || !menu.GameObj || !menu.GameObj.PlayerSettings)
             {
                return;
             }
@@ -896,6 +899,50 @@ package com.mcleodgaming.ssf2.util
          }
          catch(err:*)
          {
+         }
+      }
+
+      /** On-screen CSS menu. CurrentCharacterSelectMenu alone misses Training after Versus. */
+      private static function cssMenuForPortraitRefresh() : *
+      {
+         var menu:* = undefined;
+         var key:String = null;
+         var i:int = 0;
+         menu = MenuController.CurrentCharacterSelectMenu;
+         if(cssMenuUsable(menu))
+         {
+            return menu;
+         }
+         i = 0;
+         while(i < CSS_MENU_KEYS.length)
+         {
+            key = String(CSS_MENU_KEYS[i]);
+            try
+            {
+               menu = MenuController[key];
+            }
+            catch(keyErr:*)
+            {
+               menu = null;
+            }
+            if(cssMenuUsable(menu))
+            {
+               return menu;
+            }
+            i++;
+         }
+         return null;
+      }
+
+      private static function cssMenuUsable(menu:*) : Boolean
+      {
+         try
+         {
+            return Boolean(menu) && Boolean(menu.isOnscreen()) && Boolean(menu.GameObj) && Boolean(menu.GameObj.PlayerSettings) && menu.changePic != null;
+         }
+         catch(useErr:*)
+         {
+            return false;
          }
       }
 
