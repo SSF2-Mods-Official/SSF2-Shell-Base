@@ -255,7 +255,8 @@ package
 				{
 					hashN = cssHashCount(train);
 				};
-				m_loadBaked = hashN > 0;
+				/* Incomplete when expansions have not yet written mapping rows (liveIds stock-only). */
+				m_loadBaked = hashN > 0 && m_rosterLive;
 				m_menusReady = true;
 				cssLog("load bake ms=" + (getTimer() - t0)
 					+ " hash=" + hashN
@@ -270,6 +271,75 @@ package
 			};
 		}
 
+		/** Refill parked VS/Training CharMCHash after applySaved catches up to the saved roster. */
+		private function refreshParkedCssIcons():void
+		{
+			var MC:Class;
+			var vs:*;
+			var train:*;
+			var hashN:int;
+			var need:int;
+			MC = EngineRefs.MenuController as Class;
+			if (!MC)
+			{
+				return;
+			};
+			try
+			{
+				vs = MC["vsMenu"];
+			}
+			catch (vsErr:*)
+			{
+				vs = null;
+			};
+			try
+			{
+				train = MC["trainingMenu"];
+			}
+			catch (trErr:*)
+			{
+				train = null;
+			};
+			try
+			{
+				if (vs)
+				{
+					vs["updateIcons"]();
+				};
+			}
+			catch (vsUp:*)
+			{
+			};
+			try
+			{
+				if (train)
+				{
+					train["updateIcons"]();
+				};
+			}
+			catch (trUp:*)
+			{
+			};
+			hashN = cssHashCount(vs);
+			if (hashN < 1)
+			{
+				hashN = cssHashCount(train);
+			};
+			need = savedRosterIdCount();
+			m_loadBaked = hashN > 0 && m_rosterLive && (need < 1 || hashN >= need);
+			cssLog("park refresh hash=" + hashN + " need=" + need + " live=" + (m_rosterLive ? 1 : 0)
+				+ " baked=" + (m_loadBaked ? 1 : 0));
+		}
+
+		private function savedRosterIdCount():int
+		{
+			if (m_pages && m_pages.length > 0 && m_page >= 0 && m_page < m_pages.length)
+			{
+				return (GridRows.flatten(m_pages[m_page] as Array).length);
+			};
+			return (0);
+		}
+
 		/** Times apply/layout/chrome so the next CSS enter log names the lag. */
 		private function timeCssShowWork(menu:*):void
 		{
@@ -278,15 +348,23 @@ package
 			var layoutMs:int;
 			var chromeMs:int;
 			var hashN:int;
+			var need:int;
 			t0 = getTimer();
-			if (!m_editing && !m_rosterLive)
+			if (!m_editing && (!m_rosterLive || !m_loadBaked))
 			{
 				m_roster.applySaved();
+				refreshParkedCssIcons();
 			};
 			applyMs = getTimer() - t0;
 			layoutMs = 0;
 			t0 = getTimer();
 			hashN = cssHashCount(menu);
+			need = savedRosterIdCount();
+			if (!m_editing && need > 0 && hashN > 0 && hashN < need)
+			{
+				refreshParkedCssIcons();
+				hashN = cssHashCount(menu);
+			};
 			/* Always place from fitted cell. Skipping left engine pitch at 42 while icon_size was ~23,
 			 * so extra rows sat in the player boxes (grid split). applySaved skip still covers the lag. */
 			layoutSavedOnce(menu);
@@ -410,9 +488,10 @@ package
 		private function onBeforeMenu(ctx:Object):void
 		{
 			m_menusReady = true;
-			if (!m_rosterLive)
+			if (!m_rosterLive || !m_loadBaked)
 			{
 				m_roster.applySaved();
+				refreshParkedCssIcons();
 			};
 			armCompact();
 		}
