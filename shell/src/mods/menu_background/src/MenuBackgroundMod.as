@@ -5,6 +5,7 @@ package
 	import flash.events.Event;
 	import flash.filesystem.File;
 	import flash.utils.getQualifiedClassName;
+	import flash.utils.setTimeout;
 
 	import ssf2mm.shared.EngineRefs;
 	import ssf2mm.shared.JsonFile;
@@ -48,6 +49,8 @@ package
 		private var m_skipLogged:String;
 		/** One delayed paint after a stage file loads before its clips exist. */
 		private var m_paintRetry:Function;
+		/** True after preload ensure was kicked (or stage already Loaded). */
+		private var m_preloadKicked:Boolean;
 
 		public function MenuBackgroundMod()
 		{
@@ -63,6 +66,7 @@ package
 			m_stub = null;
 			m_awaitingPick = false;
 			m_skipLogged = "";
+			m_preloadKicked = false;
 		}
 
 		private function pinMenuBackgroundStage(stageId:String):void
@@ -102,6 +106,10 @@ package
 			host.addEventListener("menu_background.clearPreview", onClearPreviewEvent);
 			armStage();
 			registerMenu();
+			/* Expansion stages may not be discovered yet — retry until known or Title paints. */
+			setTimeout(preloadMenuBackgroundStage, 0);
+			setTimeout(preloadMenuBackgroundStage, 500);
+			setTimeout(preloadMenuBackgroundStage, 1500);
 		}
 
 		public function onBootEnd():void
@@ -503,6 +511,67 @@ package
 				|| name.indexOf("Intro3Menu") >= 0);
 		}
 
+		/**
+		 * Kick stage SWF load without paint so Title does not wait on ensureResourcesLoaded.
+		 * Safe during Disclaimer/Intro; no-ops when already kicked or id unknown yet.
+		 */
+		private function preloadMenuBackgroundStage():void
+		{
+			var stageId:String;
+			var RM:*;
+			var known:Boolean;
+			var loaded:Boolean;
+			if (m_preloadKicked || m_matchSuspended || !m_stageId || !m_host || !m_host.ensureResourcesLoaded)
+			{
+				return;
+			};
+			stageId = trimKnownStageId(m_stageId);
+			if (!stageId)
+			{
+				return;
+			};
+			known = false;
+			loaded = false;
+			try
+			{
+				RM = EngineRefs.ResourceManager;
+				if (RM)
+				{
+					if (RM.getResourceByID(stageId, true))
+					{
+						known = true;
+						loaded = true;
+					}
+					else if (RM.getResourceByID(stageId, false))
+					{
+						known = true;
+					};
+				};
+			}
+			catch (knownErr:*)
+			{
+				return;
+			};
+			if (!known)
+			{
+				return;
+			};
+			pinMenuBackgroundStage(stageId);
+			if (loaded)
+			{
+				m_preloadKicked = true;
+				return;
+			};
+			m_preloadKicked = true;
+			EngineRefs.gameLog("[menu_background] preload id=" + stageId);
+			m_host.ensureResourcesLoaded([stageId], function():void
+			{
+			}, function():void
+			{
+				m_preloadKicked = false;
+			});
+		}
+
 		/** Re-paint when a real menu shows (not during boot intros). */
 		private function onMenuShow(ctx:Object):void
 		{
@@ -518,6 +587,7 @@ package
 			paintId = paintIdFor(menu);
 			if (!paintId || isIntroOrDisclaimer(menu))
 			{
+				preloadMenuBackgroundStage();
 				return;
 			};
 			container = null;
@@ -1341,7 +1411,9 @@ package
 		private function setStageId(stageId:String, persist:Boolean):void
 		{
 			m_stageId = stageId && stageId.length > 0 ? stageId : null;
+			m_preloadKicked = false;
 			pinMenuBackgroundStage(m_stageId);
+			preloadMenuBackgroundStage();
 			if (persist && m_host)
 			{
 				try
