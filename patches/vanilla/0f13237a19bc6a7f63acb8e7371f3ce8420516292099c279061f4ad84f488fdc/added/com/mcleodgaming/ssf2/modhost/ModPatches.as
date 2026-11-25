@@ -101,6 +101,9 @@ package com.mcleodgaming.ssf2.modhost
       
       public static const PALETTE_SYNC_DURING_LOAD:String = "palette.syncDuringLoad";
       
+      /** Hold preloader ~99 until roster select warm + CSS_LOAD_BAKE finish. */
+      public static const CSS_LOAD_FINISH:String = "css.loadFinish";
+      
       public static const PALETTE_GET_COLOR_VAULT_ID_FROM_COSTUME:String = "palette.getColorVaultIdFromCostume";
       
       public static const PALETTE_GET_SHARED_LINKED_FORM_BOTH_COSTUMES:String = "palette.getSharedLinkedFormBothCostumes";

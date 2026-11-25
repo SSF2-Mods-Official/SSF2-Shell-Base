@@ -14,6 +14,8 @@ package com.mcleodgaming.ssf2.util
    import flash.geom.Rectangle;
    import flash.system.LoaderContext;
    import flash.utils.ByteArray;
+   import flash.utils.getTimer;
+   import flash.utils.setTimeout;
 
    /**
     * Folder PNG fallbacks for pack UI. Select/event prefer assets.swf (DefineText).
@@ -22,6 +24,8 @@ package com.mcleodgaming.ssf2.util
    {
       private static var s_bd:Object = {};
       private static var s_loading:Object = {};
+      /** Queued onDone while a slot is already openAsync/loadBytes. */
+      private static var s_waiters:Object = {};
 
       private static const SLOT_FILES:Object = {
          "select": "select.png",
@@ -180,6 +184,158 @@ package com.mcleodgaming.ssf2.util
          }
          GameLog.write("[real_expansions] css warm sync n=" + n + " got=" + got);
          return got;
+      }
+
+      /**
+       * Hold the load bar: await cold select + charselect COMPLETE (cap 120).
+       * Both must finish before Disclaimer — charselect-only kick leaked decode into the menu.
+       */
+      public static function warmCssRosterAwait(onDone:Function, onProgress:Function = null, timeoutMs:int = 12000) : void
+      {
+         var ids:Array = null;
+         var i:int = 0;
+         var id:String = null;
+         var n:int = 0;
+         var pending:int = 0;
+         var kicked:int = 0;
+         var finished:Boolean = false;
+         var t0:int = getTimer();
+
+         function finish() : void
+         {
+            if(finished)
+            {
+               return;
+            }
+            finished = true;
+            GameLog.write("[real_expansions] css warm await n=" + n + " kicked=" + kicked + " ms=" + (getTimer() - t0));
+            if(onDone != null)
+            {
+               onDone();
+            }
+         }
+
+         function oneDone() : void
+         {
+            if(finished)
+            {
+               return;
+            }
+            pending--;
+            if(onProgress != null && kicked > 0)
+            {
+               onProgress(100 * (1 - Number(pending) / Number(kicked)));
+            }
+            if(pending <= 0)
+            {
+               finish();
+            }
+         }
+
+         function kickSlot(packId:String, slot:String) : void
+         {
+            if(getBd(packId, slot))
+            {
+               return;
+            }
+            if(!slotFileExists(packId, slot))
+            {
+               return;
+            }
+            pending++;
+            kicked++;
+            ensureLoadingDone(packId, slot, oneDone);
+         }
+
+         ids = cssRosterPackIds();
+         n = ids.length;
+         if(n > CSS_WARM_CAP)
+         {
+            n = CSS_WARM_CAP;
+         }
+         if(onProgress != null)
+         {
+            onProgress(0);
+         }
+         i = 0;
+         while(i < n)
+         {
+            id = String(ids[i]);
+            kickSlot(id, "select");
+            kickSlot(id, "charselect");
+            i++;
+         }
+         if(pending <= 0)
+         {
+            finish();
+            return;
+         }
+         setTimeout(finish, timeoutMs);
+      }
+
+      /** True when assets/select.png (or slot file) exists for the pack. */
+      private static function slotFileExists(packId:String, suffix:String) : Boolean
+      {
+         var folder:File = null;
+         var file:File = null;
+         var fileName:String = null;
+         folder = packFolder(packId);
+         if(!folder)
+         {
+            return false;
+         }
+         fileName = String(SLOT_FILES[suffix] || (suffix + ".png"));
+         file = folder.resolvePath("assets/" + fileName);
+         if((!file || !file.exists) && suffix == "charselect")
+         {
+            file = folder.resolvePath("assets/select_src.png");
+         }
+         return Boolean(file) && file.exists;
+      }
+
+      /** Call onDone when slot is cached, missing, or decode finishes. */
+      private static function ensureLoadingDone(packId:String, suffix:String, onDone:Function) : void
+      {
+         var key:String = cacheKey(packId, suffix);
+         var folder:File = null;
+         var fileName:String = null;
+         var file:File = null;
+         if(s_bd[key])
+         {
+            if(onDone != null)
+            {
+               onDone();
+            }
+            return;
+         }
+         folder = packFolder(packId);
+         if(!folder)
+         {
+            if(onDone != null)
+            {
+               onDone();
+            }
+            return;
+         }
+         fileName = String(SLOT_FILES[suffix] || (suffix + ".png"));
+         file = folder.resolvePath("assets/" + fileName);
+         if(!file.exists && suffix == "stock")
+         {
+            file = folder.resolvePath("stock.png");
+         }
+         if((!file || !file.exists) && suffix == "charselect")
+         {
+            file = folder.resolvePath("assets/select_src.png");
+         }
+         if(!file || !file.exists)
+         {
+            if(onDone != null)
+            {
+               onDone();
+            }
+            return;
+         }
+         loadSlot(packId, suffix, file, onDone);
       }
 
       private static function cssRosterPackIds() : Array
@@ -684,6 +840,51 @@ package com.mcleodgaming.ssf2.util
          return getBd(packId, slot);
       }
 
+      private static function addWaiter(key:String, onDone:Function) : void
+      {
+         var list:Array = null;
+         if(onDone == null)
+         {
+            return;
+         }
+         list = s_waiters[key] as Array;
+         if(!list)
+         {
+            list = [];
+            s_waiters[key] = list;
+         }
+         list.push(onDone);
+      }
+
+      private static function finishWaiters(key:String) : void
+      {
+         var list:Array = null;
+         var i:int = 0;
+         var fn:Function = null;
+         list = s_waiters[key] as Array;
+         delete s_waiters[key];
+         if(!list)
+         {
+            return;
+         }
+         i = 0;
+         while(i < list.length)
+         {
+            fn = list[i] as Function;
+            if(fn != null)
+            {
+               try
+               {
+                  fn();
+               }
+               catch(waiterErr:*)
+               {
+               }
+            }
+            i++;
+         }
+      }
+
       private static function loadSlot(packId:String, slot:String, file:File, onDone:Function) : void
       {
          var key:String = cacheKey(packId, slot);
@@ -701,11 +902,7 @@ package com.mcleodgaming.ssf2.util
          }
          if(s_loading[key])
          {
-            if(onDone != null)
-            {
-               // Already in flight — caller may miss this frame; next CSS refresh hits cache.
-               onDone();
-            }
+            addWaiter(key, onDone);
             return;
          }
          if(!file || !file.exists)
@@ -717,107 +914,136 @@ package com.mcleodgaming.ssf2.util
             return;
          }
          s_loading[key] = true;
+         addWaiter(key, onDone);
          try
          {
+            /* Sync FileStream.open+readBytes of every select.png blocked first CSS ~10s. */
             stream = new FileStream();
-            stream.open(file, FileMode.READ);
-            bytes = new ByteArray();
-            stream.readBytes(bytes);
-            stream.close();
-            loader = new Loader();
-            loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function(e:Event):void
+            stream.addEventListener(Event.COMPLETE, function(readEv:Event):void
             {
-               var content:* = undefined;
-               var bd:BitmapData = null;
+               var readStream:FileStream = null;
                try
                {
-                  content = e.target.content;
-                  if(content is Bitmap)
+                  readStream = readEv.target as FileStream;
+                  bytes = new ByteArray();
+                  readStream.readBytes(bytes);
+                  readStream.close();
+               }
+               catch(readErr:*)
+               {
+                  try
                   {
-                     bd = (content as Bitmap).bitmapData;
-                  }
-                  if(Boolean(bd))
-                  {
-                     /* Keep PNG alpha — raw loader pixels can show transparent as black in HUD. */
-                     if(slot == "stock" || slot == "select_src")
+                     if(readStream)
                      {
-                        var alphaBd:BitmapData = new BitmapData(bd.width, bd.height, true, 0);
-                        alphaBd.copyPixels(bd, bd.rect, new Point(0, 0), null, null, true);
-                        bd = alphaBd;
-                     }
-                     s_bd[key] = bd;
-                     // select_src fills charselect only when charselect.png is missing.
-                     if(slot == "select_src")
-                     {
-                        var charFile:File = packFolder(packId);
-                        if(charFile)
-                        {
-                           charFile = charFile.resolvePath("assets/charselect.png");
-                        }
-                        if(!charFile || !charFile.exists)
-                        {
-                           s_bd[cacheKey(packId, "charselect")] = bd;
-                        }
-                     }
-                     /* Drop PA-slot interim so next classic resolve prefers warm charselect. */
-                     if(slot == "charselect")
-                     {
-                        delete s_bd[cacheKey(packId, "classic")];
-                        delete s_bd[cacheKey(packId, "classic_trophy")];
-                        delete s_bd[cacheKey(packId, "congrats")];
-                        delete s_bd[cacheKey(packId, "allstar")];
-                        delete s_bd[cacheKey(packId, "allstar_congrats")];
-                        delete s_bd[cacheKey(packId, "cssp")];
-                     }
-                     // Warm stock temp while CSS chips/PA decode — match HUD must not race loadBytes.
-                     if((slot == "select" || slot == "charselect") && !folderHasStockPng(packId))
-                     {
-                        ensureLoading(packId, "select_src");
-                     }
-                     // First CSS pick / stock HUD often race decode (no boot preloadPack).
-                     if(slot == "charselect" || slot == "select_src")
-                     {
-                        ExpansionPortraitResources.refreshCssPortraitIfSelected(packId);
-                        ExpansionPortraitResources.refreshClassicMapPa(packId);
-                     }
-                     if(slot == "select" || slot == "event")
-                     {
-                        ExpansionPortraitResources.refreshCssSelectIcon(packId);
-                     }
-                     if(slot == "select_src" || slot == "stock")
-                     {
-                        ExpansionPortraitResources.refreshMatchStockIcons(packId);
+                        readStream.close();
                      }
                   }
+                  catch(closeErr:*)
+                  {
+                  }
+                  delete s_loading[key];
+                  finishWaiters(key);
+                  return;
                }
-               catch(decodeErr:*)
+               loader = new Loader();
+               loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function(e:Event):void
                {
-               }
-               delete s_loading[key];
-               if(onDone != null)
+                  var content:* = undefined;
+                  var bd:BitmapData = null;
+                  try
+                  {
+                     content = e.target.content;
+                     if(content is Bitmap)
+                     {
+                        bd = (content as Bitmap).bitmapData;
+                     }
+                     if(Boolean(bd))
+                     {
+                        /* Keep PNG alpha — raw loader pixels can show transparent as black in HUD. */
+                        if(slot == "stock" || slot == "select_src")
+                        {
+                           var alphaBd:BitmapData = new BitmapData(bd.width, bd.height, true, 0);
+                           alphaBd.copyPixels(bd, bd.rect, new Point(0, 0), null, null, true);
+                           bd = alphaBd;
+                        }
+                        s_bd[key] = bd;
+                        // select_src fills charselect only when charselect.png is missing.
+                        if(slot == "select_src")
+                        {
+                           var charFile:File = packFolder(packId);
+                           if(charFile)
+                           {
+                              charFile = charFile.resolvePath("assets/charselect.png");
+                           }
+                           if(!charFile || !charFile.exists)
+                           {
+                              s_bd[cacheKey(packId, "charselect")] = bd;
+                           }
+                        }
+                        /* Drop PA-slot interim so next classic resolve prefers warm charselect. */
+                        if(slot == "charselect")
+                        {
+                           delete s_bd[cacheKey(packId, "classic")];
+                           delete s_bd[cacheKey(packId, "classic_trophy")];
+                           delete s_bd[cacheKey(packId, "congrats")];
+                           delete s_bd[cacheKey(packId, "allstar")];
+                           delete s_bd[cacheKey(packId, "allstar_congrats")];
+                           delete s_bd[cacheKey(packId, "cssp")];
+                        }
+                        // Warm stock temp while CSS chips/PA decode — match HUD must not race loadBytes.
+                        if((slot == "select" || slot == "charselect") && !folderHasStockPng(packId))
+                        {
+                           ensureLoading(packId, "select_src");
+                        }
+                        // First CSS pick / stock HUD often race decode (no boot preloadPack).
+                        if(slot == "charselect" || slot == "select_src")
+                        {
+                           ExpansionPortraitResources.refreshCssPortraitIfSelected(packId);
+                           ExpansionPortraitResources.refreshClassicMapPa(packId);
+                        }
+                        if(slot == "select" || slot == "event")
+                        {
+                           ExpansionPortraitResources.refreshCssSelectIcon(packId);
+                        }
+                        if(slot == "select_src" || slot == "stock")
+                        {
+                           ExpansionPortraitResources.refreshMatchStockIcons(packId);
+                        }
+                     }
+                  }
+                  catch(decodeErr:*)
+                  {
+                  }
+                  delete s_loading[key];
+                  finishWaiters(key);
+               });
+               loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function(e:IOErrorEvent):void
                {
-                  onDone();
-               }
+                  delete s_loading[key];
+                  finishWaiters(key);
+               });
+               ctx = new LoaderContext();
+               ctx.checkPolicyFile = false;
+               loader.loadBytes(bytes, ctx);
             });
-            loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function(e:IOErrorEvent):void
+            stream.addEventListener(IOErrorEvent.IO_ERROR, function(ioEv:IOErrorEvent):void
             {
-               delete s_loading[key];
-               if(onDone != null)
+               try
                {
-                  onDone();
+                  stream.close();
                }
+               catch(ioCloseErr:*)
+               {
+               }
+               delete s_loading[key];
+               finishWaiters(key);
             });
-            ctx = new LoaderContext();
-            ctx.checkPolicyFile = false;
-            loader.loadBytes(bytes, ctx);
+            stream.openAsync(file, FileMode.READ);
          }
          catch(err:*)
          {
             delete s_loading[key];
-            if(onDone != null)
-            {
-               onDone();
-            }
+            finishWaiters(key);
          }
       }
    }

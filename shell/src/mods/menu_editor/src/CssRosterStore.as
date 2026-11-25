@@ -133,7 +133,8 @@ package
 					};
 					saved = GridRows.cloneRows(mod.m_pages[mod.m_page] as Array);
 					placed = finishSavedRoster(saved, mappings, true);
-					/* Only mark live when the engine already knows every saved id (boot may run early). */
+					/* Re-read rows after apply — pre-apply liveCount stays stock-sized. */
+					liveCount = GridRows.flatten(mappings.character_select_screen.rows as Array).length;
 					mod.m_rosterLive = GridRows.flatten(saved).length <= liveCount;
 					mod.cssLog("applySaved branch=pages savedIds=" + GridRows.flatten(saved).length + " liveIds=" + liveCount + " placed=" + placed);
 					return;

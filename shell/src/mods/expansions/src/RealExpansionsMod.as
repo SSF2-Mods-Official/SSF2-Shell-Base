@@ -7,6 +7,8 @@ package
 	import flash.filesystem.FileStream;
 	import flash.utils.getQualifiedClassName;
 	import com.mcleodgaming.ssf2.engine.Stats;
+	import com.mcleodgaming.ssf2.modhost.ModHost;
+	import com.mcleodgaming.ssf2.modhost.ModHooks;
 	import com.mcleodgaming.ssf2.util.ExpansionCharacterPacks;
 	import com.mcleodgaming.ssf2.util.ExpansionFolderUi;
 	import com.mcleodgaming.ssf2.util.ExpansionPortraitLayout;
@@ -76,6 +78,10 @@ package
 					host.addHook("RESOURCE_LOADED", onClassicResourceLoaded);
 					host.addHook("MENU_SHOW", onCssMenuShowWarm);
 					host.addHook("CSS_LOAD_BAKE", onCssLoadBakeWarm);
+					host.patch("css.loadFinish", function (onProgress:Function, onDone:Function):Boolean
+					{
+						return onCssLoadFinish(onProgress, onDone);
+					});
 				}
 				catch (patchErr:*)
 				{
@@ -137,7 +143,80 @@ package
 			trace("[real_expansions] onBootEnd");
 		}
 
-		/** Load bar: sync-decode roster select PNGs before menu_editor constructs VSMenu. */
+		/**
+		 * Hold preloader ~99 until select.png warm + CSS_LOAD_BAKE.
+		 * Returns true so Main.initGame re-enters after onDone.
+		 */
+		private function onCssLoadFinish(onProgress:Function, onDone:Function):Boolean
+		{
+			try
+			{
+				/* Apply saved CSS rows first — warm against stock rows kicks nothing (kicked=0). */
+				try
+				{
+					ModHost.door("css.prepareLoadRoster", [], false);
+				}
+				catch (prepErr:*)
+				{
+				};
+				ExpansionPortraitResources.setDeferCssSelectFill(true);
+				ExpansionFolderUi.warmCssRosterAwait(function ():void
+				{
+					try
+					{
+						ExpansionPortraitResources.setDeferCssSelectFill(false);
+					}
+					catch (deferOffErr:*)
+					{
+					};
+					try
+					{
+						ModHost.runHook(ModHooks.CSS_LOAD_BAKE, {});
+					}
+					catch (bakeErr:*)
+					{
+					};
+					try
+					{
+						var held:* = ModHost.door("css.awaitLoadBake", [function ():void
+						{
+							if (onDone != null)
+							{
+								onDone();
+							};
+						}], false);
+						if (held != true && onDone != null)
+						{
+							onDone();
+						};
+					}
+					catch (awaitErr:*)
+					{
+						if (onDone != null)
+						{
+							onDone();
+						};
+					};
+				}, onProgress);
+			}
+			catch (finishErr:*)
+			{
+				try
+				{
+					ExpansionPortraitResources.setDeferCssSelectFill(false);
+				}
+				catch (deferErr:*)
+				{
+				};
+				if (onDone != null)
+				{
+					onDone();
+				};
+			};
+			return true;
+		}
+
+		/** Load bar sibling: cache check only — css.loadFinish already awaited select. */
 		private function onCssLoadBakeWarm(ctx:Object):void
 		{
 			try
@@ -175,7 +254,7 @@ package
 				{
 					return;
 				};
-				/* Sync before menu_editor updateIcons — async warm left Classic first open at hash=49. */
+				/* Kick openAsync reads; COMPLETE + roster retry fill chips (sync FileStream blocked CSS). */
 				ExpansionFolderUi.warmCssRosterSync();
 			}
 			catch (warmShowErr:*)

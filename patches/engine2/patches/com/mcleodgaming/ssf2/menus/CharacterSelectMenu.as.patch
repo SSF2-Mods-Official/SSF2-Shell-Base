@@ -97,8 +97,10 @@
 +               this.displayObjectTable = new DisplayObjectTable(new Rectangle(_loc7_,_loc8_,_loc9_,_loc10_));
 =93
 =94
-@@ 292 2 9b868c9b921028a3 3
+@@ 292 2 9b868c9b921028a3 5
 +         var _loc5_:Object = _loc4_.character_select_screen.rows;
++         /* Before re-parent addChild — parked menus throw and skipped ensureMapped (hash stuck at stock). */
++         this.ensureMappedSelectIcons();
 +         _loc1_ = 0;
 +         while(_loc1_ < _loc5_.length)
 @@ 295 1 c71584acd0d65a57 2
@@ -106,21 +108,25 @@
 +            while(_loc2_ < _loc5_[_loc1_].length)
 @@ 297 1 b5ac5c05d57201a6 1
 +               if(_loc5_[_loc1_][_loc2_] === "cxp" || _loc5_[_loc1_][_loc2_] === "xp")
-@@ 299 2 0033e35089897668 10
+@@ 299 2 0033e35089897668 16
 +                  _loc2_++;
 =113
 =1029
 =101
 +                  if(Boolean(this.m_charMCHash[_loc5_[_loc1_][_loc2_]]))
 =106
-+                     m_subMenu.charSelection.charSelect.addChild(this.m_charMCHash[_loc5_[_loc1_][_loc2_]]);
-+                     this.displayObjectTable.insertObject(_loc1_,this.m_charMCHash[_loc5_[_loc1_][_loc2_]]);
++                     try
++                     {
++                        m_subMenu.charSelection.charSelect.addChild(this.m_charMCHash[_loc5_[_loc1_][_loc2_]]);
++                        this.displayObjectTable.insertObject(_loc1_,this.m_charMCHash[_loc5_[_loc1_][_loc2_]]);
++                     }
++                     catch(reparentErr:*)
++                     {
++                     }
 =108
 +                  _loc2_++;
 @@ 303 0 da39a3ee5e6b4b0d 1
 +            _loc1_++;
-@@ 304 0 da39a3ee5e6b4b0d 1
-+         this.ensureMappedSelectIcons();
 @@ 306 1 f0ecb34642043422 1
 +            for(_loc3_ in this.m_charMCHash)
 @@ 308 1 e17c726016b1f56b 1
@@ -131,7 +137,7 @@
 +               else if(SaveData.Unlocks[_loc3_] === true)
 @@ 314 1 641a1079bb5edd63 1
 +                  this.m_charMCHash[_loc3_].visible = true;
-@@ 320 0 da39a3ee5e6b4b0d 69
+@@ 320 0 da39a3ee5e6b4b0d 87
 +         this.applyCssIconScale();
 =126
 =23
@@ -168,11 +174,29 @@
 +                  if(Boolean(_loc6_))
 =106
 +                     _loc6_.characterID = _loc6_.characterID || _loc5_;
-+                     _loc6_.gotoAndStop(1);
++                     try
++                     {
++                        _loc6_.gotoAndStop(1);
++                     }
++                     catch(stopErr:*)
++                     {
++                     }
 +                     this.m_charMCHash[_loc5_] = _loc6_;
-+                     this.CharSelectionIconsMC.addChild(_loc6_);
-+                     m_subMenu.charSelection.charSelect.addChild(_loc6_);
-+                     this.displayObjectTable.insertObject(_loc7_,_loc6_);
++                     try
++                     {
++                        if(Boolean(this.CharSelectionIconsMC))
++                        {
++                           this.CharSelectionIconsMC.addChild(_loc6_);
++                        }
++                        if(Boolean(m_subMenu) && Boolean(m_subMenu.charSelection) && Boolean(m_subMenu.charSelection.charSelect))
++                        {
++                           m_subMenu.charSelection.charSelect.addChild(_loc6_);
++                        }
++                        this.displayObjectTable.insertObject(_loc7_,_loc6_);
++                     }
++                     catch(mapAddErr:*)
++                     {
++                     }
 =108
 =113
 +               _loc4_++;

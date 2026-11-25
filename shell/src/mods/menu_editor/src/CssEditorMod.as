@@ -127,9 +127,210 @@ package
 			host.addHook("BEFORE_INITIAL_MENU", onBeforeMenu);
 			host.addHook("CSS_LOAD_BAKE", onCssLoadBake);
 			host.addHook("MENU_SHOW", onCssMenuShow);
+			host.patch("css.prepareLoadRoster", function ():Boolean
+			{
+				return prepareLoadRoster();
+			});
+			host.patch("css.awaitLoadBake", function (onDone:Function):Boolean
+			{
+				return awaitLoadBake(onDone);
+			});
 			host.addEventListener("mod_menu.ready", onMenuReady);
 			host.addEventListener("css_editor.open", onCssEditOpen);
 			registerMenu();
+		}
+
+		/**
+		 * Load bar: write saved CSS rows into mappings before select warm + bake.
+		 * Returns true when applySaved ran (door always continues either way).
+		 */
+		private function prepareLoadRoster():Boolean
+		{
+			var maps:Object;
+			var liveIds:int;
+			var savedIds:int;
+			try
+			{
+				if (!m_defaults)
+				{
+					m_roster.captureDefaults();
+				};
+				m_roster.applySaved();
+				maps = EditorEngine.mappings();
+				liveIds = 0;
+				savedIds = 0;
+				if (maps && maps.character_select_screen && maps.character_select_screen.rows)
+				{
+					liveIds = GridRows.flatten(maps.character_select_screen.rows as Array).length;
+				};
+				if (m_pages && m_pages.length > 0 && m_page >= 0 && m_page < m_pages.length)
+				{
+					savedIds = GridRows.flatten(m_pages[m_page] as Array).length;
+				};
+				cssLog("css load prepare savedIds=" + savedIds + " liveIds=" + liveIds
+					+ " live=" + (m_rosterLive ? 1 : 0));
+			}
+			catch (prepErr:*)
+			{
+				cssLog("css load prepare err=" + prepErr);
+			};
+			return true;
+		}
+
+		/**
+		 * After bake: keep the load bar until parked CharMCHash reaches need (or ~1s).
+		 * Quiet retries — logging every tick sync-hitches Disclaimer.
+		 */
+		private function awaitLoadBake(onDone:Function):Boolean
+		{
+			var tries:int = 64;
+			var finished:Boolean = false;
+			var probed:Boolean = false;
+
+			function finish(hashN:int, need:int):void
+			{
+				if (finished)
+				{
+					return;
+				};
+				finished = true;
+				m_loadBaked = hashN > 0 && m_rosterLive && (need < 1 || hashN >= need);
+				cssLog("css load await hash=" + hashN + " need=" + need
+					+ " live=" + (m_rosterLive ? 1 : 0) + " baked=" + (m_loadBaked ? 1 : 0));
+				if (onDone != null)
+				{
+					onDone();
+				};
+			}
+
+			function parkedHash():int
+			{
+				var n:int;
+				n = 0;
+				try
+				{
+					n = cssHashCount((EngineRefs.MenuController as Class)["vsMenu"]);
+				}
+				catch (vsErr:*)
+				{
+					n = 0;
+				};
+				if (n < 1)
+				{
+					try
+					{
+						n = cssHashCount((EngineRefs.MenuController as Class)["trainingMenu"]);
+					}
+					catch (trErr:*)
+					{
+					};
+				};
+				return n;
+			}
+
+			function quietRefresh():void
+			{
+				var MC:Class;
+				var vs:*;
+				var train:*;
+				MC = EngineRefs.MenuController as Class;
+				if (!MC)
+				{
+					return;
+				};
+				try
+				{
+					vs = MC["vsMenu"];
+				}
+				catch (vsErr:*)
+				{
+					vs = null;
+				};
+				try
+				{
+					train = MC["trainingMenu"];
+				}
+				catch (trErr:*)
+				{
+					train = null;
+				};
+				refreshMenuCssIcons(vs);
+				refreshMenuCssIcons(train);
+			}
+
+			function probeMiss():void
+			{
+				var maps:Object;
+				var flat:Array;
+				var i:int;
+				var id:String;
+				var hash:Object;
+				var mc:*;
+				var RM:*;
+				if (probed)
+				{
+					return;
+				};
+				probed = true;
+				try
+				{
+					maps = EditorEngine.mappings();
+					hash = (EngineRefs.MenuController as Class)["vsMenu"].CharMCHash as Object;
+					flat = GridRows.flatten(maps.character_select_screen.rows as Array);
+					RM = EngineRefs.ResourceManager;
+					i = 0;
+					while (i < flat.length)
+					{
+						id = String(flat[i]);
+						if (id && id != "random" && id != "cxp" && id != "xp" && !(hash && hash[id]))
+						{
+							mc = null;
+							try
+							{
+								mc = RM ? RM["getLibraryMC"](id + "_select") : null;
+							}
+							catch (mcErr:*)
+							{
+								mc = null;
+							};
+							cssLog("css load await miss id=" + id + " mc=" + (mc ? 1 : 0));
+							return;
+						};
+						i++;
+					};
+				}
+				catch (probeErr:*)
+				{
+					cssLog("css load await probe err=" + probeErr);
+				};
+			}
+
+			function tick():void
+			{
+				var hashN:int;
+				var need:int;
+				if (finished)
+				{
+					return;
+				};
+				quietRefresh();
+				hashN = parkedHash();
+				need = savedRosterIdCount();
+				if (!probed && hashN > 0 && need > hashN)
+				{
+					probeMiss();
+				};
+				if ((need < 1 || hashN >= need) || tries <= 0)
+				{
+					finish(hashN, need);
+					return;
+				};
+				tries--;
+				setTimeout(tick, 16);
+			}
+
+			tick();
+			return true;
 		}
 
 		internal function cssLog(msg:String):void
@@ -265,15 +466,16 @@ package
 				{
 					hashN = cssHashCount(train);
 				};
-				/* Incomplete when expansions have not yet written mapping rows (liveIds stock-only). */
-				m_loadBaked = hashN > 0 && m_rosterLive;
+				/* Full roster only — hash=49 with live=1 used to mark baked and skip fill before Disclaimer. */
+				m_loadBaked = hashN > 0 && m_rosterLive && (savedRosterIdCount() < 1 || hashN >= savedRosterIdCount());
 				m_menusReady = true;
 				cssLog("load bake ms=" + (getTimer() - t0)
 					+ " hash=" + hashN
 					+ " cell=" + (fit ? int(fit.cell) : -1)
 					+ " vs=" + (vs ? 1 : 0)
 					+ " train=" + (train ? 1 : 0)
-					+ " live=" + (m_rosterLive ? 1 : 0));
+					+ " live=" + (m_rosterLive ? 1 : 0)
+					+ " need=" + savedRosterIdCount());
 			}
 			catch (bakeErr:*)
 			{
@@ -399,7 +601,8 @@ package
 			/* select.png decode is async — keep retrying updateIcons until hash catches need. */
 			if (!m_editing && need > 0 && hashN >= 0 && hashN < need)
 			{
-				m_rosterRetries = 90;
+				/* Async PNG decode can outlast ~1.5s; keep polling until hash catches need. */
+				m_rosterRetries = 400;
 				armRosterRetry();
 			}
 			else

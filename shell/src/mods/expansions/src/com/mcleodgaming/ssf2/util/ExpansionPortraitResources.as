@@ -869,6 +869,18 @@ package com.mcleodgaming.ssf2.util
       /** Debounce updateIcons after select.png COMPLETE — never addChild at 0,0. */
       private static var s_cssIconsDirty:Boolean = false;
 
+      /** True while css.loadFinish awaits roster select — skip updateIcons storms. */
+      private static var s_deferCssSelectFill:Boolean = false;
+
+      public static function setDeferCssSelectFill(defer:Boolean) : void
+      {
+         s_deferCssSelectFill = defer;
+         if(!defer && s_cssIconsDirty)
+         {
+            flushCssIconsDirty();
+         }
+      }
+
       /**
        * After select.png lands: replace existing chips in every CSS hash, then debounce
        * updateIcons so missing ids are spaced (raw addChild piled chips at the origin).
@@ -928,6 +940,10 @@ package com.mcleodgaming.ssf2.util
             return;
          }
          s_cssIconsDirty = true;
+         if(s_deferCssSelectFill)
+         {
+            return;
+         }
          flash.utils.setTimeout(flushCssIconsDirty, 50);
       }
 
