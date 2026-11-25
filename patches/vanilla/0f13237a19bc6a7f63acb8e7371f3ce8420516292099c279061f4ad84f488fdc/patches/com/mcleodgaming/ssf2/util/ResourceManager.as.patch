@@ -408,10 +408,11 @@
 @@ 233 1 fa6a97f595f63d7c 1
 +               if(false) GameLog.write("[ResourceManager] Unloaded resource: " + resource.ID);
 ## public static function shouldDropResource(_:Resource) : Boolean
-## why: memory: decide which resources a flush may drop (only unqueued character/stage/music)
-@@ 238 0 da39a3ee5e6b4b0d 17
+## why: memory: flush may drop character/stage/music except menuBackgroundPin
+@@ 238 0 da39a3ee5e6b4b0d 30
 +      public static function shouldDropResource(param1:Resource) : Boolean
 =53
++         var pin:String = null;
 +         if(!param1 || !param1.ID)
 =66
 +            return false;
@@ -424,7 +425,19 @@
 =66
 +            return false;
 =69
-=533
++         try
+=66
++            pin = String(ModHost.getSessionFlag("menuBackgroundPin","") || "");
+=69
++         catch(pinErr:*)
+=66
++            pin = "";
+=69
++         if(pin.length > 0 && param1.ID == pin)
+=66
++            return false;
+=69
++         return true;
 =55
 =15
 ## public static function flushUnusedResources() : void
@@ -796,12 +809,47 @@
 +            _loc5_++;
 =69
 +         GameLog.write("[ResourceManager] drop settled id=" + param1 + " flashBefore=" + (param2 >> 20) + " flashSettled=" + (System.totalMemory >> 20) + " loadedChars=" + _loc3_ + " poolMovies=" + _loc4_ + " cacheKeys=" + _loc5_);
+## private static function unloadOldestDroppableStage() : Boolean
+## why: menu BG pin: localhost STAGE_LIMIT=1 must not unload menuBackgroundPin
+@@ 676 0 da39a3ee5e6b4b0d 27
++      private static function unloadOldestDroppableStage() : Boolean
+=53
++         var pin:String = null;
++         var i:int = 0;
++         var res:Resource = null;
++         try
+=66
++            pin = String(ModHost.getSessionFlag("menuBackgroundPin","") || "");
+=69
++         catch(pinErr:*)
+=66
++            pin = "";
+=69
++         i = 0;
++         while(i < ResourceManager.resources.length)
+=66
++            res = ResourceManager.resources[i];
++            if(Boolean(res) && res.Type == Resource.STAGE && !(pin.length > 0 && res.ID == pin) && !Boolean(ResourceManager.queueHash[res.ID]))
+=130
++               ResourceManager.unloadResource(res);
++               return true;
+=135
++            i++;
+=69
++         return false;
+=55
+=15
 ## private static function unloadOldResources() : void
 ## why: memory: raise localhost character cache to 6 and unload in a while loop until each type is under its cap
 @@ 679 1 93b0119c794b106a 1
 +         var CHARACTER_LIMIT:int = !Main.LOCALHOST ? 12 : 6;
 @@ 703 1 62f0493b25dacc2b 1
 +                  while(totals[key] > STAGE_LIMIT)
+@@ 705 1 2c04e48bb0122649 4
++                     if(!ResourceManager.unloadOldestDroppableStage())
+=132
++                        break;
+=134
 @@ 710 1 df1e5bc9f026d83d 1
 +                  while(totals[key] > MUSIC_LIMIT)
 ## private static function promoteResource(_:Resource) : void

@@ -23,6 +23,8 @@ package
 		private static const SAVE_KEY:String = "menu_background_stage_id";
 		/** mod.json stamp the saved pick was made against; a newer mod.json (Manager edit) wins. */
 		private static const SAVE_STAMP_KEY:String = "menu_background_info_stamp";
+		/** ResourceManager flush / STAGE_LIMIT must not drop this stage between menus. */
+		private static const PIN_FLAG:String = "menuBackgroundPin";
 		private var m_host:*;
 		private var m_stageId:String;
 		/** Temporary SSS backdrop while a camera BG is queued — not written to SAVE_KEY. */
@@ -34,6 +36,8 @@ package
 		private var m_pendingMenu:*;
 		/** Live camera BG clips currently parented under menus (PSB _cameraBackgrounds). */
 		private var m_liveClips:Array;
+		/** Last stage id successfully painted into a live BackgroundContainer. */
+		private var m_paintedId:String;
 		/** True while a match is loading/running — do not re-instantiate stage library clips. */
 		private var m_matchSuspended:Boolean;
 		/** PSB-style stage class host (initialize/update for hearts/clouds/etc). */
@@ -54,10 +58,25 @@ package
 			m_pollAccum = 0;
 			m_armed = false;
 			m_liveClips = [];
+			m_paintedId = null;
 			m_matchSuspended = false;
 			m_stub = null;
 			m_awaitingPick = false;
 			m_skipLogged = "";
+		}
+
+		private function pinMenuBackgroundStage(stageId:String):void
+		{
+			try
+			{
+				if (m_host && m_host["setSessionFlag"] is Function)
+				{
+					m_host["setSessionFlag"](PIN_FLAG, stageId && stageId.length > 0 ? stageId : null);
+				};
+			}
+			catch (pinErr:*)
+			{
+			};
 		}
 
 		public function onBoot(host:*):void
@@ -68,6 +87,7 @@ package
 				return;
 			};
 			loadSettings();
+			pinMenuBackgroundStage(m_stageId);
 			host.addHook("STAGE_SELECT_GESTURE", onGesture);
 			host.addHook("STAGE_SELECT", onStageSelectPick);
 			host.addHook("MENU_SHOW", onMenuShow);
@@ -252,8 +272,30 @@ package
 		 * PSB MenuStageStub.dispose: stop timelines, detach clips, drop refs.
 		 * Keeps the stage SWF loaded; only releases live library instances held by menus.
 		 */
+		private function containerHasLiveClips(container:*):Boolean
+		{
+			var i:int;
+			var clip:MovieClip;
+			if (!container || !m_liveClips || m_liveClips.length < 1)
+			{
+				return false;
+			};
+			i = 0;
+			while (i < m_liveClips.length)
+			{
+				clip = m_liveClips[i] as MovieClip;
+				if (clip && clip.parent == container)
+				{
+					return true;
+				};
+				i++;
+			};
+			return false;
+		}
+
 		private function disposeLiveClips():void
 		{
+			m_paintedId = null;
 			var Utils:*;
 			var i:int;
 			var clip:MovieClip;
@@ -808,6 +850,7 @@ package
 				defaultMenuBg(fallbackId, container);
 				return;
 			};
+			pinMenuBackgroundStage(stageId);
 			mustLoad = true;
 			try
 			{
@@ -822,6 +865,11 @@ package
 			// re-queuing the same stage dozens of times per session).
 			if (!mustLoad)
 			{
+				/* Same container already holds this stage — skip dispose/rebuild hitch. */
+				if (m_paintedId == stageId && containerHasLiveClips(container))
+				{
+					return;
+				};
 				finishPaint(stageId, container, fallbackId, false);
 				return;
 			};
@@ -933,7 +981,9 @@ package
 			if (!painted)
 			{
 				defaultMenuBg(fallbackId, container);
+				return;
 			};
+			m_paintedId = stageId;
 		}
 
 		private function schedulePaintRetry(stageId:String, container:*, fallbackId:*):void
@@ -1291,6 +1341,7 @@ package
 		private function setStageId(stageId:String, persist:Boolean):void
 		{
 			m_stageId = stageId && stageId.length > 0 ? stageId : null;
+			pinMenuBackgroundStage(m_stageId);
 			if (persist && m_host)
 			{
 				try
