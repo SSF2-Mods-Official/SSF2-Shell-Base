@@ -10,28 +10,77 @@ package
 	 */
 	public class V09bLoad
 	{
+		/**
+		 * Match reload fires RESOURCE_LOADED without v09b.characters. Re-run
+		 * initAPI + SSF2Event ensure on the fresh MC so stub m_api is live.
+		 */
+		public static function rebind(resource:*):*
+		{
+			var mc:*;
+			var id:String;
+			if (!resource)
+			{
+				return null;
+			};
+			id = String(resource.ID || "");
+			mc = resource.MC;
+			if (!mc || !("getChar1" in mc) || !("initAPI" in mc))
+			{
+				return null;
+			};
+			wireApi(mc, id);
+			EngineRefs.gameLog("[v09b] rebind id=" + id);
+			return null;
+		}
+
+		private static function wireApi(mc:*, id:String):void
+		{
+			var initFn:Function;
+			try
+			{
+				if (mc.loaderInfo && mc.loaderInfo.applicationDomain)
+				{
+					V09bSsf2EventInject.ensureInDomain(mc.loaderInfo.applicationDomain as ApplicationDomain, id);
+				}
+				else
+				{
+					V09bSsf2EventInject.ensureInDomain(null, id);
+				};
+			}
+			catch (ssf2Err:*)
+			{
+				EngineRefs.gameLog("[v09b] SSF2Event char id=" + id + " err=" + ssf2Err);
+			};
+			if ("initAPI" in mc)
+			{
+				initFn = mc["initAPI"] as Function;
+				// Instance host: character stubs call m_api.addEventListener with 4
+				// args. A Class from this SWF does not bind those statics (Error #1063
+				// before the body). FMC's Adapt update does the same null-split on the host.
+				initFn(V09bApiHost.instance());
+			};
+		}
+
 		public static function characters(resource:*):Array
 		{
 			var mc:*;
 			var n:int;
 			var row:Object;
 			var list:Array;
-			var initFn:Function;
 			var readFn:Function;
+			var id:String;
 			if (!resource)
 			{
 				return null;
 			};
+			id = String(resource.ID || "");
 			mc = resource.MC;
 			if (!mc || !("getChar1" in mc))
 			{
+				EngineRefs.gameLog("[v09b] characters miss id=" + id + " mc=" + (mc ? "1" : "0") + " getChar1=0");
 				return null;
 			};
-			if ("initAPI" in mc)
-			{
-				initFn = mc["initAPI"] as Function;
-				initFn(V09bApi);
-			};
+			wireApi(mc, id);
 			list = [];
 			n = 1;
 			while (("getChar" + n) in mc)
@@ -42,10 +91,12 @@ package
 				{
 					break;
 				};
-				list.push(V09bStats.transform(row, V09bActor));
+				// Folder id remaps only getChar1 (base form). getChar2+ keep the SWF
+				// statsName so Hyper/Super forms do not overwrite the base id.
+				list.push(V09bStats.transform(row, V09bActor, n == 1 ? id : null));
 				n++;
 			};
-			EngineRefs.gameLog("[v09b] characters id=" + resource.ID + " n=" + list.length);
+			EngineRefs.gameLog("[v09b] characters id=" + id + " n=" + list.length);
 			return list;
 		}
 

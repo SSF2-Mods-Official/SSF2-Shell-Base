@@ -58,7 +58,7 @@
 =30
 +         ModHost.runHook(ModHooks.STATS_SYNC,{"expansionCount":Stats.m_expansions.length});
 ## public static function writeStatsPatch(_:Object, _:String) : void
-## why: TODO
+## why: public static function writeStatsPatch(_:Object, _:String) : void
 @@ 97 0 da39a3ee5e6b4b0d 31
 +      public static function writeStatsPatch(data:Object, visitorID:String) : void
 =13

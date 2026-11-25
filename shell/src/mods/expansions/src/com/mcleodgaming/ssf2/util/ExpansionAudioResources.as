@@ -15,11 +15,20 @@ package com.mcleodgaming.ssf2.util
 
    public class ExpansionAudioResources
    {
+      /** Shared fallback key — Chip CSS plays this when no pack announcer id. */
+      public static const FALLBACK_SOUND_ID:String = "narrator_expansion";
+      public static const FALLBACK_REL:String = "data/ssf2mm/expansions/narrator_expansion.mp3";
+      private static const FALLBACK_STATS:String = "__expansion_fallback__";
+
       public static function getExpansionAnnouncerId(statsName:String) : String
       {
          if(Boolean(statsName) && Boolean(ResourceManager.m_expansionAnnouncerSound[statsName]))
          {
             return "narrator_" + statsName;
+         }
+         if(Boolean(statsName) && Boolean(ensureFallbackAnnouncer()))
+         {
+            return FALLBACK_SOUND_ID;
          }
          return null;
       }
@@ -30,6 +39,10 @@ package com.mcleodgaming.ssf2.util
          if(!soundName || soundName.indexOf("narrator_") != 0)
          {
             return null;
+         }
+         if(soundName == FALLBACK_SOUND_ID)
+         {
+            return ensureFallbackAnnouncer();
          }
          statsName = soundName.substring("narrator_".length);
          if(Boolean(statsName) && Boolean(ResourceManager.m_expansionAnnouncerSound[statsName]))
@@ -50,6 +63,64 @@ package com.mcleodgaming.ssf2.util
          if(announcerFile.exists)
          {
             loadExpansionAnnouncer(statsName,announcerFile);
+            return;
+         }
+         ensurePackAnnouncer(statsName);
+      }
+
+      /**
+       * Pack has no announcer.mp3 — register the shared narrator_expansion clip under this statsName
+       * so Classic / results `narrator_<id>` resolve.
+       */
+      public static function ensurePackAnnouncer(statsName:String) : void
+      {
+         var sound:Sound = null;
+         if(!statsName)
+         {
+            return;
+         }
+         if(Boolean(ResourceManager.m_expansionAnnouncerSound[statsName]))
+         {
+            return;
+         }
+         sound = ensureFallbackAnnouncer();
+         if(!sound)
+         {
+            return;
+         }
+         ResourceManager.m_expansionAnnouncerSound[statsName] = sound;
+         GameLog.write("[ResourceManager] announcer fallback id=" + statsName + " via=narrator_expansion");
+      }
+
+      public static function ensureFallbackAnnouncer() : Sound
+      {
+         var file:File = null;
+         var existing:Sound = null;
+         existing = ResourceManager.m_expansionAnnouncerSound[FALLBACK_STATS] as Sound;
+         if(Boolean(existing))
+         {
+            return existing;
+         }
+         try
+         {
+            file = File.applicationDirectory.resolvePath(FALLBACK_REL);
+            if(!file.exists)
+            {
+               GameLog.write("[ResourceManager] narrator_expansion fallback missing");
+               return null;
+            }
+            loadExpansionAnnouncer(FALLBACK_STATS,file);
+            existing = ResourceManager.m_expansionAnnouncerSound[FALLBACK_STATS] as Sound;
+            if(Boolean(existing))
+            {
+               GameLog.write("[ResourceManager] Loaded narrator_expansion fallback");
+            }
+            return existing;
+         }
+         catch(err:Error)
+         {
+            GameLog.write("[ResourceManager] narrator_expansion fallback fail " + err.message);
+            return null;
          }
       }
 
@@ -77,7 +148,10 @@ package com.mcleodgaming.ssf2.util
             sound = new Sound();
             sound.loadCompressedDataFromByteArray(bytes,bytes.length);
             ResourceManager.m_expansionAnnouncerSound[statsName] = sound;
-            GameLog.write("[ResourceManager] Loaded expansion announcer.mp3 for " + statsName);
+            if(statsName != FALLBACK_STATS)
+            {
+               GameLog.write("[ResourceManager] Loaded expansion announcer.mp3 for " + statsName);
+            }
          }
          catch(err:Error)
          {

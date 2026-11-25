@@ -34,42 +34,38 @@
 +         while(_loc2_ < this.CharSelectionIconsMC.numChildren)
 @@ 88 1 20aea4eecd8bbccf 1
 +            if(this.CharSelectionIconsMC.getChildAt(_loc2_) is MovieClip)
-@@ 90 3 a4fd25b3cc514db6 34
+@@ 90 3 a4fd25b3cc514db6 3
 +               _loc4_ = MovieClip(this.CharSelectionIconsMC.getChildAt(_loc2_));
 +               _loc4_.parent.removeChild(_loc4_);
 +               _loc2_--;
-=93
+@@ 94 0 da39a3ee5e6b4b0d 1
 +            _loc2_++;
-=94
+@@ 95 1 c09cda086a1a9f2a 2
 +         _loc2_ = 0;
 +         while(_loc2_ < _loc7_.length)
-=87
+@@ 97 1 2eb04e0cb82b4b13 1
 +            if(_loc7_[_loc2_] === "cxp" || _loc7_[_loc2_] === "xp")
-=89
+@@ 99 2 59f1e1c03eacdf70 7
 +               _loc2_++;
 =93
 =566
 =89
-+               if(Boolean(_loc5_.character[_loc7_[_loc2_]]) || _loc7_[_loc2_] === "random")
-=101
-+                  _loc4_ = ResourceManager.getLibraryMC(_loc7_[_loc2_] + "_select");
-+                  if(Boolean(_loc4_))
-=106
-+                     _loc4_.characterID = _loc4_.characterID || _loc7_[_loc2_];
-+                     if(Boolean(_loc4_.characterID))
-=546
-+                        this.m_charMCHash[_loc4_.characterID] = _loc4_;
-=548
-=549
-=546
-+                        this.m_charMCHash[_loc7_[_loc2_]] = _loc4_;
-=548
-+                     _loc4_.gotoAndStop(1);
-+                     this.CharSelectionIconsMC.addChild(_loc4_);
-=108
-=113
++               /* Expansion selects often exist before metadata.character is filled — trust getLibraryMC. */
++               _loc4_ = ResourceManager.getLibraryMC(_loc7_[_loc2_] + "_select");
++               if(Boolean(_loc4_))
+@@ 102 4 6a93708c30d2d801 2
++                  _loc4_.characterID = _loc4_.characterID || _loc7_[_loc2_];
++                  if(Boolean(_loc4_.characterID))
+@@ 107 1 3bab47f7cc30931d 1
++                     this.m_charMCHash[_loc4_.characterID] = _loc4_;
+@@ 111 1 270f3963fb972d3f 1
++                     this.m_charMCHash[_loc7_[_loc2_]] = _loc4_;
+@@ 113 0 da39a3ee5e6b4b0d 2
++                  _loc4_.gotoAndStop(1);
++                  this.CharSelectionIconsMC.addChild(_loc4_);
+@@ 114 0 da39a3ee5e6b4b0d 1
 +               _loc2_++;
-@@ 95 22 b89abce9551ca4ed 1
+@@ 116 1 d3916e7ca43e4772 1
 +         this.displayObjectTable = new DisplayObjectTable(new Rectangle(_loc5_.character_select_screen.position.x,_loc5_.character_select_screen.position.y,_loc5_.character_select_screen.icon_size.width,_loc5_.character_select_screen.icon_size.height));
 ## override public function show() : void
 ## why: Load CharacterAlts when CSS opens so jump and costume-tied voices are ready.
@@ -78,11 +74,29 @@
 +         CharacterAlts.apply();
 ## protected function updateIcons() : void
 ## why: CSS: skip cxp/xp cells, add select icons for mapped expansion fighters, scale icons to mappings icon_size
-@@ 287 4 e3b4b700ee221e5f 4
+@@ 287 4 e3b4b700ee221e5f 22
 +         var _loc1_:int = 0;
 +         var _loc2_:int = 0;
 +         var _loc3_:* = undefined;
 +         var _loc4_:Object = ResourceManager.getResourceByID("mappings").getProp("metadata");
++         var _loc6_:Object = null;
++         var _loc7_:Number = Number(NaN);
++         var _loc8_:Number = Number(NaN);
++         var _loc9_:Number = Number(NaN);
++         var _loc10_:Number = Number(NaN);
++         /* Pitch must match live icon_size — stock 42×42 table + shrunk icons drops lower rows into player boxes. */
++         if(_loc4_ && _loc4_.character_select_screen && _loc4_.character_select_screen.icon_size && _loc4_.character_select_screen.position)
+=87
++            _loc6_ = _loc4_.character_select_screen;
++            _loc7_ = Number(_loc6_.position.x);
++            _loc8_ = Number(_loc6_.position.y);
++            _loc9_ = Number(_loc6_.icon_size.width);
++            _loc10_ = Number(_loc6_.icon_size.height);
++            if(!(isNaN(_loc7_) || isNaN(_loc8_) || isNaN(_loc9_) || isNaN(_loc10_) || _loc9_ <= 0 || _loc10_ <= 0))
+=89
++               this.displayObjectTable = new DisplayObjectTable(new Rectangle(_loc7_,_loc8_,_loc9_,_loc10_));
+=93
+=94
 @@ 292 2 9b868c9b921028a3 3
 +         var _loc5_:Object = _loc4_.character_select_screen.rows;
 +         _loc1_ = 0;
@@ -148,7 +162,7 @@
 =93
 =566
 =89
-+               if(Boolean(_loc5_) && Boolean(_loc1_.character[_loc5_]) && !this.m_charMCHash[_loc5_])
++               if(Boolean(_loc5_) && !this.m_charMCHash[_loc5_])
 =101
 +                  _loc6_ = ResourceManager.getLibraryMC(_loc5_ + "_select");
 +                  if(Boolean(_loc6_))

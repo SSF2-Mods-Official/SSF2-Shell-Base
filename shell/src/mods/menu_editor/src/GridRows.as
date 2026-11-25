@@ -252,21 +252,46 @@ package
 			};
 		}
 
-		/** Last row, before the first pinned id in it. */
+		/**
+		 * Places id on the last row before the first pinned id, or on a new row when
+		 * the last row is already as long as (or longer than) the longest row.
+		 * See Dev Wiki css-grid-add.
+		 */
 		public static function insertBeforePinned(rows:Array, id:String):void
 		{
 			var last:Array;
 			var i:int;
+			var r:int;
+			var longest:int;
+			var line:Array;
+			var len:int;
 			if (!rows || rows.length <= 0)
 			{
 				rows.push([id]);
 				return;
+			};
+			longest = 0;
+			r = 0;
+			while (r < rows.length)
+			{
+				line = rows[r] as Array;
+				len = line ? line.length : 0;
+				if (len > longest)
+				{
+					longest = len;
+				};
+				r++;
 			};
 			last = rows[rows.length - 1] as Array;
 			if (!last)
 			{
 				last = [];
 				rows[rows.length - 1] = last;
+			};
+			if (last.length > 0 && last.length >= longest)
+			{
+				rows.push([id]);
+				return;
 			};
 			i = 0;
 			while (i < last.length)

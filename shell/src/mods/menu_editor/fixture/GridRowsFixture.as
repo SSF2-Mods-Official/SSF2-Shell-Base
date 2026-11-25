@@ -72,10 +72,19 @@ package
 			GridRows.insertAt(rows, -1, 0, "never");
 			if ((f = same("insertAt", rows, [["z", "a", "b", "c"], ["n"]]))) return (f);
 
-			// insertBeforePinned: before random, and on an empty page
+			// insertBeforePinned: short last → before random; last >= longest → new row; empty page
+			rows = [["a", "a", "a"], ["a", "a", "a"], ["x", "random"]];
+			GridRows.insertBeforePinned(rows, "b");
+			if ((f = same("insertBeforePinned short last", rows, [["a", "a", "a"], ["a", "a", "a"], ["x", "b", "random"]]))) return (f);
+			rows = [["a", "a"], ["a", "a"], ["a", "a"]];
+			GridRows.insertBeforePinned(rows, "b");
+			if ((f = same("insertBeforePinned equal rows", rows, [["a", "a"], ["a", "a"], ["a", "a"], ["b"]]))) return (f);
+			rows = [["a", "a"], ["a", "a"], ["a", "a", "a", "a"]];
+			GridRows.insertBeforePinned(rows, "b");
+			if ((f = same("insertBeforePinned long last", rows, [["a", "a"], ["a", "a"], ["a", "a", "a", "a"], ["b"]]))) return (f);
 			rows = [["a", "random"]];
 			GridRows.insertBeforePinned(rows, "b");
-			if ((f = same("insertBeforePinned", rows, [["a", "b", "random"]]))) return (f);
+			if ((f = same("insertBeforePinned single full", rows, [["a", "random"], ["b"]]))) return (f);
 			rows = [];
 			GridRows.insertBeforePinned(rows, "b");
 			if ((f = same("insertBeforePinned empty", rows, [["b"]]))) return (f);

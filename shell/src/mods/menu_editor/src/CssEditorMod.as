@@ -70,6 +70,8 @@ package
 		internal var m_pageClips:Object;
 		/** True after applySaved has pushed the current page into mappings this session. */
 		internal var m_rosterLive:Boolean;
+		/** True after CSS_LOAD_BAKE built VS/Training menus during the load bar. */
+		internal var m_loadBaked:Boolean;
 		private var m_openWait:OpenWaiter;
 		private var m_layoutErr:String = "";
 
@@ -98,6 +100,7 @@ package
 			m_pages = null;
 			m_page = 0;
 			m_rosterLive = false;
+			m_loadBaked = false;
 			m_compactTries = 0;
 			m_offFrames = 0;
 			m_openWait = new OpenWaiter("cssedit", m_chrome.isCssOnscreen, enterFromWait, cssLog);
@@ -113,6 +116,7 @@ package
 			};
 			host.addHook("AFTER_BOOT", onAfterBoot);
 			host.addHook("BEFORE_INITIAL_MENU", onBeforeMenu);
+			host.addHook("CSS_LOAD_BAKE", onCssLoadBake);
 			host.addHook("MENU_SHOW", onCssMenuShow);
 			host.addEventListener("mod_menu.ready", onMenuReady);
 			host.addEventListener("css_editor.open", onCssEditOpen);
@@ -176,6 +180,96 @@ package
 			};
 		}
 
+		/**
+		 * During load (after MenuController.init, before preloader 100%):
+		 * apply save, bake fit into mappings, construct VS+Training so CharMCHash exists.
+		 */
+		private function onCssLoadBake(ctx:Object):void
+		{
+			var t0:int;
+			var maps:Object;
+			var rows:Array;
+			var fit:Object;
+			var MC:Class;
+			var vs:*;
+			var train:*;
+			var hashN:int;
+			t0 = getTimer();
+			try
+			{
+				if (!m_defaults)
+				{
+					m_roster.captureDefaults();
+				};
+				m_roster.applySaved();
+				maps = EditorEngine.mappings();
+				if (maps && maps.character_select_screen)
+				{
+					rows = maps.character_select_screen.rows as Array;
+					fit = m_layout.bakeFitIntoMappings(maps, rows);
+				};
+				/* Expansions CSS_LOAD_BAKE warm runs as a sibling hook; then refill CharMCHash
+				 * from the saved rows (constructor often ran earlier with stock-only rows). */
+				MC = EngineRefs.MenuController as Class;
+				if (MC)
+				{
+					try
+					{
+						vs = MC["vsMenu"];
+					}
+					catch (vsErr:*)
+					{
+						vs = null;
+					};
+					try
+					{
+						train = MC["trainingMenu"];
+					}
+					catch (trErr:*)
+					{
+						train = null;
+					};
+				};
+				try
+				{
+					if (vs)
+					{
+						vs["updateIcons"]();
+					};
+				}
+				catch (vsUp:*)
+				{
+				};
+				try
+				{
+					if (train)
+					{
+						train["updateIcons"]();
+					};
+				}
+				catch (trUp:*)
+				{
+				};
+				hashN = cssHashCount(vs);
+				if (hashN < 1)
+				{
+					hashN = cssHashCount(train);
+				};
+				m_loadBaked = hashN > 0;
+				m_menusReady = true;
+				cssLog("load bake ms=" + (getTimer() - t0)
+					+ " hash=" + hashN
+					+ " cell=" + (fit ? int(fit.cell) : -1)
+					+ " vs=" + (vs ? 1 : 0)
+					+ " train=" + (train ? 1 : 0)
+					+ " live=" + (m_rosterLive ? 1 : 0));
+			}
+			catch (bakeErr:*)
+			{
+				cssLog("fail step=loadBake err=" + bakeErr);
+			};
+		}
+
 		/** Times apply/layout/chrome so the next CSS enter log names the lag. */
 		private function timeCssShowWork(menu:*):void
 		{
@@ -185,35 +279,25 @@ package
 			var chromeMs:int;
 			var hashN:int;
 			t0 = getTimer();
-			if (!m_editing)
+			if (!m_editing && !m_rosterLive)
 			{
 				m_roster.applySaved();
 			};
 			applyMs = getTimer() - t0;
 			layoutMs = 0;
 			t0 = getTimer();
-			if (!m_editing)
-			{
-				/* Defer fit/place so MENU_SHOW returns; layout still runs next frame. */
-				setTimeout(function ():void
-				{
-					var lt0:int = getTimer();
-					layoutSavedOnce(menu);
-					cssLog("show ms layoutDeferred=" + (getTimer() - lt0) + " hash=" + cssHashCount(menu));
-				}, 1);
-			}
-			else
-			{
-				layoutSavedOnce(menu);
-				layoutMs = getTimer() - t0;
-			};
+			hashN = cssHashCount(menu);
+			/* Always place from fitted cell. Skipping left engine pitch at 42 while icon_size was ~23,
+			 * so extra rows sat in the player boxes (grid split). applySaved skip still covers the lag. */
+			layoutSavedOnce(menu);
+			layoutMs = getTimer() - t0;
 			t0 = getTimer();
 			armCompact();
 			m_chrome.ensureEditChrome();
 			chromeMs = getTimer() - t0;
-			hashN = cssHashCount(menu);
 			cssLog("show ms apply=" + applyMs + " layout=" + layoutMs + " chrome=" + chromeMs
-				+ " hash=" + hashN + " edit=" + (m_editing ? 1 : 0));
+				+ " hash=" + hashN + " edit=" + (m_editing ? 1 : 0)
+				+ " via=" + (m_loadBaked && hashN > 0 && !m_editing ? "park" : "live"));
 		}
 
 		private function cssHashCount(menu:*):int
@@ -303,6 +387,7 @@ package
 				{
 					m_host["removeHook"]("AFTER_BOOT", onAfterBoot);
 					m_host["removeHook"]("BEFORE_INITIAL_MENU", onBeforeMenu);
+					m_host["removeHook"]("CSS_LOAD_BAKE", onCssLoadBake);
 					m_host["removeHook"]("MENU_SHOW", onCssMenuShow);
 					m_host["removeEventListener"]("mod_menu.ready", onMenuReady);
 					m_host["removeEventListener"]("css_editor.open", onCssEditOpen);
@@ -317,17 +402,18 @@ package
 
 		private function onAfterBoot(ctx:Object):void
 		{
+			/* Defaults only — full apply + menu construct wait for CSS_LOAD_BAKE (chars ready). */
 			m_roster.captureDefaults();
-			m_roster.applySaved();
-			m_menusReady = true;
 			registerMenu();
-			armCompact();
 		}
 
 		private function onBeforeMenu(ctx:Object):void
 		{
 			m_menusReady = true;
-			m_roster.applySaved();
+			if (!m_rosterLive)
+			{
+				m_roster.applySaved();
+			};
 			armCompact();
 		}
 

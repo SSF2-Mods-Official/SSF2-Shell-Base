@@ -1,0 +1,21 @@
+{
+    "id":  "Template_Character",
+    "portraits":  {
+                      "classicMap":  {
+                                         "y":  -138,
+                                         "scale":  1,
+                                         "x":  0
+                                     },
+                      "results":  {
+                                      "y":  -83,
+                                      "scale":  1.75,
+                                      "x":  0
+                                  }
+                  },
+    "name":  "Template Character",
+    "type":  "Character",
+    "description":  "Copy this folder, replace the fighter SWF and announcer.mp3, edit info.json name. Soft extract / boot can refill missing art.",
+    "creator":  "",
+    "enabled":  true,
+    "selectFromHead":  true
+}

@@ -182,6 +182,7 @@ package
 		 */
 		public static function settle(mc:Object):Boolean
 		{
+			var ok:Boolean;
 			if (!mc || !(mc is MovieClip))
 			{
 				return false;
@@ -190,7 +191,16 @@ package
 			{
 				return false;
 			};
-			return V09bFrame.read(mc);
+			if (("v09b_frame_failed" in mc) && mc.v09b_frame_failed)
+			{
+				return false;
+			};
+			ok = V09bFrame.read(mc);
+			if (!ok)
+			{
+				mc.v09b_frame_failed = true;
+			};
+			return ok;
 		}
 
 		/** Runs the frame script. The picture itself is drawn by Vcam from the camera record. */
@@ -200,7 +210,21 @@ package
 			{
 				return;
 			};
-			settle(resource.MC);
+			try
+			{
+				settle(resource.MC);
+			}
+			catch (err:*)
+			{
+				try
+				{
+					resource.MC.v09b_frame_failed = true;
+					EngineRefs.gameLog("[v09b] frame read err=" + err);
+				}
+				catch (logErr:*)
+				{
+				};
+			};
 		}
 
 		/** The current match's embedded song, or null when that stage has none. */

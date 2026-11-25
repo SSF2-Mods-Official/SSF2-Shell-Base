@@ -3,4 +3,6 @@ work/
 __pycache__/
 *.pyc
 shell/src/mods/**/fixture/*.swf
+shell/src/mods/**/fixture/adl-*.txt
+v09b-adl-out.txt
 tools/fixtures/**/*.swf

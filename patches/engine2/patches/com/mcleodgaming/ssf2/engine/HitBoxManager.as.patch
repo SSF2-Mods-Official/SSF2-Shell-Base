@@ -1,20 +1,20 @@
 # com/mcleodgaming/ssf2/engine/HitBoxManager.as
 ## class header
-## why: TODO
+## why: controllers import for the debugConsole warning
 @@ 2 4 3887c62dcdbf958d 4
 +   import com.mcleodgaming.ssf2.controllers.*;
 +   import com.mcleodgaming.ssf2.util.*;
 +   import flash.desktop.*;
 +   import flash.display.FrameLabel;
 ## public function HitBoxManager(_:String)
-## why: TODO
+## why: public function HitBoxManager(_:String)
 @@ 21 1 3c70dd93381aa66a 1
 +      public function HitBoxManager(param1:String)
 @@ 24 2 b330e0016f6a3b41 2
 +         this.m_name = param1;
 +         m_hitBoxManagerList[param1] = this;
 ## public static function getOrCreate(_:String) : HitBoxManager
-## why: TODO
+## why: warn on missing hitbox linkage, strip MC scripts, guard gotoAndStop; createEmpty for menu preview
 @@ 31 1 cae0dd8bab38b1ce 1
 +      public static function getOrCreate(param1:String) : HitBoxManager
 @@ 33 0 da39a3ee5e6b4b0d 3
@@ -87,7 +87,7 @@
 =22
 +         return new HitBoxManager((param1 || "unknown") + ".__menu_preview_empty");
 ## public static function dump() : String
-## why: TODO
+## why: public static function dump() : String
 @@ 75 9 c8ed8684ed2487ab 9
 +         var _loc1_:* = undefined;
 +         var _loc2_:HitBoxManager = null;
@@ -123,7 +123,7 @@
 +         Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT,_loc7_);
 +         return _loc7_;
 ## public function addHitBoxAnimation(_:HitBoxAnimation) : void
-## why: TODO
+## why: public function addHitBoxAnimation(_:HitBoxAnimation) : void
 @@ 115 1 c6f4b9cb042f17ec 1
 +      public function addHitBoxAnimation(param1:HitBoxAnimation) : void
 @@ 117 3 1e59ab9749820e7a 3
@@ -131,7 +131,7 @@
 +         this.m_hitBoxAnimationIndexes[param1.Name] = this.m_hitBoxAnimationList.length - 1;
 +         if(Boolean(param1.TotalHitboxes))
 ## public function getHitBoxAnimation(_:String) : HitBoxAnimation
-## why: TODO
+## why: public function getHitBoxAnimation(_:String) : HitBoxAnimation
 @@ 125 1 1eff651e35d63a2f 1
 +      public function getHitBoxAnimation(param1:String) : HitBoxAnimation
 @@ 127 1 ad46e6d538209068 1

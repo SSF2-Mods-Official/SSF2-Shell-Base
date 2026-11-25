@@ -75,6 +75,7 @@ package
 					host.patch("expansions.trophyStandPose", ExpansionTrophyStand.pose);
 					host.addHook("RESOURCE_LOADED", onClassicResourceLoaded);
 					host.addHook("MENU_SHOW", onCssMenuShowWarm);
+					host.addHook("CSS_LOAD_BAKE", onCssLoadBakeWarm);
 				}
 				catch (patchErr:*)
 				{
@@ -116,12 +117,36 @@ package
 
 		public function onBootEnd():void
 		{
+			if (m_host)
+			{
+				try
+				{
+					m_host["removeHook"]("RESOURCE_LOADED", onClassicResourceLoaded);
+					m_host["removeHook"]("MENU_SHOW", onCssMenuShowWarm);
+					m_host["removeHook"]("CSS_LOAD_BAKE", onCssLoadBakeWarm);
+				}
+				catch (unhookErr:*)
+				{
+				};
+			};
 			m_host = null;
 			// Keep s_packFolders / s_packIds — hydrate and select_from_head need them after boot.
 			s_seriesIcon = {};
 			s_uiIds = [];
 			s_dumpedUi = {};
 			trace("[real_expansions] onBootEnd");
+		}
+
+		/** Load bar: sync-decode roster select PNGs before menu_editor constructs VSMenu. */
+		private function onCssLoadBakeWarm(ctx:Object):void
+		{
+			try
+			{
+				ExpansionFolderUi.warmCssRosterSync();
+			}
+			catch (warmBakeErr:*)
+			{
+			};
 		}
 
 		/** CSS open: warm any still-cold roster select/charselect PNGs. */

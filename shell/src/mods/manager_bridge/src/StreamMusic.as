@@ -591,6 +591,45 @@ package
 			return (id == "menumusic" || id == "menumusic1" || id == "menumusic2" || id == "meleemenu2");
 		}
 
+		/** A match is up, so a menu-track preview must not replace the stage song. */
+		private function matchBlocksMenuPreview():Boolean
+		{
+			var GC:Class;
+			if (m_blockMenuMusic)
+			{
+				return true;
+			};
+			try
+			{
+				GC = EngineRefs.GameController as Class;
+				return Boolean(GC && GC["currentGame"] && GC["stageData"]);
+			}
+			catch (err:*)
+			{
+				return false;
+			};
+			return false;
+		}
+
+		private function isMenuPreview(id:String):Boolean
+		{
+			var low:String;
+			if (!id)
+			{
+				return false;
+			};
+			low = id.toLowerCase();
+			if (isMenuSound(low))
+			{
+				return true;
+			};
+			if (low.indexOf("bgm_menu") == 0)
+			{
+				return true;
+			};
+			return Boolean(m_menuMusicId) && low == m_menuMusicId.toLowerCase();
+		}
+
 		private function resolveMusicLinkage(musicId:String):String
 		{
 			var RM:Class;
@@ -911,6 +950,11 @@ package
 			var SQ:Class;
 			var RM:Class;
 			var res:*;
+			if (matchBlocksMenuPreview() && isMenuPreview(id))
+			{
+				log("previewMusic skipped — match held menu " + id);
+				return;
+			};
 			m_forcePreview = force;
 			m_seekAfterPlay = positionMs > 0 ? positionMs : 0;
 			if (id && id.length > 0)

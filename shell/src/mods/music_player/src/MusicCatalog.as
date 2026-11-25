@@ -701,6 +701,9 @@ package
 			var uploadId:String;
 			var uploadFile:File;
 			var nice:String;
+			var frameTitles:Object;
+			var leaf:String;
+			var titled:String;
 			if (!stageId || stageId == "random" || stageId == "xpstage")
 			{
 				return;
@@ -746,12 +749,19 @@ package
 				return;
 			};
 			ids = [];
+			frameTitles = MusicStageSounds.frameSongTitles(file);
 			i = 0;
 			while (i < names.length)
 			{
 				trackId = "v09s_" + stageId + "_" + i;
+				leaf = MusicStageSounds.leafName(String(names[i]));
+				titled = frameTitles && frameTitles[leaf] ? String(frameTitles[leaf]) : "";
+				if (!titled)
+				{
+					titled = names.length == 1 ? nice : MusicStageSounds.titleFor(String(names[i]));
+				};
 				songMeta[trackId] = {
-					"title": names.length == 1 ? nice : MusicStageSounds.titleFor(String(names[i])),
+					"title": titled,
 					"artist": "",
 					"hydrated": true,
 					"v09bSound": true,

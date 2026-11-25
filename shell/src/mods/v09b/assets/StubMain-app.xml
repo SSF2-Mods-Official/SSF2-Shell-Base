@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<!-- Minimal AIR descriptor so asconfigc can compile. -->
+<application xmlns="http://ns.adobe.com/air/application/32.0">
+  <id>StubMain</id>
+  <versionNumber>APPLICATIONVERSION</versionNumber>
+  <filename>StubMain</filename>
+  <description/>
+  <name>APPLICATIONTITLE</name>
+  <copyright/>
+  <initialWindow>
+    <title>APPLICATIONTITLE</title>
+    <content>ssf2event_stub.swf</content>
+    <systemChrome>standard</systemChrome>
+    <transparent>false</transparent>
+    <visible>true</visible>
+  </initialWindow>
+</application>

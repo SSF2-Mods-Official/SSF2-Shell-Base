@@ -1,6 +1,6 @@
 # com/mcleodgaming/ssf2/engine/Character.as
 ## class header
-## why: TODO
+## why: imports + fields for ModHost hooks, form-costume repaint, projectile palette cache and per-character time freeze
 @@ 2 4 97e7e279ee91f3a5 2
 +   import com.mcleodgaming.ssf2.*;
 +   import com.mcleodgaming.ssf2.api.*;
@@ -49,7 +49,7 @@
 =27
 +      public function Character(param1:CharacterData, param2:PlayerSetting, param3:StageData)
 ## public function Character(_:CharacterData, _:PlayerSetting, _:StageData)
-## why: TODO
+## why: expansion characters: fall back to LinkageID2/StatsName/empty MC when linkage is missing; name tag for CPUs too
 @@ 608 7 c238effee5b0d042 2
 +         m_baseStats = this.m_characterStats = param1;
 +         this.m_playerSettings = param2;
@@ -107,20 +107,20 @@
 +         this.m_frozenInTime = false;
 +         this.m_frozenInTimeTimer = 0;
 ## private function blahd(_:MouseEvent) : void
-## why: TODO
+## why: private function blahd(_:MouseEvent) : void
 @@ 1058 1 c414778e1e785bb5 1
 +      private function blahd(param1:MouseEvent) : void
 ## private function blahd2(_:MouseEvent) : void
-## why: TODO
+## why: private function blahd2(_:MouseEvent) : void
 @@ 1064 1 3d62087521536d7d 1
 +      private function blahd2(param1:MouseEvent) : void
 ## private function ugh(_:Event) : void
-## why: TODO
+## why: private function ugh(_:Event) : void
 @@ 1070 1 3e4d984fe3d8c731 1
 +      private function ugh(param1:Event) : void
 @@ 1072 1 3a8a51202774f3f0 0
 ## override public function get CurrentAnimation() : HitBoxAnimation
-## why: TODO
+## why: log first fall CurrentAnimation misses: early null vs key miss / hasFall
 @@ 1082 1 64cbbe725e82a674 36
 +         var _loc1_:String = null;
 +         var _loc2_:HitBoxAnimation = null;
@@ -159,7 +159,7 @@
 =612
 +         return super.CurrentFrame;
 ## override protected function checkShowHitBoxes() : void
-## why: TODO
+## why: override protected function checkShowHitBoxes() : void
 @@ 1087 9 981234e270a49c9f 9
 +         var _loc1_:Array = null;
 +         var _loc2_:Rectangle = null;
@@ -204,7 +204,7 @@
 @@ 1135 1 98a5d402331a7b50 1
 +               _loc9_.graphics.clear();
 ## private function generatePummelData() : void
-## why: TODO
+## why: private function generatePummelData() : void
 @@ 1143 1 7529f3c1f30eeaab 1
 +         var _loc1_:AttackObject = null;
 @@ 1146 4 237ddb4d793ce267 4
@@ -215,7 +215,7 @@
 @@ 1156 1 5fc13ba05690ef1e 1
 +            m_attackData.setAttack("grab",_loc1_);
 ## public function modifyAttack(_:String, _:Number, _:Number) : void
-## why: TODO
+## why: public function modifyAttack(_:String, _:Number, _:Number) : void
 @@ 1160 1 afd054110a87cf20 1
 +      public function modifyAttack(param1:String, param2:Number, param3:Number) : void
 @@ 1162 1 74f4dcdf5e72d4bc 1
@@ -241,7 +241,7 @@
 @@ 1191 1 5d17775b017ac963 1
 +                  m_attackData.getAttack(param1).AttackBoxes["attackBox"].WeightKB = param3;
 ## public function getAttack(_:String, _:Number) : *
-## why: TODO
+## why: public function getAttack(_:String, _:Number) : *
 @@ 1196 1 b72dd8f470567a49 1
 +      public function getAttack(param1:String, param2:Number) : *
 @@ 1198 1 fbd32b7b97889fc2 1
@@ -267,7 +267,7 @@
 @@ 1221 1 b461fc4a1f022031 1
 +               return m_attackData.getAttack(param1).AttackBoxes["attackBox"].WeightKB;
 ## public function grabAPI(_:int, _:Boolean = true, _:Boolean = false, _:Boolean = false) : Boolean
-## why: TODO
+## why: public function grabAPI(_:int, _:Boolean = true, _:Boolean = false, _:Boolean = false) : Boolean
 @@ 1245 1 068259061e0d78b7 1
 +      public function grabAPI(param1:int, param2:Boolean = true, param3:Boolean = false, param4:Boolean = false) : Boolean
 @@ 1247 3 9da3f1f69cd1c360 3
@@ -290,7 +290,7 @@
 @@ 1269 1 ee85ff5b2fd9374b 1
 +         return _loc5_;
 ## public function Capture(_:int, _:Boolean = true, _:Boolean = false, _:Boolean = false) : Boolean
-## why: TODO
+## why: public function Capture(_:int, _:Boolean = true, _:Boolean = false, _:Boolean = false) : Boolean
 @@ 1272 1 3a5533d27797f392 1
 +      public function Capture(param1:int, param2:Boolean = true, param3:Boolean = false, param4:Boolean = false) : Boolean
 @@ 1274 1 5100279c3d938db8 1
@@ -305,7 +305,7 @@
 +         this.m_hitForceVisible = param2;
 +         this.m_caughtInvincibility = param3;
 ## public function Struggle(_:int = 4) : int
-## why: TODO
+## why: public function Struggle(_:int = 4) : int
 @@ 1366 1 65a50325c3c13a08 1
 +      public function Struggle(param1:int = 4) : int
 @@ 1368 2 4184105b7516c073 2
@@ -324,7 +324,7 @@
 @@ 1385 1 ad5a67d1ca47ff3b 1
 +         return _loc2_;
 ## public function destroy(_:SSF2Event = null) : void
-## why: TODO
+## why: public function destroy(_:SSF2Event = null) : void
 @@ 1388 1 40ab9722c879ea20 1
 +      public function destroy(param1:SSF2Event = null) : void
 @@ 1390 2 c4bbe9ebcdb3ee63 2
@@ -341,7 +341,7 @@
 @@ 1403 0 da39a3ee5e6b4b0d 1
 +                  _loc2_++;
 ## override public function setState(_:uint) : void
-## why: TODO
+## why: override public function setState(_:uint) : void
 @@ 1470 1 3e2fd8d5a210b7a0 1
 +      override public function setState(param1:uint) : void
 @@ 1472 4 735b72d6773abea2 4
@@ -379,13 +379,13 @@
 @@ 1545 1 472a601053083f4b 1
 +            if(_loc4_ == CState.ATTACKING && !inState(CState.ATTACKING) && !this.m_charIsFull)
 ## public function starmanEffect(_:int = 300) : void
-## why: TODO
+## why: public function starmanEffect(_:int = 300) : void
 @@ 1556 1 4f6950fa0c25efbf 1
 +      public function starmanEffect(param1:int = 300) : void
 @@ 1559 1 b03abd43d5086daa 1
 +         this.m_starmanInvincibilityTimer.MaxTime = param1;
 ## public function warioWareEffect(_:Boolean, _:Boolean) : void
-## why: TODO
+## why: public function warioWareEffect(_:Boolean, _:Boolean) : void
 @@ 1565 1 3b07a13704f8f700 1
 +      public function warioWareEffect(param1:Boolean, param2:Boolean) : void
 @@ 1567 6 256ae5eefedef0b7 6
@@ -424,7 +424,7 @@
 @@ 1611 1 91dfba42658ffcb8 1
 +                  STAGEDATA.ItemsRef.generateItemObj(_loc3_[Utils.randomInteger(0,_loc3_.length - 1)],m_sprite.x,m_sprite.y - m_height / 2);
 ## public function setMetalStatus(_:Boolean, _:Boolean = true) : void
-## why: TODO
+## why: public function setMetalStatus(_:Boolean, _:Boolean = true) : void
 @@ 1617 1 eba48b3d5c5d0baa 1
 +      public function setMetalStatus(param1:Boolean, param2:Boolean = true) : void
 @@ 1619 2 602735d45335e263 2
@@ -441,7 +441,7 @@
 @@ 1645 1 bf519cf061ec1294 1
 +            if(param2)
 ## private function reapplyCostume() : void
-## why: TODO
+## why: custom costumes: clear cached form/projectile paints; add carried-costume reapply for linked-form transforms
 @@ 1663 0 da39a3ee5e6b4b0d 33
 +         this.m_cachedInheritProjectilePaint = null;
 +         this.m_cachedFormInject = null;
@@ -477,35 +477,35 @@
 +            this.reapplyCostume();
 =612
 ## public function set HitLagHack(_:Number) : void
-## why: TODO
+## why: public function set HitLagHack(_:Number) : void
 @@ 1670 1 9c8821f7bf6e1782 1
 +      public function set HitLagHack(param1:Number) : void
 @@ 1672 1 87e13709f77037a9 1
 +         this.m_hitLagHack = param1;
 ## public function set OffScreenIndicatorEnabled(_:Boolean) : void
-## why: TODO
+## why: public function set OffScreenIndicatorEnabled(_:Boolean) : void
 @@ 1680 1 fc9f8c4254988167 1
 +      public function set OffScreenIndicatorEnabled(param1:Boolean) : void
 @@ 1682 1 2119667e0c7dd143 1
 +         this.m_offScreenIndicatorEnabled = param1;
 ## public function set ZLetGo(_:Boolean) : void
-## why: TODO
+## why: public function set ZLetGo(_:Boolean) : void
 @@ 1690 1 f1835979300ee08f 1
 +      public function set ZLetGo(param1:Boolean) : void
 @@ 1692 1 98f19af740e6f179 1
 +         this.m_zLetGo = param1;
 ## public function set PauseLetGo(_:Boolean) : void
-## why: TODO
+## why: public function set PauseLetGo(_:Boolean) : void
 @@ 1700 1 50843f1fc69a79ce 1
 +      public function set PauseLetGo(param1:Boolean) : void
 @@ 1702 1 db4a8348cc2e0723 1
 +         this.m_pauseLetGo = param1;
 ## public function get AttackHovering() : Boolean
-## why: TODO
+## why: public function get AttackHovering() : Boolean
 @@ 1722 1 be181f239335ee4e 1
 +         return inState(CState.ATTACKING) && Boolean(this.m_attackHovering);
 ## public function set CostumeID(_:int) : void
-## why: TODO
+## why: custom costumes: drop cached paints on costume change; expose projectile paint cache to Projectile
 @@ 1752 1 f894c3aeb9772163 1
 +      public function set CostumeID(param1:int) : void
 @@ 1754 1 f000ebdf0064c2e0 3
@@ -513,7 +513,7 @@
 +         this.m_cachedInheritProjectilePaint = null;
 +         this.m_cachedFormInject = null;
 ## public function get CachedInheritProjectilePaint() : Object
-## why: TODO
+## why: public function get CachedInheritProjectilePaint() : Object
 @@ 1757 1 3af4f20a642b18dd 1
 +      public function get CachedInheritProjectilePaint() : Object
 @@ 1759 1 6cb0da6d269cf4c0 11
@@ -529,7 +529,7 @@
 =607
 +         this.CostumeID = param1;
 ## public function set StandBy(_:Boolean) : void
-## why: TODO
+## why: public function set StandBy(_:Boolean) : void
 @@ 1838 1 0b7a486ae8937826 1
 +      public function set StandBy(param1:Boolean) : void
 @@ 1840 7 5b32e6dfa796629a 7
@@ -561,29 +561,29 @@
 +               _loc5_.push(m_sprite);
 +               STAGEDATA.CamRef.addTargets(_loc5_);
 ## public function get UsingFinalSmash() : Boolean
-## why: TODO
+## why: public function get UsingFinalSmash() : Boolean
 @@ 1972 1 91203df67d1b8a2e 1
 +         if(Boolean(this.m_usingSpecialAttack) || Boolean(this.m_transformedSpecial) || Boolean(this.m_transformingSpecial))
 ## public function get TransformingFinalSmash() : Boolean
-## why: TODO
+## why: public function get TransformingFinalSmash() : Boolean
 @@ 1986 1 321b639bfaf477a5 1
 +         if(Boolean(this.m_usingSpecialAttack) && Boolean(this.m_transformingSpecial))
 ## public function get AttackingFinalSmash() : Boolean
-## why: TODO
+## why: public function get AttackingFinalSmash() : Boolean
 @@ 1995 1 0e481e296207f93c 1
 +         if(Boolean(this.m_usingSpecialAttack) && this.m_characterStats.SpecialType > 0)
 ## public function get HasFinalSmash() : Boolean
-## why: TODO
+## why: public function get HasFinalSmash() : Boolean
 @@ 2009 1 6f579d68275d8b39 1
 +         return this.m_item2 != null || Boolean(this.m_finalSmashMeterReady);
 ## public function set ItemObj(_:*) : void
-## why: TODO
+## why: public function set ItemObj(_:*) : void
 @@ 2032 1 ceb788a1d37861bb 1
 +      public function set ItemObj(param1:*) : void
 @@ 2034 1 f0f3676324831ac8 1
 +         this.m_item = param1;
 ## public function set FinalSmashMeterCharge(_:Number) : void
-## why: TODO
+## why: public function set FinalSmashMeterCharge(_:Number) : void
 @@ 2042 1 2b2a7b9934c4d629 1
 +      public function set FinalSmashMeterCharge(param1:Number) : void
 @@ 2048 1 5ef5fffe6edcaf4c 1
@@ -602,13 +602,13 @@
 @@ 2076 1 5cbb4beffef714d9 1
 +         else if(param1 < 1 && Boolean(this.m_finalSmashMeterReady))
 ## public function set SmashDISelf(_:Boolean) : void
-## why: TODO
+## why: public function set SmashDISelf(_:Boolean) : void
 @@ 2113 1 6861f707621e5904 1
 +      public function set SmashDISelf(param1:Boolean) : void
 @@ 2115 1 911859900c05e3dd 1
 +         this.m_smashDISelf = param1;
 ## public function set KirbyPower(_:String) : void
-## why: TODO
+## why: public function set KirbyPower(_:String) : void
 @@ 2142 1 b9379ef4933f0a83 1
 +      public function set KirbyPower(param1:String) : void
 @@ 2144 3 ea26e645dc5bca73 3
@@ -636,45 +636,45 @@
 @@ 2176 1 9aa52aa1293f3144 1
 +            this.m_characterStats.Power = param1;
 ## public function set AttackDelay(_:int) : void
-## why: TODO
+## why: public function set AttackDelay(_:int) : void
 @@ 2210 1 fc5ddd47bd4d99f6 1
 +      public function set AttackDelay(param1:int) : void
 @@ 2212 1 7320a31ccf193014 1
 +         this.m_attackDelay = param1;
 ## public function set JumpCount(_:int) : void
-## why: TODO
+## why: public function set JumpCount(_:int) : void
 @@ 2220 1 f006d1e683df762a 1
 +      public function set JumpCount(param1:int) : void
 @@ 2222 1 e296cce5b6024219 1
 +         this.m_jumpCount = param1;
 ## public function set HitLag(_:int) : void
-## why: TODO
+## why: public function set HitLag(_:int) : void
 @@ 2305 1 f9b5c7b8fbf2c9e5 1
 +      public function set HitLag(param1:int) : void
 @@ 2307 1 26201f7ef5388fca 1
 +         this.m_hitLag = param1;
 ## public function set FlyingRight(_:Boolean) : void
-## why: TODO
+## why: public function set FlyingRight(_:Boolean) : void
 @@ 2310 1 bbaaa17328577f32 1
 +      public function set FlyingRight(param1:Boolean) : void
 @@ 2312 1 31dbd30233e0d4c7 1
 +         this.m_flyingRight = param1;
 ## public function set FlyingUp(_:Boolean) : void
-## why: TODO
+## why: public function set FlyingUp(_:Boolean) : void
 @@ 2315 1 b8b8494129dd41cd 1
 +      public function set FlyingUp(param1:Boolean) : void
 @@ 2317 1 97af49471a52cadd 1
 +         this.m_flyingUp = param1;
 ## public function set XVelocity(_:Number) : void
-## why: TODO
+## why: public function set XVelocity(_:Number) : void
 @@ 2325 1 7159807a8c48b57a 1
 +      public function set XVelocity(param1:Number) : void
 ## public function set YVelocity(_:Number) : void
-## why: TODO
+## why: public function set YVelocity(_:Number) : void
 @@ 2334 1 74a5319d7f9900df 1
 +      public function set YVelocity(param1:Number) : void
 ## override public function get PickupHitBoxes() : Array
-## why: TODO
+## why: override public function get PickupHitBoxes() : Array
 @@ 2384 10 cee176e77b370409 10
 +         var _loc1_:Point = CurrentScale;
 +         var _loc2_:Number = m_width * _loc1_.x;
@@ -687,7 +687,7 @@
 +         var _loc5_:HitBoxSprite = new HitBoxSprite(HitBoxSprite.PICKUP,_loc4_,false,null);
 +         return new Array(_loc5_);
 ## override public function get ShieldHitBoxes() : Array
-## why: TODO
+## why: override public function get ShieldHitBoxes() : Array
 @@ 2398 2 16433c8a472fadcf 2
 +         var _loc1_:Rectangle = null;
 +         var _loc2_:HitBoxSprite = null;
@@ -701,7 +701,7 @@
 +            _loc2_ = new HitBoxSprite(HitBoxSprite.SHIELD,_loc1_,true,null);
 +            return new Array(_loc2_);
 ## override public function get StarHitBoxes() : Array
-## why: TODO
+## why: override public function get StarHitBoxes() : Array
 @@ 2420 2 16433c8a472fadcf 2
 +         var _loc1_:Rectangle = null;
 +         var _loc2_:HitBoxSprite = null;
@@ -715,7 +715,7 @@
 +            _loc2_.Name = "attackBox";
 +            return new Array(_loc2_);
 ## override public function get EggHitBoxes() : Array
-## why: TODO
+## why: override public function get EggHitBoxes() : Array
 @@ 2438 2 16433c8a472fadcf 2
 +         var _loc1_:Rectangle = null;
 +         var _loc2_:HitBoxSprite = null;
@@ -728,7 +728,7 @@
 +            _loc2_ = new HitBoxSprite(HitBoxSprite.EGG,_loc1_,true,null);
 +            return new Array(_loc2_);
 ## override public function get FreezeHitBoxes() : Array
-## why: TODO
+## why: override public function get FreezeHitBoxes() : Array
 @@ 2455 2 16433c8a472fadcf 2
 +         var _loc1_:Rectangle = null;
 +         var _loc2_:HitBoxSprite = null;
@@ -741,7 +741,7 @@
 +            _loc2_ = new HitBoxSprite(HitBoxSprite.FREEZE,_loc1_,true,null);
 +            return new Array(_loc2_);
 ## public function inFreeState(_:uint = 0) : Boolean
-## why: TODO
+## why: public function inFreeState(_:uint = 0) : Boolean
 @@ 2475 1 2abc22dccd0cd466 1
 +      public function inFreeState(param1:uint = 0) : Boolean
 @@ 2477 17 856715b682cc8e83 16
@@ -762,37 +762,37 @@
 +         var _loc15_:Boolean = (param1 & CFreeState.USING_FS) > 0 ? false : Boolean(this.m_usingSpecialAttack);
 +         return !this.m_standby && !inState(CState.DEAD) && !inState(CState.STAMINA_KO) && !_loc6_ && !_loc7_ && !_loc2_ && !_loc5_ && !_loc8_ && !inState(CState.LEDGE_HANG) && !inState(CState.LEDGE_ROLL) && !inState(CState.LEDGE_CLIMB) && !inState(CState.STUNNED) && !inState(CState.DIZZY) && !inState(CState.PITFALL) && !inState(CState.WALL_CLING) && !inState(CState.SLEEP) && !_loc14_ && !_loc15_ && !inState(CState.TAUNT) && !inState(CState.FROZEN) && !inState(CState.CAUGHT) && !inState(CState.BARREL) && !inState(CState.EGG) && !this.isLanding() && !_loc11_ && !inState(CState.ROLL) && !_loc3_ && !_loc4_ && !inState(CState.KIRBY_STAR) && !inState(CState.REVIVAL) && !_loc13_ && !inState(CState.CRASH_LAND) && !inState(CState.CRASH_GETUP) && !inState(CState.STAR_KO) && !inState(CState.SCREEN_KO) && !_loc9_ && !_loc10_ && !inState(CState.TECH_GROUND) && !inState(CState.TECH_ROLL) && !_loc12_ && !inState(CState.SHIELD_DROP) && !inState(CState.ITEM_PICKUP) && !inState(CState.LOCKED);
 ## public function set SizeStatusPermanent(_:Boolean) : void
-## why: TODO
+## why: public function set SizeStatusPermanent(_:Boolean) : void
 @@ 2546 1 48a5b20e694f5d45 1
 +      public function set SizeStatusPermanent(param1:Boolean) : void
 @@ 2548 1 c171cb5c4bbc6c7d 1
 +         this.m_sizeStatusPermanent = param1;
 ## public function set OriginalSizeRatio(_:Number) : void
-## why: TODO
+## why: public function set OriginalSizeRatio(_:Number) : void
 @@ 2556 1 bb71c1cedeff17f0 1
 +      public function set OriginalSizeRatio(param1:Number) : void
 @@ 2558 1 1a2ddfb4e54a6492 1
 +         this.m_originalSizeRatio = param1;
 ## public function set FreezePlayback(_:Boolean) : void
-## why: TODO
+## why: public function set FreezePlayback(_:Boolean) : void
 @@ 2566 1 f0f706400b9e2ea3 1
 +      public function set FreezePlayback(param1:Boolean) : void
 @@ 2568 1 b6956cbe571937be 1
 +         this.m_freezePlayback = param1;
 ## public function set GrabCancelled(_:Boolean) : void
-## why: TODO
+## why: public function set GrabCancelled(_:Boolean) : void
 @@ 2576 1 6b34b69f0a8b3e72 1
 +      public function set GrabCancelled(param1:Boolean) : void
 @@ 2578 1 601b9b2f8e23ca46 1
 +         this.m_grabCancelled = param1;
 ## public function lockSizeStatus(_:Boolean) : void
-## why: TODO
+## why: public function lockSizeStatus(_:Boolean) : void
 @@ 2581 1 aeaf3b7ad03bbb7e 1
 +      public function lockSizeStatus(param1:Boolean) : void
 @@ 2583 1 c171cb5c4bbc6c7d 1
 +         this.m_sizeStatusPermanent = param1;
 ## override public function attachHealthBox(_:String, _:String, _:String, _:int = -1, _:String = null, _:int = -1) : void
-## why: TODO
+## why: override public function attachHealthBox(_:String, _:String, _:String, _:int = -1, _:String = null, _:int = -1) : void
 @@ 2594 1 cc3a8638907ea04b 1
 +      override public function attachHealthBox(param1:String, param2:String, param3:String, param4:int = -1, param5:String = null, param6:int = -1) : void
 @@ 2596 1 fef8bb70ad0ded6f 1
@@ -802,7 +802,7 @@
 @@ 2617 1 73bd54c4b218c6f3 1
 +            if(param4 < 0)
 ## public function jumpIsPressed() : Boolean
-## why: TODO
+## why: character switch: a ModPatch can reserve JUMP2 for switching so only JUMP/JUMP3 count as jump
 @@ 2663 1 03847869574a167f 5
 +         if(Boolean(ModHost.hasPatch(ModPatches.RESERVE_JUMP2_AS_SWITCH)) && Boolean(ModHost.door(ModPatches.RESERVE_JUMP2_AS_SWITCH,[this,m_player_id],false)))
 =610
@@ -810,7 +810,7 @@
 =612
 +         return Boolean(this.m_pressedControls.JUMP) || Boolean(this.m_pressedControls.JUMP2) || Boolean(this.m_pressedControls.JUMP3);
 ## public function jumpIsHeld() : Boolean
-## why: TODO
+## why: character switch: a ModPatch can reserve JUMP2 for switching so only JUMP/JUMP3 count as jump
 @@ 2668 1 6fe03c7dbccf9f4b 5
 +         if(Boolean(ModHost.hasPatch(ModPatches.RESERVE_JUMP2_AS_SWITCH)) && Boolean(ModHost.door(ModPatches.RESERVE_JUMP2_AS_SWITCH,[this,m_player_id],false)))
 =610
@@ -818,21 +818,21 @@
 =612
 +         return Boolean(this.m_heldControls.JUMP) || Boolean(this.m_heldControls.JUMP2) || Boolean(this.m_heldControls.JUMP3);
 ## public function shieldIsPressed() : Boolean
-## why: TODO
+## why: public function shieldIsPressed() : Boolean
 @@ 2673 1 bba1c71ce34a6040 1
 +         return Boolean(this.m_pressedControls.SHIELD) || Boolean(this.m_pressedControls.SHIELD2);
 ## public function shieldIsHeld() : Boolean
-## why: TODO
+## why: public function shieldIsHeld() : Boolean
 @@ 2678 1 c9c8ff325c269132 1
 +         return Boolean(this.m_heldControls.SHIELD) || Boolean(this.m_heldControls.SHIELD2) ? true : false;
 ## override public function recover(_:int) : Boolean
-## why: TODO
+## why: override public function recover(_:int) : Boolean
 @@ 2681 1 b26c1043479a06f4 1
 +      override public function recover(param1:int) : Boolean
 @@ 2693 1 72f2b867702f9ea3 1
 +         this.m_recoveryAmount += param1;
 ## private function checkOffScreenBubble() : void
-## why: TODO
+## why: private function checkOffScreenBubble() : void
 @@ 2725 10 dee2631d38837680 10
 +         var _loc1_:Rectangle = null;
 +         var _loc2_:Rectangle = null;
@@ -886,17 +886,17 @@
 +            _loc9_.pid.visible = true;
 +            _loc9_.offScreenBubble.visible = false;
 ## override protected function checkReflection(_:Number = 1) : void
-## why: TODO
+## why: override protected function checkReflection(_:Number = 1) : void
 @@ 2818 1 3a31636d2a75c2f4 1
 +      override protected function checkReflection(param1:Number = 1) : void
 ## override protected function checkShadow(_:Number = 1) : void
-## why: TODO
+## why: override protected function checkShadow(_:Number = 1) : void
 @@ 2833 1 ea8acd8ac1829ea2 1
 +      override protected function checkShadow(param1:Number = 1) : void
 @@ 2843 1 be53546f321824f7 1
 +               super.checkShadow(this.m_sizeStatus == 0 ? param1 : (this.m_sizeStatus > 0 ? 2 : 0.5));
 ## public function increaseComboCount(_:AttackDamage, _:Number, _:Boolean = false) : void
-## why: TODO
+## why: public function increaseComboCount(_:AttackDamage, _:Number, _:Boolean = false) : void
 @@ 2848 1 de5b6b6ac698779b 1
 +      public function increaseComboCount(param1:AttackDamage, param2:Number, param3:Boolean = false) : void
 @@ 2850 1 8b3686f800849242 1
@@ -908,7 +908,7 @@
 @@ 2860 1 57743f76319b6ad4 1
 +            this.m_comboDamage = Utils.calculateChargeDamage(param1);
 ## override public function dealDamage(_:Number) : void
-## why: TODO
+## why: override public function dealDamage(_:Number) : void
 @@ 2865 1 b10cd2cc5db0767b 1
 +      override public function dealDamage(param1:Number) : void
 @@ 2869 1 803cd1d713389801 1
@@ -920,7 +920,7 @@
 @@ 2875 1 e72c9eb668347f64 1
 +         super.dealDamage(param1);
 ## private function m_pushAwayOpponents() : void
-## why: TODO
+## why: menu preview: no pushing between preview fighters; null-guard opponent CollisionObj
 @@ 2880 3 dc65d5e851de7ae3 1
 +         if(Boolean(STAGEDATA) && STAGEDATA.IsMenuPreview)
 @@ 2884 3 8f1e1cf0cd2fa73d 10
@@ -947,7 +947,7 @@
 @@ 2904 0 da39a3ee5e6b4b0d 1
 +            _loc3_++;
 ## public function m_pushAwayItems() : void
-## why: TODO
+## why: public function m_pushAwayItems() : void
 @@ 2909 5 2caefd1c59e0cb90 5
 +         var _loc1_:int = 0;
 +         var _loc2_:Vector.<HitBoxCollisionResult> = null;
@@ -986,7 +986,7 @@
 @@ 2948 0 da39a3ee5e6b4b0d 1
 +               _loc1_++;
 ## public function pushAway(_:Boolean, _:int = 1) : void
-## why: TODO
+## why: public function pushAway(_:Boolean, _:int = 1) : void
 @@ 2952 1 7220c9148f9d500b 1
 +      public function pushAway(param1:Boolean, param2:int = 1) : void
 @@ 2956 1 eddc7941528900d1 1
@@ -998,19 +998,19 @@
 @@ 2962 1 bf376c25f93bcd54 1
 +               this.m_attemptToMove(-param2,0);
 ## public function getCharacterStat(_:String) : *
-## why: TODO
+## why: public function getCharacterStat(_:String) : *
 @@ 2991 1 6fc778a9299f40f9 1
 +      public function getCharacterStat(param1:String) : *
 @@ 2993 1 3a8fa112443946c4 1
 +         return this.m_characterStats.getVar(param1);
 ## public function getPlayerSetting(_:String) : *
-## why: TODO
+## why: public function getPlayerSetting(_:String) : *
 @@ 2996 1 09cc2ba2f82140cb 1
 +      public function getPlayerSetting(param1:String) : *
 @@ 2998 1 7c807155e1c5ff7e 1
 +         return this.m_playerSettings.getVar(param1);
 ## public function updateCharacterStats(_:Object) : void
-## why: TODO
+## why: public function updateCharacterStats(_:Object) : void
 @@ 3001 1 cb8444de8a33eccb 1
 +      public function updateCharacterStats(param1:Object) : void
 @@ 3003 2 80797f847041986e 2
@@ -1021,7 +1021,7 @@
 @@ 3010 1 097407f28d6ea0a1 1
 +            else if(Boolean(param1.seriesIcon) || Boolean(param1.displayName) || Boolean(param1.thumbnail))
 ## public function updatePlayerSettings(_:Object) : void
-## why: TODO
+## why: public function updatePlayerSettings(_:Object) : void
 @@ 3018 1 225758d9a347b2b2 1
 +      public function updatePlayerSettings(param1:Object) : void
 @@ 3020 2 2d55bc650a7c6f18 2
@@ -1043,7 +1043,7 @@
 +         this.m_playerSettings.importSettings(param1);
 +         if(Boolean(param1.level) && Boolean(this.CPU))
 ## public function getActiveProjectiles(_:int, _:int) : Vector.<Projectile>
-## why: TODO
+## why: public function getActiveProjectiles(_:int, _:int) : Vector.<Projectile>
 @@ 3060 1 c19aa9b5adcdbeb1 1
 +      public function getActiveProjectiles(param1:int, param2:int) : Vector.<Projectile>
 @@ 3062 2 eacc35a0cd466f12 3
@@ -1059,7 +1059,7 @@
 @@ 3070 1 139b6611f1466061 1
 +         return _loc3_;
 ## public function getProjectile(_:Number) : Projectile
-## why: TODO
+## why: public function getProjectile(_:Number) : Projectile
 @@ 3091 1 e1b660b2af1b34d1 1
 +      public function getProjectile(param1:Number) : Projectile
 @@ 3093 1 55f53ea6c8e2bd48 1
@@ -1067,7 +1067,7 @@
 @@ 3095 1 abf8f4232b445806 1
 +            return this.m_projectile[param1];
 ## override public function getProjectiles() : Array
-## why: TODO
+## why: override public function getProjectiles() : Array
 @@ 3102 2 ac5a6f581baebd03 3
 +         var _loc1_:Array = new Array();
 +         var _loc2_:int = 0;
@@ -1081,7 +1081,7 @@
 @@ 3110 1 31cf41d89fbb1d28 1
 +         return _loc1_;
 ## private function getProjectileLimit(_:String) : Number
-## why: TODO
+## why: private function getProjectileLimit(_:String) : Number
 @@ 3113 1 a0cd0eb351161235 1
 +      private function getProjectileLimit(param1:String) : Number
 @@ 3115 2 b33627a716ed99ad 3
@@ -1097,7 +1097,7 @@
 @@ 3123 1 c8722907a9f23ce9 1
 +         return _loc2_;
 ## protected function updateLivesDisplay() : void
-## why: TODO
+## why: protected function updateLivesDisplay() : void
 @@ 3128 3 6508f56f077f0ee5 3
 +         var _loc1_:int = 0;
 +         var _loc2_:MovieClip = null;
@@ -1139,7 +1139,7 @@
 +                  applyPalette(_loc2_);
 +                  Utils.replacePalette(_loc2_,m_paletteSwapData,2,false,true);
 ## public function forceOnGround() : void
-## why: TODO
+## why: public function forceOnGround() : void
 @@ 3227 2 bb195bbea1d6e7d2 2
 +         var _loc1_:Number = 0;
 +         while(!(m_currentPlatform = STAGEDATA.testGroundWithCoord(m_sprite.x,m_sprite.y + 1)) && _loc1_ < 400)
@@ -1147,15 +1147,15 @@
 +            _loc1_++;
 @@ 3235 1 989b49fbb41a3ad3 0
 ## private function m_checkInvincible() : void
-## why: TODO
+## why: private function m_checkInvincible() : void
 @@ 3252 1 272d7e006a390f1e 1
 +            this.m_invincibleUp = Boolean(this.m_invincibleUp) && this.m_invincibleBrightness >= 50 ? false : (!this.m_invincibleUp && this.m_invincibleBrightness <= 15 ? true : Boolean(this.m_invincibleUp));
 ## private function m_checkStun() : void
-## why: TODO
+## why: private function m_checkStun() : void
 @@ 3261 1 c389be57ff9b2811 1
 +            if(!m_collision.ground && Boolean(this.m_stunCancelTimer.IsComplete))
 ## private function m_checkDizzy() : void
-## why: TODO
+## why: private function m_checkDizzy() : void
 @@ 3280 1 6edc5a73757f4417 1
 +         var _loc1_:int = 0;
 @@ 3284 1 c792b138399452dc 1
@@ -1164,14 +1164,14 @@
 +                  _loc1_ = this.Struggle(3);
 +                  this.m_dizzyTimer -= _loc1_ > 0 ? _loc1_ : 1;
 ## private function m_checkPitfall() : void
-## why: TODO
+## why: private function m_checkPitfall() : void
 @@ 3308 1 6edc5a73757f4417 1
 +         var _loc1_:int = 0;
 @@ 3311 2 083b8193836e7ba0 2
 +            _loc1_ = this.Struggle(3);
 +            this.m_pitfallTimer -= _loc1_ > 0 ? _loc1_ : 1;
 ## public function freeze(_:Boolean, _:int = -1) : void
-## why: TODO
+## why: public function freeze(_:Boolean, _:int = -1) : void
 @@ 3331 1 e3c17f7a60954328 1
 +      public function freeze(param1:Boolean, param2:int = -1) : void
 @@ 3337 1 5510f25efb919d37 1
@@ -1181,7 +1181,7 @@
 @@ 3359 1 7288f0fb50e53a52 1
 +         else if(!param1)
 ## private function m_checkFrozen() : void
-## why: TODO
+## why: private function m_checkFrozen() : void
 @@ 3373 1 b3b15dba948e06f0 1
 +         var _loc1_:int = 0;
 @@ 3381 3 26ddc83f14fbb165 3
@@ -1191,7 +1191,7 @@
 @@ 3391 1 9ea7baf4c2aebdf8 1
 +               this.attachEffect("freeze_break");
 ## private function m_checkSleeping() : void
-## why: TODO
+## why: private function m_checkSleeping() : void
 @@ 3398 1 6edc5a73757f4417 1
 +         var _loc1_:int = 0;
 @@ 3402 1 c389be57ff9b2811 1
@@ -1200,7 +1200,7 @@
 +               _loc1_ = this.Struggle(3);
 +               this.m_sleepingTimer -= _loc1_ > 0 ? _loc1_ : 1;
 ## public function egg(_:Boolean, _:int = -1) : void
-## why: TODO
+## why: public function egg(_:Boolean, _:int = -1) : void
 @@ 3421 1 0c22d445f555dd5f 1
 +      public function egg(param1:Boolean, param2:int = -1) : void
 @@ 3427 1 5510f25efb919d37 1
@@ -1212,7 +1212,7 @@
 @@ 3458 1 7288f0fb50e53a52 1
 +         else if(!param1)
 ## private function m_checkEgg() : void
-## why: TODO
+## why: private function m_checkEgg() : void
 @@ 3471 1 bfbe0b1f187204f4 1
 +         var _loc1_:int = 0;
 @@ 3476 2 445c7cd167e79afa 2
@@ -1225,13 +1225,13 @@
 @@ 3493 1 bfa620e34d671e6c 1
 +               this.attachEffect("yoshi_egg_break");
 ## override public function setRotation(_:Number) : void
-## why: TODO
+## why: override public function setRotation(_:Number) : void
 @@ 3507 1 417b1de883ac0fa5 1
 +      override public function setRotation(param1:Number) : void
 @@ 3509 1 5d1bedb9725ff1b7 1
 +         super.setRotation(param1);
 ## override public function setVisibility(_:Boolean) : void
-## why: TODO
+## why: override public function setVisibility(_:Boolean) : void
 @@ 3545 1 2bda445b628a42c6 1
 +      override public function setVisibility(param1:Boolean) : void
 @@ 3547 6 ee469e9555217b8a 6
@@ -1253,7 +1253,7 @@
 @@ 3569 1 7500f473af078ce3 1
 +            this.m_chargeGlowHolderMC.visible = param1;
 ## override public function setDamage(_:Number) : void
-## why: TODO
+## why: override public function setDamage(_:Number) : void
 @@ 3573 1 3cbff0dfb25b7b2a 1
 +      override public function setDamage(param1:Number) : void
 @@ 3575 1 c4f02eaeb06fbef7 1
@@ -1267,7 +1267,7 @@
 @@ 3587 1 50b5c7afe2aab83d 1
 +         super.setDamage(param1);
 ## public function reset() : void
-## why: TODO
+## why: public function reset() : void
 @@ 3596 3 9fdf38214efd049c 3
 +         var _loc1_:Vector.<MovieClip> = new Vector.<MovieClip>();
 +         _loc1_.push(m_sprite);
@@ -1287,14 +1287,14 @@
 +         var _loc5_:String = null;
 +         var _loc6_:Vector.<MovieClip> = null;
 ## public function setHumanControl(_:Boolean, _:Number) : void
-## why: TODO
+## why: public function setHumanControl(_:Boolean, _:Number) : void
 @@ 3765 1 d4d6c1fa34f27c24 1
 +      public function setHumanControl(param1:Boolean, param2:Number) : void
 @@ 3767 2 db2083a2be542734 2
 +         this.m_playerSettings.level = param2;
 +         if(param1)
 ## private function compactControlsBuffer() : void
-## why: TODO
+## why: private function compactControlsBuffer() : void
 @@ 3783 2 a358c2462dddea1b 3
 +         var _loc1_:int = ControlsObject.TAP_JUMP | ControlsObject.DT_DASH | ControlsObject.AUTO_DASH;
 +         var _loc2_:* = 0;
@@ -1308,7 +1308,7 @@
 @@ 3792 0 da39a3ee5e6b4b0d 1
 +            _loc2_++;
 ## private function controlsBufferContains(_:int) : Boolean
-## why: TODO
+## why: private function controlsBufferContains(_:int) : Boolean
 @@ 3801 1 4c10e45e75c8d0fd 1
 +      private function controlsBufferContains(param1:int) : Boolean
 @@ 3803 2 4a5dc676c05cd9d6 3
@@ -1320,13 +1320,13 @@
 @@ 3810 0 da39a3ee5e6b4b0d 1
 +            _loc3_++;
 ## private function isBufferableState(_:uint) : Boolean
-## why: TODO
+## why: private function isBufferableState(_:uint) : Boolean
 @@ 3814 1 52a168c140d969d3 1
 +      private function isBufferableState(param1:uint) : Boolean
 @@ 3816 1 345dd485bd295e6b 1
 +         return param1 === CState.ATTACKING && !m_attack.IASA || param1 === CState.LAND || param1 === CState.JUMP_CHAMBER || param1 === CState.LEDGE_ROLL || param1 === CState.LEDGE_CLIMB || param1 === CState.TECH_GROUND || param1 === CState.TECH_ROLL || param1 === CState.ROLL || param1 === CState.DODGE_ROLL || param1 === CState.AIR_DODGE || param1 === CState.CRASH_GETUP || param1 === CState.SHIELD_DROP || param1 === CState.HEAVY_LAND || param1 === CState.SKID || param1 === CState.ITEM_TOSS || param1 === CState.INJURED || param1 === CState.FLYING || param1 === CState.SHIELDING && !this.m_shieldDelayTimer.IsComplete || param1 === CState.GRABBING && !this.m_grabbed.length || param1 === CState.LEDGE_HANG && this.m_ledgeHangTimer.CurrentTime <= 4;
 ## private function updateControlsBuffer() : void
-## why: TODO
+## why: private function updateControlsBuffer() : void
 @@ 3821 2 b4902398f1d6fa06 2
 +         var _loc1_:Boolean = false;
 +         var _loc2_:ControlsObject = this.m_human ? this.m_key.getControlsObject() : this.CPU.ControlsObj;
@@ -1383,7 +1383,7 @@
 +         this.m_pressedControlsBuffer.unshift(_loc5_);
 @@ 3904 1 e6bcd7519c005aa7 0
 ## private function pruneControlsBuffer(_:int = 0) : void
-## why: TODO
+## why: private function pruneControlsBuffer(_:int = 0) : void
 @@ 3908 1 3bda82c5c7c39cd8 1
 +      private function pruneControlsBuffer(param1:int = 0) : void
 @@ 3910 5 71f87f2b984623a1 6
@@ -1398,7 +1398,7 @@
 +            this.m_heldControlsBuffer[_loc3_] = ControlsObject.getControls(this.m_heldControlsBuffer[_loc3_],param1);
 +            _loc3_++;
 ## private function validateControlsBuffer() : void
-## why: TODO
+## why: private function validateControlsBuffer() : void
 @@ 3923 9 24bcb98201758f8f 10
 +         var _loc1_:Object = null;
 +         var _loc2_:int = 0;
@@ -1420,11 +1420,11 @@
 @@ 3940 1 ced5863c97b9bc73 1
 +         if(!_loc5_)
 ## private function processControlsBuffer() : void
-## why: TODO
+## why: private function processControlsBuffer() : void
 @@ 3948 1 46cc4a507179466c 1
 +         var _loc1_:Object = {};
 ## private function m_getKey() : void
-## why: TODO
+## why: menu preview: strip attack/jump/shield/up inputs from preview fighters; BEFORE_INPUT_APPLY hook for mods
 @@ 3966 0 da39a3ee5e6b4b0d 14
 +         var _loc1_:Object = null;
 +         if(ModHost.hasHook(ModHooks.BEFORE_INPUT_APPLY))
@@ -1476,7 +1476,7 @@
 +            this.m_tap_jump = false;
 =612
 ## private function checkDoubleTap(_:Number) : Boolean
-## why: TODO
+## why: private function checkDoubleTap(_:Number) : Boolean
 @@ 4078 1 ee06a857a7bfdce5 1
 +      private function checkDoubleTap(param1:Number) : Boolean
 @@ 4080 2 67eaa70fbafc1df3 3
@@ -1512,7 +1512,7 @@
 @@ 4158 1 f0519dd6cbdfbf0c 1
 +         return _loc2_;
 ## private function initDash(_:Boolean) : void
-## why: TODO
+## why: private function initDash(_:Boolean) : void
 @@ 4161 1 55389e8ddf2b5895 1
 +      private function initDash(param1:Boolean) : void
 @@ 4163 0 da39a3ee5e6b4b0d 1
@@ -1523,7 +1523,7 @@
 +         _loc2_ = this.m_characterStats.AccelStartDash >= 0 ? Number(this.m_characterStats.AccelStartDash) : Number(this.m_characterStats.AccelStart);
 +         m_xSpeed = param1 ? _loc2_ * this.m_max_xSpeed : -_loc2_ * this.m_max_xSpeed;
 ## private function m_charRun() : void
-## why: TODO
+## why: private function m_charRun() : void
 @@ 4206 9 7fcdc659cee4a57e 18
 +         var _loc1_:Number = NaN;
 +         var _loc2_:Number = NaN;
@@ -1619,11 +1619,11 @@
 @@ 4677 1 950b46734ddc3823 1
 +            if(Boolean(this.m_heldControls.LEFT) && m_facingForward)
 ## public function jumpChamber() : void
-## why: TODO
+## why: public function jumpChamber() : void
 @@ 4708 1 498c44b3e2b13e8d 1
 +         var _loc1_:Object = this.getControls();
 ## public function initGroundJump() : void
-## why: TODO
+## why: public function initGroundJump() : void
 @@ 4720 2 384e4931f4a87a3e 6
 +         var _loc1_:Number = NaN;
 +         var _loc2_:Platform = null;
@@ -1679,7 +1679,7 @@
 @@ 4835 1 6ee3644117116ba4 1
 +               m_ySpeed += _loc1_;
 ## public function initMidairJump() : void
-## why: TODO
+## why: public function initMidairJump() : void
 @@ 4842 2 6012758983f6acd0 4
 +         var _loc1_:Boolean = false;
 +         var _loc2_:Number = NaN;
@@ -1705,7 +1705,7 @@
 +         _loc1_ = currentFrameIs("jump_midair");
 +         if(_loc1_)
 ## private function m_charJump() : void
-## why: TODO
+## why: private function m_charJump() : void
 @@ 4959 1 cf60f0666e1fc17c 2
 +         var _loc1_:Boolean = false;
 +         _loc1_ = false;
@@ -1724,7 +1724,7 @@
 @@ 5025 1 71d800dbfbbd2ed9 1
 +         else if(this.jumpIsPressed() && !m_collision.ground && !(Boolean(SpecialMode.modeEnabled(STAGEDATA.GameRef.LevelData.specialModes,SpecialMode.SSF1)) && m_ySpeed < 0) && !(this.HoldingItem && !this.m_item.CanJumpWith) && this.m_jumpCount < this.m_characterStats.MaxJump && (Boolean(this.m_jumpSpeedMidairDelay.IsComplete) || Boolean(this.m_characterStats.HoldJump) && this.m_jumpCount > 1 && getStanceVar("done",true)) && this.inFreeState() && !this.isLandingOrSkiddingOrChambering() && !inState(CState.HOVER) && !(this.m_jumpCount > 2 && !this.m_multiJumpDelay.IsComplete))
 ## override public function checkMovingPlatforms(_:MovingPlatform) : void
-## why: TODO
+## why: override public function checkMovingPlatforms(_:MovingPlatform) : void
 @@ 5038 1 d1c45bec2df28839 1
 +      override public function checkMovingPlatforms(param1:MovingPlatform) : void
 @@ 5040 4 a6f1225c29f736b5 7
@@ -1751,7 +1751,7 @@
 +               _loc4_ = Number(Point.distance(new Point(this.m_ledge.x,this.m_ledge.y),new Point(m_sprite.x,m_sprite.y)));
 +               if(_loc4_ > 500)
 ## private function initGrab(_:Boolean = false) : void
-## why: TODO
+## why: private function initGrab(_:Boolean = false) : void
 @@ 5091 1 0ee5ab128327f000 1
 +      private function initGrab(param1:Boolean = false) : void
 @@ 5093 2 3145740d5e241d1f 4
@@ -1777,7 +1777,7 @@
 @@ 5136 1 a9cbb41745029132 1
 +            else if(_loc2_ == CState.DASH || _loc2_ == CState.RUN || _loc2_ == CState.IDLE || _loc2_ == CState.WALK)
 ## private function removeUngrabbedCharacters() : void
-## why: TODO
+## why: private function removeUngrabbedCharacters() : void
 @@ 5152 2 36141f1810cfa295 4
 +         var _loc1_:* = 0;
 +         _loc1_ = 0;
@@ -1791,7 +1791,7 @@
 @@ 5160 0 da39a3ee5e6b4b0d 1
 +            _loc1_++;
 ## public function grabReleaseOpponent() : void
-## why: TODO
+## why: public function grabReleaseOpponent() : void
 @@ 5165 3 a58e3e7c8f995ac5 6
 +         var _loc1_:AttackDamage = null;
 +         var _loc2_:int = 0;
@@ -1826,7 +1826,7 @@
 +               _loc3_.resetMovement();
 +               _loc2_++;
 ## public function grabRelease(_:Boolean = false) : void
-## why: TODO
+## why: public function grabRelease(_:Boolean = false) : void
 @@ 5198 1 2fe675a03c272266 1
 +      public function grabRelease(param1:Boolean = false) : void
 @@ 5200 20 2feb0e4086c0e488 21
@@ -1856,7 +1856,7 @@
 @@ 5227 1 9eb1ac25af65353b 1
 +         this.takeDamage(_loc2_);
 ## private function m_charGrab() : void
-## why: TODO
+## why: private function m_charGrab() : void
 @@ 5232 5 947a817d8243d7a7 9
 +         var _loc1_:* = 0;
 +         var _loc2_:int = 0;
@@ -1908,7 +1908,7 @@
 @@ 5341 1 dd90881f49421798 1
 +                     else if((Boolean(this.m_pressedControls.BUTTON2) || Boolean(this.m_pressedControls.GRAB)) && getStanceVar("xframe","grab"))
 ## private function repositionGrabbedCharacter(_:int = 0) : void
-## why: TODO
+## why: private function repositionGrabbedCharacter(_:int = 0) : void
 @@ 5355 1 fce2f37c059f1218 1
 +      private function repositionGrabbedCharacter(param1:int = 0) : void
 @@ 5357 6 4dea66473dcfbc91 10
@@ -1945,7 +1945,7 @@
 +               this.m_grabbed[param1].moveSprite(_loc4_,0);
 +               this.m_grabbed[param1].moveSprite(0,_loc5_);
 ## private function m_charCrouch() : void
-## why: TODO
+## why: private function m_charCrouch() : void
 @@ 5393 3 6d3c9c7a1dc08751 4
 +         var _loc1_:Boolean = false;
 +         _loc1_ = false;
@@ -1958,7 +1958,7 @@
 @@ 5424 1 aee683c49e89f3c2 1
 +            if(Boolean(this.m_pressedControls.BUTTON2) && Boolean(this.m_heldControls.DOWN) && this.m_attackDelay <= 0 && !inState(CState.JUMP_CHAMBER))
 ## private function initShield() : void
-## why: TODO
+## why: BEFORE_SHIELD hook so mods can inspect or cancel shielding
 @@ 5451 0 da39a3ee5e6b4b0d 11
 +         var _loc1_:Object = null;
 +         _loc1_ = null;
@@ -1972,7 +1972,7 @@
 =2046
 =612
 ## public function initDodgeRoll(_:Boolean = true) : void
-## why: TODO
+## why: public function initDodgeRoll(_:Boolean = true) : void
 @@ 5469 1 dc9c27cbd48bbdfb 1
 +      public function initDodgeRoll(param1:Boolean = true) : void
 @@ 5471 1 96fe2893575ab9a8 2
@@ -1984,7 +1984,7 @@
 @@ 5489 1 c2d76a46d381887d 1
 +         if(_loc2_ && Boolean(this.m_heldControls.RIGHT) || !_loc2_ && Boolean(this.m_heldControls.LEFT))
 ## private function initAirDodge() : void
-## why: TODO
+## why: restores vanilla directional/wavedash air dodge (melee/ultimate modes) lost by the decompiler
 @@ 5518 0 da39a3ee5e6b4b0d 2
 +         var _loc1_:Number = NaN;
 +         _loc1_ = Number(NaN);
@@ -2032,7 +2032,7 @@
 =989
 =612
 ## private function m_charShield() : void
-## why: TODO
+## why: private function m_charShield() : void
 @@ 5533 1 e735ee0d946ace94 1
 +         if(inState(CState.SHIELDING) && m_collision.ground && !isHitStunOrParalysis() && Boolean(this.m_shieldDelayTimer.IsComplete) && OnPlatform && !m_currentPlatform.noDropThrough && this.m_shieldTimer > 0 && Boolean(this.m_heldControls.DASH) && Boolean(this.m_heldControls.DOWN))
 @@ 5538 1 bf1a1f7399c0aa54 1
@@ -2050,11 +2050,11 @@
 @@ 5580 1 2b45e0ab285b0e81 1
 +            else if(Boolean(this.m_pressedControls.DOWN) && Boolean(this.m_characterStats.CanDodge) && !this.m_pressedControls.GRAB && Boolean(this.m_shieldDelayTimer.IsComplete) && !isHitStunOrParalysis() && m_collision.ground)
 ## private function m_deactivateShield() : void
-## why: TODO
+## why: null-guard m_shieldHolderMC before removing it (crash fix)
 @@ 5619 1 b121532a24c41ed2 1
 +         if(this.m_shieldHolderMC != null && Boolean(this.m_shieldHolderMC.parent))
 ## private function m_resizeShield() : void
-## why: TODO
+## why: private function m_resizeShield() : void
 @@ 5627 2 9eef7536afeb15dd 4
 +         var _loc1_:int = 0;
 +         var _loc2_:int = 0;
@@ -2074,7 +2074,7 @@
 @@ 5658 1 a09000bd62cc659a 1
 +                     m_sprite.stance.gotoAndStop(_loc2_);
 ## private function m_breakShield() : void
-## why: TODO
+## why: controller rumble on shield break + AFTER_SHIELD_BREAK hook for mods
 @@ 5667 1 7dc130bd806c86e3 2
 +         var _loc1_:AttackDamage = null;
 +         _loc1_ = null;
@@ -2097,7 +2097,7 @@
 +            "character":this
 =720
 ## private function removeChargeGlow() : void
-## why: TODO
+## why: private function removeChargeGlow() : void
 @@ 5696 2 2bfe45ea83a0943a 4
 +         var _loc1_:Boolean = false;
 +         var _loc2_:* = undefined;
@@ -2113,7 +2113,7 @@
 @@ 5710 1 3874fb0cdb86c8ed 1
 +         if(!_loc1_)
 ## public function initRoll(_:Boolean) : void
-## why: TODO
+## why: public function initRoll(_:Boolean) : void
 @@ 5722 1 15d547c1de3b288e 1
 +      public function initRoll(param1:Boolean) : void
 @@ 5724 1 96fe2893575ab9a8 2
@@ -2125,7 +2125,7 @@
 @@ 5737 1 c2d76a46d381887d 1
 +         if(_loc2_ && Boolean(this.m_heldControls.RIGHT) || !_loc2_ && Boolean(this.m_heldControls.LEFT))
 ## private function initTechRoll(_:Boolean) : void
-## why: TODO
+## why: private function initTechRoll(_:Boolean) : void
 @@ 5746 1 510c45641a3688d8 1
 +      private function initTechRoll(param1:Boolean) : void
 @@ 5748 1 96fe2893575ab9a8 2
@@ -2137,7 +2137,7 @@
 @@ 5762 1 c2d76a46d381887d 1
 +         if(_loc2_ && Boolean(this.m_heldControls.RIGHT) || !_loc2_ && Boolean(this.m_heldControls.LEFT))
 ## private function m_charRoll() : void
-## why: TODO
+## why: private function m_charRoll() : void
 @@ 5774 2 281c52c4f0d52733 4
 +         var _loc1_:Number = NaN;
 +         var _loc2_:Number = NaN;
@@ -2178,7 +2178,7 @@
 @@ 5912 1 cf4c678883576db7 1
 +               if(inState(CState.DODGE_ROLL) && this.m_rollTimer > -9 && this.m_rollTimer < 0 && (Boolean(this.m_pressedControls.GRAB) || this.shieldIsHeld() && Boolean(this.m_pressedControls.BUTTON2) || Boolean(this.m_pressedControls.C_UP) || Boolean(this.m_pressedControls.C_DOWN) || Boolean(this.m_pressedControls.C_RIGHT) || Boolean(this.m_pressedControls.C_LEFT)) && Boolean(this.m_item))
 ## private function initLedgeGrab(_:MovieClip) : void
-## why: TODO
+## why: BEFORE/AFTER_LEDGE_GRAB hooks (mods can cancel or swap the ledge) + controller rumble
 @@ 5920 1 c686f2fb3edca6f3 1
 +      private function initLedgeGrab(param1:MovieClip) : void
 @@ 5922 1 8ee23b85a12dba57 14
@@ -2221,7 +2221,7 @@
 +            "ledge":param1
 =720
 ## private function attachToLedge(_:Boolean) : void
-## why: TODO
+## why: private function attachToLedge(_:Boolean) : void
 @@ 5969 1 7cd3e9496d6c7716 1
 +      private function attachToLedge(param1:Boolean) : void
 @@ 5971 1 9dbd0850e827ca4c 2
@@ -2233,7 +2233,7 @@
 @@ 5997 1 79213615c6dbbfe0 1
 +            if(param1)
 ## private function m_charHang() : void
-## why: TODO
+## why: private function m_charHang() : void
 @@ 6011 4 60026621d9171da8 7
 +         var _loc1_:int = 0;
 +         var _loc2_:int = 0;
@@ -2294,7 +2294,7 @@
 @@ 6082 1 fadb94468ec5fb16 1
 +                  _loc1_++;
 ## override public function unnattachFromGround() : void
-## why: TODO
+## why: override public function unnattachFromGround() : void
 @@ 6094 3 bfa931a619f17bae 5
 +         var _loc1_:Platform = null;
 +         var _loc2_:Number = NaN;
@@ -2317,7 +2317,7 @@
 @@ 6111 1 6ee3644117116ba4 1
 +               m_ySpeed += _loc2_;
 ## private function m_checkTeching() : void
-## why: TODO
+## why: private function m_checkTeching() : void
 @@ 6129 1 ccbd9f92bbcb3165 2
 +         var _loc1_:Boolean = false;
 +         _loc1_ = false;
@@ -2332,13 +2332,13 @@
 @@ 6158 1 096c684f924dd8ec 1
 +               if(Boolean(this.m_techLetGo) && this.shieldIsPressed())
 ## override public function willFallOffRange(_:Number, _:Number, _:int = 5, _:int = 85) : Boolean
-## why: TODO
+## why: override public function willFallOffRange(_:Number, _:Number, _:int = 5, _:int = 85) : Boolean
 @@ 6186 1 26156e764b94ae32 1
 +      override public function willFallOffRange(param1:Number, param2:Number, param3:int = 5, param4:int = 85) : Boolean
 @@ 6192 1 63cdd5b5b7acd413 1
 +         return super.willFallOffRange(param1,param2,param3,param4);
 ## override protected function decel_knockback() : void
-## why: TODO
+## why: override protected function decel_knockback() : void
 @@ 6197 2 378d175daf875aa1 4
 +         var _loc1_:Boolean = false;
 +         var _loc2_:Boolean = false;
@@ -2352,7 +2352,7 @@
 @@ 6217 1 f74bb8bc4bb16b9d 1
 +         if(_loc2_ && m_yKnockback > 0 || !_loc2_ && m_yKnockback < 0 || Utils.fastAbs(m_yKnockback) < 0.0001)
 ## protected function playHurtFrame(_:String = null) : void
-## why: TODO
+## why: protected function playHurtFrame(_:String = null) : void
 @@ 6223 1 99eed397e6af005a 1
 +      protected function playHurtFrame(param1:String = null) : void
 @@ 6227 1 2e9df1cf362fd6db 1
@@ -2360,7 +2360,7 @@
 @@ 6229 1 be84623e9a61d025 1
 +               this.stancePlayFrame(param1);
 ## override protected function m_forces() : void
-## why: TODO
+## why: override protected function m_forces() : void
 @@ 6240 5 34567029b5456a4b 10
 +         var _loc1_:Number = NaN;
 +         var _loc2_:Number = NaN;
@@ -2405,7 +2405,7 @@
 +                  _loc5_.rotation = Utils.safeRandomInteger(0,360);
 +                  _loc5_.alpha = 0.5;
 ## public function isStandBy() : Boolean
-## why: TODO
+## why: public function isStandBy() : Boolean
 @@ 6351 0 da39a3ee5e6b4b0d 6
 +      // FMC / 0.9b timelines (Pikachu_C moveTelly) call isStandBy on getCharacter result.
 +      public function isStandBy() : Boolean
@@ -2414,7 +2414,7 @@
 =1056
 =27
 ## public function releaseOpponent(_:int = -1) : void
-## why: TODO
+## why: public function releaseOpponent(_:int = -1) : void
 @@ 6362 1 19bb266219b8265a 1
 +      public function releaseOpponent(param1:int = -1) : void
 @@ 6364 1 a2556ab47f09efa6 2
@@ -2437,7 +2437,7 @@
 @@ 6387 0 da39a3ee5e6b4b0d 1
 +                  _loc2_++;
 ## public function shootOutOpponent() : void
-## why: TODO
+## why: public function shootOutOpponent() : void
 @@ 6403 2 9061255d673fd600 4
 +         var _loc1_:int = 0;
 +         var _loc2_:Character = null;
@@ -2456,14 +2456,14 @@
 @@ 6418 0 da39a3ee5e6b4b0d 1
 +               _loc1_++;
 ## public function shootingStar(_:Boolean, _:Number) : void
-## why: TODO
+## why: public function shootingStar(_:Boolean, _:Number) : void
 @@ 6423 1 f419f2fb2caf7f1d 1
 +      public function shootingStar(param1:Boolean, param2:Number) : void
 @@ 6425 0 da39a3ee5e6b4b0d 2
 +         var shootRight:Boolean = param1;
 +         var otherPlayerID:Number = param2;
 ## private function m_charFall() : void
-## why: TODO
+## why: private function m_charFall() : void
 @@ 6466 2 cd7a5bfd707f693e 3
 +         var _loc1_:Number = NaN;
 +         _loc1_ = Number(NaN);
@@ -2489,7 +2489,7 @@
 @@ 6554 1 7a9fd73c230a9ec3 1
 +         else if(!inState(CState.FLYING) && !inState(CState.INJURED) && !inState(CState.ATTACKING) && !isHitStunOrParalysis() && !inState(CState.GLIDING) && Boolean(this.m_midAirJumpConstantTime.IsComplete))
 ## private function m_charGlide() : void
-## why: TODO
+## why: private function m_charGlide() : void
 @@ 6576 2 3b6ac7e8dfcbf9d6 4
 +         var _loc1_:Number = NaN;
 +         var _loc2_:Number = NaN;
@@ -2509,7 +2509,7 @@
 @@ 6608 1 3c6d5c3b0a2e59fb 1
 +               m_sprite.y = _loc2_;
 ## private function m_charWallCling() : void
-## why: TODO
+## why: private function m_charWallCling() : void
 @@ 6624 3 f20d37c4537b1bfa 5
 +         var _loc1_:int = 0;
 +         var _loc3_:Boolean = false;
@@ -2538,7 +2538,7 @@
 @@ 6711 0 da39a3ee5e6b4b0d 1
 +               _loc1_++;
 ## private function neutralSpecialFlipCheck(_:String) : void
-## why: TODO
+## why: private function neutralSpecialFlipCheck(_:String) : void
 @@ 6733 1 d69999a6e62042dc 1
 +      private function neutralSpecialFlipCheck(param1:String) : void
 @@ 6735 1 1e7162e7eecb5345 1
@@ -2546,7 +2546,7 @@
 @@ 6737 1 767d7c17164f8a55 1
 +            if(!m_facingForward && Boolean(this.m_specialTurnRight))
 ## private function attackFlipCheck(_:String) : void
-## why: TODO
+## why: private function attackFlipCheck(_:String) : void
 @@ 6748 1 c3e2b36e79e7ff14 1
 +      private function attackFlipCheck(param1:String) : void
 @@ 6750 1 48ac1a2799e4beb3 1
@@ -2556,15 +2556,15 @@
 @@ 6756 1 662cb94e47a4a007 1
 +            else if(Boolean(this.m_heldControls.LEFT) && m_facingForward)
 ## private function attackButtonsHeld() : Boolean
-## why: TODO
+## why: private function attackButtonsHeld() : Boolean
 @@ 6765 1 9e9ffd7e2fdd0ea4 1
 +         return (Boolean(this.m_heldControls.BUTTON2) || Boolean(this.m_heldControls.GRAB)) && m_attack.AttackType == 1 || Boolean(this.m_heldControls.BUTTON1) && m_attack.AttackType == 2;
 ## private function attackButtonsPressed() : Boolean
-## why: TODO
+## why: private function attackButtonsPressed() : Boolean
 @@ 6770 1 06af633215763160 1
 +         return (Boolean(this.m_heldControls.BUTTON2) || Boolean(this.m_heldControls.GRAB)) && m_attack.AttackType == 1 || Boolean(this.m_pressedControls.BUTTON1) && m_attack.AttackType == 2;
 ## private function m_charAttack() : void
-## why: TODO
+## why: private function m_charAttack() : void
 @@ 6775 22 1a951ccd3e978347 39
 +         var _loc1_:int = 0;
 +         var _loc2_:int = 0;
@@ -2831,7 +2831,7 @@
 +                        _loc18_ = STAGE.globalToLocal(_loc18_);
 +                        this.fireProjectile("fs_proj_2",_loc18_.x,_loc18_.y,true);
 ## private function updateCutscenePlaceholders() : void
-## why: TODO
+## why: private function updateCutscenePlaceholders() : void
 @@ 7587 5 cd567b019c309521 8
 +         var _loc1_:int = 0;
 +         var _loc2_:MovieClip = null;
@@ -2882,7 +2882,7 @@
 +               _loc3_++;
 +               _loc1_ = (_loc1_ + 1) % 4;
 ## public function triggerFSCutscene() : void
-## why: TODO
+## why: public function triggerFSCutscene() : void
 @@ 7645 2 7b54d1a1e7455874 4
 +         var _loc1_:Point = null;
 +         var _loc2_:int = 0;
@@ -2899,7 +2899,7 @@
 +                  this.repositionGrabbedCharacter(_loc2_);
 +                  _loc2_++;
 ## private function performAttackChecks() : void
-## why: TODO
+## why: private function performAttackChecks() : void
 @@ 7684 22 9b840a54b3b5dd24 41
 +         var _loc1_:int = 0;
 +         var _loc2_:Number = NaN;
@@ -3096,7 +3096,7 @@
 @@ 8225 0 da39a3ee5e6b4b0d 1
 +                     _loc1_++;
 ## private function attachCeilingBounceEffect(_:Boolean, _:Boolean) : void
-## why: TODO
+## why: private function attachCeilingBounceEffect(_:Boolean, _:Boolean) : void
 @@ 8235 1 3c8c6033a409dd29 1
 +      private function attachCeilingBounceEffect(param1:Boolean, param2:Boolean) : void
 @@ 8237 1 e086f38f14321f27 2
@@ -3113,7 +3113,7 @@
 @@ 8248 1 99c3803ffd178e3f 1
 +               _loc3_.rotation += param1 ? 45 : -45;
 ## private function attachGroundBounceEffect() : void
-## why: TODO
+## why: private function attachGroundBounceEffect() : void
 @@ 8255 1 e086f38f14321f27 2
 +         var _loc1_:MovieClip = null;
 +         _loc1_ = null;
@@ -3124,7 +3124,7 @@
 +            _loc1_.x = OverlayX;
 +            _loc1_.y = OverlayY;
 ## private function attachWallBounceEffect(_:Boolean, _:Boolean) : void
-## why: TODO
+## why: private function attachWallBounceEffect(_:Boolean, _:Boolean) : void
 @@ 8266 1 691a8cd216c6b35f 1
 +      private function attachWallBounceEffect(param1:Boolean, param2:Boolean) : void
 @@ 8268 1 e086f38f14321f27 2
@@ -3141,7 +3141,7 @@
 @@ 8279 1 99c3803ffd178e3f 1
 +               _loc3_.rotation += param1 ? 45 : -45;
 ## private function attachJumpEffect() : void
-## why: TODO
+## why: private function attachJumpEffect() : void
 @@ 8286 1 e086f38f14321f27 2
 +         var _loc1_:MovieClip = null;
 +         _loc1_ = null;
@@ -3156,7 +3156,7 @@
 +            _loc1_.x = OverlayX;
 +            _loc1_.y = OverlayY;
 ## private function attachJumpMidairEffect() : void
-## why: TODO
+## why: private function attachJumpMidairEffect() : void
 @@ 8304 1 e086f38f14321f27 2
 +         var _loc1_:MovieClip = null;
 +         _loc1_ = null;
@@ -3171,7 +3171,7 @@
 +            _loc1_.x = OverlayX;
 +            _loc1_.y = OverlayY;
 ## private function attachRunEffect() : void
-## why: TODO
+## why: private function attachRunEffect() : void
 @@ 8322 1 e086f38f14321f27 2
 +         var _loc1_:MovieClip = null;
 +         _loc1_ = null;
@@ -3186,7 +3186,7 @@
 +            _loc1_.x = OverlayX;
 +            _loc1_.y = OverlayY;
 ## private function attachLandEffect() : void
-## why: TODO
+## why: private function attachLandEffect() : void
 @@ 8340 1 e086f38f14321f27 2
 +         var _loc1_:MovieClip = null;
 +         _loc1_ = null;
@@ -3201,7 +3201,7 @@
 +            _loc1_.x = OverlayX;
 +            _loc1_.y = OverlayY;
 ## private function forceEndAttack() : void
-## why: TODO
+## why: private function forceEndAttack() : void
 @@ 8358 4 4b93d9d398b92e95 8
 +         var _loc1_:uint = 0;
 +         var _loc2_:uint = 0;
@@ -3257,13 +3257,13 @@
 @@ 8514 1 0d19e08e8d890c92 1
 +               this.setState(_loc2_);
 ## private function getDistanceFrom(_:Number, _:Number) : Number
-## why: TODO
+## why: private function getDistanceFrom(_:Number, _:Number) : Number
 @@ 8520 1 26ce564ced1bfaff 1
 +      private function getDistanceFrom(param1:Number, param2:Number) : Number
 @@ 8522 1 8cec66255eb77bcb 1
 +         return Math.sqrt(Math.pow(param1 - m_sprite.x,2) + Math.pow(param2 - m_sprite.y,2));
 ## private function checkLinkedProjectiles() : void
-## why: TODO
+## why: private function checkLinkedProjectiles() : void
 @@ 8527 2 5318ae220fc90e28 4
 +         var _loc1_:int = 0;
 +         _loc1_ = 0;
@@ -3278,7 +3278,7 @@
 @@ 8537 0 da39a3ee5e6b4b0d 1
 +            _loc1_++;
 ## private function checkSyncedProjectiles() : void
-## why: TODO
+## why: private function checkSyncedProjectiles() : void
 @@ 8542 3 a98f708cf554b5a8 4
 +         var _loc1_:int = 0;
 +         _loc1_ = 0;
@@ -3293,7 +3293,7 @@
 @@ 8553 1 1f9a1d1e00600adf 1
 +            _loc1_++;
 ## private function checkDeadProjectiles() : void
-## why: TODO
+## why: private function checkDeadProjectiles() : void
 @@ 8559 2 5318ae220fc90e28 4
 +         var _loc1_:int = 0;
 +         _loc1_ = 0;
@@ -3306,7 +3306,7 @@
 @@ 8566 0 da39a3ee5e6b4b0d 1
 +            _loc1_++;
 ## public function destroyAllProjectiles() : void
-## why: TODO
+## why: public function destroyAllProjectiles() : void
 @@ 8571 3 c1884293379ac614 4
 +         var _loc1_:int = 0;
 +         _loc1_ = 0;
@@ -3320,7 +3320,7 @@
 @@ 8580 1 1f9a1d1e00600adf 1
 +            _loc1_++;
 ## private function getIndexOfOldestProjectile(_:String) : int
-## why: TODO
+## why: private function getIndexOfOldestProjectile(_:String) : int
 @@ 8584 1 85fe6fac4a010b10 1
 +      private function getIndexOfOldestProjectile(param1:String) : int
 @@ 8586 5 44c9cc5a7569f87b 7
@@ -3340,7 +3340,7 @@
 @@ 8598 1 03074162c40ba8e5 1
 +         return _loc2_;
 ## public function fireProjectile(_:*, _:Number = 0, _:Number = 0, _:Boolean = false, _:Object = null) : Projectile
-## why: TODO
+## why: BEFORE/AFTER_PROJECTILE_SPAWN hooks so mods can cancel or alter projectiles; locals renumbered
 @@ 8601 1 6003018af370cd9f 1
 +      public function fireProjectile(param1:*, param2:Number = 0, param3:Number = 0, param4:Boolean = false, param5:Object = null) : Projectile
 @@ 8603 9 328318cff9e3a5ec 31
@@ -3470,7 +3470,7 @@
 =612
 +         return _loc6_;
 ## public function rocketCharacter(_:Number, _:Number, _:Number, _:Boolean) : void
-## why: TODO
+## why: public function rocketCharacter(_:Number, _:Number, _:Number, _:Boolean) : void
 @@ 8713 1 a1a97ab8263c88af 1
 +      public function rocketCharacter(param1:Number, param2:Number, param3:Number, param4:Boolean) : void
 @@ 8725 1 0c954031c4f82ae8 1
@@ -3486,7 +3486,7 @@
 @@ 8775 1 c56d21c13d960352 1
 +            if(param4)
 ## private function fixRocketRotation() : void
-## why: TODO
+## why: private function fixRocketRotation() : void
 @@ 8801 1 29504a131dc8e577 2
 +         var _loc1_:Number = NaN;
 +         _loc1_ = Number(NaN);
@@ -3495,7 +3495,7 @@
 +            _loc1_ = Number(Utils.forceBase360(m_facingForward ? -this.m_rocketAngle : -this.m_rocketAngle + 180));
 +            m_sprite.rotation = _loc1_;
 ## private function checkRocket() : void
-## why: TODO
+## why: private function checkRocket() : void
 @@ 8812 2 35b3ab61ff7cb69a 3
 +         var _loc1_:Number = NaN;
 +         _loc1_ = Number(NaN);
@@ -3506,7 +3506,7 @@
 @@ 8837 1 e72bb8cab0427ab5 1
 +                  m_xSpeed = _loc1_ / 2;
 ## private function m_checkItem() : void
-## why: TODO
+## why: private function m_checkItem() : void
 @@ 8855 3 bf82fa95fa96904f 5
 +         var _loc1_:Item = null;
 +         var _loc2_:int = 0;
@@ -3530,11 +3530,11 @@
 @@ 8879 0 da39a3ee5e6b4b0d 1
 +               _loc2_++;
 ## public function checkItemDeath() : void
-## why: TODO
+## why: public function checkItemDeath() : void
 @@ 8885 1 66cf3a129196f878 1
 +         if(this.m_item != null && Boolean(this.m_item.Dead))
 ## public function tossItem(_:Number) : void
-## why: TODO
+## why: public function tossItem(_:Number) : void
 @@ 8892 1 770bb94ad7066599 1
 +      public function tossItem(param1:Number) : void
 @@ 8894 9 e4b187e5ff7317de 18
@@ -3612,7 +3612,7 @@
 @@ 9001 1 d1e6d85e495df034 1
 +         this.playGlobalSound(_loc2_ ? "itemdrop" : "item_throw");
 ## public function tossItemOld(_:Number, _:Number, _:Boolean = false) : void
-## why: TODO
+## why: public function tossItemOld(_:Number, _:Number, _:Boolean = false) : void
 @@ 9004 1 5b92c214e4f2101b 1
 +      public function tossItemOld(param1:Number, param2:Number, param3:Boolean = false) : void
 @@ 9006 4 15ce0884ea11b3f1 8
@@ -3649,7 +3649,7 @@
 @@ 9053 1 d1e6d85e495df034 1
 +         this.playGlobalSound(param3 ? "itemdrop" : "item_throw");
 ## private function m_useFinalSmash() : void
-## why: TODO
+## why: skip Final Smash in studio deep-paint preview; schedule form-costume repaint after a transform FS
 @@ 9058 2 671eafff89ac0be9 8
 +         var _loc1_:Point = null;
 +         var _loc2_:Point = null;
@@ -3672,7 +3672,7 @@
 +            this.m_attachedFPS.x = STAGEDATA.HudForegroundRef.globalToLocal(_loc2_).x;
 +            this.m_attachedFPS.y = STAGEDATA.HudForegroundRef.globalToLocal(_loc2_).y;
 ## private function updateItemHolding() : void
-## why: TODO
+## why: private function updateItemHolding() : void
 @@ 9177 4 0e3c5f2fd648141a 6
 +         var _loc1_:Rectangle = null;
 +         var _loc2_:Number = NaN;
@@ -3701,11 +3701,11 @@
 +            this.m_hatMC.x = m_sprite.x + _loc1_.x;
 +            this.m_hatMC.y = m_sprite.y + _loc1_.y;
 ## public function killItem(_:Number) : void
-## why: TODO
+## why: public function killItem(_:Number) : void
 @@ 9304 1 3658202a79d1e7d6 1
 +      public function killItem(param1:Number) : void
 ## public function dropItem(_:Boolean = false) : void
-## why: TODO
+## why: public function dropItem(_:Boolean = false) : void
 @@ 9313 1 cfa00e807bca889c 1
 +      public function dropItem(param1:Boolean = false) : void
 @@ 9315 1 34b2e0458fab7978 2
@@ -3716,7 +3716,7 @@
 +            this.m_item.Drop(param1);
 +            if(_loc2_)
 ## override public function updatePaletteSwap() : void
-## why: TODO
+## why: custom costumes: stance paint hooks, combined form palettes, deeper recursive recolor of stance/KO clips
 @@ 9331 1 6c51f866cf7c9109 34
 +         var _loc1_:Object = null;
 +         var _loc2_:Boolean = false;
@@ -3768,14 +3768,14 @@
 =631
 =612
 ## override public function setPaletteSwap(_:Object, _:Object) : void
-## why: TODO
+## why: custom costumes: mark form palette dirty; health-box head paints the combined form palette
 @@ 9341 1 6d245b3d36701611 1
 +      override public function setPaletteSwap(param1:Object, param2:Object) : void
 @@ 9344 1 acc2d0070a706a72 2
 +         this.m_formPaletteDirty = true;
 +         super.setPaletteSwap(param1,param2);
 ## override protected function getHealthBoxPaletteData() : Object
-## why: TODO
+## why: override protected function getHealthBoxPaletteData() : Object
 @@ 9347 1 9c22cfaad58fe034 1
 +      override protected function getHealthBoxPaletteData() : Object
 @@ 9349 1 7fe87b01cafe476a 5
@@ -3794,7 +3794,7 @@
 =607
 +         if(param1 == null)
 ## override public function updateColorFilterAPI(_:Object) : void
-## why: TODO
+## why: override public function updateColorFilterAPI(_:Object) : void
 @@ 9356 1 1d55b9c3da3d2097 6
 +            param1 = Utils.getCostumeObject();
 =612
@@ -3803,7 +3803,7 @@
 =610
 +            Utils.setColorFilter(this.m_starKOMC,param1);
 ## private function resolveReplaceCharacterAssets(_:String) : Object
-## why: TODO
+## why: expansion transforms: resolve target stats + MC via expansion id, linkage and NormalStatsID fallbacks
 @@ 9361 1 e02137956ece4859 96
 +      private function resolveReplaceCharacterAssets(param1:String) : Object
 =607
@@ -3902,7 +3902,7 @@
 =27
 +      public function replaceCharacter(param1:String, param2:String = null, param3:String = null) : void
 ## public function replaceCharacter(_:String, _:String = null, _:String = null) : void
-## why: TODO
+## why: transforms: BEFORE/AFTER_TRANSFORM hooks, expansion asset resolve, carry custom costume across forms
 @@ 9372 0 da39a3ee5e6b4b0d 81
 +         var previousStatsName:String = null;
 +         var carryCostume:Object = null;
@@ -4211,7 +4211,7 @@
 =612
 +         this.updatePaletteSwap();
 ## public function activateFinalForm() : void
-## why: TODO
+## why: expansion final forms: resolve SpecialStatsID assets safely (abort if missing) and repaint costume
 @@ 9473 7 5f3f6694025e4813 18
 +         var _loc1_:Object = null;
 +         var _loc2_:String = null;
@@ -4280,7 +4280,7 @@
 =14719
 +            m_eventManager.dispatchEvent(new SSF2Event(SSF2Event.CHAR_TRANSFORM,{"caller":this.APIInstance.instance}));
 ## private function redrawHealthBox() : void
-## why: TODO
+## why: Match HUD shows CharacterAlts.hudName when the alt has no nametag clip.
 @@ 9560 0 da39a3ee5e6b4b0d 2
 +         var _loc1_:String = null;
 +         _loc1_ = null;
@@ -4288,7 +4288,7 @@
 +            _loc1_ = CharacterAlts.hudName(m_player_id,this.m_playerSettings.character,this.m_characterStats.DisplayName);
 +            this.attachHealthBox(Boolean(this.m_playerSettings.name) ? this.m_playerSettings.name.toUpperCase() : (_loc1_ != null ? _loc1_ : this.m_characterStats.DisplayName).toUpperCase(),this.m_characterStats.Thumbnail,this.m_characterStats.SeriesIcon,m_team_id,this.CostumeName,this.CostumeID);
 ## private function setStats(_:CharacterData) : void
-## why: TODO
+## why: null-guard CPU when a non-human has no AI (e.g. menu preview) during a stats swap
 @@ 9586 1 e2e6d2982bad65cd 1
 +      private function setStats(param1:CharacterData) : void
 @@ 9588 8 f1c65e703d052db1 13
@@ -4355,7 +4355,7 @@
 @@ 9692 1 fed213ac6cd8a521 1
 +         if(!this.m_human && this.CPU != null)
 ## private function checkItemInterrupt(_:String, _:Number, _:Boolean = false) : Boolean
-## why: TODO
+## why: BEFORE_ITEM_USE hook so mods can cancel item attacks
 @@ 9700 1 6e3f38431fda58c2 1
 +      private function checkItemInterrupt(param1:String, param2:Number, param3:Boolean = false) : Boolean
 @@ 9702 3 690fe1060a0d794b 7
@@ -4388,7 +4388,7 @@
 +               this.m_lastFrameInterrupt = param1;
 +               this.m_lastFrameInterruptState = _loc5_;
 ## public function Attack(_:String, _:Number, _:Boolean = false) : void
-## why: TODO
+## why: BEFORE_THROW hook (mods can cancel/alter throws) + attack rumble
 @@ 9724 1 74dab154760dc2cb 1
 +      public function Attack(param1:String, param2:Number, param3:Boolean = false) : void
 @@ 9726 4 429ea6dad58d1c7d 11
@@ -4593,7 +4593,7 @@
 @@ 9978 1 68311d02773a7ac4 1
 +         if(_loc5_)
 ## private function SpecialAttack() : void
-## why: TODO
+## why: controller rumble on specials/Final Smash; re-enables default FS cutin fallback (vanilla had `if(false && ...)`)
 @@ 9986 4 0adb94307971b8de 8
 +         var _loc1_:AttackObject = null;
 +         var _loc2_:MovieClip = null;
@@ -4732,7 +4732,7 @@
 =631
 =612
 ## private function allowTurboCancel(_:SSF2Event) : void
-## why: TODO
+## why: private function allowTurboCancel(_:SSF2Event) : void
 @@ 10171 1 0efeedd45b8dcbeb 1
 +      private function allowTurboCancel(param1:SSF2Event) : void
 @@ 10173 4 4a3cf8e45f0218de 6
@@ -4750,15 +4750,15 @@
 @@ 10200 1 2bfbf2ecb0d94b19 1
 +            this.m_lastAttackUsedTurbo = _loc3_;
 ## private function reenableOnEnd(_:* = null) : void
-## why: TODO
+## why: private function reenableOnEnd(_:* = null) : void
 @@ 10204 1 43991109beb98498 1
 +      private function reenableOnEnd(param1:* = null) : void
 ## private function checkTurbo() : void
-## why: TODO
+## why: private function checkTurbo() : void
 @@ 10219 1 25c08e145683ad82 1
 +         if(Boolean(SpecialMode.modeEnabled(STAGEDATA.GameRef.LevelData.specialModes,SpecialMode.TURBO)) && Boolean(this.m_lastAttackUsedTurbo))
 ## public function hitBoxAttackTest(_:String, _:String) : AttackDamage
-## why: TODO
+## why: public function hitBoxAttackTest(_:String, _:String) : AttackDamage
 @@ 10226 1 53bdc146a5c29f4e 1
 +      public function hitBoxAttackTest(param1:String, param2:String) : AttackDamage
 @@ 10228 5 98713034c5761b89 7
@@ -4777,7 +4777,7 @@
 @@ 10244 1 79b5c2846fc165b0 1
 +         return _loc3_;
 ## override public function reactionShield(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: override public function reactionShield(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 @@ 10247 1 713c74b5e53b1a76 1
 +      override public function reactionShield(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10249 3 9dcee29780c1e695 4
@@ -4805,7 +4805,7 @@
 +                  "receiver":param1.APIInstance.instance,
 +                  "attackBoxData":_loc3_.exportAttackDamageData()
 ## override public function reactionShieldAttack(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: override public function reactionShieldAttack(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 @@ 10284 1 c003eefd6a8151c0 1
 +      override public function reactionShieldAttack(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10286 3 ac2cc752533f460b 4
@@ -4820,7 +4820,7 @@
 @@ 10296 1 2f9046e051b583c1 1
 +            param1.pushBackSlightly(param1.X > m_sprite.x);
 ## override public function reactionAbsorb(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: override public function reactionAbsorb(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 @@ 10302 1 614bfa0646f4ab5e 1
 +      override public function reactionAbsorb(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10304 3 f4914fe6ad1d734f 4
@@ -4836,7 +4836,7 @@
 +                  "projectile":param1.APIInstance.instance,
 +                  "attackBoxData":_loc3_.exportAttackDamageData()
 ## override public function reactionGrab(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: BEFORE_GRAB hook so mods can cancel grabs + grab/grabbed rumble
 @@ 10322 1 16115726487fa0db 1
 +      override public function reactionGrab(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10324 7 53b07f4473951909 16
@@ -4931,7 +4931,7 @@
 @@ 10407 1 a9414abfd6035fb0 1
 +                  "grabbed":_loc5_.APIInstance.instance
 ## public function reactionGrabClank(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: public function reactionGrabClank(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 @@ 10415 1 4c4a01843101f4fa 1
 +      public function reactionGrabClank(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10417 1 ee9899a49bc17ade 1
@@ -4953,7 +4953,7 @@
 @@ 10436 1 060cc8305ae1718b 1
 +            Character(param1).grabRelease();
 ## override public function reactionReverse(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: override public function reactionReverse(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 @@ 10442 1 0ef977cc7bd51e87 1
 +      override public function reactionReverse(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10444 1 e0dc921e1a6a5b36 1
@@ -4966,7 +4966,7 @@
 @@ 10455 1 54276406a668120a 1
 +                  "opponent":param1.APIInstance.instance,
 ## override public function reactionClank(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: override public function reactionClank(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 @@ 10463 1 80ef5c9c19fdb1d1 1
 +      override public function reactionClank(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10465 7 8abd667ae0482fbb 13
@@ -5075,7 +5075,7 @@
 @@ 10605 1 3bb640b963cb5372 1
 +               this.cancelAttack(_loc4_,param2);
 ## override public function clang(_:AttackDamage, _:HitBoxCollisionResult) : void
-## why: TODO
+## why: override public function clang(_:AttackDamage, _:HitBoxCollisionResult) : void
 @@ 10612 1 7efb394503b7902c 1
 +      override public function clang(param1:AttackDamage, param2:HitBoxCollisionResult) : void
 @@ 10614 1 adbb661f50dc68f3 2
@@ -5091,7 +5091,7 @@
 @@ 10628 1 648cb77a0487a641 1
 +            this.m_hitLag = Utils.calculateRebound(_loc3_);
 ## override public function handleHit(_:InteractiveSprite, _:AttackDamage, _:HitBoxCollisionResult) : void
-## why: TODO
+## why: override public function handleHit(_:InteractiveSprite, _:AttackDamage, _:HitBoxCollisionResult) : void
 @@ 10632 1 fcc52332d4c302eb 1
 +      override public function handleHit(param1:InteractiveSprite, param2:AttackDamage, param3:HitBoxCollisionResult) : void
 @@ 10637 2 86ea6b7b7cfe068b 2
@@ -5126,11 +5126,11 @@
 +                  "opponent":param1.APIInstance.instance,
 +                  "attackBoxData":param2.exportAttackDamageData()
 ## override public function cancelAttack(_:AttackDamage, _:HitBoxCollisionResult) : void
-## why: TODO
+## why: override public function cancelAttack(_:AttackDamage, _:HitBoxCollisionResult) : void
 @@ 10680 1 97ce85428195d928 1
 +      override public function cancelAttack(param1:AttackDamage, param2:HitBoxCollisionResult) : void
 ## override public function reactionAttackReverse(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: override public function reactionAttackReverse(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 @@ 10689 1 138cf80b404aa4fa 1
 +      override public function reactionAttackReverse(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10691 3 c26ad396cdee2bc9 4
@@ -5151,7 +5151,7 @@
 @@ 10715 1 585410735255c4d3 1
 +               "opponent":param1.APIInstance.instance,
 ## override public function reactionHit(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: controller rumble when landing a hit
 @@ 10722 1 58cdd04f39ee8914 1
 +      override public function reactionHit(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10724 2 92f06d272347074f 3
@@ -5193,7 +5193,7 @@
 +                  "x":param2.OverlapHitBox.centerx,
 +                  "y":param2.OverlapHitBox.centery,
 ## override public function reactionCounter(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: override public function reactionCounter(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 @@ 10769 1 35c2eb6dded5460f 1
 +      override public function reactionCounter(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10771 3 0fc5e0aefc05dcec 4
@@ -5206,7 +5206,7 @@
 @@ 10778 1 77b0aedb43f70973 1
 +               "receiver":param1.APIInstance.instance,
 ## override public function reactionCatch(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: FMC: call pickupItem after ITEM_PICKUP; 0.9b has no item_pickup stance scripts
 @@ 10786 1 9321f948f21d98d8 1
 +      override public function reactionCatch(param1:InteractiveSprite, param2:HitBoxCollisionResult) : Boolean
 @@ 10788 3 96e1c8500fe9ee85 7
@@ -5234,13 +5234,13 @@
 =610
 +            if(false) GameLog.write("[v09b] pickup miss id=" + this.m_characterStats.LinkageID + " free=" + (_loc3_ ? 1 : 0) + " hold=" + (this.m_characterStats.CanHoldItems ? 1 : 0) + " can=" + (this.m_itemPrePickup.CanPickup ? 1 : 0) + " own=" + (this.m_item == null ? 0 : 1) + " dead=" + (this.m_itemPrePickup.Dead ? 1 : 0) + " taken=" + (this.m_itemPrePickup.PickedUp ? 1 : 0));
 ## private function itemPickupAnimationCheck() : Boolean
-## why: TODO
+## why: private function itemPickupAnimationCheck() : Boolean
 @@ 10808 1 dffbff13afb36bac 1
 +            if((Boolean(this.m_heldControls.LEFT) || Boolean(this.m_heldControls.RIGHT) || Boolean(this.m_heldControls.C_LEFT) || Boolean(this.m_heldControls.C_RIGHT)) && Boolean(this.m_pressedControls.BUTTON2) && (Boolean(this.m_runningSpeedLevel) || inState(CState.DASH)))
 @@ 10814 1 2c8516d2400163bf 1
 +            return this.pickupItem();
 ## public function pickupItem() : Boolean
-## why: TODO
+## why: BEFORE/AFTER_ITEM_PICKUP hooks + item pickup rumble
 @@ 10821 2 7f4d89492f234eb2 5
 +         var _loc1_:Object = null;
 +         var _loc2_:Boolean = false;
@@ -5286,7 +5286,7 @@
 +               "item":this.m_itemPrePickup
 =631
 ## override public function attackCollisionTest() : void
-## why: TODO
+## why: override public function attackCollisionTest() : void
 @@ 10873 7 f20ce8c5ef3bc9c1 13
 +         var _loc1_:int = 0;
 +         var _loc2_:Character = null;
@@ -5400,13 +5400,13 @@
 +               this.repositionGrabbedCharacter(_loc1_);
 +               _loc1_++;
 ## public function setLivesEnabled(_:Boolean) : void
-## why: TODO
+## why: public function setLivesEnabled(_:Boolean) : void
 @@ 10996 1 8d3110d1644ae627 1
 +      public function setLivesEnabled(param1:Boolean) : void
 @@ 10998 1 63fa34befa42434a 1
 +         this.m_usingLives = param1;
 ## public function grantFinalSmash() : Boolean
-## why: TODO
+## why: public function grantFinalSmash() : Boolean
 @@ 11012 1 c6a7a83a5dcce752 2
 +         var _loc1_:Item = null;
 +         _loc1_ = null;
@@ -5414,7 +5414,7 @@
 +            _loc1_ = STAGEDATA.ItemsRef.generateItemObj(STAGEDATA.ItemsRef.getItemByLinkage("smashball"),m_sprite.x,m_sprite.y,true);
 +            return this.grantSmashBall(_loc1_);
 ## public function grantSmashBall(_:Item) : Boolean
-## why: TODO
+## why: public function grantSmashBall(_:Item) : Boolean
 @@ 11021 1 a3dab36a6d0b23a2 1
 +      public function grantSmashBall(param1:Item) : Boolean
 @@ 11027 1 3bc9d222b2eadc98 1
@@ -5422,17 +5422,17 @@
 @@ 11030 1 a4c1fcc7cf602c8b 1
 +            this.m_item2 = param1;
 ## public function giveItem(_:Item) : void
-## why: TODO
+## why: public function giveItem(_:Item) : void
 @@ 11063 1 29da3f67482afd60 1
 +      public function giveItem(param1:Item) : void
 @@ 11069 1 52a411fdf366f533 1
 +         this.m_item = param1;
 ## public function getCPUTargetAPI() : *
-## why: TODO
+## why: public function getCPUTargetAPI() : *
 @@ 11114 1 f703f4995f11e1cd 1
 +         if(Boolean(this.m_human) || !this.CPU || !this.CPU.CurrentTarget)
 ## public function setCPUAttackQueue(_:String) : void
-## why: TODO
+## why: public function setCPUAttackQueue(_:String) : void
 @@ 11121 1 a04735b179071e2d 1
 +      public function setCPUAttackQueue(param1:String) : void
 @@ 11123 1 1ca43581768fb389 1
@@ -5440,13 +5440,13 @@
 @@ 11127 1 b1e3d514b76e8262 1
 +         this.CPU.addToAttackQueue(param1);
 ## public function importCPUControls(_:Array) : void
-## why: TODO
+## why: public function importCPUControls(_:Array) : void
 @@ 11130 1 32ee5ecf866d8905 1
 +      public function importCPUControls(param1:Array) : void
 @@ 11134 1 ab2b2964170a0ade 1
 +            this.CPU.importControlOverrides(param1);
 ## override public function forceAttack(_:String, _:* = null, _:Boolean = false) : Boolean
-## why: TODO
+## why: route stock gain through STOCK_CHANGE hook so mods/modes can override stock counts
 @@ 11161 1 218609370a1ef9fe 1
 +      override public function forceAttack(param1:String, param2:* = null, param3:Boolean = false) : Boolean
 @@ 11163 1 26704995c7a8e646 27
@@ -5507,11 +5507,11 @@
 =610
 +            if(false) GameLog.write("[v09b] forceAttack value=" + param1 + " free=0 ok=0 atk=" + (m_attackData.getAttack(param1) != null ? 1 : 0));
 ## public function stealStock() : void
-## why: TODO
+## why: route stock gain through STOCK_CHANGE hook so mods/modes can override stock counts
 @@ 11221 0 da39a3ee5e6b4b0d 1
 +         this.m_lives = this.fireStockChange(this.m_lives,this.m_lives + 1);
 ## public function setLives(_:int) : void
-## why: TODO
+## why: adds fireStockChange: STOCK_CHANGE hook lets mods/modes override stock counts
 @@ 11229 1 bf961088c4a234e8 1
 +      public function setLives(param1:int) : void
 @@ 11231 1 a5f81ca4308c09d6 4
@@ -5520,7 +5520,7 @@
 +         _loc2_ = int(this.m_lives);
 +         this.m_lives = this.fireStockChange(param1,_loc2_);
 ## private function fireStockChange(_:int, _:int) : int
-## why: TODO
+## why: private function fireStockChange(_:int, _:int) : int
 @@ 11235 1 4bbc6b2cf6e581a2 1
 +      private function fireStockChange(param1:int, param2:int) : int
 @@ 11237 25 8603e27ca9ba8bf0 16
@@ -5541,7 +5541,7 @@
 =612
 +         return param1;
 ## public function getControls(_:Boolean = false) : Object
-## why: TODO
+## why: public function getControls(_:Boolean = false) : Object
 @@ 11264 1 056f2ca5efba214d 1
 +      public function getControls(param1:Boolean = false) : Object
 @@ 11266 1 29988a1d8acf93a1 26
@@ -5572,7 +5572,7 @@
 +         _loc2_["JUMP3"] = param1 ? this.m_pressedControls.JUMP3 : this.m_heldControls.JUMP3;
 +         return _loc2_;
 ## public function getControlBitsAPI(_:Boolean = false) : int
-## why: TODO
+## why: public function getControlBitsAPI(_:Boolean = false) : int
 @@ 11269 1 e29b1eec21db1518 1
 +      public function getControlBitsAPI(param1:Boolean = false) : int
 @@ 11271 1 ac2c9cd9c9a0047b 6
@@ -5583,11 +5583,11 @@
 =607
 +         if(m_attackData.getAttack(param1 != null ? param1 : m_attack.Frame) != null)
 ## public function getLastUsed(_:String = null) : int
-## why: TODO
+## why: public function getLastUsed(_:String = null) : int
 @@ 11273 1 95f8b9f6f077b62a 1
 +            return m_attackData.getAttack(param1 != null ? param1 : m_attack.Frame).LastUsedPrevious;
 ## public function generateItem(_:String, _:Boolean = false, _:Boolean = true, _:Boolean = false) : Item
-## why: TODO
+## why: public function generateItem(_:String, _:Boolean = false, _:Boolean = true, _:Boolean = false) : Item
 @@ 11298 1 a8d520b9afd73801 1
 +      public function generateItem(param1:String, param2:Boolean = false, param3:Boolean = true, param4:Boolean = false) : Item
 @@ 11300 6 cf3559319d9c0880 10
@@ -5642,19 +5642,23 @@
 @@ 11333 6 b86f658688caa7f7 2
 +            _loc6_.OriginalPlayerID = m_player_id;
 +            if(param2 && this.m_item == null)
-@@ 11340 1 ead6a41a85d9af8c 1
+@@ 11340 1 ead6a41a85d9af8c 5
 +               this.m_item = _loc6_;
++               this.m_item.PickedUp = true;
++               this.m_item.SetPlayer(m_uid);
++               this.m_item.inheritPalette();
++               this.updateItemHolding();
 @@ 11347 1 6376e41ec3698bab 8
 +         try
 =610
-+            GameLog.write("[SSF2API] char generateItem id=" + param1 + " hold=" + (param2 ? 1 : 0) + " ok=" + (_loc6_ != null ? 1 : 0) + " pid=" + m_player_id + " held=" + (this.m_item != null ? 1 : 0) + " data=" + (param3 && m_attackData && m_attackData.getItem(param1) != null ? 1 : 0));
++            GameLog.write("[SSF2API] char generateItem id=" + param1 + " hold=" + (param2 ? 1 : 0) + " ok=" + (_loc6_ != null ? 1 : 0) + " pid=" + m_player_id + " held=" + (this.m_item != null ? 1 : 0) + " data=" + (param3 && m_attackData && m_attackData.getItem(param1) != null ? 1 : 0) + " picked=" + (_loc6_ != null && Boolean(_loc6_.PickedUp) ? 1 : 0) + " toss=" + (_loc6_ != null && Boolean(_loc6_.CanToss) ? 1 : 0) + " speed=" + (_loc6_ != null ? _loc6_.TossSpeed : -1) + " frame=" + m_currentAnimationID);
 =612
 +         catch(genLogErr:*)
 =610
 =612
 +         return _loc6_;
 ## public function generateCharacterItem(_:String, _:String, _:Boolean = false) : Item
-## why: TODO
+## why: public function generateCharacterItem(_:String, _:String, _:Boolean = false) : Item
 @@ 11350 1 b77db8e8afd8f2f9 1
 +      public function generateCharacterItem(param1:String, param2:String, param3:Boolean = false) : Item
 @@ 11352 5 995e07e9d358b7fd 9
@@ -5688,12 +5692,15 @@
 @@ 11378 2 9ffe152b53ec573c 2
 +            _loc5_.OriginalPlayerID = m_player_id;
 +            if(param3 && this.m_item == null)
-@@ 11381 1 ead6a41a85d9af8c 1
+@@ 11381 1 ead6a41a85d9af8c 4
 +               this.m_item = _loc5_;
++               this.m_item.PickedUp = true;
++               this.m_item.SetPlayer(m_uid);
++               this.updateItemHolding();
 @@ 11387 1 6376e41ec3698bab 1
 +         return _loc5_;
 ## public function setAttackEnabled(_:Boolean, _:String = null, _:int = -1) : void
-## why: TODO
+## why: public function setAttackEnabled(_:Boolean, _:String = null, _:int = -1) : void
 @@ 11404 1 95e86359c50436db 1
 +      public function setAttackEnabled(param1:Boolean, param2:String = null, param3:int = -1) : void
 @@ 11406 1 30ce6f569bddc430 1
@@ -5708,7 +5715,7 @@
 @@ 11415 1 234f48cd89774ca0 1
 +               m_attackData.getAttack(param2).ReenableTimerCount = param3 < 0 ? m_attackData.getAttack(param2).ReenableTimer : param3;
 ## public function setLastUsed(_:String, _:int) : void
-## why: TODO
+## why: public function setLastUsed(_:String, _:int) : void
 @@ 11420 1 ed1a4d98448155fa 1
 +      public function setLastUsed(param1:String, param2:int) : void
 @@ 11422 1 1aaf061faa8b84b8 1
@@ -5717,13 +5724,13 @@
 +            m_attackData.getAttack(param1).LastUsedPrevious = param2;
 +            m_attackData.getAttack(param1).LastUsed = param2;
 ## override public function setXSpeed(_:Number, _:Boolean = true) : void
-## why: TODO
+## why: override public function setXSpeed(_:Number, _:Boolean = true) : void
 @@ 11429 1 bf7c7020ca6c3b7e 1
 +      override public function setXSpeed(param1:Number, param2:Boolean = true) : void
 @@ 11435 1 d8dae051b363818c 1
 +         super.setXSpeed(param1,param2);
 ## override public function setYSpeed(_:Number, _:Boolean = true) : void
-## why: TODO
+## why: override public function setYSpeed(_:Number, _:Boolean = true) : void
 @@ 11438 1 2ba78a98cd38d6c2 1
 +      override public function setYSpeed(param1:Number, param2:Boolean = true) : void
 @@ 11444 1 8ba57fd06de14650 1
@@ -5731,7 +5738,7 @@
 @@ 11448 1 f48750422af3ce3c 1
 +         super.setYSpeed(param1,param2);
 ## public function setSizeStatus(_:int) : void
-## why: TODO
+## why: public function setSizeStatus(_:int) : void
 @@ 11451 1 7d97408c509b8e72 1
 +      public function setSizeStatus(param1:int) : void
 @@ 11463 1 38ee88fd5c87e844 1
@@ -5759,27 +5766,27 @@
 @@ 11528 1 9fb3f9356fe52d2f 1
 +            this.m_sizeStatus = param1;
 ## public function setInvisibilityTimer(_:int) : void
-## why: TODO
+## why: public function setInvisibilityTimer(_:int) : void
 @@ 11552 1 4d390a877d7ea67f 1
 +      public function setInvisibilityTimer(param1:int) : void
 @@ 11555 1 741873ef0cd3b188 1
 +         this.m_invisibleTimer.MaxTime = param1;
 ## override public function setInvincibility(_:Boolean) : void
-## why: TODO
+## why: override public function setInvincibility(_:Boolean) : void
 @@ 11559 1 d2ea540ee46d66d3 1
 +      override public function setInvincibility(param1:Boolean) : void
 @@ 11561 2 b300317d3a662bdb 2
 +         super.setInvincibility(param1);
 +         if(!param1 && !m_intangible)
 ## override public function setIntangibility(_:Boolean) : void
-## why: TODO
+## why: override public function setIntangibility(_:Boolean) : void
 @@ 11568 1 6fb77b03dbd36156 1
 +      override public function setIntangibility(param1:Boolean) : void
 @@ 11570 2 017b3a1a97f96169 2
 +         super.setIntangibility(param1);
 +         if(!param1 && !m_invincible)
 ## public function getTeammates() : Array
-## why: TODO
+## why: public function getTeammates() : Array
 @@ 11599 4 14cf6d0de09ba713 7
 +         var _loc1_:Array = null;
 +         var _loc2_:int = 0;
@@ -5797,7 +5804,7 @@
 @@ 11609 1 519ba3f0afc2236e 1
 +         return _loc1_;
 ## public function getTeammatesAPI() : Array
-## why: TODO
+## why: public function getTeammatesAPI() : Array
 @@ 11614 4 14cf6d0de09ba713 7
 +         var _loc1_:Array = null;
 +         var _loc2_:int = 0;
@@ -5815,13 +5822,13 @@
 @@ 11624 1 519ba3f0afc2236e 1
 +         return _loc1_;
 ## public function damageSelf(_:int) : void
-## why: TODO
+## why: public function damageSelf(_:int) : void
 @@ 11636 1 95cfc079041b05f0 1
 +      public function damageSelf(param1:int) : void
 @@ 11638 1 7c6bb558404fe666 1
 +         this.dealDamage(param1);
 ## override public function forceHitStun(_:int, _:Number = -1) : void
-## why: TODO
+## why: override public function forceHitStun(_:int, _:Number = -1) : void
 @@ 11646 1 9881f9495631ece9 1
 +      override public function forceHitStun(param1:int, param2:Number = -1) : void
 @@ 11648 1 2e9a83c62db21bfd 1
@@ -5831,7 +5838,7 @@
 @@ 11652 1 7eedcc9a45315b3f 1
 +         startActionShot(param1);
 ## public function forceGrabbedHurtFrame(_:String) : void
-## why: TODO
+## why: public function forceGrabbedHurtFrame(_:String) : void
 @@ 11655 1 d22ed6e1a2771983 1
 +      public function forceGrabbedHurtFrame(param1:String) : void
 @@ 11657 1 a2556ab47f09efa6 2
@@ -5847,13 +5854,13 @@
 @@ 11666 0 da39a3ee5e6b4b0d 1
 +               _loc2_++;
 ## public function shakeCamera(_:int) : void
-## why: TODO
+## why: public function shakeCamera(_:int) : void
 @@ 11671 1 98d5e95f8d68d02e 1
 +      public function shakeCamera(param1:int) : void
 @@ 11673 1 9dd2ff66767ac22f 1
 +         CAM.shake(param1);
 ## public function swapDepthsWithGrabbedOpponent(_:Boolean) : void
-## why: TODO
+## why: public function swapDepthsWithGrabbedOpponent(_:Boolean) : void
 @@ 11676 1 130a2f7e55aff124 1
 +      public function swapDepthsWithGrabbedOpponent(param1:Boolean) : void
 @@ 11678 1 8b940c7ab122a351 1
@@ -5863,7 +5870,7 @@
 @@ 11684 1 6f30f0e61caf0f15 1
 +            else if(!param1 && Depth > this.m_grabbed[0].Depth)
 ## public function resetMovement(_:* = null) : void
-## why: TODO
+## why: public function resetMovement(_:* = null) : void
 @@ 11691 1 dff284134ffa49b6 1
 +      public function resetMovement(param1:* = null) : void
 @@ 11695 1 93e959510498e674 1
@@ -5871,7 +5878,7 @@
 @@ 11697 1 0fc275b17966003c 1
 +            m_eventManager.removeEventListener(SSF2Event(param1).type,this.resetMovement);
 ## public function switchAttackData(_:String, _:String, _:* = null) : void
-## why: TODO
+## why: public function switchAttackData(_:String, _:String, _:* = null) : void
 @@ 11706 1 470113e84c624ff1 1
 +      public function switchAttackData(param1:String, param2:String, param3:* = null) : void
 @@ 11708 1 150cfa5effb6740d 1
@@ -5879,7 +5886,7 @@
 @@ 11710 1 a0df8f107218c3c4 1
 +            m_attackData.setAttack(param1,m_attackData.getAttack(param2).Clone());
 ## public function switchAttack(_:String, _:* = null) : void
-## why: TODO
+## why: public function switchAttack(_:String, _:* = null) : void
 @@ 11719 1 c1b455d74dca9f75 1
 +      public function switchAttack(param1:String, param2:* = null) : void
 @@ 11721 1 fa65dfaeff52bab1 1
@@ -5892,7 +5899,7 @@
 @@ 11728 1 24059c55020c4115 1
 +               this.stancePlayFrame(param2);
 ## public function endAttack(_:String = null, _:String = null) : void
-## why: TODO
+## why: public function endAttack(_:String = null, _:String = null) : void
 @@ 11741 1 2a28274bf6c2d384 1
 +      public function endAttack(param1:String = null, param2:String = null) : void
 @@ 11743 5 edd60c695bf4a654 9
@@ -5953,7 +5960,7 @@
 @@ 11806 1 2787d1413cbd7a7c 1
 +               this.stancePlayFrame(param2);
 ## public function endFinalForm() : void
-## why: TODO
+## why: public function endFinalForm() : void
 @@ 11816 2 01cdf5ea5b718680 3
 +         var _loc2_:Boolean = false;
 +         var _loc1_:String = null;
@@ -5964,13 +5971,13 @@
 @@ 11835 1 76614a7cd3e34e89 1
 +            this.setVisibility(_loc2_);
 ## public function transformTimerExtend(_:Number) : void
-## why: TODO
+## why: public function transformTimerExtend(_:Number) : void
 @@ 11849 1 9d0494536fbf6f35 1
 +      public function transformTimerExtend(param1:Number) : void
 @@ 11851 1 beb3b09426eab260 1
 +         this.m_transformTime -= param1;
 ## override public function stopActionShot(_:Boolean = true, _:Boolean = true) : void
-## why: TODO
+## why: override public function stopActionShot(_:Boolean = true, _:Boolean = true) : void
 @@ 11854 1 ab8ade4612fb065b 1
 +      override public function stopActionShot(param1:Boolean = true, param2:Boolean = true) : void
 @@ 11856 4 36c2efcc4a8d46ea 7
@@ -5992,7 +5999,7 @@
 +               m_xKnockback = Utils.calculateXSpeed(_loc3_,_loc5_);
 +               m_yKnockback = -Utils.calculateYSpeed(_loc3_,_loc5_);
 ## public function queueMove(_:String) : void
-## why: TODO
+## why: public function queueMove(_:String) : void
 @@ 11895 1 d2e4f1ea316250cd 1
 +      public function queueMove(param1:String) : void
 @@ 11897 2 33f27f5135dedf7b 4
@@ -6009,7 +6016,7 @@
 @@ 11905 1 d9c1e2c60475efba 1
 +         this.m_staleMovesArr[0] = param1;
 ## public function resetStaleMoves() : void
-## why: TODO
+## why: public function resetStaleMoves() : void
 @@ 11910 2 657c4577894d6d22 4
 +         var _loc1_:int = 0;
 +         _loc1_ = 0;
@@ -6019,7 +6026,7 @@
 +            this.m_staleMovesArr[_loc1_] = null;
 +            _loc1_++;
 ## public function totalMoveDecay(_:String) : Number
-## why: TODO
+## why: public function totalMoveDecay(_:String) : Number
 @@ 11917 1 3326f8ac4e1b652d 1
 +      public function totalMoveDecay(param1:String) : Number
 @@ 11919 3 ca5e549bb53de9a5 6
@@ -6045,11 +6052,11 @@
 @@ 11941 1 1d00b1919b42adec 1
 +         return 1 - _loc2_;
 ## override public function reverse(_:int, _:int, _:Boolean) : Boolean
-## why: TODO
+## why: override public function reverse(_:int, _:int, _:Boolean) : Boolean
 @@ 11944 1 461a01bcb60de123 1
 +      override public function reverse(param1:int, param2:int, param3:Boolean) : Boolean
 ## public function calculateHitLag(_:Number, _:Number) : int
-## why: TODO
+## why: public function calculateHitLag(_:Number, _:Number) : int
 @@ 11975 1 675ef8919a5041d3 1
 +      public function calculateHitLag(param1:Number, param2:Number) : int
 @@ 11979 1 d643b36eec53d205 1
@@ -6057,7 +6064,7 @@
 @@ 11981 1 2f182ede22a335ab 1
 +         return Utils.calculateHitlag(param1,param2);
 ## override protected function validateBypass(_:AttackDamage) : Boolean
-## why: TODO
+## why: override protected function validateBypass(_:AttackDamage) : Boolean
 @@ 11984 1 c0a44af47508ea76 1
 +      override protected function validateBypass(param1:AttackDamage) : Boolean
 @@ 11986 1 3ccac713b2bee5f8 1
@@ -6067,13 +6074,13 @@
 @@ 11994 1 f49c94cf1e0e67ec 1
 +         if(Boolean(param1.Owner as Projectile && param1.BypassNonLatched) && Boolean(Projectile(param1.Owner).Latched) && Projectile(param1.Owner).LatchID == this)
 ## override public function validateHit(_:AttackDamage, _:Boolean = false, _:Boolean = false) : Boolean
-## why: TODO
+## why: override public function validateHit(_:AttackDamage, _:Boolean = false, _:Boolean = false) : Boolean
 @@ 12001 1 5a29bb8290212a08 1
 +      override public function validateHit(param1:AttackDamage, param2:Boolean = false, param3:Boolean = false) : Boolean
 @@ 12003 1 a18e2e4ae932c7e3 1
 +         if(Boolean(!super.validateHit(param1,param2,param3) || inState(CState.REVIVAL) || inState(CState.KIRBY_STAR) || this.m_standby || inState(CState.BARREL) || inState(CState.CAUGHT) && !param1.HasEffect && this.m_grabberID > 0 && param1.Owner && STAGEDATA.getCharacterByUID(this.m_grabberID).ID !== param1.Owner.ID) || Boolean(this.m_usingSpecialAttack) || Boolean(this.m_usingSpecialAttack) && this.m_characterStats.SpecialType == 3 && m_attack.ExecTime > 1 && !(param1.Owner as Character && Character(param1.Owner).Caught()))
 ## private function calculateDIOld(_:Number, _:Number) : Number
-## why: TODO
+## why: private function calculateDIOld(_:Number, _:Number) : Number
 @@ 12010 1 9f5d0d8b765c314d 1
 +      private function calculateDIOld(param1:Number, param2:Number) : Number
 @@ 12012 8 699518fb726c31b1 16
@@ -6116,7 +6123,7 @@
 @@ 12045 1 7b39f99df5fbd80a 1
 +         return _loc3_;
 ## private function calculateDI(_:Number) : Number
-## why: TODO
+## why: private function calculateDI(_:Number) : Number
 @@ 12048 1 24e91b48609be31a 1
 +      private function calculateDI(param1:Number) : Number
 @@ 12050 3 7dc13e9669b46542 6
@@ -6156,7 +6163,7 @@
 @@ 12085 1 63202a6867ec9184 1
 +         return param1;
 ## public function killAllSpeeds(_:Boolean = false, _:Boolean = false) : void
-## why: TODO
+## why: public function killAllSpeeds(_:Boolean = false, _:Boolean = false) : void
 @@ 12088 1 ea6cfbcb5f7191c1 1
 +      public function killAllSpeeds(param1:Boolean = false, param2:Boolean = false) : void
 @@ 12090 1 8dfbb38424e4f738 1
@@ -6164,7 +6171,7 @@
 @@ 12095 1 58bca43db53c44cc 1
 +         if(!param2)
 ## override public function netXSpeed(_:Boolean = false, _:Boolean = false) : Number
-## why: TODO
+## why: override public function netXSpeed(_:Boolean = false, _:Boolean = false) : Number
 @@ 12102 1 87f52099b56071e3 1
 +      override public function netXSpeed(param1:Boolean = false, param2:Boolean = false) : Number
 @@ 12104 3 20ece81c7463570d 4
@@ -6183,7 +6190,7 @@
 @@ 12118 1 1c6a0044c19b1035 1
 +         return _loc3_;
 ## override public function netYSpeed(_:Boolean = false, _:Boolean = false) : Number
-## why: TODO
+## why: override public function netYSpeed(_:Boolean = false, _:Boolean = false) : Number
 @@ 12121 1 80030e9c44501607 1
 +      override public function netYSpeed(param1:Boolean = false, param2:Boolean = false) : Number
 @@ 12123 3 5c8a19e086739882 4
@@ -6202,7 +6209,7 @@
 @@ 12137 1 e759972c33e005d9 1
 +         return _loc3_;
 ## public function setPoison(_:int, _:int = 15, _:int = 300) : void
-## why: TODO
+## why: public function setPoison(_:int, _:int = 15, _:int = 300) : void
 @@ 12150 1 34d9de948eb54118 1
 +      public function setPoison(param1:int, param2:int = 15, param3:int = 300) : void
 @@ 12152 4 6fc2ce5c8563d161 6
@@ -6224,7 +6231,7 @@
 +            this.m_poisonIncreaseInterval.MaxTime = param2;
 +            this.m_poisonIncreaseTime.MaxTime = param3;
 ## override public function takeDamage(_:AttackDamage, _:HitBoxSprite = null) : Boolean
-## why: TODO
+## why: BEFORE_APPLY_DAMAGE hook (mods can cancel hits) + damage/meteor rumble; rest is local renumbering
 @@ 12185 1 e74ee0a444c162f5 1
 +      override public function takeDamage(param1:AttackDamage, param2:HitBoxSprite = null) : Boolean
 @@ 12187 41 b992190c11bdbfa3 49
@@ -6865,7 +6872,7 @@
 +            param1.Power = _loc18_;
 +            param1.KBConstant = _loc19_;
 ## public function takeShieldDamage(_:AttackDamage, _:HitBoxSprite = null) : Boolean
-## why: TODO
+## why: shield-hit rumble + BEFORE_POWER_SHIELD hook for mods
 @@ 13239 1 5b6c2c2f54985c02 1
 +      public function takeShieldDamage(param1:AttackDamage, param2:HitBoxSprite = null) : Boolean
 @@ 13241 8 55054f22b81e4c20 17
@@ -6978,7 +6985,7 @@
 +               "opponent":param1.Owner.APIInstance.instance,
 +               "attackBoxData":param1.exportAttackDamageData()
 ## private function performGroundTech() : void
-## why: TODO
+## why: controller rumble on tech
 @@ 13397 0 da39a3ee5e6b4b0d 7
 +            if(Boolean(this.m_human) && this.ID > 0)
 =987
@@ -6988,7 +6995,7 @@
 =10241
 =989
 ## private function performWallTech(_:Boolean) : void
-## why: TODO
+## why: private function performWallTech(_:Boolean) : void
 @@ 13401 1 572d4ec62c7966b5 1
 +      private function performWallTech(param1:Boolean) : void
 @@ 13404 1 6e8566c8ae49fafa 1
@@ -6996,7 +7003,7 @@
 @@ 13426 1 6e8566c8ae49fafa 1
 +         if(param1)
 ## private function techEffect(_:Number = 0, _:Number = 0) : void
-## why: TODO
+## why: private function techEffect(_:Number = 0, _:Number = 0) : void
 @@ 13437 1 2a633e2727d59bbb 1
 +      private function techEffect(param1:Number = 0, param2:Number = 0) : void
 @@ 13439 6 875cf07a81dbdd9b 7
@@ -7008,7 +7015,7 @@
 +         _loc3_.x = OverlayX + param1 * m_sizeRatio;
 +         _loc3_.y = OverlayY + param2 * m_sizeRatio;
 ## override protected function m_groundCollisionTest() : void
-## why: TODO
+## why: override protected function m_groundCollisionTest() : void
 @@ 13449 8 4cbc12d06a5b1fe8 12
 +         var _loc1_:Boolean = false;
 +         var _loc2_:Boolean = false;
@@ -7056,7 +7063,7 @@
 @@ 13632 1 dab17eeee4ba0a3a 1
 +            if(m_xKnockback > 0 && this.m_heldControls.LEFT != this.m_heldControls.RIGHT && Boolean(this.m_heldControls.LEFT) || m_xKnockback < 0 && this.m_heldControls.LEFT != this.m_heldControls.RIGHT && Boolean(this.m_heldControls.RIGHT))
 ## public function touchingLowerWarningBounds(_:int, _:int) : Boolean
-## why: TODO
+## why: public function touchingLowerWarningBounds(_:int, _:int) : Boolean
 @@ 13639 1 d946f79c6b328ceb 1
 +      public function touchingLowerWarningBounds(param1:int, param2:int) : Boolean
 @@ 13641 3 78a06725d69f1ae3 5
@@ -7077,7 +7084,7 @@
 @@ 13656 0 da39a3ee5e6b4b0d 1
 +            _loc3_++;
 ## public function touchingUpperWarningBounds(_:int, _:int) : Boolean
-## why: TODO
+## why: public function touchingUpperWarningBounds(_:int, _:int) : Boolean
 @@ 13660 1 8bd2161dab4122d4 1
 +      public function touchingUpperWarningBounds(param1:int, param2:int) : Boolean
 @@ 13662 3 c0a9ced97275d288 5
@@ -7098,14 +7105,14 @@
 @@ 13677 0 da39a3ee5e6b4b0d 1
 +            _loc3_++;
 ## public function calculateAICollision(_:Number, _:Number) : void
-## why: TODO
+## why: public function calculateAICollision(_:Number, _:Number) : void
 @@ 13681 1 0f67020e00db6cae 1
 +      public function calculateAICollision(param1:Number, param2:Number) : void
 @@ 13683 2 9d93cf01ec47d75d 2
 +         m_collision.leftSide = param1 < 0 && !inState(CState.LEDGE_HANG) && m_collision.ground && !inState(CState.FLYING) && !inState(CState.INJURED) && Boolean(testTerrainWithCoord(m_sprite.x + param1 - 9 - m_width / 2,m_sprite.y + param2 - 35));
 +         m_collision.rightSide = param1 > 0 && !inState(CState.LEDGE_HANG) && m_collision.ground && !inState(CState.FLYING) && !inState(CState.INJURED) && Boolean(testTerrainWithCoord(m_sprite.x + param1 + 9 + m_height / 2,m_sprite.y + param2 - 35));
 ## override public function m_attemptToMove(_:Number, _:Number) : void
-## why: TODO
+## why: override public function m_attemptToMove(_:Number, _:Number) : void
 @@ 13687 1 8a889c8f90c18c26 1
 +      override public function m_attemptToMove(param1:Number, param2:Number) : void
 @@ 13689 13 a56aff8be53720b9 25
@@ -7224,7 +7231,7 @@
 @@ 13841 1 eaf1a0c2ac34e81b 1
 +                  m_sprite.x = _loc14_;
 ## override public function testGroundWithCoord(_:Number, _:Number) : Platform
-## why: TODO
+## why: override public function testGroundWithCoord(_:Number, _:Number) : Platform
 @@ 13871 1 739681494cdc74e6 1
 +      override public function testGroundWithCoord(param1:Number, param2:Number) : Platform
 @@ 13873 5 3f2f30ca4f87e6ca 7
@@ -7256,7 +7263,7 @@
 @@ 13899 1 d389559f368d754c 1
 +               return m_platforms[_loc3_];
 ## override public function testPlatformWithCoord(_:Number, _:Number) : Platform
-## why: TODO
+## why: override public function testPlatformWithCoord(_:Number, _:Number) : Platform
 @@ 13906 1 4a20434bb294bd5b 1
 +      override public function testPlatformWithCoord(param1:Number, param2:Number) : Platform
 @@ 13908 2 90d7f979e107c570 3
@@ -7273,17 +7280,17 @@
 @@ 13919 1 d389559f368d754c 1
 +               return m_platforms[_loc3_];
 ## override protected function testCoordCollision(_:Number, _:Number) : Boolean
-## why: TODO
+## why: override protected function testCoordCollision(_:Number, _:Number) : Boolean
 @@ 13926 1 d8c44e3542ee07bc 1
 +      override protected function testCoordCollision(param1:Number, param2:Number) : Boolean
 @@ 13928 1 6740777e5c19a44d 1
 +         if(m_currentPlatform != null && m_currentPlatform.hitTestPoint(param1,param2,true) && m_currentPlatform.fallthrough != true && !m_currentPlatform.shouldIgnore(this) && !(OnPlatform && this.netYSpeed() < 0))
 ## private function testJumpCount() : void
-## why: TODO
+## why: private function testJumpCount() : void
 @@ 13939 1 62efc8d1a7566218 1
 +            if(Boolean(this.m_crowdAwe) && !inState(CState.CRASH_LAND) && !inState(CState.CRASH_GETUP) && this.m_jumpCount >= this.m_characterStats.MaxJump)
 ## private function m_checkDeath() : void
-## why: TODO
+## why: menu preview: never KO preview fighters; replaces duplicated decompile resets
 @@ 13971 5 55e8997395c5ba7c 7
 +         var _loc1_:int = 0;
 +         var _loc2_:Vector.<Character> = null;
@@ -7317,7 +7324,7 @@
 @@ 14013 1 968e586b30302eb9 1
 +               this.attachEffect("stamina_ko_explosion",{"y":-this.m_characterStats.Height / 2});
 ## public function scorePoint(_:Boolean) : void
-## why: TODO
+## why: public function scorePoint(_:Boolean) : void
 @@ 14051 1 017fc6643316894c 1
 +      public function scorePoint(param1:Boolean) : void
 @@ 14053 1 e086f38f14321f27 2
@@ -7329,7 +7336,7 @@
 +            _loc2_.x = 19;
 +            _loc2_.y = -34;
 ## private function updateMatchStatistics() : void
-## why: TODO
+## why: MODE_SCORE hook so custom game modes can score KOs
 @@ 14065 2 0e2969072d8d6fc8 4
 +         var _loc1_:Object = null;
 +         var _loc2_:Character = null;
@@ -7366,7 +7373,7 @@
 @@ 14129 1 844521128a0aae69 1
 +                     _loc2_.scorePoint(true);
 ## private function loseLife(_:Boolean = false) : void
-## why: TODO
+## why: STOCK_CHANGE/STOCK_LOST hooks so mods and custom modes see and override stock loss
 @@ 14136 1 31e2a1c10b791341 1
 +      private function loseLife(param1:Boolean = false) : void
 @@ 14138 9 f7e61c25cd302d6c 17
@@ -7463,7 +7470,7 @@
 @@ 14248 1 3e5264e4ef92fcab 1
 +               if(!ModeFeatures.hasFeature(ModeFeatures.IS_CUSTOM,STAGEDATA.GameRef.GameMode) && !STAGEDATA.GameEnded && !STAGEDATA.EndTrigger && Boolean(ModeFeatures.hasFeature(ModeFeatures.ALLOW_NARRATOR_CPU_DEFEATED,STAGEDATA.GameRef.GameMode)))
 ## public function killCharacterDeathBounds() : void
-## why: TODO
+## why: STAGE_BOUNDARY_HIT hook for mods
 @@ 14258 7 1f68fadb082f7c94 23
 +         var _loc1_:int = 0;
 +         var _loc2_:String = null;
@@ -7535,7 +7542,7 @@
 +            _loc3_[_loc1_].killCharacter(true,true);
 +            _loc1_++;
 ## public function killCharacter(_:Boolean = true, _:Boolean = false) : void
-## why: TODO
+## why: BEFORE_KO/BEFORE_RESPAWN/AFTER_KO hooks (mods can cancel KO or respawn) + KO rumble
 @@ 14341 1 edb7b708d383d87f 1
 +      public function killCharacter(param1:Boolean = true, param2:Boolean = false) : void
 @@ 14343 1 689b8fac55b42d3d 6
@@ -7597,7 +7604,7 @@
 +               "deathBounds":param2
 =631
 ## public function killCharacterStarKO() : void
-## why: TODO
+## why: controller rumble on star KO
 @@ 14403 5 60a10213cf5f4dd4 9
 +         var _loc1_:Point = null;
 +         var _loc2_:Boolean = false;
@@ -7653,13 +7660,13 @@
 +               _loc5_.push(m_sprite);
 +               STAGEDATA.CamRef.addTargets(_loc5_);
 ## private function m_flipDirection() : void
-## why: TODO
+## why: private function m_flipDirection() : void
 @@ 14553 1 ecf14cd0c1428744 1
 +            if(Boolean(this.m_heldControls.RIGHT) && !m_facingForward && !this.m_heldControls.LEFT)
 @@ 14558 1 a2f3f00099eef7a9 1
 +            else if(Boolean(this.m_heldControls.LEFT) && m_facingForward && !this.m_heldControls.RIGHT)
 ## private function adjustTags(_:Point) : void
-## why: TODO
+## why: private function adjustTags(_:Point) : void
 @@ 14566 1 0a13c1cb31953daa 1
 +      private function adjustTags(param1:Point) : void
 @@ 14568 4 4fbfc38c7e8e4677 5
@@ -7669,7 +7676,7 @@
 +         this.m_pidHolderMC.x = _loc2_.x;
 +         this.m_pidHolderMC.y = _loc2_.y;
 ## private function m_checkBounds() : void
-## why: TODO
+## why: private function m_checkBounds() : void
 @@ 14576 20 736647469c177d02 27
 +         var _loc1_:Point = null;
 +         var _loc2_:Point = null;
@@ -7721,19 +7728,19 @@
 @@ 14658 1 15a5bd369bcc28f9 1
 +            if(!_loc3_ || Boolean(this.m_standby) || inState(CState.STAR_KO) || inState(CState.SCREEN_KO) || inState(CState.DEAD))
 ## private function setVar(_:String, _:*) : void
-## why: TODO
+## why: private function setVar(_:String, _:*) : void
 @@ 14672 1 fa57c1a64e55e8ed 1
 +      private function setVar(param1:String, param2:*) : void
 @@ 14674 1 0f8bb1d3dcb15d8a 1
 +         m_sprite[param1] = param2;
 ## public function setStanceVar(_:String, _:*) : void
-## why: TODO
+## why: public function setStanceVar(_:String, _:*) : void
 @@ 14677 1 9c5cd13110fbc548 1
 +      public function setStanceVar(param1:String, param2:*) : void
 @@ 14681 5 d0d7ee4f19a752f8 1
 +            m_sprite.stance[param1] = param2;
 ## private function v9bItemIsChargeAttack(_:String) : Boolean
-## why: TODO
+## why: smash/homerun charge without character item_* charging stance
 @@ 14689 1 7b4ebd38051b3e8b 1
 +      private function v9bItemIsChargeAttack(param1:String) : Boolean
 @@ 14691 2 7612da9b311e1c28 134
@@ -7872,7 +7879,7 @@
 +         _loc4_ = null;
 +         _loc5_ = null;
 ## override public function playFrame(_:String) : void
-## why: TODO
+## why: tryToGotoAndStop so a missing label in a mod character SWF doesn't throw
 @@ 14695 1 677363331e56731a 1
 +            m_delayPlayBackAnimation = param1;
 @@ 14705 3 154755cc0d8fa106 3
@@ -7910,7 +7917,7 @@
 @@ 14716 1 80e8dc83c2f3fd53 1
 +         if(_loc2_)
 ## override public function stancePlayFrame(_:*) : void
-## why: TODO
+## why: tryToGotoAndStop so a missing label in a mod character SWF doesn't throw
 @@ 14725 1 30bbce50197fe1bf 1
 +      override public function stancePlayFrame(param1:*) : void
 @@ 14729 1 4ca355962f93f20e 1
@@ -7931,11 +7938,11 @@
 +               Utils.tryToGotoAndStop(m_sprite.stance,param1);
 =989
 ## private function restartStance() : void
-## why: TODO
+## why: tryToGotoAndStop so a mod stance without frame 1 content doesn't throw
 @@ 14744 1 81d38e9e2b0e9001 1
 +            Utils.tryToGotoAndStop(m_sprite.stance,1);
 ## private function resetChargedAttacks() : void
-## why: TODO
+## why: private function resetChargedAttacks() : void
 @@ 14772 2 2d7272446a044f60 3
 +         var _loc1_:* = undefined;
 +         _loc1_ = undefined;
@@ -7943,7 +7950,7 @@
 @@ 14775 1 1f098599cd2b0367 1
 +            m_attack.ChargedAttacks[_loc1_] = null;
 ## private function attackIsCharged(_:String) : Boolean
-## why: TODO
+## why: private function attackIsCharged(_:String) : Boolean
 @@ 14779 1 6a594ad2ba114092 1
 +      private function attackIsCharged(param1:String) : Boolean
 @@ 14781 3 dd7c2437cf41da7f 4
@@ -7954,7 +7961,7 @@
 @@ 14787 1 d8ffb7390972e89e 1
 +         if(Boolean(_loc2_) && Boolean(_loc2_.LinkCharge) && Boolean(m_attack.ChargedAttacks[_loc2_.LinkCharge]))
 ## private function setCharge(_:String, _:String = null) : void
-## why: TODO
+## why: private function setCharge(_:String, _:String = null) : void
 @@ 14794 1 d2a851bffb7253fa 1
 +      private function setCharge(param1:String, param2:String = null) : void
 @@ 14796 2 b34b9be4f2af7f96 2
@@ -7963,7 +7970,7 @@
 @@ 14799 1 831d82c59737ab85 1
 +            m_attack.ChargedAttacks[param2] = true;
 ## private function incrementCharge(_:String, _:String = null) : void
-## why: TODO
+## why: controller rumble that ramps with smash charge level
 @@ 14808 1 9dbb225cba1df328 1
 +      private function incrementCharge(param1:String, param2:String = null) : void
 @@ 14810 3 73c6f1f50ccb34f6 4
@@ -8019,7 +8026,7 @@
 =610
 +            ++m_attackData.getAttack(param2).ChargeTime;
 ## private function unsetCharge(_:String) : void
-## why: TODO
+## why: private function unsetCharge(_:String) : void
 @@ 14818 1 fabaab92126d17bf 1
 +      private function unsetCharge(param1:String) : void
 @@ 14820 5 4430b0383556b8f8 7
@@ -8039,7 +8046,7 @@
 +            m_attack.ChargedAttacks[_loc3_.Name] = false;
 +            _loc3_.ChargeTime = 0;
 ## private function releaseKirbyPower(_:Boolean = false) : void
-## why: TODO
+## why: private function releaseKirbyPower(_:Boolean = false) : void
 @@ 14836 1 d42bc835a4c99937 1
 +      private function releaseKirbyPower(param1:Boolean = false) : void
 @@ 14838 1 da90b4e1be0da8b2 2
@@ -8057,13 +8064,13 @@
 +               _loc2_.x = OverlayX;
 +               _loc2_.y = OverlayY - 10 * m_sizeRatio;
 ## private function initTaunt() : void
-## why: TODO
+## why: private function initTaunt() : void
 @@ 14879 1 458f923da1b453c6 1
 +         else if(Boolean(this.m_heldControls.UP) || Boolean(this.m_heldControls.DOWN))
 @@ 14886 1 9e40e22acdc58097 1
 +         else if(Boolean(this.m_heldControls.LEFT) || Boolean(this.m_heldControls.RIGHT))
 ## public function armMenuPreviewIdle() : void
-## why: TODO
+## why: menu preview: put the CSS preview fighter grounded in idle stand with no camera target
 @@ 14900 0 da39a3ee5e6b4b0d 63
 +      public function armMenuPreviewIdle() : void
 =607
@@ -8129,7 +8136,7 @@
 =1056
 =27
 ## public function forceTaunt() : void
-## why: TODO
+## why: menu preview: taunt on demand in the CSS preview; BEFORE_TAUNT hook can cancel taunts
 @@ 14902 0 da39a3ee5e6b4b0d 36
 +         var _loc1_:Number = NaN;
 +         _loc1_ = Number(NaN);
@@ -8179,7 +8186,7 @@
 +                  this.initTaunt();
 =1127
 ## private function m_checkTaunt() : void
-## why: TODO
+## why: BEFORE_TAUNT hook; adds m_checkCharacterSwitch (JUMP2 swaps character via ModHost)
 @@ 14921 1 6a78745e7a9764e4 1
 +         if(Boolean(this.m_pressedControls.TAUNT) && this.inFreeState(CFreeState.ATTACKING) && !this.isNonInterruptableAttack() && m_collision.ground && !this.isLandingOrSkiddingOrChambering() && Boolean(this.m_characterStats.CanTaunt))
 @@ 14923 0 da39a3ee5e6b4b0d 8
@@ -8192,7 +8199,7 @@
 =1223
 =989
 ## private function m_checkCharacterSwitch() : void
-## why: TODO
+## why: private function m_checkCharacterSwitch() : void
 @@ 14927 1 eede4a8dead7feb1 1
 +      private function m_checkCharacterSwitch() : void
 @@ 14929 1 19b1b26887f7dfe2 66
@@ -8263,7 +8270,7 @@
 =612
 +         ModHost.runHook(ModHooks.AFTER_CHARACTER_SWITCH,switchCtx);
 ## private function isNonInterruptableAttack(_:uint = 0) : Boolean
-## why: TODO
+## why: private function isNonInterruptableAttack(_:uint = 0) : Boolean
 @@ 14932 1 872e487f51f085dc 1
 +      private function isNonInterruptableAttack(param1:uint = 0) : Boolean
 @@ 14934 1 c32e4421a976f10e 6
@@ -8274,7 +8281,7 @@
 =607
 +         return inState(CState.ATTACKING | param1) && (m_attack.AllowFullInterrupt || m_attack.IASA);
 ## private function checkHitLag() : void
-## why: TODO
+## why: private function checkHitLag() : void
 @@ 14971 1 30663b98828522ce 1
 +               if(Boolean(this.m_hitLagCanCancelWithJump) && this.jumpIsPressed())
 @@ 14975 1 b72a790f1c22d71e 1
@@ -8286,7 +8293,7 @@
 @@ 14992 1 ead4bb5a1f154423 1
 +               else if(Boolean(this.m_hitLagCanCancelWithJump) && this.jumpIsPressed() && !m_collision.ground && !(this.HoldingItem && !this.m_item.CanJumpWith) && this.m_jumpCount < this.m_characterStats.MaxJump && (Boolean(this.m_jumpSpeedMidairDelay.IsComplete) || Boolean(this.m_characterStats.HoldJump)) && !(this.m_jumpCount > 2 && !this.m_multiJumpDelay.IsComplete))
 ## private function positionEffects() : void
-## why: TODO
+## why: private function positionEffects() : void
 @@ 15003 4 827a0c5997c960e8 6
 +         var _loc1_:Number = NaN;
 +         var _loc2_:Number = NaN;
@@ -8313,7 +8320,7 @@
 +            this.m_starmanInvincibility.x = _loc1_;
 +            this.m_starmanInvincibility.y = _loc2_ - m_height * m_sizeRatio / 2;
 ## private function checkFrameControl() : void
-## why: TODO
+## why: controller rumble on landing, scaled by fall speed
 @@ 15128 0 da39a3ee5e6b4b0d 8
 +               if(Boolean(this.m_human) && this.ID > 0)
 =1112
@@ -8324,7 +8331,7 @@
 +                  });
 =1127
 ## override protected function checkTimers() : void
-## why: TODO
+## why: override protected function checkTimers() : void
 @@ 15147 10 a8b3f3607a83015f 20
 +         var _loc1_:Boolean = false;
 +         var _loc2_:int = 0;
@@ -8447,13 +8454,13 @@
 @@ 15681 1 7158f2350adc4b1f 1
 +               m_ySpeed = _loc4_;
 ## public function groundBounceCheck() : void
-## why: TODO
+## why: public function groundBounceCheck() : void
 @@ 15764 1 77c28172d6e48c62 1
 +         else if((inState(CState.FLYING) || inState(CState.TUMBLE_FALL)) && Boolean(this.m_canTech) && !this.m_hasBounced && Boolean(this.m_techReady) && !isHitStunOrParalysis())
 @@ 15769 1 d7d0cf2c43089545 1
 +         else if(inState(CState.FLYING) && Boolean(this.m_canBounce) && this.netYSpeed() >= m_max_ySpeed - 1)
 ## private function checkEdgeLean() : void
-## why: TODO
+## why: private function checkEdgeLean() : void
 @@ 15821 1 f113c31778d7a2e4 2
 +         var _loc1_:Boolean = false;
 +         _loc1_ = false;
@@ -8461,13 +8468,13 @@
 +            _loc1_ = m_collision.ground && m_xSpeed == 0 && checkLinearPathBetweenPoints(new Point(m_facingForward ? m_sprite.x + 5 : m_sprite.x - 5,m_sprite.y + 2),new Point(m_facingForward ? m_sprite.x + 5 : m_sprite.x - 5,m_sprite.y + 20),true,m_currentPlatform);
 +            if(_loc1_ && Boolean(Utils.hasLabel(m_sprite,"edgelean",true)))
 ## private function checkFatKirby() : void
-## why: TODO
+## why: private function checkFatKirby() : void
 @@ 15851 1 74d0612263a182f4 1
 +               if(Boolean(this.m_charIsFull) && getStanceVar("normalwalk",true))
 @@ 15882 1 da0b78d1550b9f42 1
 +               else if(inState(CState.HEAVY_LAND) && Boolean(Utils.hasLabel(m_sprite,"heavyland",true)))
 ## private function checkGroundStateChange() : void
-## why: TODO
+## why: controller rumble on landing, scaled by fall speed
 @@ 15929 1 a86d344e5e7aa0d3 1
 +         else if(inState(CState.JUMP_RISING) || inState(CState.JUMP_MIDAIR_RISING) || inState(CState.JUMP_FALLING) || inState(CState.HOVER) || Boolean(this.m_attackHovering))
 @@ 15933 0 da39a3ee5e6b4b0d 8
@@ -8480,7 +8487,7 @@
 =10241
 =989
 ## override protected function m_controlFrames() : void
-## why: TODO
+## why: expansion characters: fall back to stand/fall when the SWF has no entrance label
 @@ 15938 4 5154da1a3f8f3997 8
 +         var _loc1_:Boolean = false;
 +         var _loc2_:Number = NaN;
@@ -8539,7 +8546,7 @@
 @@ 16187 1 4aaa617e976c986c 1
 +            if(!_loc4_ && this.m_crouchFrame > 0)
 ## private function stopSoundID(_:int) : void
-## why: TODO
+## why: private function stopSoundID(_:int) : void
 @@ 16247 1 0e6e3812404efe0e 1
 +      private function stopSoundID(param1:int) : void
 @@ 16249 2 ab18b8dbe283b624 3
@@ -8552,7 +8559,7 @@
 @@ 16255 1 33b4164e6e35b054 1
 +               _loc2_.stop();
 ## public function playAttackSound(_:Number = -1) : int
-## why: TODO
+## why: public function playAttackSound(_:Number = -1) : int
 @@ 16260 1 2c39310d44c135e6 1
 +      public function playAttackSound(param1:Number = -1) : int
 @@ 16262 1 456fbb92efb4d49e 2
@@ -8570,7 +8577,7 @@
 @@ 16275 1 d3fa9cd0db0d2288 1
 +               return this.m_lastSFX = STAGEDATA.playSpecificSound(_loc2_[param1 - 1],this.m_characterStats.VolumeSFX);
 ## public function playVoiceSound(_:Number = -1) : int
-## why: TODO
+## why: public function playVoiceSound(_:Number = -1) : int
 @@ 16281 1 5992ecfa66aa9d22 1
 +      public function playVoiceSound(param1:Number = -1) : int
 @@ 16283 1 456fbb92efb4d49e 2
@@ -8588,7 +8595,7 @@
 @@ 16296 1 b6e03c5c8592b863 1
 +               return this.m_lastVFX = STAGEDATA.playSpecificVoice(_loc2_[param1 - 1],this.m_characterStats.VolumeVFX);
 ## public function playCharacterSound(_:String) : int
-## why: TODO
+## why: public function playCharacterSound(_:String) : int
 @@ 16302 1 12dab9a31cbdc497 1
 +      public function playCharacterSound(param1:String) : int
 @@ 16304 1 c951d12e7df18289 1
@@ -8596,19 +8603,19 @@
 @@ 16306 1 e0290227c7ddc266 1
 +            return STAGEDATA.playSpecificVoice(this.m_characterStats.Sounds[param1 + "2"] != null ? (Utils.random() > 0.5 ? this.m_characterStats.Sounds[param1 + "2"] : this.m_characterStats.Sounds[param1]) : this.m_characterStats.Sounds[param1],this.m_characterStats.VolumeVFX);
 ## public function toHelpless(_:* = null) : void
-## why: TODO
+## why: public function toHelpless(_:* = null) : void
 @@ 16311 1 bcc83eeeba65ed77 1
 +      public function toHelpless(param1:* = null) : void
 ## public function toLand(_:* = null) : void
-## why: TODO
+## why: public function toLand(_:* = null) : void
 @@ 16322 1 3cd711c9e03b691b 1
 +      public function toLand(param1:* = null) : void
 ## public function toHeavyLand(_:* = null) : void
-## why: TODO
+## why: public function toHeavyLand(_:* = null) : void
 @@ 16329 1 0196949239fa7d5a 1
 +      public function toHeavyLand(param1:* = null) : void
 ## public function toIdle(_:* = null) : void
-## why: TODO
+## why: public function toIdle(_:* = null) : void
 @@ 16336 1 4c6f9e4a8bbffeef 1
 +      public function toIdle(param1:* = null) : void
 @@ 16338 0 da39a3ee5e6b4b0d 5
@@ -8618,13 +8625,13 @@
 =2046
 =612
 ## public function toGrabbing(_:* = null) : void
-## why: TODO
+## why: public function toGrabbing(_:* = null) : void
 @@ 16342 1 0b7ea72999d78603 1
 +      public function toGrabbing(param1:* = null) : void
 @@ 16353 1 dc93fe0ada85c51e 1
 +               this.m_grabTimer = Utils.calculateGrabLength(this.m_grabbed[0].CharacterStats.Stamina > 0 ? this.m_grabbed[0].CharacterStats.Stamina - this.m_grabbed[0].getDamage() : Number(this.m_grabbed[0].getDamage()));
 ## public function toBounce(_:* = null) : void
-## why: TODO
+## why: public function toBounce(_:* = null) : void
 @@ 16364 1 bb9a3fdf76ad9deb 1
 +      public function toBounce(param1:* = null) : void
 @@ 16366 1 a9a62452b9db483b 2
@@ -8636,14 +8643,14 @@
 @@ 16383 1 721b054a48415e65 1
 +            _loc2_ += m_gravity;
 ## public function toCrashLand(_:* = null) : void
-## why: TODO
+## why: public function toCrashLand(_:* = null) : void
 @@ 16387 1 1c3a819fdc36f649 1
 +      public function toCrashLand(param1:* = null) : void
 ## public function toToss(_:* = null) : void
-## why: TODO
+## why: V9B hold-toss diag — log once when toToss is entered with an item
 @@ 16393 1 f56d965766dffb02 1
 +      public function toToss(param1:* = null) : void
-@@ 16395 9 6bcd70de8365a522 18
+@@ 16395 9 6bcd70de8365a522 22
 +         var _loc2_:Boolean = false;
 +         var _loc3_:Boolean = false;
 +         var _loc4_:Boolean = false;
@@ -8662,6 +8669,10 @@
 +         _loc8_ = Number(NaN);
 +         _loc9_ = null;
 +         _loc10_ = Number(NaN);
++         if(Boolean(this.m_item))
++         {
++            GameLog.write("[v09b] toss held=1 picked=" + (Boolean(this.m_item.PickedUp) ? 1 : 0) + " can=" + (Boolean(this.m_item.CanToss) ? 1 : 0) + " speed=" + this.m_item.TossSpeed + " v9b=" + (Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) ? 1 : 0) + " grab=" + (Boolean(this.m_pressedControls.GRAB) ? 1 : 0) + " frame=" + m_currentAnimationID);
++         }
 @@ 16408 6 ad565deb51f922c3 6
 +         _loc3_ = false;
 +         _loc4_ = false;
@@ -8746,21 +8757,21 @@
 @@ 16512 1 953acd7ae3b7c447 1
 +         if(!m_collision.ground && !this.jumpIsPressed() && !(this.jumpIsHeld() || Boolean(this.m_tap_jump) && Boolean(this.m_heldControls.UP)) && (m_ySpeed < 0 || this.m_midAirJumpConstantTime.MaxTime > 0 && !this.m_midAirJumpConstantTime.IsComplete))
 ## public function toFlying(_:* = null) : void
-## why: TODO
+## why: public function toFlying(_:* = null) : void
 @@ 16527 1 9ac7747da50bb5da 1
 +      public function toFlying(param1:* = null) : void
 ## public function toBarrel(_:* = null) : void
-## why: TODO
+## why: public function toBarrel(_:* = null) : void
 @@ 16533 1 83fb22bb5da941cd 1
 +      public function toBarrel(param1:* = null) : void
 ## public function playGlobalSound(_:String) : int
-## why: TODO
+## why: public function playGlobalSound(_:String) : int
 @@ 16543 1 475fb63a46149e7a 1
 +      public function playGlobalSound(param1:String) : int
 @@ 16545 1 5449092b6bbefd80 1
 +         return STAGEDATA.playSpecificSound(param1,this.m_characterStats.VolumeSFX);
 ## private function m_checkRevival() : void
-## why: TODO
+## why: AFTER_RESPAWN hook for mods
 @@ 16550 4 2b9dbe8031dbce2d 8
 +         var _loc1_:Vector.<MovieClip> = null;
 +         var _loc2_:Boolean = false;
@@ -8823,7 +8834,7 @@
 +                        "character":this
 +                     });
 ## public function suddenDeathRespawn() : void
-## why: TODO
+## why: public function suddenDeathRespawn() : void
 @@ 16660 1 8bebc194ceff9bc9 2
 +         var _loc1_:Vector.<MovieClip> = null;
 +         _loc1_ = null;
@@ -8832,7 +8843,7 @@
 +         _loc1_.push(m_sprite);
 +         STAGEDATA.CamRef.addTargets(_loc1_);
 ## private function checkDI() : void
-## why: TODO
+## why: private function checkDI() : void
 @@ 16678 6 a2a492648de2cdb2 10
 +         var _loc1_:Number = NaN;
 +         var _loc2_:Boolean = false;
@@ -8909,7 +8920,7 @@
 @@ 16804 1 5194cd4a746ce18d 1
 +            else if(_loc4_ === -1)
 ## public function FaceForward(_:Boolean) : void
-## why: TODO
+## why: public function FaceForward(_:Boolean) : void
 @@ 16881 1 1103dd3f55100a8f 1
 +      public function FaceForward(param1:Boolean) : void
 @@ 16883 1 53d5a4412e80d05e 1
@@ -8917,7 +8928,7 @@
 @@ 16893 1 894cb43c1d3bc5f5 1
 +         m_facingForward = param1;
 ## private function setAlpha(_:Number) : void
-## why: TODO
+## why: private function setAlpha(_:Number) : void
 @@ 16896 1 b88086cf7ede5c3c 1
 +      private function setAlpha(param1:Number) : void
 @@ 16898 1 f3d1357aac44639f 1
@@ -8931,7 +8942,7 @@
 @@ 16906 1 274fbc2f1819ab8f 1
 +         m_sprite.alpha = param1;
 ## public function advanceAllEffects() : void
-## why: TODO
+## why: null-guard yoshi egg stance and poison effect (crash fix)
 @@ 16936 2 003563815a6af81b 5
 +         if(Boolean(this.m_yoshiEggMC) && Boolean(this.m_yoshiEggMC.stance))
 =610
@@ -8939,7 +8950,7 @@
 =612
 +         if(Boolean(this.m_poisonEffect) && Boolean(this.m_poisonEffect.parent))
 ## public function playAllEffects() : void
-## why: TODO
+## why: public function playAllEffects() : void
 @@ 16982 2 90d7f979e107c570 3
 +         var _loc1_:int = 0;
 +         _loc1_ = 0;
@@ -8957,7 +8968,7 @@
 @@ 17008 0 da39a3ee5e6b4b0d 1
 +               _loc1_++;
 ## private function checkPause() : void
-## why: TODO
+## why: route pause-menu stock change through the STOCK_CHANGE hook
 @@ 17034 6 cd996b56ea9f016d 9
 +         var _loc1_:int = 0;
 +         var _loc2_:Character = null;
@@ -8985,7 +8996,7 @@
 @@ 17053 0 da39a3ee5e6b4b0d 1
 +               this.m_lives = this.fireStockChange(this.m_lives,this.m_lives - 1);
 ## private function updateComboValues() : void
-## why: TODO
+## why: private function updateComboValues() : void
 @@ 17075 3 75de45102e6793df 4
 +         var _loc1_:Character = null;
 +         _loc1_ = null;
@@ -8994,7 +9005,7 @@
 @@ 17079 1 b27c4c2c1e981f34 1
 +            if(!(_loc1_.ActionShot || _loc1_.HitLag > 0 || _loc1_.inState(CState.CRASH_GETUP) || _loc1_.inState(CState.CRASH_LAND) || _loc1_.inState(CState.TECH_GROUND) || _loc1_.inState(CState.TECH_ROLL) || _loc1_.inState(CState.ROLL) || _loc1_.inState(CState.CRASH_GETUP) || _loc1_.inState(CState.CAUGHT) || _loc1_.inState(CState.INJURED) || _loc1_.inState(CState.FLYING)))
 ## public function pauseControlChecks() : void
-## why: TODO
+## why: public function pauseControlChecks() : void
 @@ 17122 10 acc4dfd349e0639f 17
 +         var _loc1_:int = 0;
 +         var _loc2_:Boolean = false;
@@ -9094,7 +9105,7 @@
 @@ 17354 1 19afa54d1e8db022 1
 +               else if(_loc4_)
 ## override public function PERFORMALL() : void
-## why: TODO
+## why: time stop: skip the character tick while frozen; runs the character-switch check each frame
 @@ 17381 7 66642d8079aab618 11
 +            this.tickTime();
 +            if(!this.IsFrozenInTime)
@@ -9162,7 +9173,7 @@
 @@ 17438 0 da39a3ee5e6b4b0d 1
 +            this.tickTime();
 ## override protected function PREPERFORM() : void
-## why: TODO
+## why: time stop freeze; studio deep-paint holds fragile clips; null-guard debugConsole
 @@ 17451 0 da39a3ee5e6b4b0d 2
 +         var fragileClip:Boolean = false;
 +         fragileClip = false;
@@ -9218,7 +9229,7 @@
 =1127
 =989
 ## override protected function POSTPERFORM() : void
-## why: TODO
+## why: time stop freeze + form-costume inject ticks; no replay recording in menu preview/without replay data
 @@ 17479 3 8eeaaaa9407f8368 9
 +               if(!this.IsFrozenInTime)
 =1112
@@ -9249,7 +9260,7 @@
 @@ 17495 1 96f5e1cc7458eae0 1
 +         if(Boolean(!STAGEDATA.IsMenuPreview && !STAGEDATA.Paused && m_player_id > 0 && !STAGEDATA.ReplayMode && STAGEDATA.ReplayDataObj && this.m_key) && Boolean(ModeFeatures.hasFeature(ModeFeatures.ALLOW_REPLAY_RECORD,STAGEDATA.GameRef.GameMode)) && Boolean(this.m_human))
 ## override public function get IsFrozenInTime() : Boolean
-## why: TODO
+## why: time stop API for mods (stopTime/resumeTime/applyTimeFreeze); attachEffect hooks + form palette on effects
 @@ 17500 0 da39a3ee5e6b4b0d 158
 =27
 +      override public function get IsFrozenInTime() : Boolean

@@ -331,6 +331,7 @@ package
 		public function pickWeightedTrack(stageId:String):String
 		{
 			var list:Array;
+			var playable:Array;
 			var i:int;
 			var tid:String;
 			var w:Number;
@@ -338,10 +339,22 @@ package
 			var roll:Number;
 			var acc:Number;
 			list = songsForStage(stageId);
-			if (!list || list.length < 1)
+			playable = [];
+			i = 0;
+			while (list && i < list.length)
+			{
+				tid = MusicPacks.canonicalTrackId(String(list[i]));
+				i++;
+				if (tid && matchTrackPlayable(tid))
+				{
+					playable.push(tid);
+				};
+			};
+			if (!playable || playable.length < 1)
 			{
 				return (null);
 			};
+			list = playable;
 			total = 0;
 			i = 0;
 			while (i < list.length)
@@ -373,6 +386,54 @@ package
 				i++;
 			};
 			return String(list[list.length - 1]);
+		}
+
+		/**
+		 * A match can play local files, ResourceManager music, or an adopted SWF
+		 * Sound class. A frozen bgm_v09b_* row with no mp3 is not playable.
+		 */
+		private function matchTrackPlayable(trackId:String):Boolean
+		{
+			var meta:Object;
+			var path:String;
+			if (!trackId || !m_catalog)
+			{
+				return (false);
+			};
+			meta = m_catalog.songMeta ? m_catalog.songMeta[trackId] : null;
+			if (meta && meta.file)
+			{
+				try
+				{
+					if (new File(String(meta.file)).exists)
+					{
+						return (true);
+					};
+				}
+				catch (fileErr:*)
+				{
+				};
+			};
+			if (meta && meta.v09bSound && meta.v09bClass)
+			{
+				return (true);
+			};
+			if (trackId.indexOf("bgm_v09b_") == 0 || trackId.indexOf("v09s_") == 0)
+			{
+				return (false);
+			};
+			path = null;
+			try
+			{
+				if (MusicCacheFilter.soundOnDisk(trackId))
+				{
+					return (true);
+				};
+			}
+			catch (diskErr:*)
+			{
+			};
+			return (m_catalog.trackListed(trackId));
 		}
 
 		public function frequency(stageId:String, trackId:String):Number

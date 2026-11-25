@@ -213,7 +213,7 @@
 +                        _loc0_.rotation = _loc2_;
 =314
 ## override public function reactionClank(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
-## why: TODO
+## why: override public function reactionClank(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 @@ 1458 0 da39a3ee5e6b4b0d 4
 +         var nine1:Boolean = this.m_owner is Character && Boolean(Character(this.m_owner).getCharacterStat("v9b"));
 +         var nine2:Boolean = otherSprite is Character && Boolean(Character(otherSprite).getCharacterStat("v9b")) || otherSprite is Projectile && Projectile(otherSprite).getOwner() is Character && Boolean(Character(Projectile(otherSprite).getOwner()).getCharacterStat("v9b"));

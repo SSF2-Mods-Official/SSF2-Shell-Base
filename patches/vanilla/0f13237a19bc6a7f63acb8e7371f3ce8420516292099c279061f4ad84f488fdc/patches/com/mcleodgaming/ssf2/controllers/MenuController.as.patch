@@ -215,8 +215,14 @@
 +         return _loc4_;
 ## public static function disposeAllMenus(_:Boolean = false) : void
 ## why: clear the mod-provided hitbox test menu on dispose
-@@ 176 0 da39a3ee5e6b4b0d 1
+@@ 176 0 da39a3ee5e6b4b0d 3
 +         m_hitBoxTestMenu = null;
++         /* Park character-select menus: backMain always passes true, but nulling forces a full
++          * CharMCHash rebuild on the next open (~2s). removeAllMenus already detach them. */
+@@ 178 4 8e40a293184caed2 0
+@@ 184 1 0dd8cd9884470d34 0
+@@ 187 1 5e63792b7aa14e93 0
+@@ 189 4 e7029a3758175bef 0
 ## public static function removeAllMenus() : void
 ## why: remove mod-provided hitbox/palette maker/costume selector menus with the rest
 @@ 342 0 da39a3ee5e6b4b0d 4

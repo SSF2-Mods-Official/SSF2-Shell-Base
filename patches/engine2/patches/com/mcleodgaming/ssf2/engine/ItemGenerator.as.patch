@@ -43,7 +43,7 @@
 =107
 +               return false;
 ## public function getItemByMC(_:MovieClip) : Item
-## why: TODO
+## why: public function getItemByMC(_:MovieClip) : Item
 @@ 668 0 da39a3ee5e6b4b0d 1
 +         var root:MovieClip = null;
 @@ 670 1 477fad330c93b2aa 11

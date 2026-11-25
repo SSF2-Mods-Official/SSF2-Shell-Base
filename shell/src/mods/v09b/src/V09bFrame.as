@@ -4,6 +4,8 @@ package
 	import flash.utils.CompressionAlgorithm;
 	import flash.utils.Endian;
 
+	import ssf2mm.shared.EngineRefs;
+
 	/**
 	 * A 0.9b stage assigns cameraParameters in a frame script.
 	 * That script starts with Security.allowDomain, which throws Error #3207
@@ -38,15 +40,29 @@ package
 			{
 				return false;
 			};
-			blocks = abcBlocks(swf);
-			i = 0;
-			while (i < blocks.length)
+			try
 			{
-				if (applyAbc(mc, blocks[i] as ByteArray))
+				blocks = abcBlocks(swf);
+				i = 0;
+				while (i < blocks.length)
 				{
-					return true;
+					if (applyAbc(mc, blocks[i] as ByteArray))
+					{
+						return true;
+					};
+					i++;
 				};
-				i++;
+			}
+			catch (err:*)
+			{
+				try
+				{
+					EngineRefs.gameLog("[v09b] frame read err=" + err);
+				}
+				catch (logErr:*)
+				{
+				};
+				return false;
 			};
 			return false;
 		}
@@ -69,7 +85,7 @@ package
 			abc.readUnsignedShort();
 			abc.readUnsignedShort();
 			ints = intPool(abc);
-			uints = intPool(abc);
+			uints = uintPool(abc);
 			doubles = doublePool(abc);
 			strings = stringPool(abc);
 			skipNamespaces(abc);
@@ -92,6 +108,22 @@ package
 			return false;
 		}
 
+		private static function s24(b:ByteArray):int
+		{
+			var n:int;
+			n = b.readUnsignedByte() | (b.readUnsignedByte() << 8) | (b.readUnsignedByte() << 16);
+			if ((n & 0x800000) != 0)
+			{
+				n = int(uint(n) | 0xFF000000);
+			};
+			return n;
+		}
+
+		/**
+		 * Walk a frame method. Jump offsets are ignored so every switch case
+		 * runs; that reaches cameraParameters after randomSort and collects
+		 * each songName for the jukebox titles.
+		 */
 		private static function run(mc:Object, code:ByteArray, names:Array, strings:Array, doubles:Array, ints:Array, uints:Array):Boolean
 		{
 			var stack:Array;
@@ -99,14 +131,18 @@ package
 			var idx:int;
 			var argc:int;
 			var value:*;
-			var obj:*;
 			var key:*;
 			var name:String;
 			var pending:Object;
 			var n:int;
 			var built:Object;
+			var arr:Array;
+			var titles:Object;
+			var musicIds:Array;
+			var songNames:Array;
 			stack = [];
 			pending = {};
+			songNames = [];
 			code.endian = Endian.LITTLE_ENDIAN;
 			code.position = 0;
 			while (code.bytesAvailable > 0)
@@ -120,17 +156,87 @@ package
 				{
 					stack.push(null);
 				}
+				else if (op == 0xD4 || op == 0xD5 || op == 0xD6 || op == 0xD7)
+				{
+					safePop(stack);
+				}
 				else if (op == 0x62)
 				{
 					u30(code);
 					stack.push(null);
 				}
+				else if (op == 0x63)
+				{
+					u30(code);
+					safePop(stack);
+				}
 				else if (op == 0x30 || op == 0x29)
 				{
-					stack.pop();
+					safePop(stack);
+				}
+				else if (op == 0x2B)
+				{
+					value = safePop(stack);
+					key = safePop(stack);
+					stack.push(value);
+					stack.push(key);
 				}
 				else if (op == 0x1D || op == 0x47 || op == 0x02 || op == 0x09)
 				{
+				}
+				else if (op == 0x08)
+				{
+					/* kill local */
+					u30(code);
+				}
+				else if (op == 0x0C || op == 0x0D || op == 0x0E || op == 0x0F)
+				{
+					/* ifnlt / ifnge / ifngt / ifnle */
+					safePop(stack);
+					safePop(stack);
+					s24(code);
+				}
+				else if (op == 0x48)
+				{
+					safePop(stack);
+					return false;
+				}
+				else if (op == 0xEF)
+				{
+					code.readUnsignedByte();
+					u30(code);
+					code.readUnsignedByte();
+					u30(code);
+				}
+				else if (op == 0xF0 || op == 0xF1)
+				{
+					u30(code);
+				}
+				else if (op == 0x10)
+				{
+					s24(code);
+				}
+				else if (op == 0x11 || op == 0x12)
+				{
+					safePop(stack);
+					s24(code);
+				}
+				else if (op >= 0x13 && op <= 0x1A)
+				{
+					safePop(stack);
+					safePop(stack);
+					s24(code);
+				}
+				else if (op == 0x1B)
+				{
+					safePop(stack);
+					s24(code);
+					n = u30(code);
+					while (n >= 0)
+					{
+						s24(code);
+						n--;
+					};
 				}
 				else if (op == 0x20 || op == 0x21)
 				{
@@ -176,29 +282,163 @@ package
 				}
 				else if (op == 0x2A)
 				{
-					value = stack.pop();
+					value = safePop(stack);
 					stack.push(value);
 					stack.push(value);
+				}
+				else if (op == 0x56)
+				{
+					argc = u30(code);
+					arr = [];
+					n = argc;
+					while (n > 0)
+					{
+						arr.unshift(safePop(stack));
+						n--;
+					};
+					stack.push(arr);
+					if (stringArray(arr))
+					{
+						pending.musicList = arr;
+					};
 				}
 				else if (op == 0x5D || op == 0x5E || op == 0x60)
 				{
 					u30(code);
 					stack.push(null);
 				}
-				else if (op == 0x4F || op == 0x46 || op == 0x4E || op == 0x45)
+				else if (op == 0x66)
+				{
+					idx = u30(code);
+					if (runtimeName(int(multinameAt(names, idx).kind)))
+					{
+						safePop(stack);
+					};
+					safePop(stack);
+					stack.push(null);
+				}
+				else if (op == 0x80 || op == 0x86 || op == 0x87)
+				{
+					u30(code);
+				}
+				else if (op == 0x82 || op == 0x85 || op == 0x70 || op == 0x73 || op == 0x74 || op == 0x75 || op == 0x76)
+				{
+				}
+				else if (op == 0x91 || op == 0x93 || op == 0x96 || op == 0x97 || op == 0x90)
+				{
+					safePop(stack);
+					stack.push(null);
+				}
+				else if (op == 0x94 || op == 0xC2)
+				{
+					u30(code);
+				}
+				else if (op == 0x95)
+				{
+					safePop(stack);
+					stack.push(null);
+				}
+				else if (op == 0xAE || op == 0xAF || op == 0xA0 || op == 0xA1 || op == 0xA2 || op == 0xA3 || op == 0xA4 || op == 0xA5
+					|| op == 0xA8 || op == 0xA9 || op == 0xAA || op == 0xAB || op == 0xAC || op == 0xAD
+					|| op == 0xB0 || op == 0xB1 || op == 0xB2 || op == 0xB3 || op == 0xB4 || op == 0xB6 || op == 0xB7)
+				{
+					safePop(stack);
+					safePop(stack);
+					stack.push(null);
+				}
+				else if (op == 0xC0 || op == 0xC1 || op == 0xC3 || op == 0xC4)
+				{
+					safePop(stack);
+					stack.push(null);
+				}
+				else if (op == 0x64)
+				{
+					stack.push(null);
+				}
+				else if (op == 0x65)
+				{
+					code.readUnsignedByte();
+					stack.push(null);
+				}
+				else if (op == 0x6C)
+				{
+					u30(code);
+					safePop(stack);
+					stack.push(null);
+				}
+				else if (op == 0x6D)
+				{
+					u30(code);
+					safePop(stack);
+					safePop(stack);
+				}
+				else if (op == 0x32)
+				{
+					safePop(stack);
+				}
+				else if (op == 0x1C)
+				{
+					u30(code);
+					stack.push(null);
+				}
+				else if (op == 0x28)
+				{
+					stack.push(Number.NaN);
+				}
+				else if (op == 0x50)
 				{
 					u30(code);
 					argc = u30(code);
 					n = argc + 1;
 					while (n > 0)
 					{
-						stack.pop();
+						safePop(stack);
 						n--;
 					};
-					if (op == 0x46 || op == 0x45)
+				}
+				else if (op == 0x58)
+				{
+					u30(code);
+					safePop(stack);
+					stack.push(null);
+				}
+				else if (op == 0x4F || op == 0x46 || op == 0x4E || op == 0x45 || op == 0x4A)
+				{
+					idx = u30(code);
+					argc = u30(code);
+					arr = [];
+					n = argc;
+					while (n > 0)
+					{
+						arr.unshift(safePop(stack));
+						n--;
+					};
+					if (runtimeName(int(multinameAt(names, idx).kind)))
+					{
+						safePop(stack);
+					};
+					safePop(stack);
+					name = String(multinameAt(names, idx).name);
+					if (op == 0x4A && name == "Array" && stringArray(arr))
+					{
+						pending.musicList = arr;
+						stack.push(arr);
+					}
+					else if (op == 0x46 || op == 0x45 || op == 0x4A)
 					{
 						stack.push(null);
 					};
+				}
+				else if (op == 0x41 || op == 0x42)
+				{
+					argc = u30(code);
+					n = argc + 1;
+					while (n > 0)
+					{
+						safePop(stack);
+						n--;
+					};
+					stack.push(null);
 				}
 				else if (op == 0x49)
 				{
@@ -206,7 +446,7 @@ package
 					n = argc + 1;
 					while (n > 0)
 					{
-						stack.pop();
+						safePop(stack);
 						n--;
 					};
 				}
@@ -217,8 +457,8 @@ package
 					n = argc;
 					while (n > 0)
 					{
-						value = stack.pop();
-						key = stack.pop();
+						value = safePop(stack);
+						key = safePop(stack);
 						built[String(key)] = value;
 						n--;
 					};
@@ -227,12 +467,21 @@ package
 				else if (op == 0x61 || op == 0x68)
 				{
 					idx = u30(code);
-					value = stack.pop();
-					stack.pop();
-					name = idx < names.length ? String(names[idx]) : "";
-					if (name == "stageMusic" || name == "loopLoc" || name == "cameraParameters")
+					value = safePop(stack);
+					if (runtimeName(int(multinameAt(names, idx).kind)))
+					{
+						safePop(stack);
+					};
+					safePop(stack);
+					name = String(multinameAt(names, idx).name);
+					if (name == "stageMusic" || name == "loopLoc" || name == "cameraParameters" || name == "songName")
 					{
 						pending[name] = value;
+					};
+					if (name == "songName" && value is String && String(value).length > 0)
+					{
+						songNames.push(String(value));
+						mc.songName = String(value);
 					};
 					if (name == "cameraParameters" && value)
 					{
@@ -246,15 +495,66 @@ package
 						{
 							mc.loopLoc = pending.loopLoc;
 						};
+						if ("songName" in pending && pending.songName is String)
+						{
+							mc.songName = String(pending.songName);
+						};
+						musicIds = pending.musicList as Array;
+						if (musicIds && songNames.length > 0)
+						{
+							titles = {};
+							n = 0;
+							while (n < musicIds.length && n < songNames.length)
+							{
+								titles[String(musicIds[n])] = String(songNames[n]);
+								n++;
+							};
+							mc.v09b_song_titles = titles;
+						};
 						return true;
 					};
 				}
 				else
 				{
+					try
+					{
+						EngineRefs.gameLog("[v09b] frame op=0x" + op.toString(16) + " pos=" + code.position);
+					}
+					catch (logErr:*)
+					{
+					};
 					return false;
 				};
 			};
 			return false;
+		}
+
+		private static function safePop(stack:Array):*
+		{
+			if (!stack || stack.length < 1)
+			{
+				return null;
+			};
+			return stack.pop();
+		}
+
+		private static function stringArray(arr:Array):Boolean
+		{
+			var i:int;
+			if (!arr || arr.length < 1)
+			{
+				return false;
+			};
+			i = 0;
+			while (i < arr.length)
+			{
+				if (!(arr[i] is String) || String(arr[i]).length < 1)
+				{
+					return false;
+				};
+				i++;
+			};
+			return true;
 		}
 
 		private static function abcBlocks(swf:ByteArray):Array
@@ -363,6 +663,28 @@ package
 			return result;
 		}
 
+		/** AVM2 integer pool entries are variable-length s32, not fixed 4-byte ints. */
+		private static function s32(b:ByteArray):int
+		{
+			var result:uint;
+			var shift:int;
+			var byte:uint;
+			result = 0;
+			shift = 0;
+			do
+			{
+				byte = b.readUnsignedByte();
+				result |= uint(byte & 0x7F) << shift;
+				shift += 7;
+			}
+			while ((byte & 0x80) != 0 && shift < 35);
+			if (shift < 32 && (byte & 0x40) != 0)
+			{
+				result |= uint(0xFFFFFFFF << shift);
+			};
+			return int(result);
+		}
+
 		private static function intPool(b:ByteArray):Array
 		{
 			var count:int;
@@ -373,7 +695,23 @@ package
 			i = 1;
 			while (i < count)
 			{
-				out.push(b.readInt());
+				out.push(s32(b));
+				i++;
+			};
+			return out;
+		}
+
+		private static function uintPool(b:ByteArray):Array
+		{
+			var count:int;
+			var out:Array;
+			var i:int;
+			count = u30(b);
+			out = [0];
+			i = 1;
+			while (i < count)
+			{
+				out.push(u30(b));
 				i++;
 			};
 			return out;
@@ -456,8 +794,9 @@ package
 			var kind:int;
 			var nameIdx:int;
 			var params:int;
+			var label:String;
 			count = u30(b);
-			out = [""];
+			out = [{name: "", kind: 0}];
 			i = 1;
 			while (i < count)
 			{
@@ -494,10 +833,36 @@ package
 						params--;
 					};
 				};
-				out.push(nameIdx > 0 && nameIdx < strings.length ? strings[nameIdx] : "");
+				label = nameIdx > 0 && nameIdx < strings.length ? strings[nameIdx] : "";
+				out.push({name: label, kind: kind});
 				i++;
 			};
 			return out;
+		}
+
+		/** RTQName / MultinameL need a runtime name on the stack. */
+		private static function runtimeName(kind:int):Boolean
+		{
+			return (kind == 0x11 || kind == 0x12 || kind == 0x1B || kind == 0x1C);
+		}
+
+		private static function multinameAt(names:Array, idx:int):Object
+		{
+			var entry:*;
+			if (idx < 0 || idx >= names.length)
+			{
+				return ({name: "", kind: 0});
+			};
+			entry = names[idx];
+			if (entry is String)
+			{
+				return ({name: String(entry), kind: 0});
+			};
+			if (entry && ("name" in entry))
+			{
+				return (entry);
+			};
+			return ({name: "", kind: 0});
 		}
 
 		private static function skipMethods(b:ByteArray):void

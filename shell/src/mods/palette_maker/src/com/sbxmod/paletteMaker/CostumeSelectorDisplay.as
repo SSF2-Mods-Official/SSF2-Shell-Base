@@ -37,7 +37,11 @@ package com.sbxmod.paletteMaker
 		private var lastAddedVaultCostumeName:String = null;
 		private var lastAddedVaultCostume:Object = null;
 		private var buildIndex:int = 0;
-		private var batchSize:int = 3;
+		private var batchSize:int = 7;
+		private var m_gridFadeTick:Function = null;
+		private var m_gridRevealed:Boolean = false;
+		private static const GRID_COLS:int = 7;
+		private static const VISIBLE_ROWS:int = 2;
 		private var packBrowserSelectBusy:Boolean = false;
 		private var packBrowserMask:MovieClip = null;
 		private static const PACK_BROWSER_LAYER_X:Number = 72;
@@ -234,26 +238,47 @@ package com.sbxmod.paletteMaker
 				};
 			};
 			selectedCostume = 0;
+			stopCostumeGridFade();
+			m_gridRevealed = false;
 			container = new MovieClip();
 			container.x = 48;
 			container.y = 37;
+			container.alpha = 0;
 			containerButton = new Array();
 			m_subMenu.addChild(container);
 			container.mask = m_subMenu.masker;
 			updateNameplate();
 			refreshToolbarVisibility();
 			buildIndex = 0;
-			// Vault shells are cheap (no PA) — blaze through; local keeps small batches.
-			batchSize = onlineImportMode ? 40 : 3;
-			m_subMenu.addEventListener(Event.ENTER_FRAME, buildStep);
+			// First two rows (visible) paint now so the grid can show immediately.
+			batchSize = onlineImportMode ? 40 : 7;
+			paintCostumeBatch(onlineImportMode ? 40 : (GRID_COLS * VISIBLE_ROWS));
+			try
+			{
+				refreshTileAlphas();
+				avoidTakenSelection();
+				updateMoveToEndPosition();
+			}
+			catch (firstErr:Error)
+			{
+			};
+			fadeCostumeGridIn();
+			if (buildIndex < allCostumes.length)
+			{
+				m_subMenu.addEventListener(Event.ENTER_FRAME, buildStep);
+			}
+			else if (onlineImportMode)
+			{
+				previewCatchUpIndex = 0;
+				m_subMenu.addEventListener(Event.ENTER_FRAME, previewCatchUpStep);
+			};
 		}
-		
-		private function buildStep(e:Event):void
+
+		private function paintCostumeBatch(maxSteps:int):void
 		{
-			var steps:int = batchSize;
 			var i:int;
 			var idx:int;
-			for (i = 0; i < steps && buildIndex < allCostumes.length; i++)
+			for (i = 0; i < maxSteps && buildIndex < allCostumes.length; i++)
 			{
 				idx = buildIndex;
 				try
@@ -266,6 +291,11 @@ package com.sbxmod.paletteMaker
 				};
 				buildIndex++;
 			};
+		}
+		
+		private function buildStep(e:Event):void
+		{
+			paintCostumeBatch(batchSize);
 			if (buildIndex >= allCostumes.length)
 			{
 				m_subMenu.removeEventListener(Event.ENTER_FRAME, buildStep);
@@ -337,6 +367,53 @@ package com.sbxmod.paletteMaker
 			{
 				throw err;
 			};
+		}
+
+		/** After the visible rows are painted; one ease reveals the grid. */
+		private function fadeCostumeGridIn():void
+		{
+			var startTime:int = 0;
+			var duration:int = 140;
+			var tick:Function = null;
+			var n:int = 0;
+			if (!container || m_gridRevealed)
+			{
+				return;
+			};
+			m_gridRevealed = true;
+			stopCostumeGridFade();
+			container.alpha = 0;
+			n = containerButton ? containerButton.length : 0;
+			startTime = getTimer();
+			tick = function(e:Event):void
+			{
+				var progress:Number = Math.min((getTimer() - startTime) / duration, 1);
+				var u:Number = 1 - (1 - progress) * (1 - progress);
+				if (!container)
+				{
+					stopCostumeGridFade();
+					return;
+				};
+				container.alpha = u;
+				if (progress >= 1)
+				{
+					stopCostumeGridFade();
+					container.alpha = 1;
+					PaletteDeep.note("[palette_maker] grid fade done");
+				};
+			};
+			m_gridFadeTick = tick;
+			container.addEventListener(Event.ENTER_FRAME, tick);
+			PaletteDeep.note("[palette_maker] grid fade start n=" + n);
+		}
+
+		private function stopCostumeGridFade():void
+		{
+			if (container && m_gridFadeTick != null)
+			{
+				container.removeEventListener(Event.ENTER_FRAME, m_gridFadeTick);
+			};
+			m_gridFadeTick = null;
 		}
 
 		public function closeFromPad():void
@@ -1351,6 +1428,7 @@ package com.sbxmod.paletteMaker
 	
 		private function removeAllContainers():void
 		{
+			stopCostumeGridFade();
 			for (var i:int = 0; i < containerButton.length; i++)
 			{
 				var btn:* = containerButton[i];

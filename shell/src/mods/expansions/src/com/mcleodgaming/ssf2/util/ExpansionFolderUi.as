@@ -151,6 +151,37 @@ package com.mcleodgaming.ssf2.util
          return kicked;
       }
 
+      /** Sync decode select PNGs for mapping-row packs so VSMenu construct during load sees chips. */
+      public static function warmCssRosterSync() : int
+      {
+         var ids:Array = null;
+         var i:int = 0;
+         var id:String = null;
+         var n:int = 0;
+         var got:int = 0;
+         ids = cssRosterPackIds();
+         n = ids.length;
+         if(n > CSS_WARM_CAP)
+         {
+            n = CSS_WARM_CAP;
+         }
+         i = 0;
+         while(i < n)
+         {
+            id = String(ids[i]);
+            if(loadSlotSync(id, "select"))
+            {
+               got++;
+            }
+            i++;
+         }
+         if(got > 0)
+         {
+            GameLog.write("[real_expansions] css warm sync n=" + got);
+         }
+         return got;
+      }
+
       private static function cssRosterPackIds() : Array
       {
          var out:Array = null;

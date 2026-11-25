@@ -15,7 +15,7 @@
 +      /** Character.generateItem sets this around Item ctor so getCharacter(uid<=0) can resolve. */
 +      public static var s_spawnOwnerChar:Character = null;
 ## public function Attack(_:String, _:Boolean) : void
-## why: TODO
+## why: public function Attack(_:String, _:Boolean) : void
 @@ 489 1 e4f600bed96867c2 9
 +         s_playFrameOwner = this;
 +         try

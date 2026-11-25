@@ -9,6 +9,9 @@ package com.mcleodgaming.ssf2.modhost
       
       public static const BEFORE_INITIAL_MENU:String = "BEFORE_INITIAL_MENU";
       
+      /** After MenuController.init during load — bake CSS mappings and pre-create CSS menus before 100%. */
+      public static const CSS_LOAD_BAKE:String = "CSS_LOAD_BAKE";
+      
       public static const CONFIG_LOADED:String = "CONFIG_LOADED";
       
       public static const MATCH_START:String = "MATCH_START";

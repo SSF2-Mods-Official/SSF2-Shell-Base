@@ -57,6 +57,40 @@
 =24
 =30
 +         ModHost.runHook(ModHooks.STATS_SYNC,{"expansionCount":Stats.m_expansions.length});
+## public static function writeStatsPatch(_:Object, _:String) : void
+## why: public static function writeStatsPatch(_:Object, _:String) : void
+@@ 97 0 da39a3ee5e6b4b0d 31
++      public static function writeStatsPatch(data:Object, visitorID:String) : void
+=13
+=70
+=71
++         if(Boolean(charName) && Boolean(visitorID))
+=24
++            if(Stats.m_statObjects[visitorID] == undefined)
+=57
++               Stats.m_statObjects[visitorID] = new Object();
+=63
+=78
+=57
++               data.cData.statsName = visitorID;
++               data.cData.power = visitorID;
++               Stats.m_statObjects[visitorID].cData = data.cData;
+=63
+=82
+=57
++               Stats.m_statObjects[visitorID].aData = data.aData;
+=63
+=86
+=57
++               Stats.m_statObjects[visitorID].pData = data.pData;
+=63
+=90
+=57
++               Stats.m_statObjects[visitorID].iData = data.iData;
+=63
+=30
+=15
+=7
 ## public static function getStats(_:String, _:Number = -1) : CharacterData
 ## why: expansion characters: 'xp' resolves the active expansion; adds resolveExpansionStatsName/CharacterData
 @@ 99 0 da39a3ee5e6b4b0d 12

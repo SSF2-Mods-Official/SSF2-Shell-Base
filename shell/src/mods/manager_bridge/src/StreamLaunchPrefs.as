@@ -90,6 +90,12 @@ package
 				{
 					core.m_attractEnabled = Boolean(data.attract);
 				};
+				if (data.extract || softExtractJobPresent())
+				{
+					core.m_bootIntro = "skip";
+					core.m_attractEnabled = false;
+					log("soft extract — intro=skip attract=0");
+				};
 				log("boot.json intro=" + core.m_bootIntro + " path=" + (core.m_bootIntroPath || "(none)")
 					+ " pool=" + (core.m_randomPool ? core.m_randomPool.length : 0)
 					+ " fullscreen=" + core.m_wantFullscreen
@@ -99,6 +105,20 @@ package
 			{
 				log("boot.json error: " + err);
 			};
+		}
+
+		private function softExtractJobPresent():Boolean
+		{
+			var file:File;
+			try
+			{
+				file = File.applicationDirectory.resolvePath("expansions/state/extract.json");
+				return Boolean(file && file.exists);
+			}
+			catch (e:*)
+			{
+			};
+			return false;
 		}
 
 		internal function readLaunch():void

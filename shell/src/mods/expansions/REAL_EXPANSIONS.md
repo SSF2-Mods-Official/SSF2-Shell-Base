@@ -11,10 +11,10 @@ expansions/character/<id>/
   <id>.swf                   # fighter (name, guid, seriesIcon live inside this SWF)
   assets.swf                 # UI art — generic SymbolClass names, no character prefix
   costumes.json              # optional
-  classic.json               # Classic Mode series / teammates (recommended)
+  info.json                  # name, portraits, classicMode (Classic route)
 ```
 
-Do **not** put `var characterID:String = "hero";` on the CSS chip. The engine fills `characterID` from the folder id.
+Do **not** put `var characterID:String = "hero";` on the CSS chip. The engine fills `characterID` from the folder id. Do **not** keep `classic.json` — Classic lives on `info.json` `classicMode`.
 
 ### `assets.fla` linkages (export for ActionScript)
 
@@ -36,15 +36,20 @@ Same names in every pack. Publish as `assets.swf`.
 
 Do not prefix with the character id. Do not run the JSFL prefix-renamers on this FLA.
 
-### classic.json
+### info.json `classicMode`
+
+Optional. Omit for a fully random Classic route (`misc` stages + wide teammate pool).
 
 ```json
-{
+"classicMode": {
   "series": "dragonball",
-  "teammates": "goku,ichigo,naruto,luffy,donkeykong,lucario",
+  "teammates": ["goku", "ichigo", "naruto", "luffy"],
+  "stages": ["planetnamek", "worldtournament"],
   "addToSeriesCharacters": true
 }
 ```
+
+Edit in-game with JUMP → **Classic route** (mode 5).
 
 ## Drag and drop
 

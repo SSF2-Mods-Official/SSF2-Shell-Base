@@ -21,6 +21,7 @@ package
 		private var m_hudY:Number;
 		private var m_fitLogged:int;
 		private var m_spawnHold:Object;
+		private var m_readyLog:String;
 
 		public function CssGridLayout(owner:CssEditorMod)
 		{
@@ -969,6 +970,76 @@ package
 			screen.position.y = originY;
 		}
 
+		/**
+		 * Load-time fit into mappings without a live menu (hud uses stock player-box top).
+		 * VSMenu constructor then builds CharMCHash at the baked cell size.
+		 */
+		internal function bakeFitIntoMappings(mappings:Object, rows:Array):Object
+		{
+			var bounds:Object;
+			var maxCols:int;
+			var nRows:int;
+			var cell:Number;
+			var availW:Number;
+			var originX:Number;
+			var originY:Number;
+			var stockY:Number;
+			var artTop:Number;
+			var hudY:Number;
+			var centerX:Number;
+			var boundsX:Number;
+			var boundsRight:Number;
+			if (!mappings || !mappings.character_select_screen || !rows)
+			{
+				return (null);
+			};
+			maxCols = portraitCols(rows);
+			nRows = portraitRows(rows);
+			bounds = mappings.character_select_screen.chip_bounds;
+			availW = 610;
+			if (bounds && bounds.width)
+			{
+				availW = Number(bounds.width);
+			};
+			stockY = 23;
+			if (mod.m_defaultPos)
+			{
+				stockY = Number(mod.m_defaultPos.y);
+			};
+			artTop = stockY - 21;
+			extendChipBounds(mappings, artTop);
+			/* Stock CSS player-box top — same band fitGrid uses when the menu is live. */
+			hudY = 182;
+			m_hudY = hudY;
+			centerX = stockGridCenterX();
+			boundsX = -105;
+			boundsRight = boundsX + availW;
+			if (bounds && !isNaN(Number(bounds.x)))
+			{
+				boundsX = Number(bounds.x);
+				boundsRight = boundsX + availW;
+			};
+			cell = fittedCell(maxCols, nRows, centerX, boundsX, boundsRight, artTop, hudY, true);
+			originY = artTop + cell * 0.5;
+			originX = centerX - maxCols * cell * 0.5;
+			if (cell < 42)
+			{
+				originX = (boundsX + boundsRight) * 0.5 - (maxCols - 1) * cell * 0.5;
+			};
+			writeFittedLayout(mappings, cell, originX, originY);
+			mod.m_cell = cell;
+			mod.m_originX = originX;
+			mod.m_originY = originY;
+			mod.m_maxCols = maxCols;
+			return ({
+				"cell": cell,
+				"originX": originX,
+				"originY": originY,
+				"maxCols": maxCols,
+				"nRows": nRows
+			});
+		}
+
 		/** Ready to Fight stays on screen after the grid moves. */
 		private function pinReadyPrompt(menu:*):void
 		{
@@ -977,6 +1048,59 @@ package
 			var clip:DisplayObject;
 			var i:int;
 			var pt:Point;
+			var targetY:Number;
+			var vis:int;
+			var line:String;
+			sub = menu ? menu["SubMenu"] as DisplayObjectContainer : null;
+			if (!sub)
+			{
+				return;
+			};
+			clip = null;
+			try
+			{
+				clip = sub["readyToFight"] as DisplayObject;
+			}
+			catch (propErr:*)
+			{
+				clip = null;
+			};
+			names = ["readyToFight", "ready", "pressStart", "press_start", "startPrompt", "txtReady", "mcReady"];
+			i = 0;
+			while (!clip && i < names.length)
+			{
+				clip = sub.getChildByName(String(names[i]));
+				i++;
+			};
+			if (!clip)
+			{
+				try
+				{
+					if (menu && menu["updateGameIsReady"])
+					{
+						menu["updateGameIsReady"]();
+					};
+				}
+				catch (readyErr:*)
+				{
+				};
+				return;
+			};
+			try
+			{
+				sub.setChildIndex(clip, sub.numChildren - 1);
+			}
+			catch (zErr:*)
+			{
+			};
+			pt = clip.localToGlobal(new Point(0, 0));
+			// Sit just above the player HUD when we know it; otherwise keep mid-stage.
+			targetY = m_hudY > 80 ? m_hudY - 28 : 300;
+			if (pt.y < 8 || pt.y > 340 || Math.abs(pt.y - targetY) > 40)
+			{
+				clip.y = clip.y + (targetY - pt.y);
+				pt = clip.localToGlobal(new Point(0, 0));
+			};
 			try
 			{
 				if (menu && menu["updateGameIsReady"])
@@ -987,27 +1111,24 @@ package
 			catch (readyErr:*)
 			{
 			};
-			sub = menu ? menu["SubMenu"] as DisplayObjectContainer : null;
-			if (!sub)
+			// Force show when the menu says ready — layout must not leave the bar hidden.
+			try
 			{
-				return;
-			};
-			names = ["readyToFight", "ready", "pressStart", "press_start", "startPrompt", "txtReady", "mcReady"];
-			i = 0;
-			while (i < names.length)
-			{
-				clip = sub.getChildByName(String(names[i]));
-				if (clip)
+				if (menu && menu["gameIsReady"] && menu["gameIsReady"]())
 				{
-					pt = clip.localToGlobal(new Point(0, 0));
-					if (pt.y < 8 || pt.y > 320)
-					{
-						clip.y = clip.y + (300 - pt.y);
-					};
-					mod.cssLog("ready prompt name=" + clip.name + " vis=" + (clip.visible ? 1 : 0) + " y=" + int(clip.y) + " gy=" + int(pt.y));
-					return;
+					clip.visible = true;
 				};
-				i++;
+			}
+			catch (forceErr:*)
+			{
+			};
+			vis = clip.visible ? 1 : 0;
+			line = clip.name + ":" + vis;
+			if (line != m_readyLog)
+			{
+				m_readyLog = line;
+				mod.cssLog("ready prompt name=" + clip.name + " vis=" + vis
+					+ " y=" + int(clip.y) + " gy=" + int(pt.y));
 			};
 		}
 

@@ -5,6 +5,8 @@ package
 	import flash.utils.getQualifiedClassName;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
+	import flash.events.Event;
+	import flash.utils.getTimer;
 	import flash.utils.setTimeout;
 
 	/**
@@ -12,7 +14,7 @@ package
 	 * Sets ModHost session flag backgroundStage (engine APPLY_BACKGROUND_STAGE + overlayBG).
 	 * After overlay, boots the same PSB-style stage stub as menu_background so scripted
 	 * layers (hearts/clouds) update on the overlay clips — match-safe (no SSF2API steal).
-	 * Match music is left to My Jukebox.
+	 * Hold SHIELD 1s to emit camera_background.locked so My Jukebox claims a stage song.
 	 */
 	public class CameraBackgroundMod extends Sprite
 	{
@@ -21,6 +23,7 @@ package
 		private static const FLAG_PICKING:String = "camera_background.picking";
 		private static const ONLINE_MODE:int = 4;
 		private static const ONLINE_ARENA_MODE:int = 14;
+		private static const SONG_HOLD_MS:int = 1000;
 		private var m_host:*;
 		private var m_bgStageId:String;
 		/** Mod Menu → Stage Select: next Attack confirms camera BG only. */
@@ -28,6 +31,10 @@ package
 		/** Stage id whose library was used as an overlay last match. */
 		internal var m_lastOverlayId:String;
 		private var m_overlay:CameraBgOverlay;
+		private var m_songHoldId:String;
+		private var m_songHoldAt:int;
+		private var m_songFired:Boolean;
+		private var m_songHoldListening:Boolean;
 
 		public function CameraBackgroundMod()
 		{
@@ -36,6 +43,10 @@ package
 			m_overlay = new CameraBgOverlay(this);
 			m_awaitingBgPick = false;
 			m_lastOverlayId = null;
+			m_songHoldId = null;
+			m_songHoldAt = 0;
+			m_songFired = false;
+			m_songHoldListening = false;
 		}
 
 		public function onBoot(host:*):void
@@ -63,6 +74,7 @@ package
 
 		public function onBootEnd():void
 		{
+			stopSongHold(false);
 			m_overlay.dispose();
 			clearPick();
 			if (m_host)
@@ -111,7 +123,7 @@ package
 					"id": "camera_background",
 					"label": label,
 					"section": "Essentials",
-					"notes": "SHIELD on Stage Select locks another stage as camera BG. From this menu: Attack picks BG only, then pick the real stage normally.",
+					"notes": "SHIELD locks camera BG; hold 1s for a song from that stage. From this menu: Attack picks BG only, then pick the real stage normally.",
 					"visible": isStageSelectOnscreen,
 					"onSelect": beginMenuPick
 				});
@@ -214,6 +226,8 @@ package
 			setPicking(false);
 			m_bgStageId = MENU_SPACE;
 			setFlag(MENU_SPACE);
+			emitMenuPreview(null);
+			emitLocked(null);
 			notify("BG: Space");
 			EngineRefs.gameLog("[camera_background] space bg");
 		}
@@ -334,9 +348,7 @@ package
 				playSfx("menu_error");
 				return;
 			};
-			m_bgStageId = stageId;
-			setFlag(stageId);
-			emitMenuPreview(stageId);
+			lockStage(stageId, true);
 			notify("BG: " + stageDisplayName(stageId));
 			playSfx("menu_selectstage");
 			registerMenu();
@@ -362,9 +374,7 @@ package
 			if (stageId && stageId != "random" && stageHasFile(stageId))
 			{
 				setPicking(false);
-				m_bgStageId = stageId;
-				setFlag(stageId);
-				emitMenuPreview(stageId);
+				lockStage(stageId, false);
 				notify("BG: " + stageDisplayName(stageId));
 				playSfx("menu_selectstage");
 				registerMenu();
@@ -373,6 +383,136 @@ package
 				reviveStageSelectHand();
 				toast("Camera BG locked — now pick the match stage");
 			};
+		}
+
+		/** Session flag + menu preview. When startSongHold, music fires after SHIELD held 1s. */
+		private function lockStage(stageId:String, startSongHold:Boolean):void
+		{
+			m_bgStageId = stageId;
+			setFlag(stageId);
+			emitMenuPreview(stageId);
+			if (startSongHold)
+			{
+				beginSongHold(stageId);
+			}
+			else
+			{
+				stopSongHold(false);
+			};
+		}
+
+		private function beginSongHold(stageId:String):void
+		{
+			var Main:*;
+			stopSongHold(false);
+			if (!stageId || stageId == MENU_SPACE)
+			{
+				return;
+			};
+			m_songHoldId = stageId;
+			m_songHoldAt = getTimer();
+			m_songFired = false;
+			try
+			{
+				Main = EngineRefs.ssf2("Main");
+				if (Main && Main["Root"])
+				{
+					Main["Root"].addEventListener(Event.ENTER_FRAME, onSongHoldFrame, false, 0, true);
+					m_songHoldListening = true;
+					EngineRefs.gameLog("[camera_background] song hold start id=" + stageId);
+				};
+			}
+			catch (err:*)
+			{
+				trace("[camera_background] song hold arm failed: " + err);
+			};
+		}
+
+		private function onSongHoldFrame(e:Event):void
+		{
+			var id:String;
+			if (!m_songHoldId || m_songFired)
+			{
+				stopSongHold(false);
+				return;
+			};
+			if (!anyShieldDown())
+			{
+				EngineRefs.gameLog("[camera_background] song hold cancel id=" + m_songHoldId);
+				stopSongHold(false);
+				return;
+			};
+			if (getTimer() - m_songHoldAt < SONG_HOLD_MS)
+			{
+				return;
+			};
+			id = m_songHoldId;
+			m_songFired = true;
+			stopSongHold(false);
+			emitLocked(id);
+			EngineRefs.gameLog("[camera_background] song hold fire id=" + id);
+		}
+
+		/** keepEmit false skips cleared (BG still locked, song never claimed). */
+		private function stopSongHold(emitClear:Boolean):void
+		{
+			var Main:*;
+			if (m_songHoldListening)
+			{
+				try
+				{
+					Main = EngineRefs.ssf2("Main");
+					if (Main && Main["Root"])
+					{
+						Main["Root"].removeEventListener(Event.ENTER_FRAME, onSongHoldFrame);
+					};
+				}
+				catch (err:*)
+				{
+				};
+				m_songHoldListening = false;
+			};
+			m_songHoldId = null;
+			m_songHoldAt = 0;
+			if (emitClear)
+			{
+				emitLocked(null);
+			};
+		}
+
+		private function anyShieldDown():Boolean
+		{
+			var SD:*;
+			var list:*;
+			var i:int;
+			var c:*;
+			try
+			{
+				SD = EngineRefs.ssf2("util.SaveData");
+				list = SD ? SD["Controllers"] : null;
+				if (!list)
+				{
+					return (false);
+				};
+				i = 0;
+				while (i < list.length)
+				{
+					c = list[i];
+					i++;
+					if (!c || !(c["IsDown"] is Function))
+					{
+						continue;
+					};
+					if (Boolean(c["IsDown"](c["_SHIELD"])))
+					{
+						return (true);
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (false);
 		}
 
 		private function onQueueResources(ctx:Object):void
@@ -476,18 +616,24 @@ package
 			return null;
 		}
 
-		/** Retry starts another match. Keep backgroundStage so the camera stage stays. */
+		/** MATCH_END also fires on a normal exit — dispose overlay only; clear on MODE_END. */
 		private function onMatchRetry(ctx:Object):void
 		{
 			m_overlay.dispose();
-			var id:String = resolveBgStageId();
-			EngineRefs.gameLog("[camera_background] match retry keep id=" + (id && id.length > 0 ? id : "none"));
 		}
 
-		/** endMatch fires this on a retry too. The flag stays until the events menu. */
+		/** MODE_END: always drop the SHIELD lock so the next match / SSS do not keep it. */
 		private function onMatchEnd(ctx:Object):void
 		{
+			var id:String;
 			m_overlay.dispose();
+			id = resolveBgStageId();
+			if (!id || id.length < 1)
+			{
+				return;
+			};
+			EngineRefs.gameLog("[camera_background] match end clear id=" + id);
+			clearPick();
 		}
 
 		private function onMenuShow(ctx:Object):void
@@ -808,8 +954,32 @@ package
 			};
 		}
 
+		private function emitLocked(stageId:String):void
+		{
+			if (!m_host)
+			{
+				return;
+			};
+			try
+			{
+				if (stageId && stageId.length > 0 && stageId != MENU_SPACE)
+				{
+					m_host.emit("camera_background.locked", {"stageId": stageId});
+				}
+				else
+				{
+					m_host.emit("camera_background.cleared", {});
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
 		private function clearPick():void
 		{
+			stopSongHold(false);
+			m_songFired = false;
 			m_bgStageId = null;
 			setPicking(false);
 			if (m_host)
@@ -823,6 +993,7 @@ package
 				};
 			};
 			emitMenuPreview(null);
+			emitLocked(null);
 		}
 
 		private function stageHasFile(stageId:String):Boolean

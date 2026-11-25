@@ -11,6 +11,7 @@ package com.mcleodgaming.ssf2.util
    import flash.media.*;
    import flash.system.*;
    import flash.utils.ByteArray;
+   import flash.utils.getDefinitionByName;
    import ssf2mm.shared.EngineRefs;
 
    public class ExpansionResourceLog
@@ -25,8 +26,23 @@ package com.mcleodgaming.ssf2.util
             {
                GL.write(msg);
             }
+            else
+            {
+               GL = getDefinitionByName("com.mcleodgaming.ssf2.util.GameLog");
+               if(GL && GL.write is Function)
+               {
+                  GL.write(msg);
+               }
+            }
          }
          catch(logErr:*)
+         {
+         }
+         try
+         {
+            GameLog.write(msg);
+         }
+         catch(glErr:*)
          {
          }
          trace(msg);

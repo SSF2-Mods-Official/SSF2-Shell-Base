@@ -538,8 +538,8 @@ package
 		}
 
 		/**
-		 * Keyboard is not used for jukebox nav (gamepad only). Search typing still needs
-		 * the field; Escape leaves search. Other keys are ignored so they do not steal focus.
+		 * Nav is Controller IsDown (keyboard + pad), not raw key codes.
+		 * Search typing still needs the field; Escape leaves search.
 		 */
 		internal function onKey(e:KeyboardEvent):Boolean
 		{
@@ -602,8 +602,7 @@ package
 				{
 					c = list[i];
 					i++;
-					// Keyboard controllers have no GamepadInstance — jukebox is pad-only.
-					if (!c || !c["GamepadInstance"] || !(c["IsDown"] is Function))
+					if (!c || !(c["IsDown"] is Function))
 					{
 						continue;
 					};

@@ -154,17 +154,18 @@
 +            if(_loc0_ == true)
 @@ 341 2 962f7d453c3f684a 1
 +               return;
-@@ 345 1 8fed3858d91967fc 2
+@@ 345 1 8fed3858d91967fc 4
 =365
++         ResourceManager.appendExpansionCostumes();
++         ModHost.runHook(ModHooks.CSS_LOAD_BAKE,{});
 +         if(Boolean(Main.preloader))
 @@ 347 1 507a2669afa718c0 2
 +            Main.preloader.pCent.text = "100";
 +            Main.preloader.progressBar.scaleX = 100;
 @@ 349 18 c63a5f7e3504750d 1
 +         if(Boolean(Main.preloader) && Boolean(Main.preloader.parent))
-@@ 384 0 da39a3ee5e6b4b0d 43
+@@ 384 0 da39a3ee5e6b4b0d 42
 =95
-+         ResourceManager.appendExpansionCostumes();
 =92
 =93
 +            m_sdk = new DiscordGameSDK();

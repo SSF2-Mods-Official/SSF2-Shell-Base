@@ -1027,36 +1027,112 @@ package
 				};
 				cam = res.getProp("camera") as Object;
 				arr = cam && cam.backgrounds is Array ? cam.backgrounds as Array : null;
-				if (!arr || arr.length < 1)
+				if (arr && arr.length > 0)
 				{
-					return false;
+					m_liveClips = [];
+					i = 0;
+					while (i < arr.length)
+					{
+						entry = arr[i];
+						i++;
+						if (!entry)
+						{
+							continue;
+						};
+						linkage = String(entry.linkage_id || entry.linkage || "");
+						if (!linkage)
+						{
+							continue;
+						};
+						clip = RM.getLibraryMC(linkage) as MovieClip;
+						if (!clip)
+						{
+							continue;
+						};
+						// PSB: foreground camera layers stay hidden on menus; do not offset —
+						// submenu is already centered, clips are authored around (0,0).
+						if (entry.foreground)
+						{
+							clip.visible = false;
+						};
+						container.addChild(clip);
+						m_liveClips.push(clip);
+						if (Utils)
+						{
+							try
+							{
+								Utils.recursiveMovieClipPlay(clip, true, true);
+							}
+							catch (playErr:*)
+							{
+							};
+						};
+					};
+					m_pendingContainer = container;
+					if (m_liveClips.length < 1)
+					{
+						return false;
+					};
+					bootStageStub(stageId, res, container);
+					EngineRefs.gameLog("[menu_background] stage id " + stageId);
+					return true;
 				};
-				m_liveClips = [];
-				i = 0;
-				while (i < arr.length)
+				// 0.9b: no beta camera.backgrounds — clips live on the stage MC.
+				return paintNineBBackgrounds(stageId, res, container, Utils);
+			}
+			catch (err:*)
+			{
+				trace("[menu_background] paint failed: " + err);
+			};
+			return false;
+		}
+
+		/**
+		 * 0.9b menu / SHIELD preview: stage file cameraParameters → clips.
+		 * Do not boot MenuBgStageStub (match overlay path can #1010 on 9b).
+		 */
+		private function paintNineBBackgrounds(
+			stageId:String, res:*, container:*, Utils:*):Boolean
+		{
+			var MH:*;
+			var clips:*;
+			var i:int;
+			var clip:MovieClip;
+			if (!res || !res.MC || !container)
+			{
+				return false;
+			};
+			try
+			{
+				MH = EngineRefs.ModHost;
+			}
+			catch (mhErr:*)
+			{
+				MH = null;
+			};
+			if (!MH || !(MH.door is Function))
+			{
+				return false;
+			};
+			clips = MH.door("v09b.backgroundClips", [res.MC], null);
+			if (!(clips is Array) || (clips as Array).length < 1)
+			{
+				return false;
+			};
+			m_liveClips = [];
+			i = 0;
+			while (i < (clips as Array).length)
+			{
+				clip = clips[i] as MovieClip;
+				i++;
+				if (!clip)
 				{
-					entry = arr[i];
-					i++;
-					if (!entry)
-					{
-						continue;
-					};
-					linkage = String(entry.linkage_id || entry.linkage || "");
-					if (!linkage)
-					{
-						continue;
-					};
-					clip = RM.getLibraryMC(linkage) as MovieClip;
-					if (!clip)
-					{
-						continue;
-					};
-					// PSB: foreground camera layers stay hidden on menus; do not offset —
-					// submenu is already centered, clips are authored around (0,0).
-					if (entry.foreground)
-					{
-						clip.visible = false;
-					};
+					continue;
+				};
+				try
+				{
+					clip.mouseEnabled = false;
+					clip.mouseChildren = false;
 					container.addChild(clip);
 					m_liveClips.push(clip);
 					if (Utils)
@@ -1069,20 +1145,22 @@ package
 						{
 						};
 					};
-				};
-				m_pendingContainer = container;
-				if (m_liveClips.length < 1)
+				}
+				catch (placeErr:*)
 				{
-					return false;
+					EngineRefs.gameLog(
+						"[menu_background] v09b place err=" + placeErr);
 				};
-				bootStageStub(stageId, res, container);
-				return true;
-			}
-			catch (err:*)
-			{
-				trace("[menu_background] paint failed: " + err);
 			};
-			return false;
+			m_pendingContainer = container;
+			if (m_liveClips.length < 1)
+			{
+				return false;
+			};
+			EngineRefs.gameLog(
+				"[menu_background] stage id " + stageId
+				+ " via=v09b n=" + m_liveClips.length);
+			return true;
 		}
 
 		/**

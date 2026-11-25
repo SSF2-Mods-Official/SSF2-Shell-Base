@@ -305,6 +305,7 @@ package
 				GC = null;
 			};
 			id = chooseMatchTrackId(game);
+			id = resolvePlayableMatchTrack(id, game);
 			EngineRefs.gameLog("[music_player] match track id=" + (id ? id : "-"));
 			if (!id)
 			{
@@ -321,6 +322,10 @@ package
 			catch (ldErr:*)
 			{
 			};
+			if (armStageFileMatchTrack(id, GC))
+			{
+				return;
+			};
 			if (mod.m_local.localFileFor(id) || id.indexOf("bgm_upload_") == 0)
 			{
 				armLocalMatchTrack(id, GC);
@@ -328,6 +333,108 @@ package
 			};
 			mod.m_armUploadId = null;
 			startStockMatchTrack(id, GC);
+		}
+
+		/**
+		 * Drop a frozen bgm_v09b_* / v09s_* id that cannot play, and pick another
+		 * stage song (chaosshrine2 lists three SWF classes). Null leaves StageData alone.
+		 */
+		private function resolvePlayableMatchTrack(id:String, game:*):String
+		{
+			var stageId:String;
+			var list:Array;
+			var i:int;
+			var tid:String;
+			if (!id || id == "null")
+			{
+				return (null);
+			};
+			id = MusicPacks.canonicalTrackId(id);
+			if (matchTrackPlayable(id))
+			{
+				return (id);
+			};
+			stageId = "";
+			try
+			{
+				if (game && game["LevelData"] && game["LevelData"]["stage"])
+				{
+					stageId = String(game["LevelData"]["stage"]);
+				};
+			}
+			catch (stErr:*)
+			{
+			};
+			EngineRefs.gameLog("[music_player] match track skip id=" + id + " stage=" + stageId);
+			if (!stageId || !mod.m_store)
+			{
+				return (null);
+			};
+			list = mod.m_store.songsForStage(stageId);
+			i = 0;
+			while (list && i < list.length)
+			{
+				tid = MusicPacks.canonicalTrackId(String(list[i]));
+				i++;
+				if (tid && tid != id && matchTrackPlayable(tid))
+				{
+					return (tid);
+				};
+			};
+			return (null);
+		}
+
+		/** Local mp3, pack upload, SWF Sound class, or a known ResourceManager music id. */
+		private function matchTrackPlayable(trackId:String):Boolean
+		{
+			var meta:Object;
+			if (!trackId)
+			{
+				return (false);
+			};
+			if (mod.m_local.localFileFor(trackId))
+			{
+				return (true);
+			};
+			if (trackId.indexOf("bgm_upload_") == 0)
+			{
+				return (true);
+			};
+			meta = mod.m_catalog && mod.m_catalog.songMeta ? mod.m_catalog.songMeta[trackId] : null;
+			if (meta && meta.v09bSound && meta.v09bClass)
+			{
+				return (true);
+			};
+			if (trackId.indexOf("bgm_v09b_") == 0 || trackId.indexOf("v09s_") == 0)
+			{
+				return (false);
+			};
+			return (musicResourceKnown(trackId));
+		}
+
+		/** Play an adopted stage SWF Sound class (v09s_*). Same path as jukebox playTrack. */
+		private function armStageFileMatchTrack(id:String, GC:*):Boolean
+		{
+			var meta:Object;
+			meta = mod.m_catalog && mod.m_catalog.songMeta ? mod.m_catalog.songMeta[id] : null;
+			if (!meta || !meta.v09bSound || !meta.v09bClass)
+			{
+				return (false);
+			};
+			if (mod.m_local.localFileFor(id))
+			{
+				return (false);
+			};
+			mod.m_armUploadId = null;
+			mod.m_pendingMatchMusicId = null;
+			if (GC)
+			{
+				GC.stageMusic = null;
+				GC.loopLoc = 0;
+			};
+			mod.m_announceHud = true;
+			mod.m_local.playStageSound(id, meta);
+			return (true);
 		}
 
 		/** MODE_START: drop playlist hold / local Sound / stock BGM before the match picks music. */
@@ -880,6 +987,50 @@ package
 				title = trackId;
 			};
 			mod.m_nowPlaying.announceSongHud(title);
+		}
+
+		/** Camera BG SHIELD lock: claim and preview a song from that stage. */
+		internal function onCameraBgLocked(e:*):void
+		{
+			var data:Object;
+			var stageId:String;
+			var trackId:String;
+			data = (e && e.data) ? e.data : e;
+			stageId = (data && data.stageId) ? String(data.stageId) : null;
+			if (!stageId || stageId == "null" || stageId == "random")
+			{
+				return;
+			};
+			if (mod.m_menuFlow.isAttractActive())
+			{
+				return;
+			};
+			if (mod.m_catalog)
+			{
+				mod.m_catalog.rebuildIfNeeded();
+				mod.m_catalog.adoptStageFileSongs(stageId);
+			};
+			trackId = mod.m_store ? mod.m_store.pickWeightedTrack(stageId) : null;
+			if (!trackId)
+			{
+				trackId = "bgm_v09b_" + stageId;
+				if (!matchTrackPlayable(trackId))
+				{
+					EngineRefs.gameLog("[music_player] camera bg song stage=" + stageId + " track=none");
+					return;
+				};
+			};
+			mod.m_transport.releasePlaylistHold();
+			claimMatchMusic(trackId);
+			mod.m_transport.playTrack(trackId);
+			mod.notify("Match music: " + matchPickTitle(trackId));
+			EngineRefs.gameLog("[music_player] camera bg song stage=" + stageId + " track=" + trackId);
+		}
+
+		internal function onCameraBgCleared(e:*):void
+		{
+			clearMatchMusicClaim();
+			EngineRefs.gameLog("[music_player] camera bg song clear");
 		}
 
 		internal function onStageGesture(ctx:Object):void

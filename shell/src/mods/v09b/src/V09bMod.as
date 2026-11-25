@@ -3,8 +3,9 @@ package
 	import flash.display.Sprite;
 
 	/**
-	 * 0.9b characters and stages. The engine asks this mod when an expansion
-	 * SWF has no beta characters array, and before a stage clip is built.
+	 * 0.9b characters and stages. Character Ext/API live in this mod. Engine
+	 * V9B gameplay uses existing ModHost hooks first; Character.as patches stay
+	 * limited to doors that hooks cannot reach (clank today).
 	 */
 	public class V09bMod extends Sprite
 	{
@@ -17,12 +18,27 @@ package
 			{
 				return;
 			};
+			try
+			{
+				if ("appendGameLog" in host)
+				{
+					host.appendGameLog("[v09b] boot tip=ssf2event");
+				};
+			}
+			catch (_:*)
+			{
+			};
+			V09bSsf2EventInject.install(host);
 			host.patch("v09b.characters", V09bLoad.characters);
+			host.patch("v09b.rebind", V09bLoad.rebind);
 			host.patch("v09b.prepareStage", V09bLoad.prepareStage);
 			host.patch("v09b.dressStage", V09bStage.dress);
 			host.patch("v09b.clankDamage", V09bClank.damage);
 			host.patch("v09b.stageMusic", V09bStage.currentMusic);
 			host.patch("v09b.backgroundClips", V09bStage.backgroundClips);
+			host.addHook("RESOURCE_LOADED", V09bHooks.onResourceLoaded);
+			host.addHook("AFTER_CHARACTER_SPAWN", V09bHooks.onCharacterSpawn);
+			host.addHook("BEFORE_HEALTHBOX_PAINT", V09bHooks.onHealthBoxPaint);
 		}
 
 		public function onBootEnd():void
@@ -32,6 +48,7 @@ package
 				return;
 			};
 			m_host["unpatch"]("v09b.characters");
+			m_host["unpatch"]("v09b.rebind");
 			m_host["unpatch"]("v09b.prepareStage");
 			m_host["unpatch"]("v09b.dressStage");
 			m_host["unpatch"]("v09b.clankDamage");

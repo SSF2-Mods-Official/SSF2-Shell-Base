@@ -172,6 +172,8 @@ package
 			host.addHook("MUSIC_STOP", m_transport.onMusicStop);
 			host.addHook("ATTRACT_MEDIA", m_menuFlow.onAttractMedia);
 			host.addEventListener("mod_menu.ready", m_menuFlow.onMenuReady);
+			host.addEventListener("camera_background.locked", m_match.onCameraBgLocked);
+			host.addEventListener("camera_background.cleared", m_match.onCameraBgCleared);
 			registerMenu();
 			m_input.armMenuJukeboxChord();
 			trace("[music_player] boot");
@@ -211,6 +213,8 @@ package
 					m_host["removeHook"]("MUSIC_STOP", m_transport.onMusicStop);
 					m_host["removeHook"]("ATTRACT_MEDIA", m_menuFlow.onAttractMedia);
 					m_host["removeEventListener"]("mod_menu.ready", m_menuFlow.onMenuReady);
+					m_host["removeEventListener"]("camera_background.locked", m_match.onCameraBgLocked);
+					m_host["removeEventListener"]("camera_background.cleared", m_match.onCameraBgCleared);
 					m_host.emit("mod_menu.unregister", {"id": "music_player"});
 				}
 				catch (err:*)
@@ -550,6 +554,16 @@ package
 					else
 					{
 						EngineRefs.gameLog("[music_player] playMusic empty door=0");
+					};
+				};
+				// MODE_START already started a v09s_* / local stage song; do not stock-play null.
+				if ((!soundName || soundName == "null") && m_currentMusicId)
+				{
+					path = m_local.localFileFor(m_currentMusicId);
+					embedded = m_catalog && m_catalog.songMeta ? m_catalog.songMeta[m_currentMusicId] : null;
+					if (path || (embedded && embedded.v09bClass) || m_localChannel)
+					{
+						return;
 					};
 				};
 			};
