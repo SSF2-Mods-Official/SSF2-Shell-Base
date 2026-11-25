@@ -862,6 +862,68 @@ package com.mcleodgaming.ssf2.util
       /** Same CSS surfaces as menu_editor CssGridLayout — Current can lag after mode switch. */
       private static const CSS_MENU_KEYS:Array = ["CurrentCharacterSelectMenu","trainingMenu","vsMenu","classicMenu","allstarMenu","onlineCharacterMenu","eventMatchCharacterMenu"];
 
+      /**
+       * After select.png lands, slot (or replace) the roster chip so CSS does not wait for a re-open.
+       */
+      public static function refreshCssSelectIcon(statsName:String) : void
+      {
+         var menu:* = undefined;
+         var hash:Object = null;
+         var old:MovieClip = null;
+         var neu:MovieClip = null;
+         var parent:DisplayObjectContainer = null;
+         var ix:int = 0;
+         if(!statsName)
+         {
+            return;
+         }
+         try
+         {
+            menu = cssMenuForPortraitRefresh();
+            if(!menu)
+            {
+               return;
+            }
+            neu = ResourceManager.getLibraryMC(statsName + "_select") as MovieClip;
+            if(!neu)
+            {
+               return;
+            }
+            hash = menu.CharMCHash as Object;
+            if(!hash)
+            {
+               return;
+            }
+            old = hash[statsName] as MovieClip;
+            if(Boolean(old) && old != neu && Boolean(old.parent))
+            {
+               parent = old.parent;
+               ix = parent.getChildIndex(old);
+               neu.x = old.x;
+               neu.y = old.y;
+               neu.scaleX = old.scaleX;
+               neu.scaleY = old.scaleY;
+               neu.characterID = statsName;
+               parent.addChildAt(neu,ix);
+               parent.removeChild(old);
+               hash[statsName] = neu;
+               GameLog.write("[real_expansions] css select refresh id=" + statsName + " via=replace");
+               return;
+            }
+            if(!old && Boolean(menu.CharSelectionIconsMC))
+            {
+               neu.characterID = statsName;
+               neu.gotoAndStop(1);
+               hash[statsName] = neu;
+               menu.CharSelectionIconsMC.addChild(neu);
+               GameLog.write("[real_expansions] css select refresh id=" + statsName + " via=add");
+            }
+         }
+         catch(err:*)
+         {
+         }
+      }
+
       public static function refreshCssPortraitIfSelected(statsName:String) : void
       {
          var menu:* = undefined;

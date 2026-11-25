@@ -92,6 +92,91 @@ package com.mcleodgaming.ssf2.util
          return loadSlotSync(packId, slot);
       }
 
+      /** Cap roster PNG warm so ~1000-pack installs stay cheap (see Dev Wiki performance). */
+      private static const CSS_WARM_CAP:int = 120;
+
+      /**
+       * Kick select + charselect decode for CSS mapping-row pack ids (not every folder).
+       * Does not block; chips/PA hit cache once COMPLETE fires.
+       */
+      public static function warmCssRoster(onDone:Function = null) : void
+      {
+         var ids:Array = null;
+         var i:int = 0;
+         var id:String = null;
+         var n:int = 0;
+         ids = cssRosterPackIds();
+         n = ids.length;
+         if(n > CSS_WARM_CAP)
+         {
+            n = CSS_WARM_CAP;
+         }
+         if(n > 0)
+         {
+            GameLog.write("[real_expansions] css warm n=" + n);
+         }
+         i = 0;
+         while(i < n)
+         {
+            id = String(ids[i]);
+            warmCssSlots(id);
+            i++;
+         }
+         if(onDone != null)
+         {
+            onDone();
+         }
+      }
+
+      /** Kick select chip + player-box PA decode for one pack (async). */
+      public static function warmCssSlots(packId:String) : void
+      {
+         if(!packId)
+         {
+            return;
+         }
+         ensureLoading(packId, "select");
+         ensureLoading(packId, "charselect");
+      }
+
+      private static function cssRosterPackIds() : Array
+      {
+         var out:Array = null;
+         var rows:* = undefined;
+         var flat:Array = null;
+         var i:int = 0;
+         var id:String = null;
+         var seen:Object = null;
+         var meta:* = undefined;
+         out = [];
+         seen = {};
+         try
+         {
+            meta = ResourceManager.getResourceByID("mappings").getProp("metadata");
+            if(!meta || !meta.character_select_screen || !meta.character_select_screen.rows)
+            {
+               return out;
+            }
+            rows = meta.character_select_screen.rows;
+            flat = Utils.flatten(rows as Array);
+            i = 0;
+            while(i < flat.length)
+            {
+               id = String(flat[i]);
+               if(id && id != "cxp" && id != "xp" && id != "random" && !seen[id] && Boolean(packFolder(id)))
+               {
+                  seen[id] = true;
+                  out.push(id);
+               }
+               i++;
+            }
+         }
+         catch(rosterErr:*)
+         {
+         }
+         return out;
+      }
+
       public static function preloadPack(packId:String, onDone:Function = null) : void
       {
          var folder:File = null;
@@ -569,6 +654,10 @@ package com.mcleodgaming.ssf2.util
                      if(slot == "charselect" || slot == "select_src")
                      {
                         ExpansionPortraitResources.refreshCssPortraitIfSelected(packId);
+                     }
+                     if(slot == "select" || slot == "event")
+                     {
+                        ExpansionPortraitResources.refreshCssSelectIcon(packId);
                      }
                      if(slot == "select_src" || slot == "stock")
                      {

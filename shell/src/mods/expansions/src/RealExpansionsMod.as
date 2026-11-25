@@ -5,6 +5,7 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
+	import flash.utils.getQualifiedClassName;
 	import com.mcleodgaming.ssf2.engine.Stats;
 	import com.mcleodgaming.ssf2.util.ExpansionCharacterPacks;
 	import com.mcleodgaming.ssf2.util.ExpansionFolderUi;
@@ -73,6 +74,7 @@ package
 					});
 					host.patch("expansions.trophyStandPose", ExpansionTrophyStand.pose);
 					host.addHook("RESOURCE_LOADED", onClassicResourceLoaded);
+					host.addHook("MENU_SHOW", onCssMenuShowWarm);
 				}
 				catch (patchErr:*)
 				{
@@ -120,6 +122,39 @@ package
 			s_uiIds = [];
 			s_dumpedUi = {};
 			trace("[real_expansions] onBootEnd");
+		}
+
+		/** CSS open: warm any still-cold roster select/charselect PNGs. */
+		private function onCssMenuShowWarm(ctx:Object):void
+		{
+			var menu:*;
+			var q:String;
+			try
+			{
+				menu = ctx ? ctx["menu"] : null;
+				if (!menu)
+				{
+					return;
+				};
+				q = "";
+				try
+				{
+					q = getQualifiedClassName(menu);
+				}
+				catch (nameErr:*)
+				{
+				};
+				if (q.indexOf("CharacterSelect") < 0 && q.indexOf("VSMenu") < 0 && q.indexOf("TrainingMenu") < 0
+					&& q.indexOf("ClassicMode") < 0 && q.indexOf("Allstar") < 0 && q.indexOf("AllStar") < 0
+					&& q.indexOf("EventMatch") < 0 && q.indexOf("OnlineCharacter") < 0)
+				{
+					return;
+				};
+				ExpansionFolderUi.warmCssRoster();
+			}
+			catch (warmShowErr:*)
+			{
+			};
 		}
 
 		/** classic_mode loads on Classic entry — merge info.json classicMode then. */
@@ -325,6 +360,13 @@ package
 			if (s_uiIds.length == 0)
 			{
 				bootLog("real_expansions ui loaded (folder only)");
+				try
+				{
+					ExpansionFolderUi.warmCssRoster();
+				}
+				catch (warm0Err:*)
+				{
+				};
 				if (onDone != null)
 				{
 					onDone();
@@ -337,6 +379,13 @@ package
 				host["ensureResourcesLoaded"](s_uiIds, function ():void
 				{
 					bootLog("real_expansions ui loaded");
+					try
+					{
+						ExpansionFolderUi.warmCssRoster();
+					}
+					catch (warmErr:*)
+					{
+					};
 					if (onDone != null)
 					{
 						onDone();
