@@ -157,11 +157,12 @@
 +         var _loc0_:int = this.playNum;
 @@ 736 0 da39a3ee5e6b4b0d 1
 +         this.updateGamepadListeners(_loc0_,this.playNum);
-@@ 788 0 da39a3ee5e6b4b0d 48
+@@ 788 0 da39a3ee5e6b4b0d 57
 +      private function ensureRumbleControls() : void
 +      {
 +         var anchor:CheckBox = null;
 +         var rightEdge:Number = Number(NaN);
++         var labelSize:int = 12;
 +         if(Boolean(this.m_rumbleCheckBox))
 +         {
 +            return;
@@ -171,13 +172,21 @@
 +         {
 +            return;
 +         }
-+         if(Boolean(this.m_autoDashCheckBox))
++         if(Boolean(this.m_autoDashTxt))
 +         {
-+            rightEdge = this.m_autoDashCheckBox.x;
++            rightEdge = this.m_autoDashTxt.x + Math.max(this.m_autoDashTxt.textWidth,60) + 14;
++            if(Boolean(this.m_autoDashTxt.defaultTextFormat) && this.m_autoDashTxt.defaultTextFormat.size)
++            {
++               labelSize = int(this.m_autoDashTxt.defaultTextFormat.size);
++            }
++         }
++         else if(Boolean(this.m_autoDashCheckBox))
++         {
++            rightEdge = this.m_autoDashCheckBox.x + 110;
 +         }
 +         else
 +         {
-+            rightEdge = anchor.x + 88;
++            rightEdge = anchor.x + 140;
 +         }
 +         this.m_rumbleCheckBox = new CheckBox();
 +         this.m_rumbleCheckBox.label = "";
@@ -191,11 +200,11 @@
 +         this.m_rumbleTxt.mouseEnabled = false;
 +         this.m_rumbleTxt.selectable = false;
 +         this.m_rumbleTxt.embedFonts = false;
-+         this.m_rumbleTxt.defaultTextFormat = new TextFormat("Arial",16,16777215,true);
++         this.m_rumbleTxt.defaultTextFormat = new TextFormat("Arial",labelSize,16777215,true);
 +         this.m_rumbleTxt.text = "Rumble";
 +         this.m_rumbleTxt.filters = [new GlowFilter(0,1,2,2,8,1),new DropShadowFilter(2,45,0,0.8,2,2)];
 +         this.m_rumbleTxt.x = this.m_rumbleCheckBox.x + 24;
-+         this.m_rumbleTxt.y = this.m_rumbleCheckBox.y - 1;
++         this.m_rumbleTxt.y = this.m_rumbleCheckBox.y + (anchor.height - labelSize) * 0.5 - 2;
 +         m_subMenu.addChild(this.m_rumbleTxt);
 +         try
 +         {
