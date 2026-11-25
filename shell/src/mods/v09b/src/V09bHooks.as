@@ -120,8 +120,9 @@ package
 		}
 
 		/**
-		 * FMC scales the 0.9b health-box head. Uses BEFORE_HEALTHBOX_PAINT so
-		 * Character.attachHealthBox does not need a V9B branch.
+		 * FMC scales the 0.9b health-box head and sets firstTime so HudMenu can
+		 * shift children into the portrait mask. Shell DamageCounter never set
+		 * firstTime, so the scale/offset were skipped and the PA spilled out.
 		 */
 		public static function onHealthBoxPaint(ctx:Object):*
 		{
@@ -129,6 +130,8 @@ package
 			var stats:*;
 			var head:*;
 			var box:*;
+			var id:String;
+			var first:Boolean;
 			if (!ctx)
 			{
 				return null;
@@ -151,16 +154,40 @@ package
 			};
 			box = ctx.healthBox;
 			head = ctx.charHead;
-			if (box)
+			if (!box)
 			{
-				box.v9b = true;
+				return null;
 			};
-			if (head && box && box.firstTime)
+			box.v9b = true;
+			/*
+			 * DamageCounter sets cacheAsBitmap on the whole box. Nested 0.9b
+			 * _head timeline masks then fail to clip, so the PA spills past the
+			 * portrait window. Beta cast PAs are already alpha-cut. Leave the
+			 * box uncached so the mask clips like FMC’s health box.
+			 */
+			box.cacheAsBitmap = false;
+			/* FMC Character.attachHealthBox sets firstTime on create. Shell does not. */
+			first = box.firstTime !== false;
+			if (first)
+			{
+				box.firstTime = true;
+			};
+			if (head && first)
 			{
 				head.scaleX = 0.95;
 				head.scaleY = 0.95;
 				head.x = 0;
 				head.y = -9.65;
+				id = "-";
+				try
+				{
+					stats = sprite.CharacterStats;
+					id = stats && ("StatsName" in stats) ? String(stats.StatsName) : String(sprite.getCharacterStat("statsName"));
+				}
+				catch (idErr:*)
+				{
+				};
+				EngineRefs.gameLog("[v09b] healthbox pa id=" + id + " first=1 cache=0");
 			};
 			return null;
 		}
