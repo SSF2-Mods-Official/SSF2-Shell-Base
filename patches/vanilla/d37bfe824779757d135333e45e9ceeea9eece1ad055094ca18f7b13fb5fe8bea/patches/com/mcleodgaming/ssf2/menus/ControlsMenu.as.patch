@@ -15,10 +15,11 @@
 =18
 +      private var m_rumbleTxt:TextField;
 ## public function ControlsMenu()
-## why: controller: wire the rumble checkbox from the controls menu clip
-@@ 55 0 da39a3ee5e6b4b0d 2
+## why: controller: wire rumble checkbox (or create when menu_controls lacks clips)
+@@ 55 0 da39a3ee5e6b4b0d 3
 +         this.m_rumbleCheckBox = m_subMenu.rumble;
 +         this.m_rumbleTxt = m_subMenu.rumbleTxt;
++         this.ensureRumbleControls();
 ## public function get RumbleCheckBox() : CheckBox
 ## why: controller: expose the rumble checkbox to ControlsSelectHand
 @@ 167 0 da39a3ee5e6b4b0d 5
@@ -152,6 +153,66 @@
 +         var _loc0_:int = this.playNum;
 @@ 736 0 da39a3ee5e6b4b0d 1
 +         this.updateGamepadListeners(_loc0_,this.playNum);
+@@ 788 0 da39a3ee5e6b4b0d 59
++      private function ensureRumbleControls() : void
++      {
++         var anchor:CheckBox = null;
++         var refTxt:TextField = null;
++         var refBox:CheckBox = null;
++         var dx:Number = Number(NaN);
++         var dy:Number = Number(NaN);
++         if(Boolean(this.m_rumbleCheckBox))
++         {
++            return;
++         }
++         anchor = this.m_dtDashCheckBox || this.m_autoDashCheckBox || this.m_tapJumpCheckBox;
++         if(!anchor || !m_subMenu)
++         {
++            return;
++         }
++         this.m_rumbleCheckBox = new CheckBox();
++         this.m_rumbleCheckBox.label = "";
++         this.m_rumbleCheckBox.width = anchor.width;
++         this.m_rumbleCheckBox.height = anchor.height;
++         this.m_rumbleCheckBox.x = anchor.x;
++         this.m_rumbleCheckBox.y = anchor.y + anchor.height + 6;
++         m_subMenu.addChild(this.m_rumbleCheckBox);
++         this.m_rumbleTxt = new TextField();
++         this.m_rumbleTxt.mouseEnabled = false;
++         this.m_rumbleTxt.selectable = false;
++         this.m_rumbleTxt.text = "RUMBLE";
++         refTxt = this.m_dtDashTxt || this.m_autoDashTxt;
++         refBox = this.m_dtDashCheckBox || this.m_autoDashCheckBox || anchor;
++         if(Boolean(refTxt) && Boolean(refBox))
++         {
++            this.m_rumbleTxt.defaultTextFormat = refTxt.defaultTextFormat;
++            this.m_rumbleTxt.setTextFormat(refTxt.defaultTextFormat);
++            this.m_rumbleTxt.filters = refTxt.filters;
++            this.m_rumbleTxt.width = refTxt.width;
++            this.m_rumbleTxt.height = refTxt.height;
++            this.m_rumbleTxt.embedFonts = refTxt.embedFonts;
++            dx = refTxt.x - refBox.x;
++            dy = refTxt.y - refBox.y;
++            this.m_rumbleTxt.x = this.m_rumbleCheckBox.x + dx;
++            this.m_rumbleTxt.y = this.m_rumbleCheckBox.y + dy;
++         }
++         else
++         {
++            this.m_rumbleTxt.x = this.m_rumbleCheckBox.x + this.m_rumbleCheckBox.width + 4;
++            this.m_rumbleTxt.y = this.m_rumbleCheckBox.y;
++            this.m_rumbleTxt.width = 80;
++            this.m_rumbleTxt.height = 20;
++         }
++         m_subMenu.addChild(this.m_rumbleTxt);
++         try
++         {
++            GameLog.write("[controls] rumble ui via=create");
++         }
++         catch(logErr:*)
++         {
++         }
++      }
++      
 ## private function rumble_CHANGE(_:Event) : void
 ## why: controller: save rumble on/off per port and buzz the pad as feedback
 @@ 819 0 da39a3ee5e6b4b0d 15
