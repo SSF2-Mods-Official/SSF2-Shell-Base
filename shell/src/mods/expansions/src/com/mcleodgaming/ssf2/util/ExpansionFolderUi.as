@@ -105,22 +105,26 @@ package com.mcleodgaming.ssf2.util
          var i:int = 0;
          var id:String = null;
          var n:int = 0;
+         var cold:int = 0;
          ids = cssRosterPackIds();
          n = ids.length;
          if(n > CSS_WARM_CAP)
          {
             n = CSS_WARM_CAP;
          }
-         if(n > 0)
-         {
-            GameLog.write("[real_expansions] css warm n=" + n);
-         }
          i = 0;
          while(i < n)
          {
             id = String(ids[i]);
-            warmCssSlots(id);
+            if(warmCssSlots(id))
+            {
+               cold++;
+            }
             i++;
+         }
+         if(cold > 0)
+         {
+            GameLog.write("[real_expansions] css warm n=" + cold);
          }
          if(onDone != null)
          {
@@ -128,15 +132,23 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
-      /** Kick select chip + player-box PA decode for one pack (async). */
-      public static function warmCssSlots(packId:String) : void
+      /** Kick select chip + player-box PA decode for one pack (async). True if any slot was cold. */
+      public static function warmCssSlots(packId:String) : Boolean
       {
+         var kicked:Boolean = false;
          if(!packId)
          {
-            return;
+            return false;
          }
-         ensureLoading(packId, "select");
-         ensureLoading(packId, "charselect");
+         if(ensureLoading(packId, "select"))
+         {
+            kicked = true;
+         }
+         if(ensureLoading(packId, "charselect"))
+         {
+            kicked = true;
+         }
+         return kicked;
       }
 
       private static function cssRosterPackIds() : Array
@@ -352,10 +364,13 @@ package com.mcleodgaming.ssf2.util
             {
                ExpansionPortraitLayout.applySlot(mc, packId, suffix);
             }
-            GameLog.write("[real_expansions] folder UI HIT " + packId + "_" + suffix + " via=assets/" + via);
-            if(suffix == "select" || suffix == "charselect" || suffix == "event")
+            if(ExpansionPortraitResources.shouldTraceUiLink(packId))
             {
-               logCssThumbBox(packId, suffix, mc);
+               GameLog.write("[real_expansions] folder UI HIT " + packId + "_" + suffix + " via=assets/" + via);
+               if(suffix == "select" || suffix == "charselect" || suffix == "event")
+               {
+                  logCssThumbBox(packId, suffix, mc);
+               }
             }
          }
          return mc;
@@ -528,14 +543,21 @@ package com.mcleodgaming.ssf2.util
          return s_bd[cacheKey(packId, slot)] as BitmapData;
       }
 
-      private static function ensureLoading(packId:String, suffix:String) : void
+      /** True when a decode was started (slot was cold). Skips disk when already cached/loading. */
+      private static function ensureLoading(packId:String, suffix:String) : Boolean
       {
-         var folder:File = packFolder(packId);
+         var key:String = cacheKey(packId, suffix);
+         var folder:File = null;
          var fileName:String = null;
          var file:File = null;
+         if(s_bd[key] || s_loading[key])
+         {
+            return false;
+         }
+         folder = packFolder(packId);
          if(!folder)
          {
-            return;
+            return false;
          }
          fileName = String(SLOT_FILES[suffix] || (suffix + ".png"));
          file = folder.resolvePath("assets/" + fileName);
@@ -552,7 +574,9 @@ package com.mcleodgaming.ssf2.util
          if(file.exists)
          {
             loadSlot(packId, suffix, file, null);
+            return Boolean(s_loading[key] || s_bd[key]);
          }
+         return false;
       }
 
       /**

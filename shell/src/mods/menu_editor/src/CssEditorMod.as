@@ -6,6 +6,7 @@ package
 	import flash.events.Event;
 	import flash.events.MouseEvent;
 	import flash.utils.getQualifiedClassName;
+	import flash.utils.getTimer;
 	import flash.utils.setTimeout;
 
 	import ssf2mm.shared.EngineRefs;
@@ -67,6 +68,8 @@ package
 		internal var m_pages:Array;
 		internal var m_page:int;
 		internal var m_pageClips:Object;
+		/** True after applySaved has pushed the current page into mappings this session. */
+		internal var m_rosterLive:Boolean;
 		private var m_openWait:OpenWaiter;
 		private var m_layoutErr:String = "";
 
@@ -94,6 +97,7 @@ package
 			m_pageClips = {};
 			m_pages = null;
 			m_page = 0;
+			m_rosterLive = false;
 			m_compactTries = 0;
 			m_offFrames = 0;
 			m_openWait = new OpenWaiter("cssedit", m_chrome.isCssOnscreen, enterFromWait, cssLog);
@@ -164,16 +168,92 @@ package
 				m_compactTries = 0;
 				m_loggedGrid = false;
 				cssLog("show " + q);
-				if (!m_editing)
-				{
-					m_roster.applySaved();
-				};
-				armCompact();
-				m_chrome.ensureEditChrome();
+				timeCssShowWork(menu);
 			}
 			catch (stepErr:*)
 			{
 				cssLog("fail step=onCssMenuShow err=" + stepErr);
+			};
+		}
+
+		/** Times apply/layout/chrome so the next CSS enter log names the lag. */
+		private function timeCssShowWork(menu:*):void
+		{
+			var t0:int;
+			var applyMs:int;
+			var layoutMs:int;
+			var chromeMs:int;
+			var hashN:int;
+			t0 = getTimer();
+			if (!m_editing)
+			{
+				m_roster.applySaved();
+			};
+			applyMs = getTimer() - t0;
+			layoutMs = 0;
+			t0 = getTimer();
+			if (!m_editing)
+			{
+				/* Defer fit/place so MENU_SHOW returns; layout still runs next frame. */
+				setTimeout(function ():void
+				{
+					var lt0:int = getTimer();
+					layoutSavedOnce(menu);
+					cssLog("show ms layoutDeferred=" + (getTimer() - lt0) + " hash=" + cssHashCount(menu));
+				}, 1);
+			}
+			else
+			{
+				layoutSavedOnce(menu);
+				layoutMs = getTimer() - t0;
+			};
+			t0 = getTimer();
+			armCompact();
+			m_chrome.ensureEditChrome();
+			chromeMs = getTimer() - t0;
+			hashN = cssHashCount(menu);
+			cssLog("show ms apply=" + applyMs + " layout=" + layoutMs + " chrome=" + chromeMs
+				+ " hash=" + hashN + " edit=" + (m_editing ? 1 : 0));
+		}
+
+		private function cssHashCount(menu:*):int
+		{
+			var hash:Object;
+			var id:String;
+			var n:int;
+			try
+			{
+				hash = menu ? menu.CharMCHash as Object : null;
+			}
+			catch (hashErr:*)
+			{
+				return (-1);
+			};
+			if (!hash)
+			{
+				return (0);
+			};
+			n = 0;
+			for (id in hash)
+			{
+				n++;
+			};
+			return (n);
+		}
+
+		private function layoutSavedOnce(menu:*):void
+		{
+			var maps:Object;
+			try
+			{
+				maps = EditorEngine.mappings();
+				if (maps && maps.character_select_screen)
+				{
+					m_layout.layoutLiveCss(menu, maps, maps.character_select_screen.rows as Array);
+				};
+			}
+			catch (onceLayoutErr:*)
+			{
 			};
 		}
 
@@ -398,16 +478,6 @@ package
 			{
 				return;
 			};
-			mappings = EditorEngine.mappings();
-			if (!mappings || !mappings.character_select_screen)
-			{
-				return;
-			};
-			rows = mappings.character_select_screen.rows as Array;
-			if (!rows)
-			{
-				return;
-			};
 			try
 			{
 				if (!m_menuCtl)
@@ -433,18 +503,40 @@ package
 				if (m_editing)
 				{
 					exitLiveEdit(false);
+					m_chrome.restoreEditVisibility();
+					m_chrome.hideEditChrome();
+					m_offFrames++;
+					if (m_offFrames >= 30)
+					{
+						cssLog("compact detach menu=" + (menu ? "offscreen" : "none")
+							+ " off=" + m_offFrames + " edit=1");
+						stopCompact();
+					};
+					return;
 				};
-				m_chrome.restoreEditVisibility();
+				/* Play CSS: detach on first off-screen frame — 30-frame wait lagged exit ~500ms. */
 				m_chrome.hideEditChrome();
-				m_offFrames++;
-				if (m_offFrames >= 30)
-				{
-					cssLog("compact detach menu=" + (menu ? "offscreen" : "none"));
-					stopCompact();
-				};
+				cssLog("compact detach menu=" + (menu ? "offscreen" : "none") + " off=1 edit=0");
+				stopCompact();
 				return;
 			};
 			m_offFrames = 0;
+			m_menu = menu;
+			/* Play CSS: do not fit/place every EXIT_FRAME — that lagged enter/exit vs vanilla. */
+			if (!m_editing)
+			{
+				return;
+			};
+			mappings = EditorEngine.mappings();
+			if (!mappings || !mappings.character_select_screen)
+			{
+				return;
+			};
+			rows = mappings.character_select_screen.rows as Array;
+			if (!rows)
+			{
+				return;
+			};
 			m_inLayout = true;
 			try
 			{
@@ -460,7 +552,6 @@ package
 						cssLog("fail step=layoutLiveCss err=" + layoutErr);
 					};
 				};
-				m_menu = menu;
 				m_chrome.refreshEditSlot(menu);
 				m_chrome.ensureEditChrome();
 				m_chrome.applyEditVisibility(menu);

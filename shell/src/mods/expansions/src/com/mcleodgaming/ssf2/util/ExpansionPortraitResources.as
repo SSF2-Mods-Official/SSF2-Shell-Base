@@ -803,17 +803,20 @@ package com.mcleodgaming.ssf2.util
             wrap.addChild(bmp);
             // HQ PNG / 8× capture: fit so max edge ≈ 40 (stock series badge size).
             fitSeriesIconWrap(wrap, blit.bd as BitmapData, blit);
-            try
+            if(shouldTraceUiLink(statsName))
             {
-               var sb:Rectangle = wrap.getBounds(wrap);
-               GameLog.write(
-                  "[real_expansions] series thumb id=" + statsName
-                  + " blit=" + bmp.x + "," + bmp.y
-                  + " sc=" + wrap.scaleX
-                  + " box=" + (sb ? (int(sb.x) + "," + int(sb.y) + "," + int(sb.width) + "," + int(sb.height)) : "na"));
-            }
-            catch(seriesLogErr:*)
-            {
+               try
+               {
+                  var sb:Rectangle = wrap.getBounds(wrap);
+                  GameLog.write(
+                     "[real_expansions] series thumb id=" + statsName
+                     + " blit=" + bmp.x + "," + bmp.y
+                     + " sc=" + wrap.scaleX
+                     + " box=" + (sb ? (int(sb.x) + "," + int(sb.y) + "," + int(sb.width) + "," + int(sb.height)) : "na"));
+               }
+               catch(seriesLogErr:*)
+               {
+               }
             }
             return wrap;
          }
@@ -907,7 +910,10 @@ package com.mcleodgaming.ssf2.util
                parent.addChildAt(neu,ix);
                parent.removeChild(old);
                hash[statsName] = neu;
-               GameLog.write("[real_expansions] css select refresh id=" + statsName + " via=replace");
+               if(shouldTraceUiLink(statsName))
+               {
+                  GameLog.write("[real_expansions] css select refresh id=" + statsName + " via=replace");
+               }
                return;
             }
             if(!old && Boolean(menu.CharSelectionIconsMC))
@@ -916,7 +922,10 @@ package com.mcleodgaming.ssf2.util
                neu.gotoAndStop(1);
                hash[statsName] = neu;
                menu.CharSelectionIconsMC.addChild(neu);
-               GameLog.write("[real_expansions] css select refresh id=" + statsName + " via=add");
+               if(shouldTraceUiLink(statsName))
+               {
+                  GameLog.write("[real_expansions] css select refresh id=" + statsName + " via=add");
+               }
             }
          }
          catch(err:*)

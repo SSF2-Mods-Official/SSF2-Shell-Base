@@ -119,10 +119,22 @@ package
 					return;
 				};
 				liveCount = GridRows.flatten(mappings.character_select_screen.rows as Array).length;
-				if (loadPageBook())
+				if (mod.m_rosterLive && mod.m_pages && mod.m_pages.length > 0)
 				{
+					mod.cssLog("applySaved branch=skip liveIds=" + liveCount + " page=" + mod.m_page);
+					return;
+				};
+				/* Reuse in-memory pages — re-parsing SAVE_PAGES every CSS show cost ~100ms. */
+				if ((mod.m_pages && mod.m_pages.length > 0) || loadPageBook())
+				{
+					if (mod.m_page < 0 || mod.m_page >= mod.m_pages.length)
+					{
+						mod.m_page = 0;
+					};
 					saved = GridRows.cloneRows(mod.m_pages[mod.m_page] as Array);
 					placed = finishSavedRoster(saved, mappings, true);
+					/* Only mark live when the engine already knows every saved id (boot may run early). */
+					mod.m_rosterLive = GridRows.flatten(saved).length <= liveCount;
 					mod.cssLog("applySaved branch=pages savedIds=" + GridRows.flatten(saved).length + " liveIds=" + liveCount + " placed=" + placed);
 					return;
 				};
@@ -356,6 +368,7 @@ package
 				syncRandom(mappings, cleaned);
 				mod.m_layout.hideLeftoverIcons(cleaned);
 				mod.m_paging.rememberPage(cleaned);
+				mod.m_rosterLive = true;
 				if (persist && mod.m_host)
 				{
 					writeRows(cleaned);
