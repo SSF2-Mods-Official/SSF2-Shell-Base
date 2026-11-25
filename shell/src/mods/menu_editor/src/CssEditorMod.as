@@ -271,6 +271,25 @@ package
 			};
 		}
 
+		/** Refill CharMCHash on a menu (Classic / VS / …) after applySaved catches up. */
+		private function refreshMenuCssIcons(menu:*):int
+		{
+			var hashN:int;
+			if (!menu)
+			{
+				return (0);
+			};
+			try
+			{
+				menu["updateIcons"]();
+			}
+			catch (upErr:*)
+			{
+			};
+			hashN = cssHashCount(menu);
+			return (hashN);
+		}
+
 		/** Refill parked VS/Training CharMCHash after applySaved catches up to the saved roster. */
 		private function refreshParkedCssIcons():void
 		{
@@ -300,30 +319,14 @@ package
 			{
 				train = null;
 			};
-			try
-			{
-				if (vs)
-				{
-					vs["updateIcons"]();
-				};
-			}
-			catch (vsUp:*)
-			{
-			};
-			try
-			{
-				if (train)
-				{
-					train["updateIcons"]();
-				};
-			}
-			catch (trUp:*)
-			{
-			};
-			hashN = cssHashCount(vs);
+			hashN = refreshMenuCssIcons(vs);
 			if (hashN < 1)
 			{
-				hashN = cssHashCount(train);
+				hashN = refreshMenuCssIcons(train);
+			}
+			else
+			{
+				refreshMenuCssIcons(train);
 			};
 			need = savedRosterIdCount();
 			m_loadBaked = hashN > 0 && m_rosterLive && (need < 1 || hashN >= need);
@@ -350,21 +353,27 @@ package
 			var hashN:int;
 			var need:int;
 			t0 = getTimer();
-			if (!m_editing && (!m_rosterLive || !m_loadBaked))
+			need = savedRosterIdCount();
+			hashN = cssHashCount(menu);
+			if (!m_editing && (!m_rosterLive || !m_loadBaked || (need > 0 && hashN < need)))
 			{
 				m_roster.applySaved();
+				/* Classic / All-Star / Online own CharMCHash — VS park refresh alone leaves them at stock. */
+				hashN = refreshMenuCssIcons(menu);
 				refreshParkedCssIcons();
+				if (hashN < 1)
+				{
+					hashN = cssHashCount(menu);
+				};
+				need = savedRosterIdCount();
+				if (need > 0 && hashN >= need && m_rosterLive)
+				{
+					m_loadBaked = true;
+				};
 			};
 			applyMs = getTimer() - t0;
 			layoutMs = 0;
 			t0 = getTimer();
-			hashN = cssHashCount(menu);
-			need = savedRosterIdCount();
-			if (!m_editing && need > 0 && hashN > 0 && hashN < need)
-			{
-				refreshParkedCssIcons();
-				hashN = cssHashCount(menu);
-			};
 			/* Always place from fitted cell. Skipping left engine pitch at 42 while icon_size was ~23,
 			 * so extra rows sat in the player boxes (grid split). applySaved skip still covers the lag. */
 			layoutSavedOnce(menu);
@@ -373,9 +382,10 @@ package
 			armCompact();
 			m_chrome.ensureEditChrome();
 			chromeMs = getTimer() - t0;
+			hashN = cssHashCount(menu);
 			cssLog("show ms apply=" + applyMs + " layout=" + layoutMs + " chrome=" + chromeMs
-				+ " hash=" + hashN + " edit=" + (m_editing ? 1 : 0)
-				+ " via=" + (m_loadBaked && hashN > 0 && !m_editing ? "park" : "live"));
+				+ " hash=" + hashN + " need=" + need + " edit=" + (m_editing ? 1 : 0)
+				+ " via=" + (m_loadBaked && hashN > 0 && need > 0 && hashN >= need && !m_editing ? "park" : "live"));
 		}
 
 		private function cssHashCount(menu:*):int

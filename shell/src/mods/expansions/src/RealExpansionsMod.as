@@ -175,7 +175,8 @@ package
 				{
 					return;
 				};
-				ExpansionFolderUi.warmCssRoster();
+				/* Sync before menu_editor updateIcons — async warm left Classic first open at hash=49. */
+				ExpansionFolderUi.warmCssRosterSync();
 			}
 			catch (warmShowErr:*)
 			{
