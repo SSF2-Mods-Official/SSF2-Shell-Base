@@ -14,6 +14,7 @@ package com.mcleodgaming.ssf2.util
    import flash.media.*;
    import flash.system.*;
    import flash.utils.ByteArray;
+   import flash.utils.setTimeout;
    import ssf2mm.shared.EngineRefs;
 
    public class ExpansionPortraitResources
@@ -865,72 +866,180 @@ package com.mcleodgaming.ssf2.util
       /** Same CSS surfaces as menu_editor CssGridLayout — Current can lag after mode switch. */
       private static const CSS_MENU_KEYS:Array = ["CurrentCharacterSelectMenu","trainingMenu","vsMenu","classicMenu","allstarMenu","onlineCharacterMenu","eventMatchCharacterMenu"];
 
+      /** Debounce updateIcons after select.png COMPLETE — never addChild at 0,0. */
+      private static var s_cssIconsDirty:Boolean = false;
+
       /**
-       * After select.png lands, slot (or replace) the roster chip so CSS does not wait for a re-open.
+       * After select.png lands: replace existing chips in every CSS hash, then debounce
+       * updateIcons so missing ids are spaced (raw addChild piled chips at the origin).
        */
       public static function refreshCssSelectIcon(statsName:String) : void
       {
          var menu:* = undefined;
-         var hash:Object = null;
-         var old:MovieClip = null;
-         var neu:MovieClip = null;
-         var parent:DisplayObjectContainer = null;
-         var ix:int = 0;
+         var key:String = null;
+         var i:int = 0;
+         var needFill:Boolean = false;
          if(!statsName)
          {
             return;
          }
          try
          {
-            menu = cssMenuForPortraitRefresh();
-            if(!menu)
+            menu = MenuController.CurrentCharacterSelectMenu;
+            if(cssMenuHasHash(menu))
             {
-               return;
-            }
-            neu = ResourceManager.getLibraryMC(statsName + "_select") as MovieClip;
-            if(!neu)
-            {
-               return;
-            }
-            hash = menu.CharMCHash as Object;
-            if(!hash)
-            {
-               return;
-            }
-            old = hash[statsName] as MovieClip;
-            if(Boolean(old) && old != neu && Boolean(old.parent))
-            {
-               parent = old.parent;
-               ix = parent.getChildIndex(old);
-               neu.x = old.x;
-               neu.y = old.y;
-               neu.scaleX = old.scaleX;
-               neu.scaleY = old.scaleY;
-               neu.characterID = statsName;
-               parent.addChildAt(neu,ix);
-               parent.removeChild(old);
-               hash[statsName] = neu;
-               if(shouldTraceUiLink(statsName))
+               if(!replaceCssSelectIconOnMenu(menu, statsName))
                {
-                  GameLog.write("[real_expansions] css select refresh id=" + statsName + " via=replace");
+                  needFill = true;
                }
-               return;
             }
-            if(!old && Boolean(menu.CharSelectionIconsMC))
+            i = 0;
+            while(i < CSS_MENU_KEYS.length)
             {
-               neu.characterID = statsName;
-               neu.gotoAndStop(1);
-               hash[statsName] = neu;
-               menu.CharSelectionIconsMC.addChild(neu);
-               if(shouldTraceUiLink(statsName))
+               key = String(CSS_MENU_KEYS[i]);
+               try
                {
-                  GameLog.write("[real_expansions] css select refresh id=" + statsName + " via=add");
+                  menu = MenuController[key];
                }
+               catch(keyErr:*)
+               {
+                  menu = null;
+               }
+               if(cssMenuHasHash(menu) && !replaceCssSelectIconOnMenu(menu, statsName))
+               {
+                  needFill = true;
+               }
+               i++;
+            }
+            if(needFill)
+            {
+               markCssIconsDirty();
             }
          }
          catch(err:*)
          {
          }
+      }
+
+      private static function markCssIconsDirty() : void
+      {
+         if(s_cssIconsDirty)
+         {
+            return;
+         }
+         s_cssIconsDirty = true;
+         flash.utils.setTimeout(flushCssIconsDirty, 50);
+      }
+
+      private static function flushCssIconsDirty() : void
+      {
+         var menu:* = undefined;
+         var key:String = null;
+         var i:int = 0;
+         var n:int = 0;
+         s_cssIconsDirty = false;
+         try
+         {
+            menu = MenuController.CurrentCharacterSelectMenu;
+            if(cssMenuHasHash(menu))
+            {
+               try
+               {
+                  menu["updateIcons"]();
+                  n++;
+               }
+               catch(up0:*)
+               {
+               }
+            }
+            i = 0;
+            while(i < CSS_MENU_KEYS.length)
+            {
+               key = String(CSS_MENU_KEYS[i]);
+               try
+               {
+                  menu = MenuController[key];
+               }
+               catch(keyErr:*)
+               {
+                  menu = null;
+               }
+               if(cssMenuHasHash(menu))
+               {
+                  try
+                  {
+                     menu["updateIcons"]();
+                     n++;
+                  }
+                  catch(upErr:*)
+                  {
+                  }
+               }
+               i++;
+            }
+            if(n > 0)
+            {
+               GameLog.write("[real_expansions] css select fill menus=" + n);
+            }
+         }
+         catch(flushErr:*)
+         {
+         }
+      }
+
+      private static function cssMenuHasHash(menu:*) : Boolean
+      {
+         try
+         {
+            return Boolean(menu) && Boolean(menu.CharMCHash);
+         }
+         catch(hashErr:*)
+         {
+            return false;
+         }
+      }
+
+      /** In-place replace only — never addChild without spaceObjects. */
+      private static function replaceCssSelectIconOnMenu(menu:*, statsName:String) : Boolean
+      {
+         var hash:Object = null;
+         var old:MovieClip = null;
+         var neu:MovieClip = null;
+         var parent:DisplayObjectContainer = null;
+         var ix:int = 0;
+         try
+         {
+            hash = menu.CharMCHash as Object;
+            if(!hash)
+            {
+               return false;
+            }
+            old = hash[statsName] as MovieClip;
+            if(!old)
+            {
+               return false;
+            }
+            neu = ResourceManager.getLibraryMC(statsName + "_select") as MovieClip;
+            if(!neu || neu == old || !old.parent)
+            {
+               return Boolean(old);
+            }
+            parent = old.parent;
+            ix = parent.getChildIndex(old);
+            neu.x = old.x;
+            neu.y = old.y;
+            neu.scaleX = old.scaleX;
+            neu.scaleY = old.scaleY;
+            neu.characterID = statsName;
+            parent.addChildAt(neu,ix);
+            parent.removeChild(old);
+            hash[statsName] = neu;
+            return true;
+         }
+         catch(menuErr:*)
+         {
+         }
+         return false;
       }
 
       public static function refreshCssPortraitIfSelected(statsName:String) : void
@@ -971,6 +1080,191 @@ package com.mcleodgaming.ssf2.util
          catch(err:*)
          {
          }
+      }
+
+      /**
+       * After charselect lands, replace sad placeholder_classic on the live map theme.
+       * ClassicModeMenu.updateCharPA only runs once — COMPLETE must refill.
+       */
+      public static function refreshClassicMapPa(statsName:String) : void
+      {
+         var root:DisplayObjectContainer = null;
+         var menuMc:MovieClip = null;
+         var self:* = undefined;
+         var n:int = 0;
+         if(!statsName)
+         {
+            return;
+         }
+         try
+         {
+            if(!ResourceManager.getLibraryMC(statsName + "_classic"))
+            {
+               return;
+            }
+            root = classicMapStageRoot();
+            if(!root)
+            {
+               return;
+            }
+            menuMc = findMenuClassicModeClip(root, 0);
+            if(!menuMc)
+            {
+               return;
+            }
+            try
+            {
+               self = menuMc["self"];
+            }
+            catch(selfErr:*)
+            {
+               self = null;
+            }
+            if(!self || self["updateCharPA"] == null)
+            {
+               return;
+            }
+            n += refreshClassicMapPaArray(self, self["friendArray"], self["player_mc"], statsName);
+            n += refreshClassicMapPaArray(self, self["foeArray"], self["foe_mc"], statsName);
+            if(n < 1 && self["curPlayer"] && String(self["curPlayer"].character) == statsName && self["player_mc"])
+            {
+               n += refillClassicMapSlot(self, self["curPlayer"], self["player_mc"]["pixelArt0"]);
+            }
+            if(n > 0)
+            {
+               GameLog.write("[real_expansions] map pa refresh id=" + statsName + " n=" + n);
+            }
+         }
+         catch(err:*)
+         {
+         }
+      }
+
+      private static function classicMapStageRoot() : DisplayObjectContainer
+      {
+         var st:Stage = null;
+         var main:* = undefined;
+         try
+         {
+            st = GameController.stage as Stage;
+         }
+         catch(gcErr:*)
+         {
+            st = null;
+         }
+         if(!st)
+         {
+            try
+            {
+               main = EngineRefs.Main;
+               if(main is DisplayObject)
+               {
+                  st = (main as DisplayObject).stage;
+               }
+            }
+            catch(mainErr:*)
+            {
+            }
+         }
+         return st;
+      }
+
+      private static function findMenuClassicModeClip(node:DisplayObjectContainer, depth:int) : MovieClip
+      {
+         var i:int = 0;
+         var child:DisplayObject = null;
+         var name:String = null;
+         var found:MovieClip = null;
+         if(!node || depth > 14)
+         {
+            return null;
+         }
+         try
+         {
+            name = node.name || "";
+            if(name.indexOf("menu_classic_mode") >= 0 || name.indexOf("ClassicMode") >= 0)
+            {
+               if((node as Object)["self"] != null || (node as Object)["renderMovement"] != null)
+               {
+                  return node as MovieClip;
+               }
+            }
+         }
+         catch(nameErr:*)
+         {
+         }
+         i = 0;
+         while(i < node.numChildren)
+         {
+            child = node.getChildAt(i);
+            if(child is DisplayObjectContainer)
+            {
+               found = findMenuClassicModeClip(child as DisplayObjectContainer, depth + 1);
+               if(found)
+               {
+                  return found;
+               }
+            }
+            i++;
+         }
+         return null;
+      }
+
+      private static function refreshClassicMapPaArray(self:*, arr:*, container:*, statsName:String) : int
+      {
+         var i:int = 0;
+         var n:int = 0;
+         var settings:* = undefined;
+         var slot:* = undefined;
+         if(!self || !arr || !container)
+         {
+            return 0;
+         }
+         try
+         {
+            i = 0;
+            while(i < arr.length)
+            {
+               settings = arr[i];
+               if(Boolean(settings) && String(settings.character) == statsName)
+               {
+                  slot = container["pixelArt" + i];
+                  n += refillClassicMapSlot(self, settings, slot);
+               }
+               i++;
+            }
+         }
+         catch(arrErr:*)
+         {
+         }
+         return n;
+      }
+
+      private static function refillClassicMapSlot(self:*, settings:*, slot:*) : int
+      {
+         if(!self || !settings || !slot)
+         {
+            return 0;
+         }
+         try
+         {
+            while((slot as DisplayObjectContainer).numChildren > 0)
+            {
+               (slot as DisplayObjectContainer).removeChildAt(0);
+            }
+         }
+         catch(clearErr:*)
+         {
+         }
+         try
+         {
+            self["updateCharPA"](settings, slot);
+            return 1;
+         }
+         catch(upErr:*)
+         {
+         }
+         return 0;
       }
 
       /** On-screen CSS menu. CurrentCharacterSelectMenu alone misses Training after Versus. */

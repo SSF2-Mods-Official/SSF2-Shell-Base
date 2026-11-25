@@ -72,6 +72,12 @@ package
 		internal var m_rosterLive:Boolean;
 		/** True after CSS_LOAD_BAKE built VS/Training menus during the load bar. */
 		internal var m_loadBaked:Boolean;
+		/** EXIT_FRAME retries left while shown CSS hash is still short of need (async select PNG). */
+		private var m_rosterRetries:int;
+		/** Skip frames between roster retries so updateIcons is not every EXIT_FRAME. */
+		private var m_rosterSkip:int;
+		/** Own listener — compact detach must not cancel incomplete-roster fill. */
+		private var m_rosterArmed:Boolean;
 		private var m_openWait:OpenWaiter;
 		private var m_layoutErr:String = "";
 
@@ -101,6 +107,9 @@ package
 			m_page = 0;
 			m_rosterLive = false;
 			m_loadBaked = false;
+			m_rosterRetries = 0;
+			m_rosterSkip = 0;
+			m_rosterArmed = false;
 			m_compactTries = 0;
 			m_offFrames = 0;
 			m_openWait = new OpenWaiter("cssedit", m_chrome.isCssOnscreen, enterFromWait, cssLog);
@@ -170,6 +179,7 @@ package
 				m_menu = menu;
 				m_menusReady = true;
 				m_compactTries = 0;
+				m_rosterRetries = 0;
 				m_loggedGrid = false;
 				cssLog("show " + q);
 				timeCssShowWork(menu);
@@ -386,6 +396,148 @@ package
 			cssLog("show ms apply=" + applyMs + " layout=" + layoutMs + " chrome=" + chromeMs
 				+ " hash=" + hashN + " need=" + need + " edit=" + (m_editing ? 1 : 0)
 				+ " via=" + (m_loadBaked && hashN > 0 && need > 0 && hashN >= need && !m_editing ? "park" : "live"));
+			/* select.png decode is async — keep retrying updateIcons until hash catches need. */
+			if (!m_editing && need > 0 && hashN >= 0 && hashN < need)
+			{
+				m_rosterRetries = 90;
+				armRosterRetry();
+			}
+			else
+			{
+				m_rosterRetries = 0;
+				stopRosterRetry();
+			};
+		}
+
+		/** Separate from compact — VS often detaches compact while PNG decode is still cold. */
+		private function armRosterRetry():void
+		{
+			var st:Stage;
+			if (m_rosterArmed || m_rosterRetries < 1)
+			{
+				return;
+			};
+			st = rosterStage();
+			if (!st)
+			{
+				setTimeout(armRosterRetry, 100);
+				return;
+			};
+			m_rosterArmed = true;
+			m_rosterSkip = 0;
+			st.addEventListener(Event.EXIT_FRAME, rosterRetryFrame);
+		}
+
+		private function stopRosterRetry():void
+		{
+			var st:Stage;
+			if (!m_rosterArmed)
+			{
+				return;
+			};
+			m_rosterArmed = false;
+			try
+			{
+				st = rosterStage();
+				if (st)
+				{
+					st.removeEventListener(Event.EXIT_FRAME, rosterRetryFrame);
+				};
+			}
+			catch (stopErr:*)
+			{
+			};
+		}
+
+		private function rosterStage():Stage
+		{
+			try
+			{
+				if (m_host && m_host.stage)
+				{
+					return (m_host.stage as Stage);
+				};
+			}
+			catch (hostErr:*)
+			{
+			};
+			return (stage);
+		}
+
+		private function rosterRetryFrame(e:Event):void
+		{
+			var menu:*;
+			if (m_rosterRetries < 1 || m_editing)
+			{
+				stopRosterRetry();
+				return;
+			};
+			try
+			{
+				if (!m_menuCtl)
+				{
+					m_menuCtl = EngineRefs.MenuController as Class;
+				};
+				menu = m_menuCtl["CurrentCharacterSelectMenu"];
+			}
+			catch (ctlErr:*)
+			{
+				menu = null;
+			};
+			if (!menu)
+			{
+				menu = m_menu;
+			};
+			if (!menu || !menuOnScreen(menu))
+			{
+				return;
+			};
+			retryIncompleteRoster(menu);
+			if (m_rosterRetries < 1)
+			{
+				stopRosterRetry();
+			};
+		}
+
+		/** While shown CSS is short of the saved roster, re-run updateIcons as select PNGs land. */
+		private function retryIncompleteRoster(menu:*):void
+		{
+			var hashN:int;
+			var need:int;
+			var prev:int;
+			if (m_rosterRetries < 1 || !menu || m_editing)
+			{
+				return;
+			};
+			if (m_rosterSkip > 0)
+			{
+				m_rosterSkip--;
+				return;
+			};
+			m_rosterSkip = 2;
+			need = savedRosterIdCount();
+			prev = cssHashCount(menu);
+			if (need < 1 || prev < 0 || prev >= need)
+			{
+				if (need > 0 && prev >= need && m_rosterLive)
+				{
+					m_loadBaked = true;
+				};
+				m_rosterRetries = 0;
+				return;
+			};
+			m_rosterRetries--;
+			hashN = refreshMenuCssIcons(menu);
+			layoutSavedOnce(menu);
+			if (hashN != prev || m_rosterRetries < 1 || hashN >= need)
+			{
+				cssLog("roster retry hash=" + hashN + " need=" + need + " left=" + m_rosterRetries);
+			};
+			if (need > 0 && hashN >= need && m_rosterLive)
+			{
+				m_loadBaked = true;
+				m_rosterRetries = 0;
+			};
 		}
 
 		private function cssHashCount(menu:*):int
@@ -693,11 +845,13 @@ package
 				m_chrome.hideEditChrome();
 				cssLog("compact detach menu=" + (menu ? "offscreen" : "none") + " off=1 edit=0");
 				stopCompact();
+				/* Keep roster retry while Current may flicker; stop only when retries done. */
 				return;
 			};
 			m_offFrames = 0;
 			m_menu = menu;
-			/* Play CSS: do not fit/place every EXIT_FRAME — that lagged enter/exit vs vanilla. */
+			/* Play CSS: do not fit/place every EXIT_FRAME — that lagged enter/exit vs vanilla.
+			 * Roster fill uses armRosterRetry (survives compact detach). */
 			if (!m_editing)
 			{
 				return;

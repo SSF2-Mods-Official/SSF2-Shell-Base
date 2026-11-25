@@ -151,7 +151,10 @@ package com.mcleodgaming.ssf2.util
          return kicked;
       }
 
-      /** Sync decode select PNGs for mapping-row packs so VSMenu construct during load sees chips. */
+      /**
+       * Kick select PNG decode for mapping-row packs (cap 120).
+       * loadSlotSync is not a true sync decode — returns cache only if already warm.
+       */
       public static function warmCssRosterSync() : int
       {
          var ids:Array = null;
@@ -175,10 +178,7 @@ package com.mcleodgaming.ssf2.util
             }
             i++;
          }
-         if(got > 0)
-         {
-            GameLog.write("[real_expansions] css warm sync n=" + got);
-         }
+         GameLog.write("[real_expansions] css warm sync n=" + n + " got=" + got);
          return got;
       }
 
@@ -313,6 +313,16 @@ package com.mcleodgaming.ssf2.util
             ensureLoading(packId, suffix);
             bd = getBd(packId, suffix);
          }
+         /* PA slots may hold select_src interim — prefer real charselect once warm. */
+         if(isPortraitPaSlot(suffix))
+         {
+            var paBd:BitmapData = getBd(packId, "charselect");
+            if(paBd)
+            {
+               bd = paBd;
+               via = "charselect.png";
+            }
+         }
          // Player-box PA: charselect.png first; select_src only when that file is absent.
          if(!bd && suffix == "charselect")
          {
@@ -358,13 +368,55 @@ package com.mcleodgaming.ssf2.util
             /* Preload warmed select_src into stock slot — treat as temp. */
             via = "select_src.png (stock temp)";
          }
-         else if(!bd && suffix != "select" && suffix != "select_src" && suffix != "charselect" && suffix != "stock")
+         else if(!bd && isPortraitPaSlot(suffix))
          {
-            // Other slots (event/classic already map in SLOT_FILES) may reuse select chip.
-            bd = getBd(packId, "select");
+            /* Classic map / All-Star / results share charselect — never plated select.png. */
+            bd = getBd(packId, "charselect");
+            if(!bd)
+            {
+               bd = loadSlotSync(packId, "charselect");
+            }
             if(bd)
             {
-               via = "select.png";
+               via = "charselect.png";
+               putBd(packId, suffix, bd);
+            }
+            else if(!folderHasCharselectPng(packId))
+            {
+               bd = loadSlotSync(packId, "select_src");
+               if(bd)
+               {
+                  via = "select_src.png";
+                  putBd(packId, "charselect", bd);
+                  putBd(packId, suffix, bd);
+               }
+            }
+            else
+            {
+               /* charselect.png exists but still decoding — use warm select_src so map is not sad face. */
+               bd = getBd(packId, "select_src");
+               if(!bd)
+               {
+                  ensureLoading(packId, "select_src");
+                  bd = getBd(packId, "select_src");
+               }
+               if(bd)
+               {
+                  via = "select_src.png (classic warm)";
+                  putBd(packId, suffix, bd);
+               }
+            }
+         }
+         else if(!bd && suffix != "select" && suffix != "select_src" && suffix != "charselect" && suffix != "stock")
+         {
+            /* event may reuse the select chip; PA slots handled above. */
+            if(suffix == "event")
+            {
+               bd = getBd(packId, "select");
+               if(bd)
+               {
+                  via = "select.png";
+               }
             }
          }
          if(!bd)
@@ -515,6 +567,13 @@ package com.mcleodgaming.ssf2.util
          {
          }
          return null;
+      }
+
+      /** Classic map / All-Star / results / cssp — same PA file as charselect. */
+      private static function isPortraitPaSlot(suffix:String) : Boolean
+      {
+         return suffix == "classic" || suffix == "classic_trophy" || suffix == "congrats"
+            || suffix == "allstar" || suffix == "allstar_congrats" || suffix == "cssp";
       }
 
       /** True when assets/charselect.png exists (do not substitute select_src / assets.swf). */
@@ -700,6 +759,16 @@ package com.mcleodgaming.ssf2.util
                            s_bd[cacheKey(packId, "charselect")] = bd;
                         }
                      }
+                     /* Drop PA-slot interim so next classic resolve prefers warm charselect. */
+                     if(slot == "charselect")
+                     {
+                        delete s_bd[cacheKey(packId, "classic")];
+                        delete s_bd[cacheKey(packId, "classic_trophy")];
+                        delete s_bd[cacheKey(packId, "congrats")];
+                        delete s_bd[cacheKey(packId, "allstar")];
+                        delete s_bd[cacheKey(packId, "allstar_congrats")];
+                        delete s_bd[cacheKey(packId, "cssp")];
+                     }
                      // Warm stock temp while CSS chips/PA decode — match HUD must not race loadBytes.
                      if((slot == "select" || slot == "charselect") && !folderHasStockPng(packId))
                      {
@@ -709,6 +778,7 @@ package com.mcleodgaming.ssf2.util
                      if(slot == "charselect" || slot == "select_src")
                      {
                         ExpansionPortraitResources.refreshCssPortraitIfSelected(packId);
+                        ExpansionPortraitResources.refreshClassicMapPa(packId);
                      }
                      if(slot == "select" || slot == "event")
                      {

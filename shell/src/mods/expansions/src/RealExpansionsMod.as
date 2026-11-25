@@ -553,6 +553,13 @@ package
 					{
 						return (null);
 					};
+					/* Classic map / All-Star PA share charselect — wait, never chip or assets.swf. */
+					if ((suffix == "classic" || suffix == "classic_trophy" || suffix == "congrats"
+						|| suffix == "allstar" || suffix == "allstar_congrats" || suffix == "cssp")
+						&& ExpansionFolderUi.folderHasCharselectPng(id))
+					{
+						return (null);
+					};
 					// Wait for stock.png / select_src stock temp — do not stick on lives text.
 					if (suffix == "stock" && (ExpansionFolderUi.folderHasStockPng(id) || ExpansionFolderUi.folderHasSelectSrcPng(id)))
 					{
