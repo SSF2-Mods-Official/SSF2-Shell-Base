@@ -153,42 +153,64 @@
 +         var _loc0_:int = this.playNum;
 @@ 736 0 da39a3ee5e6b4b0d 1
 +         this.updateGamepadListeners(_loc0_,this.playNum);
-@@ 788 0 da39a3ee5e6b4b0d 59
+@@ 788 0 da39a3ee5e6b4b0d 81
 +      private function ensureRumbleControls() : void
 +      {
 +         var anchor:CheckBox = null;
++         var jumpTxt:TextField = null;
 +         var refTxt:TextField = null;
 +         var refBox:CheckBox = null;
 +         var dx:Number = Number(NaN);
 +         var dy:Number = Number(NaN);
++         var rightEdge:Number = Number(NaN);
 +         if(Boolean(this.m_rumbleCheckBox))
 +         {
 +            return;
 +         }
-+         anchor = this.m_dtDashCheckBox || this.m_autoDashCheckBox || this.m_tapJumpCheckBox;
++         anchor = this.m_tapJumpCheckBox;
 +         if(!anchor || !m_subMenu)
 +         {
 +            return;
++         }
++         try
++         {
++            jumpTxt = m_subMenu["tapJumpTxt"] as TextField;
++         }
++         catch(jumpErr:*)
++         {
++            jumpTxt = null;
++         }
++         refTxt = jumpTxt || this.m_autoDashTxt || this.m_dtDashTxt;
++         refBox = this.m_autoDashCheckBox || this.m_dtDashCheckBox || anchor;
++         if(Boolean(jumpTxt))
++         {
++            rightEdge = jumpTxt.x + Math.max(jumpTxt.textWidth + 4, jumpTxt.width) + 12;
++         }
++         else if(Boolean(refTxt) && Boolean(refBox))
++         {
++            rightEdge = anchor.x + (refTxt.x - refBox.x) + refTxt.width + 16;
++         }
++         else
++         {
++            rightEdge = anchor.x + anchor.width + 100;
 +         }
 +         this.m_rumbleCheckBox = new CheckBox();
 +         this.m_rumbleCheckBox.label = "";
 +         this.m_rumbleCheckBox.width = anchor.width;
 +         this.m_rumbleCheckBox.height = anchor.height;
-+         this.m_rumbleCheckBox.x = anchor.x;
-+         this.m_rumbleCheckBox.y = anchor.y + anchor.height + 6;
++         this.m_rumbleCheckBox.x = rightEdge;
++         this.m_rumbleCheckBox.y = anchor.y;
 +         m_subMenu.addChild(this.m_rumbleCheckBox);
 +         this.m_rumbleTxt = new TextField();
 +         this.m_rumbleTxt.mouseEnabled = false;
 +         this.m_rumbleTxt.selectable = false;
 +         this.m_rumbleTxt.text = "RUMBLE";
-+         refTxt = this.m_dtDashTxt || this.m_autoDashTxt;
-+         refBox = this.m_dtDashCheckBox || this.m_autoDashCheckBox || anchor;
 +         if(Boolean(refTxt) && Boolean(refBox))
 +         {
 +            this.m_rumbleTxt.defaultTextFormat = refTxt.defaultTextFormat;
 +            this.m_rumbleTxt.setTextFormat(refTxt.defaultTextFormat);
 +            this.m_rumbleTxt.filters = refTxt.filters;
-+            this.m_rumbleTxt.width = refTxt.width;
++            this.m_rumbleTxt.width = Math.max(refTxt.width, 80);
 +            this.m_rumbleTxt.height = refTxt.height;
 +            this.m_rumbleTxt.embedFonts = refTxt.embedFonts;
 +            dx = refTxt.x - refBox.x;
