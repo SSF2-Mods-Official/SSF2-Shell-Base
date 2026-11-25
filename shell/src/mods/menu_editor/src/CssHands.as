@@ -677,20 +677,18 @@ package
 			{
 				return;
 			};
+			/* Chips first, then hands — chip-then-hand per slot buried P1–P3 under later chips. */
 			i = 0;
 			while (i < chips.length)
 			{
 				token = null;
-				hand = null;
 				try
 				{
 					token = chips[i].MC as DisplayObject;
-					hand = chips[i].HandMC as DisplayObject;
 				}
-				catch (handErr:*)
+				catch (chipErr:*)
 				{
 					token = null;
-					hand = null;
 				};
 				if (token && token.parent)
 				{
@@ -701,6 +699,20 @@ package
 					catch (chipIdxErr:*)
 					{
 					};
+				};
+				i++;
+			};
+			i = 0;
+			while (i < chips.length)
+			{
+				hand = null;
+				try
+				{
+					hand = chips[i].HandMC as DisplayObject;
+				}
+				catch (handErr:*)
+				{
+					hand = null;
 				};
 				if (hand && hand.parent)
 				{
