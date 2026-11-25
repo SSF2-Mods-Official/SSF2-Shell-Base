@@ -730,6 +730,16 @@ package com.mcleodgaming.ssf2.util
          }
          try
          {
+            if(ExpansionSoftExtract.active)
+            {
+               ExpansionSoftExtract.noteCharItem(id);
+            }
+         }
+         catch(softDoneErr:*)
+         {
+         }
+         try
+         {
             ExpansionSelectFromHead.ensureHueCostumesBackfill(res);
          }
          catch(hueErr:*)
@@ -829,20 +839,37 @@ package com.mcleodgaming.ssf2.util
             {
                try
                {
-                  // noteCharsDone after win shots — empty stage lists would exit soft extract early.
-                  try
+                  // Stages-only: skip win-stamp scan — go straight to match shots.
+                  if(ExpansionSoftExtract.stagesOnly || ExpansionSoftExtract.characterCount < 1)
                   {
-                     ExpansionWinStamp.startExtract(function():void
+                     bootSelectLog("soft extract stages-only");
+                     try
                      {
-                        ExpansionSoftExtract.noteCharsDone();
-                        ExpansionStagePreviewCapture.startExtract(null, ExpansionSoftExtract.stageIds);
-                     });
-                  }
-                  catch(winErr:*)
-                  {
-                     bootSelectLog("win stamp err " + winErr);
+                        EngineRefs.gameLog("[soft_extract] stages-only");
+                     }
+                     catch(softOnlyLog:*)
+                     {
+                     }
                      ExpansionSoftExtract.noteCharsDone();
                      ExpansionStagePreviewCapture.startExtract(null, ExpansionSoftExtract.stageIds);
+                  }
+                  else
+                  {
+                     // noteCharsDone after win shots — empty stage lists would exit soft extract early.
+                     try
+                     {
+                        ExpansionWinStamp.startExtract(function():void
+                        {
+                           ExpansionSoftExtract.noteCharsDone();
+                           ExpansionStagePreviewCapture.startExtract(null, ExpansionSoftExtract.stageIds);
+                        });
+                     }
+                     catch(winErr:*)
+                     {
+                        bootSelectLog("win stamp err " + winErr);
+                        ExpansionSoftExtract.noteCharsDone();
+                        ExpansionStagePreviewCapture.startExtract(null, ExpansionSoftExtract.stageIds);
+                     }
                   }
                }
                catch(softAfterErr:*)
@@ -1015,6 +1042,13 @@ package com.mcleodgaming.ssf2.util
             return;
          }
          bootSelectLog("select_from_head ensure n=" + needSwf.length + " ids=" + needSwf.join(","));
+         try
+         {
+            ExpansionSoftExtract.noteCharQueue(needSwf.length);
+         }
+         catch(qProg:*)
+         {
+         }
          ModHost.ensureResourcesLoaded(needSwf,afterSwf,afterSwf);
       }
 
@@ -1029,6 +1063,13 @@ package com.mcleodgaming.ssf2.util
          if(!needSwf)
          {
             return;
+         }
+         try
+         {
+            ExpansionSoftExtract.report("characters", 0, 0, "scanning…");
+         }
+         catch(softBootErr:*)
+         {
          }
          try
          {
@@ -1062,6 +1103,7 @@ package com.mcleodgaming.ssf2.util
                   pooled = ResourceManager.getResourceByID(packFolder.name,false);
                }
                bootSelectLog("select_from_head queue id=" + pid + " via=" + (ExpansionSelectFromHead.hasStamp(pid) ? "extract-series" : "extract"));
+               // Progress ticks in captureAndDisposeExpansionCss after bake — not here (queue race).
                if(Boolean(pooled) && pooled.Loaded)
                {
                   captureAndDisposeExpansionCss(pooled);

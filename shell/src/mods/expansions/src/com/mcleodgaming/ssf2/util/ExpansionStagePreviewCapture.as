@@ -10,6 +10,8 @@ package com.mcleodgaming.ssf2.util
 	import flash.filesystem.FileStream;
 	import flash.geom.Matrix;
 	import flash.geom.Rectangle;
+	import flash.media.SoundMixer;
+	import flash.media.SoundTransform;
 	import flash.utils.ByteArray;
 	import ssf2mm.shared.EngineRefs;
 
@@ -25,6 +27,8 @@ package com.mcleodgaming.ssf2.util
 		private static const SETTLE_FRAMES:int = 24;
 		/** After sandbag is hot, stage swaps need less settle time. */
 		private static const SETTLE_FRAMES_REUSE:int = 10;
+		/** Frames to wait for RM.load oncomplete before skipping a broken stage. */
+		private static const LOAD_TIMEOUT_FRAMES:int = 300;
 		private static var s_settleBudget:int = SETTLE_FRAMES;
 		private static const CHAR_ID:String = "sandbag";
 		private static var s_host:*;
@@ -33,11 +37,14 @@ package com.mcleodgaming.ssf2.util
 		private static var s_rootListening:Boolean;
 		private static var s_cover:Sprite;
 		private static var s_settleLeft:int;
+		private static var s_loadWait:int;
 		private static var s_captureId:String;
 		private static var s_captureOut:File;
 		private static var s_bootWait:int;
 		/** Sandbag stayed loaded after the last capture — next shot only queues the stage. */
 		private static var s_sandbagHot:Boolean;
+		/** Global mixer muted for the whole preview queue (restored on disarm). */
+		private static var s_audioMuted:Boolean;
 
 		public static function start(host:*):void
 		{
@@ -82,7 +89,8 @@ package com.mcleodgaming.ssf2.util
 			};
 			s_host = host;
 			s_queue = [];
-			s_bootWait = via == "extract" ? 20 : 60;
+			// Soft extract already waited through boot — keep a few frames only.
+			s_bootWait = via == "extract" ? 3 : 60;
 			allow = null;
 			if (onlyIds && onlyIds.length > 0)
 			{
@@ -167,6 +175,16 @@ package com.mcleodgaming.ssf2.util
 				s_queue.push(id);
 			};
 			capLog("queue n=" + s_queue.length + (via ? " via=" + via : ""));
+			if (via == "extract")
+			{
+				try
+				{
+					ExpansionSoftExtract.noteStageQueue(s_queue.length);
+				}
+				catch (qProgErr:*)
+				{
+				};
+			};
 			if (s_queue.length < 1)
 			{
 				if (via == "extract")
@@ -175,6 +193,7 @@ package com.mcleodgaming.ssf2.util
 				};
 				return;
 			};
+			muteAudioSession(true);
 			armPump();
 		}
 
@@ -207,10 +226,12 @@ package com.mcleodgaming.ssf2.util
 				root.removeEventListener(Event.ENTER_FRAME, onPump);
 			};
 			s_rootListening = false;
+			muteAudioSession(false);
 		}
 
 		private static function onPump(e:Event):void
 		{
+			muteSounds();
 			if (s_settleLeft > 0)
 			{
 				// Mid-settle: park once fighters exist, keep ghosting HUD/alpha.
@@ -229,6 +250,15 @@ package com.mcleodgaming.ssf2.util
 			};
 			if (s_busy)
 			{
+				// Waiting for RM.load — do not freeze the whole soft-extract queue forever.
+				if (s_settleLeft <= 0)
+				{
+					s_loadWait++;
+					if (s_loadWait >= LOAD_TIMEOUT_FRAMES)
+					{
+						abortBusyCapture("load-timeout");
+					};
+				};
 				return;
 			};
 			if (!s_queue || s_queue.length < 1)
@@ -327,8 +357,19 @@ package com.mcleodgaming.ssf2.util
 				};
 			};
 			s_busy = true;
+			s_loadWait = 0;
 			s_captureId = id;
 			s_captureOut = out;
+			try
+			{
+				if (ExpansionSoftExtract.active)
+				{
+					ExpansionSoftExtract.noteStageItem(id);
+				};
+			}
+			catch (stageProgErr:*)
+			{
+			};
 			try
 			{
 				GameCls = EngineRefs.cls("com.mcleodgaming.ssf2.controllers.Game") as Class;
@@ -353,6 +394,14 @@ package com.mcleodgaming.ssf2.util
 			ensureCover();
 			try
 			{
+				// Preview capture must not queue stage BGM — bad PassKeys hang RM.load.
+				try
+				{
+					RM["DISABLE_MUSIC_AUTO_LOAD"] = true;
+				}
+				catch (musOff:*)
+				{
+				};
 				game = new GameCls(4, ModeCls["VS"]);
 				game["LevelData"]["stage"] = id;
 				try
@@ -367,7 +416,8 @@ package com.mcleodgaming.ssf2.util
 					game["LevelData"]["usingLives"] = false;
 					game["LevelData"]["showEntrances"] = false;
 					game["LevelData"]["showCountdown"] = false;
-					game["LevelData"]["musicOverride"] = null;
+					game["LevelData"]["musicOverride"] = "";
+					game["LevelData"]["music"] = [];
 				}
 				catch (ldErr:*)
 				{
@@ -427,6 +477,12 @@ package com.mcleodgaming.ssf2.util
 		private static function onMatchLoaded(GC:Class, RM:Class, game:*, id:String, out:File):void
 		{
 			var MC:Class;
+			// Timed out while loading — ignore late callback.
+			if (!s_busy || s_captureId != id)
+			{
+				return;
+			};
+			s_loadWait = 0;
 			try
 			{
 				MC = EngineRefs.MenuController as Class;
@@ -446,6 +502,8 @@ package com.mcleodgaming.ssf2.util
 			{
 				teardownMatch(false);
 				s_busy = false;
+				s_captureId = null;
+				s_captureOut = null;
 				capLog("fail id=" + id + " reason=start err=" + startErr);
 				return;
 			};
@@ -455,6 +513,144 @@ package com.mcleodgaming.ssf2.util
 			s_settleBudget = s_sandbagHot ? SETTLE_FRAMES_REUSE : SETTLE_FRAMES;
 			s_settleLeft = s_settleBudget;
 			capLog("settle id=" + id + " frames=" + s_settleBudget + " hot=" + (s_sandbagHot ? 1 : 0));
+		}
+
+		/** Drop a hung capture so the queue can continue (soft extract + boot). */
+		private static function abortBusyCapture(reason:String):void
+		{
+			var id:String;
+			id = s_captureId || "?";
+			capLog("fail id=" + id + " reason=" + reason);
+			try
+			{
+				teardownMatch(false);
+			}
+			catch (tdErr:*)
+			{
+			};
+			try
+			{
+				resetRmLoad(id);
+			}
+			catch (rmErr:*)
+			{
+				capLog("abort rm-reset err=" + rmErr);
+			};
+			try
+			{
+				if (id && id != "?")
+				{
+					unloadIds([id]);
+				};
+			}
+			catch (ulErr:*)
+			{
+			};
+			s_busy = false;
+			s_settleLeft = 0;
+			s_loadWait = 0;
+			s_captureId = null;
+			s_captureOut = null;
+			s_sandbagHot = sandbagLoaded();
+			// Let GC / RM settle before the next queue entry (avoids cascade timeouts).
+			s_bootWait = 12;
+			capLog("abort resume id=" + id + " reason=" + reason + " bootWait=12");
+		}
+
+		/**
+		 * After load-timeout, RM.queue still holds the hung Resource and
+		 * _isFinishedInterval never fires oncomplete — every later capture
+		 * times out too. Flush the queue and clear the poll interval.
+		 */
+		private static function resetRmLoad(stageId:String):void
+		{
+			var RM:*;
+			var res:*;
+			var iv:*;
+			try
+			{
+				RM = EngineRefs.ResourceManager;
+			}
+			catch (e0:*)
+			{
+				return;
+			};
+			if (!RM)
+			{
+				return;
+			};
+			try
+			{
+				iv = RM["_isFinishedInterval"];
+				if (iv)
+				{
+					flash.utils.clearInterval(uint(iv));
+					RM["_isFinishedInterval"] = 0;
+				};
+			}
+			catch (ivErr:*)
+			{
+			};
+			try
+			{
+				RM["_loadOptions"] = {};
+				RM["_loadIndex"] = 0;
+			}
+			catch (optErr:*)
+			{
+			};
+			if (stageId && stageId != "?")
+			{
+				res = null;
+				try
+				{
+					res = RM.getResourceByID(stageId, true);
+				}
+				catch (g1:*)
+				{
+				};
+				if (!res)
+				{
+					try
+					{
+						res = RM.getResourceByID(stageId, false);
+					}
+					catch (g2:*)
+					{
+					};
+				};
+				if (res)
+				{
+					try
+					{
+						res.SoftFail = true;
+					}
+					catch (sfErr:*)
+					{
+					};
+					try
+					{
+						if (res.unload is Function)
+						{
+							res.unload(true);
+						};
+					}
+					catch (uErr:*)
+					{
+					};
+				};
+			};
+			try
+			{
+				if (RM.flushLoadQueue is Function)
+				{
+					RM.flushLoadQueue();
+				};
+			}
+			catch (fqErr:*)
+			{
+			};
+			capLog("abort rm-flush id=" + (stageId || "?"));
 		}
 
 		private static function finishMatchShot():void
@@ -493,7 +689,21 @@ package com.mcleodgaming.ssf2.util
 			{
 				s_cover.visible = false;
 			};
+			try
+			{
+				ExpansionSoftExtract.hideForCapture();
+			}
+			catch (hideHudErr:*)
+			{
+			};
 			bd = rasterRoot();
+			try
+			{
+				ExpansionSoftExtract.showAfterCapture();
+			}
+			catch (showHudErr:*)
+			{
+			};
 			if (s_cover)
 			{
 				s_cover.visible = true;
@@ -1358,9 +1568,44 @@ package com.mcleodgaming.ssf2.util
 			};
 		}
 
+		/** Master mute for the whole stage-preview queue; restores volume when false. */
+		private static function muteAudioSession(on:Boolean):void
+		{
+			try
+			{
+				if (on)
+				{
+					SoundMixer.soundTransform = new SoundTransform(0);
+					s_audioMuted = true;
+					muteSounds();
+					capLog("audio mute=1");
+				}
+				else if (s_audioMuted)
+				{
+					SoundMixer.soundTransform = new SoundTransform(1);
+					s_audioMuted = false;
+					capLog("audio mute=0");
+				};
+			}
+			catch (e0:*)
+			{
+			};
+		}
+
 		private static function muteSounds():void
 		{
 			var SQ:*;
+			try
+			{
+				SoundMixer.stopAll();
+				if (s_audioMuted)
+				{
+					SoundMixer.soundTransform = new SoundTransform(0);
+				};
+			}
+			catch (mixErr:*)
+			{
+			};
 			try
 			{
 				SQ = EngineRefs.SoundQueue;
