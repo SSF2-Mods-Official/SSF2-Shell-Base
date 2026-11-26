@@ -730,6 +730,14 @@ package com.mcleodgaming.ssf2.util
          }
          try
          {
+            ExpansionCostumeResources.ensureLoadedForPack(id);
+         }
+         catch(cosBootErr:*)
+         {
+            GameLog.write("[real_expansions] costumes load err id=" + id + " " + cosBootErr);
+         }
+         try
+         {
             ExpansionSelectFromHead.ensureFromResource(res);
          }
          catch(selectHeadErr:*)

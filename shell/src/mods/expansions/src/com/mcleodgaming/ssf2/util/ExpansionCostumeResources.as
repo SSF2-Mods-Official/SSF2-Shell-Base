@@ -13,6 +13,9 @@ package com.mcleodgaming.ssf2.util
    import flash.utils.ByteArray;
    import ssf2mm.shared.EngineRefs;
 
+   // Default-package RealExpansionsMod (packFolderPath).
+   import RealExpansionsMod;
+
    public class ExpansionCostumeResources
    {
       public static function loadExpansionCostumesJson(statsName:String, file:File) : void
@@ -364,6 +367,97 @@ package com.mcleodgaming.ssf2.util
          return null;
       }
 
+      /**
+       * Load this pack's costumes.json under info.id + folder alias before select bake.
+       * Soft extract otherwise paints with getCostume empty (err=no-pal).
+       */
+      public static function ensureLoadedForPack(packId:String) : void
+      {
+         var path:String = null;
+         var folder:File = null;
+         var costumesFile:File = null;
+         var folderName:String = null;
+         var infoId:String = null;
+         var infoObj:Object = null;
+         var infoFile:File = null;
+         var infoStream:FileStream = null;
+         var infoText:String = null;
+         if(!packId)
+         {
+            return;
+         }
+         try
+         {
+            path = RealExpansionsMod.packFolderPath(packId);
+            if(path)
+            {
+               folder = new File(path);
+            }
+         }
+         catch(pathErr:*)
+         {
+            folder = null;
+         }
+         if(!folder || !folder.exists)
+         {
+            try
+            {
+               folder = File.applicationDirectory.resolvePath("expansions/character/" + packId);
+            }
+            catch(dirErr:*)
+            {
+               folder = null;
+            }
+         }
+         if(!folder || !folder.exists || !folder.isDirectory)
+         {
+            return;
+         }
+         folderName = folder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+         costumesFile = folder.resolvePath("costumes.json");
+         if(!costumesFile.exists)
+         {
+            costumesFile = folder.resolvePath("costumes.as");
+         }
+         if(!costumesFile.exists)
+         {
+            return;
+         }
+         infoId = packId;
+         try
+         {
+            infoFile = folder.resolvePath("info.json");
+            if(infoFile.exists)
+            {
+               infoStream = new FileStream();
+               infoStream.open(infoFile,FileMode.READ);
+               infoText = infoStream.readUTFBytes(infoStream.bytesAvailable);
+               infoStream.close();
+               infoObj = JSON.parse(infoText);
+               if(infoObj && infoObj.id)
+               {
+                  infoId = String(infoObj.id).replace(/[^a-zA-Z0-9_]/g,"_");
+               }
+            }
+         }
+         catch(infoErr:*)
+         {
+         }
+         if(!infoId)
+         {
+            infoId = folderName || packId;
+         }
+         loadExpansionCostumesJson(infoId,costumesFile);
+         if(folderName && folderName != infoId)
+         {
+            loadExpansionCostumesJson(folderName,costumesFile);
+         }
+         if(packId != infoId && packId != folderName)
+         {
+            loadExpansionCostumesJson(packId,costumesFile);
+         }
+      }
+
       public static function loadRealExpansionCostumesSidecars() : void
       {
          var root:File = null;
@@ -372,6 +466,11 @@ package com.mcleodgaming.ssf2.util
          var folder:File = null;
          var costumesFile:File = null;
          var folderName:String = null;
+         var packId:String = null;
+         var infoObj:Object = null;
+         var infoFile:File = null;
+         var infoStream:FileStream = null;
+         var infoText:String = null;
          try
          {
             root = File.applicationDirectory.resolvePath("expansions/character");
@@ -395,7 +494,39 @@ package com.mcleodgaming.ssf2.util
                   }
                   if(costumesFile.exists)
                   {
-                     loadExpansionCostumesJson(folderName,costumesFile);
+                     // Pack id is info.id (SWF register id). Folder sanitize is only an alias
+                     // so Black Len / Zero keep costumes under len / mmzero.
+                     packId = folderName;
+                     try
+                     {
+                        infoObj = null;
+                        infoFile = folder.resolvePath("info.json");
+                        if(infoFile.exists)
+                        {
+                           infoStream = new FileStream();
+                           infoStream.open(infoFile,FileMode.READ);
+                           infoText = infoStream.readUTFBytes(infoStream.bytesAvailable);
+                           infoStream.close();
+                           infoObj = JSON.parse(infoText);
+                           if(infoObj && infoObj.id)
+                           {
+                              packId = String(infoObj.id).replace(/[^a-zA-Z0-9_]/g,"_");
+                           }
+                        }
+                     }
+                     catch(infoErr:*)
+                     {
+                        packId = folderName;
+                     }
+                     if(!packId)
+                     {
+                        packId = folderName;
+                     }
+                     loadExpansionCostumesJson(packId,costumesFile);
+                     if(folderName && folderName != packId)
+                     {
+                        loadExpansionCostumesJson(folderName,costumesFile);
+                     }
                   }
                   ExpansionLibraryResources.noteOldAssetsFile(folderName,folder.resolvePath("css_meta.json"));
                   ExpansionAudioResources.tryLoadExpansionAnnouncerFromFolder(folderName,folder);
