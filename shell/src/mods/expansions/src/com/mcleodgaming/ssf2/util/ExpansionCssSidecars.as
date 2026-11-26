@@ -722,6 +722,14 @@ package com.mcleodgaming.ssf2.util
          writeExpansionCssSidecars(res,stats,String(ResourceManager.m_rosterSeriesIconSvg[id] || ""));
          try
          {
+            ExpansionSelectFromHead.ensureDisplayName(res);
+         }
+         catch(dnBootErr:*)
+         {
+            GameLog.write("[real_expansions] displayName err id=" + id + " " + dnBootErr);
+         }
+         try
+         {
             ExpansionSelectFromHead.ensureFromResource(res);
          }
          catch(selectHeadErr:*)

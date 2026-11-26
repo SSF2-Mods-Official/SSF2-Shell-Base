@@ -145,12 +145,40 @@ package
 
 		/**
 		 * Hold preloader ~99 until select.png warm + CSS_LOAD_BAKE.
+		 * Soft extract skips roster warm — job stamps / stage shots only.
 		 * Returns true so Main.initGame re-enters after onDone.
 		 */
 		private function onCssLoadFinish(onProgress:Function, onDone:Function):Boolean
 		{
 			try
 			{
+				if (ExpansionSoftExtract.active)
+				{
+					try
+					{
+						ExpansionPortraitResources.setDeferCssSelectFill(false);
+					}
+					catch (deferSoftErr:*)
+					{
+					};
+					try
+					{
+						EngineRefs.gameLog("[soft_extract] css.loadFinish via=fast");
+					}
+					catch (logErr:*)
+					{
+						trace("[soft_extract] css.loadFinish via=fast");
+					};
+					if (onProgress != null)
+					{
+						try { onProgress(1); } catch (pErr:*) {}
+					};
+					if (onDone != null)
+					{
+						onDone();
+					};
+					return true;
+				};
 				/* Apply saved CSS rows first — warm against stock rows kicks nothing (kicked=0). */
 				try
 				{
@@ -361,6 +389,20 @@ package
 							};
 						}
 						catch (enErr:*)
+						{
+						};
+						// Alts (info.json alts=parent) are Jump overlays — never CSS chips.
+						try
+						{
+							var altInfo:Object = readPackInfo(folder);
+							if (((altInfo) && (!(altInfo.alts == null)) && (String(altInfo.alts).length > 0)))
+							{
+								bootLog("skip alts-only folder=" + folder.name);
+								i++;
+								continue;
+							};
+						}
+						catch (altErr:*)
 						{
 						};
 						folderId = folder.name.replace(/[^a-zA-Z0-9_]/g, "_");
@@ -1065,6 +1107,13 @@ package
 									}});
 								}
 								catch (stErr:*)
+								{
+								};
+								try
+								{
+									ExpansionSelectFromHead.ensureDisplayName(resource);
+								}
+								catch (dnSyncErr:*)
 								{
 								};
 							};

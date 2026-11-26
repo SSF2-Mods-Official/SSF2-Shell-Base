@@ -1113,6 +1113,38 @@ package com.mcleodgaming.ssf2.util
 		}
 
 		/**
+		 * Upgrade Stats / info.json name from SWF (e.g. Gohan vs gohan) for a loaded pack.
+		 * Call on every CSS hydrate load — stamped packs skip ensureFromResource.
+		 */
+		public static function ensureDisplayName(res:Resource):void
+		{
+			var id:String;
+			if (!res)
+			{
+				return;
+			};
+			try
+			{
+				id = String(res.ID);
+			}
+			catch (idErr:*)
+			{
+				return;
+			};
+			if (!id)
+			{
+				return;
+			};
+			try
+			{
+				resolveDisplayName(id, res);
+			}
+			catch (dnErr:*)
+			{
+			};
+		}
+
+		/**
 		 * Any expansion (beta or 0.9b) missing a usable costume list: write AdjustColor costumes.json.
 		 * Empty paletteSwap / paletteSwapPA so Ext code that reads replacements[i] does not #1009.
 		 * Never replace an on-disk palette costumes.json (Sandbox workshop port) — even when the
@@ -1146,14 +1178,7 @@ package com.mcleodgaming.ssf2.util
 			{
 				return;
 			};
-			// Upgrade Stats / info.json name from SWF (e.g. Gohan vs gohan) even when select is stamped.
-			try
-			{
-				resolveDisplayName(id, res);
-			}
-			catch (dnErr:*)
-			{
-			};
+			ensureDisplayName(res);
 			file = folder.resolvePath("costumes.json");
 			asFile = folder.resolvePath("costumes.as");
 			// Workshop palette file already on disk — do not clobber with hue swaps.
