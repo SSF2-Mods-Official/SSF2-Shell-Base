@@ -520,6 +520,223 @@ package com.mcleodgaming.ssf2.util
 			return "";
 		}
 
+		/**
+		 * Authored PA on disk: existing charselect first (no render.png required),
+		 * else pack-root / assets render.png.
+		 */
+		private static function findRenderPng(folder:File):File
+		{
+			var assets:File;
+			var render:File;
+			var charselect:File;
+			if (!folder)
+			{
+				return null;
+			};
+			try
+			{
+				assets = ExpansionCssSidecars.writableFile(folder.resolvePath("assets"));
+				if (assets)
+				{
+					charselect = ExpansionCssSidecars.writableFile(assets.resolvePath(CHARSELECT_NAME));
+					if (charselect && charselect.exists)
+					{
+						return charselect;
+					};
+				};
+				render = ExpansionCssSidecars.writableFile(folder.resolvePath("render.png"));
+				if ((!render || !render.exists) && assets)
+				{
+					render = ExpansionCssSidecars.writableFile(assets.resolvePath("render.png"));
+				};
+				if (render && render.exists)
+				{
+					return render;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		/**
+		 * Prefer Sandbox render.png (near-black gap trimmed) over SWF head.
+		 * Loads async; COMPLETE finishes the same select bake. Returns true when scheduled.
+		 */
+		private static function beginEnsureFromRender(
+			res:Resource, id:String, folder:File, assets:File):Boolean
+		{
+			var file:File;
+			var stream:FileStream;
+			var bytes:ByteArray;
+			var loader:Loader;
+			var ctx:LoaderContext;
+			var trimNeeded:Boolean;
+			file = findRenderPng(folder);
+			if (!file)
+			{
+				return false;
+			};
+			trimNeeded = file.name.toLowerCase() == "render.png";
+			try
+			{
+				stream = new FileStream();
+				stream.open(file, FileMode.READ);
+				bytes = new ByteArray();
+				stream.readBytes(bytes);
+				stream.close();
+			}
+			catch (readErr:*)
+			{
+				ensureLog("render read fail id=" + id + " err=" + readErr);
+				return false;
+			};
+			loader = new Loader();
+			loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function (e:Event):void
+			{
+				var content:*;
+				var bd:BitmapData;
+				try
+				{
+					content = e.target.content;
+					if (!(content is Bitmap) || !(content as Bitmap).bitmapData)
+					{
+						ensureLog("render empty id=" + id);
+						return;
+					};
+					bd = (content as Bitmap).bitmapData.clone();
+					if (trimNeeded)
+					{
+						bd = trimToPortraitArt(bd);
+					};
+					finishEnsureFromPa(res, id, folder, assets, bd, "render.png");
+				}
+				catch (doneErr:*)
+				{
+					ensureLog("render bake fail id=" + id + " err=" + doneErr);
+				};
+			});
+			loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function (e:IOErrorEvent):void
+			{
+				ensureLog("render load err id=" + id);
+			});
+			ctx = new LoaderContext();
+			ctx.checkPolicyFile = false;
+			try
+			{
+				loader.loadBytes(bytes, ctx);
+			}
+			catch (loadErr:*)
+			{
+				ensureLog("render loadBytes fail id=" + id + " err=" + loadErr);
+				return false;
+			};
+			ensureLog("render schedule id=" + id + " file=" + file.name);
+			return true;
+		}
+
+		/** Shared chip bake once natural PA bitmaps exist (SWF head or render.png). */
+		private static function finishEnsureFromPa(
+			res:Resource, id:String, folder:File, assets:File,
+			paFull:BitmapData, paSrc:String):Boolean
+		{
+			var chrome:BitmapData;
+			var ownChrome:Boolean;
+			var pa:BitmapData;
+			var paBust:BitmapData;
+			var paChip:BitmapData;
+			var chip:BitmapData;
+			var label:String;
+			var wrote:Boolean;
+			if (!paFull || !id || !folder)
+			{
+				return false;
+			};
+			pa = paFull;
+			ExpansionCostumeResources.ensureLoadedForPack(id);
+			writeAdjustColorCostumes(folder, id, res);
+			chrome = s_donor;
+			ownChrome = false;
+			if (!chrome)
+			{
+				chrome = makeFallbackChrome();
+				ownChrome = true;
+			};
+			paBust = cropBustFromCharselect(pa, paFull, 0);
+			if (paFull && pa)
+			{
+				warmFsBust(id, pa, paFull);
+			};
+			paChip = ExpansionSelectBake.paintChipExactMap(paBust ? paBust : pa, id);
+			chip = compositeChip(chrome, paChip ? paChip : (paBust ? paBust : pa));
+			if (paChip && paChip != pa && paChip != paBust)
+			{
+				try { paChip.dispose(); } catch (pcErr:*) {}
+			};
+			if (paBust && paBust != pa && paBust != paFull)
+			{
+				try { paBust.dispose(); } catch (pbErr:*) {}
+			};
+			if (ownChrome)
+			{
+				try { chrome.dispose(); } catch (cErr:*) {}
+			};
+			if (!chip)
+			{
+				ensureLog("skip id=" + id + " reason=composite-fail src=" + paSrc);
+				return false;
+			};
+			label = resolveDisplayName(id, res);
+			try
+			{
+				paintNameplate(chip, label);
+			}
+			catch (paintErr:*)
+			{
+			};
+			wrote = false;
+			try
+			{
+				if (!assets.exists)
+				{
+					assets.createDirectory();
+				};
+				wrote = writePng(ExpansionCssSidecars.writableFile(assets.resolvePath(SELECT_SRC_NAME)), pa)
+					&& writeCharselectPng(
+						ExpansionCssSidecars.writableFile(assets.resolvePath(CHARSELECT_NAME)),
+						paFull ? paFull : pa)
+					&& writePng(ExpansionCssSidecars.writableFile(assets.resolvePath(SELECT_NAME)), chip);
+				if (wrote)
+				{
+					writeInfoStamp(folder, id, label, paFull ? paFull.width : pa.width, paFull ? paFull.height : pa.height);
+					if (!ExpansionSoftExtract.active)
+					{
+						ExpansionFolderUi.putBd(id, "select", chip.clone());
+						ExpansionFolderUi.putBd(id, "event", chip.clone());
+						ExpansionFolderUi.putBd(id, "select_src", pa.clone());
+						ExpansionFolderUi.putBd(id, "charselect", (paFull ? paFull : pa).clone());
+					};
+					ensureLog(
+						"id=" + id
+						+ " src_pa=" + pa.width + "x" + pa.height
+						+ " charselect=" + (paFull ? paFull.width + "x" + paFull.height : "fallback")
+						+ " chip=" + chip.width + "x" + chip.height
+						+ " src=" + paSrc
+						+ " files=select+select_src+charselect"
+						+ " label=\"" + label + "\""
+						+ (ExpansionSoftExtract.active ? " cache=skip" : ""));
+				};
+			}
+			catch (writeErr:*)
+			{
+				ensureLog("write fail id=" + id + " err=" + writeErr);
+				wrote = false;
+			};
+			try { chip.dispose(); } catch (e2:*) {}
+			return wrote;
+		}
+
 		public static function ensureFromResource(res:Resource):Boolean
 		{
 			var id:String;
@@ -565,6 +782,11 @@ package com.mcleodgaming.ssf2.util
 			{
 				preloadDonor();
 			};
+			// Existing charselect / workshop render.png beats SWF head raster.
+			if (beginEnsureFromRender(res, id, folder, assets))
+			{
+				return true;
+			};
 			try
 			{
 				if (!res.Loaded || !res.MC || !res.MC.loaderInfo || !res.MC.loaderInfo.applicationDomain)
@@ -579,6 +801,7 @@ package com.mcleodgaming.ssf2.util
 				ensureLog("skip id=" + id + " reason=domain-err");
 				return false;
 			};
+			ExpansionCostumeResources.ensureLoadedForPack(id);
 			paSrc = null;
 			pa = null;
 			head = null;
@@ -686,9 +909,9 @@ package com.mcleodgaming.ssf2.util
 				{
 					assets.createDirectory();
 				};
-				// select_src = masked chip PA; charselect = unmasked player-box PA.
+				// select_src = masked chip PA; charselect kept when already on disk.
 				wrote = writePng(ExpansionCssSidecars.writableFile(assets.resolvePath(SELECT_SRC_NAME)), pa)
-					&& writePng(
+					&& writeCharselectPng(
 						ExpansionCssSidecars.writableFile(assets.resolvePath(CHARSELECT_NAME)),
 						paFull ? paFull : pa)
 					&& writePng(ExpansionCssSidecars.writableFile(assets.resolvePath(SELECT_NAME)), chip);
@@ -4041,6 +4264,17 @@ package com.mcleodgaming.ssf2.util
 				+ " scale=" + (Math.round(scale * 100) / 100));
 			chip.draw(pa, m, null, null, plate, true);
 			return chip;
+		}
+
+		/** Write charselect.png only when missing — authored / install PA stays put. */
+		private static function writeCharselectPng(file:File, bd:BitmapData):Boolean
+		{
+			if (file && file.exists)
+			{
+				ensureLog("charselect keep path=" + file.nativePath);
+				return true;
+			};
+			return writePng(file, bd);
 		}
 
 		private static function writePng(file:File, bd:BitmapData):Boolean
