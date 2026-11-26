@@ -1030,23 +1030,7 @@ package com.mcleodgaming.ssf2.util
          }
          afterSwf = function():void
          {
-            var j:int = 0;
-            var loaded:Resource = null;
             bootSelectLog("select_from_head load done n=" + needSwf.length);
-            j = 0;
-            while(j < needSwf.length)
-            {
-               loaded = ResourceManager.getResourceByID(String(needSwf[j]),false);
-               if(Boolean(loaded))
-               {
-                  captureAndDisposeExpansionCss(loaded);
-               }
-               else
-               {
-                  bootSelectLog("select_from_head miss id=" + needSwf[j]);
-               }
-               j++;
-            }
             swfPhaseDone = true;
             maybeFinish();
          };
@@ -1065,7 +1049,52 @@ package com.mcleodgaming.ssf2.util
          catch(qProg:*)
          {
          }
-         ModHost.ensureResourcesLoaded(needSwf,afterSwf,afterSwf);
+         // One fighter at a time: ensure → stamp → unload. A full-list ensure OOMs
+         // soft extract (Error #1000) when Check install folder queues dozens of packs.
+         loadExtractCharsOneByOne(needSwf,0,afterSwf);
+      }
+
+      private static function loadExtractCharsOneByOne(ids:Array, index:int, onAllDone:Function) : void
+      {
+         var id:String = null;
+         var loaded:Resource = null;
+         var next:Function = null;
+         if(!ids || index >= ids.length)
+         {
+            if(onAllDone != null)
+            {
+               onAllDone();
+            }
+            return;
+         }
+         id = String(ids[index] || "");
+         if(!id)
+         {
+            loadExtractCharsOneByOne(ids,index + 1,onAllDone);
+            return;
+         }
+         next = function():void
+         {
+            loaded = ResourceManager.getResourceByID(id,false);
+            if(Boolean(loaded))
+            {
+               captureAndDisposeExpansionCss(loaded);
+            }
+            else
+            {
+               bootSelectLog("select_from_head miss id=" + id);
+            }
+            loadExtractCharsOneByOne(ids,index + 1,onAllDone);
+         };
+         bootSelectLog("select_from_head ensure batch id=" + id + " i=" + index + "/" + ids.length);
+         try
+         {
+            ExpansionSoftExtract.report("characters",index,ids.length,id);
+         }
+         catch(progErr:*)
+         {
+         }
+         ModHost.ensureResourcesLoaded([id],next,next);
       }
 
       private static function queueExtractCharacters(needSwf:Array):void
