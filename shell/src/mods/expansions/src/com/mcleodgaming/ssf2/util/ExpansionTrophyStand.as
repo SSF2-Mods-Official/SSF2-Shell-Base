@@ -156,34 +156,102 @@ package com.mcleodgaming.ssf2.util
 		public static function bakeAllMissing():void
 		{
 			var need:Array;
-			var host:Class;
+			var copied:int;
 			need = packsMissingTrophy();
 			if (need.length == 0)
 			{
 				GameLog.write("[real_expansions] trophy bake n=0 skip=all fail=0");
 				return;
 			};
-			GameLog.write("[real_expansions] trophy bake need n=" + need.length + " ids=" + need.join(","));
-			try
+			// Prefer charselect.png → trophy.png with no SWF load (Check install / Soft extract
+			// already left charselect). Mass ensureResourcesLoaded OOMs (~56 fighters).
+			copied = stampFromCharselectFiles(need);
+			need = packsMissingTrophy();
+			if (need.length == 0)
 			{
-				host = EngineRefs.ssf2("modhost.ModHost") as Class;
-				if (host && host["ensureResourcesLoaded"])
-				{
-					host["ensureResourcesLoaded"](need, function ():void
-					{
-						stampLoadedPacks(need);
-					}, function ():void
-					{
-						stampLoadedPacks(need);
-					});
-					return;
-				};
-			}
-			catch (loadErr:*)
-			{
-				GameLog.write("[real_expansions] trophy bake load fail " + loadErr);
+				GameLog.write("[real_expansions] trophy bake n=" + copied + " skip=all fail=0 via=charselect-file");
+				return;
 			};
-			stampLoadedPacks(need);
+			GameLog.write("[real_expansions] trophy bake need n=" + need.length
+				+ " copied=" + copied + " ids=" + need.join(","));
+			// Do not force-load the rest on Play — pose() bakes on demand when Trophy Stand is used.
+			GameLog.write("[real_expansions] trophy bake defer n=" + need.length + " via=on-demand");
+		}
+
+		/** Copy assets/charselect.png → assets/trophy.png when trophy is missing. */
+		private static function stampFromCharselectFiles(ids:Array):int
+		{
+			var i:int;
+			var id:String;
+			var folder:File;
+			var src:File;
+			var dest:File;
+			var assets:File;
+			var n:int;
+			var mapped:String;
+			if (!ids)
+			{
+				return 0;
+			};
+			n = 0;
+			i = 0;
+			while (i < ids.length)
+			{
+				id = String(ids[i]);
+				i++;
+				if (!id || hasTrophyPng(id))
+				{
+					continue;
+				};
+				folder = null;
+				try
+				{
+					mapped = RealExpansionsMod.packFolderPath(id);
+					folder = mapped ? new File(mapped) : null;
+				}
+				catch (mapErr:*)
+				{
+					folder = null;
+				};
+				if (!folder || !folder.exists)
+				{
+					folder = File.applicationDirectory.resolvePath("expansions/character/" + id);
+				};
+				if (!folder || !folder.exists)
+				{
+					continue;
+				};
+				src = folder.resolvePath("assets/charselect.png");
+				if (!src.exists)
+				{
+					src = folder.resolvePath("charselect.png");
+				};
+				if (!src.exists || src.size < 500)
+				{
+					continue;
+				};
+				assets = ExpansionCssSidecars.writableFile(folder.resolvePath("assets"));
+				if (!assets)
+				{
+					continue;
+				};
+				try
+				{
+					if (!assets.exists)
+					{
+						assets.createDirectory();
+					};
+					dest = ExpansionCssSidecars.writableFile(assets.resolvePath("trophy.png"))
+						|| assets.resolvePath("trophy.png");
+					src.copyTo(dest, true);
+					n++;
+					GameLog.write("[real_expansions] trophy bake write id=" + id + " via=charselect-file");
+				}
+				catch (copyErr:*)
+				{
+				};
+			};
+			return n;
 		}
 
 		private static function packsMissingTrophy():Array

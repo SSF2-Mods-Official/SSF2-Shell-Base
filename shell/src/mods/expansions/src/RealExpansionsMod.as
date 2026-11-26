@@ -109,7 +109,7 @@ package
 			autoRegisterPacks();
 			try
 			{
-				ExpansionMappingsOverlay.syncFromDiskScan();
+				ExpansionMappingsOverlay.syncFromDiskScan(host);
 			}
 			catch (mapSyncErr:*)
 			{
@@ -1044,23 +1044,6 @@ package
 			var info:Object;
 			var folderPath:String;
 			var name:String;
-			if (mappings.character[id])
-			{
-				entry = mappings.character[id];
-				if (entry && (!entry["name"] || String(entry["name"]) == id))
-				{
-					folderPath = s_packFolders[id] ? String(s_packFolders[id]) : null;
-					if (folderPath)
-					{
-						info = readPackInfo(new File(folderPath));
-						if (info && info["name"])
-						{
-							entry["name"] = String(info["name"]);
-						};
-					};
-				};
-				return;
-			};
 			name = id;
 			folderPath = s_packFolders[id] ? String(s_packFolders[id]) : null;
 			if (folderPath)
@@ -1071,16 +1054,44 @@ package
 					name = String(info["name"]);
 				};
 			};
-			entry = {
-				"file":relFile,
-				"file_pub":relFile,
-				"expansion":true,
-				"name":name
-			};
-			mappings.character[id] = entry;
-			if (m_host)
+			if (mappings.character[id])
 			{
-				m_host.registerMappedCharacter(id, entry);
+				entry = mappings.character[id];
+				if (entry)
+				{
+					if (!entry["name"] || String(entry["name"]) == id)
+					{
+						entry["name"] = name;
+					};
+					if (relFile)
+					{
+						entry["file"] = relFile;
+						entry["file_pub"] = relFile;
+					};
+					entry["expansion"] = true;
+				};
+			}
+			else
+			{
+				entry = {
+					"file":relFile,
+					"file_pub":relFile,
+					"expansion":true,
+					"name":name
+				};
+				mappings.character[id] = entry;
+			};
+			// Always register — a stale live row without ModHost registration left Toon_Link unknown.
+			if (m_host && entry)
+			{
+				try
+				{
+					m_host.registerMappedCharacter(id, entry);
+				}
+				catch (regErr:*)
+				{
+					bootLog("register fail id=" + id + " err=" + regErr);
+				};
 			};
 		}
 

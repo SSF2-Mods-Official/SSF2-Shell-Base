@@ -1124,10 +1124,12 @@ package com.mcleodgaming.ssf2.util
 		}
 
 
-		/** True when this pack still has no usable costume list in memory (ignore costumes.hue.skip). */
+		/** True when this pack still has no usable costume list in memory or on disk (ignore costumes.hue.skip). */
 		public static function needsHueCostumes(packId:String):Boolean
 		{
 			var fromMem:*;
+			var folder:File;
+			var file:File;
 			if (!packId)
 			{
 				return false;
@@ -1141,6 +1143,27 @@ package com.mcleodgaming.ssf2.util
 				};
 			}
 			catch (memErr:*)
+			{
+			};
+			// Manager Soft extract / FMC may write costumes.json without loading memory yet.
+			try
+			{
+				folder = packFolder(packId);
+				if (folder)
+				{
+					file = folder.resolvePath("costumes.json");
+					if (file && file.exists && file.size > 32)
+					{
+						return false;
+					};
+					file = folder.resolvePath("costumes.as");
+					if (file && file.exists)
+					{
+						return false;
+					};
+				};
+			}
+			catch (diskErr:*)
 			{
 			};
 			return true;

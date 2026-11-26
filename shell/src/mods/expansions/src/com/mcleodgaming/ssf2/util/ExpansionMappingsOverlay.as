@@ -58,7 +58,7 @@ package com.mcleodgaming.ssf2.util
 		 * After folder scan: upsert expansion character/stage rows (and known music) into JSON.
 		 * Does not dump the full stock metadata — only keys already on disk plus scan deltas.
 		 */
-		public static function syncFromDiskScan():void
+		public static function syncFromDiskScan(host:* = null):void
 		{
 			var live:Object;
 			var disk:Object;
@@ -84,6 +84,14 @@ package com.mcleodgaming.ssf2.util
 			if (dirty)
 			{
 				dirty = writeDisk(disk);
+			};
+			// Folder scan may add live rows after apply(); register so ModHost knows Toon_Link etc.
+			try
+			{
+				registerCharactersFromSection(live.character, host);
+			}
+			catch (regErr:*)
+			{
 			};
 			logLine("sync chars=" + chars + " stages=" + stages + " songs=" + songs + " wrote=" + (dirty ? "1" : "0"));
 		}
