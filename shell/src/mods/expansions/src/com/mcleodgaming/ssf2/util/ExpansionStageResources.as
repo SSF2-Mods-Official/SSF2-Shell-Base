@@ -114,15 +114,20 @@ package com.mcleodgaming.ssf2.util
                      continue;
                   }
                   rel = "expansions/stages/" + folder.name + "/" + swf.name;
+                  // Prefer a folder named like the id over a leftover display-name pack
+                  // before bump (Hueco Mundo vs innerworld; Downtown Highrise vs centralhighway2).
+                  if(m_stageById[id] && shouldReplaceStageEntry(m_stageById[id], folder.name, id))
+                  {
+                     removeStageExpansionEntry(id);
+                     ExpansionResourceLog.rmLog("[ResourceManager] Replaced stage folder for id=" + id + " with " + folder.name);
+                  }
                   id = uniqueExpansionId(id,folder.name);
                   if(!id)
                   {
                      ExpansionResourceLog.rmLog("[ResourceManager] Stage folder id collides with stock resource: " + folder.name);
                      continue;
                   }
-                  // One id → one folder. Prefer a folder named like the id over a leftover
-                  // display-name pack (Downtown Highrise vs centralhighway2). Otherwise
-                  // uniqueExpansionId already bumped (Luigi's Mansion vs emeraldcave2).
+                  // One id → one folder after bump (Luigi's Mansion vs emeraldcave2).
                   if(m_stageById[id])
                   {
                      if(!shouldReplaceStageEntry(m_stageById[id], folder.name, id))
@@ -152,6 +157,28 @@ package com.mcleodgaming.ssf2.util
                      tmp.SoftFail = true;
                      ResourceManager.addResource(tmp);
                      ExpansionResourceLog.rmLog("[ResourceManager] Discovered stage expansion: " + id + " (" + rel + ")");
+                  }
+                  else
+                  {
+                     // Stock Beta or prior expansion claim — UrlOverride so stage_<id> loads this SWF.
+                     try
+                     {
+                        var prevPath:String = String(existing.FileName || "").replace(/\\/g,"/");
+                        existing.UrlOverride = File.applicationDirectory.resolvePath(rel).url;
+                        existing.SoftFail = true;
+                        if(prevPath.indexOf("expansions/stages/") != 0)
+                        {
+                           ExpansionResourceLog.rmLog("[ResourceManager] override stock id=" + id + " via=expansion folder=" + folder.name);
+                        }
+                        else if(prevPath.indexOf("expansions/stages/" + folder.name + "/") < 0)
+                        {
+                           ExpansionResourceLog.rmLog("[ResourceManager] reclaim id=" + id + " via=expansion folder=" + folder.name);
+                        }
+                     }
+                     catch(ovrErr:*)
+                     {
+                        ExpansionResourceLog.rmLog("[ResourceManager] override fail id=" + id + " " + ovrErr);
+                     }
                   }
                   preview = folder.resolvePath("stagepreview.png");
                   name = info.name;
@@ -342,8 +369,9 @@ package com.mcleodgaming.ssf2.util
       }
 
       /**
-       * Next free stage id: skip stock resources and ids already claimed by another
-       * expansion folder. Same folder may reclaim its own id.
+       * Next free stage id: skip ids already claimed by another expansion folder.
+       * Stock Beta ids stay preferred — caller UrlOverrides that Resource.
+       * Same folder may reclaim its own id.
        */
       private static function uniqueExpansionId(preferred:String, folderName:String) : String
       {
@@ -367,7 +395,14 @@ package com.mcleodgaming.ssf2.util
             {
                if(id != preferred)
                {
-                  ExpansionResourceLog.rmLog("[ResourceManager] Stage folder id bump from=" + preferred + " to=" + id + " folder=" + folderName);
+                  var why:* = ResourceManager.getResourceByID(preferred);
+                  var whyFile:String = why ? String(why.FileName || "") : "null";
+                  var whyClaim:Object = m_stageById[preferred];
+                  ExpansionResourceLog.rmLog(
+                     "[ResourceManager] Stage folder id bump from=" + preferred + " to=" + id
+                     + " folder=" + folderName
+                     + " whyFile=" + whyFile
+                     + " whyClaim=" + (whyClaim ? stageEntryFolderName(whyClaim) : "none"));
                }
                return id;
             }
@@ -396,12 +431,20 @@ package com.mcleodgaming.ssf2.util
          {
             return true;
          }
-         path = String(existing.FileName || "");
-         if(path.indexOf("expansions/stages/") != 0)
+         path = String(existing.FileName || "").replace(/\\/g,"/");
+         // Already this expansion folder (or UrlOverride left FileName on the expansion rel).
+         if(path.indexOf("expansions/stages/" + folderName + "/") >= 0)
          {
-            return false;
+            return true;
          }
-         return path.indexOf("expansions/stages/" + folderName + "/") == 0;
+         // Another expansion folder owns this id in the resource pool.
+         // Folder named like the id may reclaim (innerworld vs Hueco Mundo).
+         if(path.indexOf("expansions/stages/") >= 0)
+         {
+            return folderName == id;
+         }
+         // Stock Beta / data/stage / DAT — remaster keeps id via UrlOverride.
+         return true;
       }
 
       private static function injectStageMapping(id:String, name:String, rel:String) : void

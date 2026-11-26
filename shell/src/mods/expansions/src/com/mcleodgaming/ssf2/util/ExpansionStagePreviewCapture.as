@@ -147,7 +147,7 @@ package com.mcleodgaming.ssf2.util
 					continue;
 				};
 				id = String(entry.id);
-				if (allow && !allow[id] && !allow[id.toLowerCase()])
+				if (allow && !extractAllowMatch(allow, entry))
 				{
 					continue;
 				};
@@ -1725,6 +1725,38 @@ package com.mcleodgaming.ssf2.util
 			catch (err:*)
 			{
 				capLog("write err=" + err);
+			};
+			return false;
+		}
+
+		/**
+		 * Soft extract job lists folder leaf and/or info id. Discovery id may differ
+		 * when another claim forced a bump — still match the expansions/stages/<folder>/ path.
+		 */
+		private static function extractAllowMatch(allow:Object, entry:Object):Boolean
+		{
+			var id:String;
+			var filePath:String;
+			var parts:Array;
+			var folder:String;
+			if (!allow || !entry)
+			{
+				return !allow;
+			};
+			id = String(entry.id || "");
+			if (id && (allow[id] || allow[id.toLowerCase()]))
+			{
+				return true;
+			};
+			filePath = entry.file ? String(entry.file) : "";
+			parts = filePath.split("/");
+			if (parts.length >= 3)
+			{
+				folder = String(parts[2] || "");
+				if (folder && (allow[folder] || allow[folder.toLowerCase()]))
+				{
+					return true;
+				};
 			};
 			return false;
 		}
