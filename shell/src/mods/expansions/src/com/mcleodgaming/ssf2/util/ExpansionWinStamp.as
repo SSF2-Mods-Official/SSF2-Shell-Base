@@ -135,6 +135,7 @@ package com.mcleodgaming.ssf2.util
 			var allstarFile:File;
 			var src:BitmapData;
 			var painted:BitmapData;
+			var ownSrc:Boolean;
 			var via:String;
 			var classic:int;
 			var allstar:int;
@@ -166,24 +167,31 @@ package com.mcleodgaming.ssf2.util
 			};
 			src = loadSourcePng(packId);
 			via = "png";
+			ownSrc = false;
 			if (!src)
 			{
 				src = drawLibraryPose(packId);
 				via = "clip";
+				ownSrc = Boolean(src);
 			};
 			if (!src)
 			{
 				return false;
 			};
 			// Base costume on classic/allstar PA (same map as select.png).
+			// Never dispose loadSourcePng — that BD is the folder UI cache.
 			painted = null;
 			try
 			{
 				painted = ExpansionSelectBake.paintChipExactMap(src, packId);
 				if (painted)
 				{
-					try { src.dispose(); } catch (srcDisp:*) {}
+					if (ownSrc)
+					{
+						try { src.dispose(); } catch (srcDisp:*) {}
+					};
 					src = painted;
+					ownSrc = true;
 					via = via + "+base";
 				};
 			}
@@ -207,6 +215,10 @@ package com.mcleodgaming.ssf2.util
 				{
 					allstar = 1;
 				};
+			};
+			if (ownSrc && src)
+			{
+				try { src.dispose(); } catch (ownDisp:*) {}
 			};
 			if (classic > 0 || allstar > 0)
 			{

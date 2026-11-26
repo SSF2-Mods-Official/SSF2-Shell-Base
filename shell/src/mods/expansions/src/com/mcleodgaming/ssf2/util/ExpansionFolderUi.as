@@ -786,7 +786,27 @@ package com.mcleodgaming.ssf2.util
 
       private static function getBd(packId:String, slot:String) : BitmapData
       {
-         return s_bd[cacheKey(packId, slot)] as BitmapData;
+         var key:String = cacheKey(packId, slot);
+         var bd:BitmapData = s_bd[key] as BitmapData;
+         if(!bd)
+         {
+            return null;
+         }
+         // Disposed cache (e.g. win stamp wrongly freed it) → drop and reload from disk.
+         try
+         {
+            if(bd.width < 1 || bd.height < 1)
+            {
+               delete s_bd[key];
+               return null;
+            }
+         }
+         catch(dispErr:*)
+         {
+            delete s_bd[key];
+            return null;
+         }
+         return bd;
       }
 
       /** True when a decode was started (slot was cold). Skips disk when already cached/loading. */
@@ -796,7 +816,7 @@ package com.mcleodgaming.ssf2.util
          var folder:File = null;
          var fileName:String = null;
          var file:File = null;
-         if(s_bd[key] || s_loading[key])
+         if(getBd(packId, suffix) || s_loading[key])
          {
             return false;
          }
