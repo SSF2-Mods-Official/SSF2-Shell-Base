@@ -1115,7 +1115,8 @@ package com.mcleodgaming.ssf2.util
 		/**
 		 * Any expansion (beta or 0.9b) missing a usable costume list: write AdjustColor costumes.json.
 		 * Empty paletteSwap / paletteSwapPA so Ext code that reads replacements[i] does not #1009.
-		 * A on-disk costumes.json that does not load for this pack id is replaced.
+		 * Never replace an on-disk palette costumes.json (Sandbox workshop port) — even when the
+		 * in-memory key is a different alias (diobrando vs Dio_Brando).
 		 */
 		public static function ensureHueCostumesBackfill(res:Resource):void
 		{
@@ -1123,6 +1124,7 @@ package com.mcleodgaming.ssf2.util
 			var folder:File;
 			var file:File;
 			var asFile:File;
+			var infoId:String;
 			if (!res)
 			{
 				return;
@@ -1144,8 +1146,41 @@ package com.mcleodgaming.ssf2.util
 			{
 				return;
 			};
+			// Upgrade Stats / info.json name from SWF (e.g. Gohan vs gohan) even when select is stamped.
+			try
+			{
+				resolveDisplayName(id, res);
+			}
+			catch (dnErr:*)
+			{
+			};
 			file = folder.resolvePath("costumes.json");
 			asFile = folder.resolvePath("costumes.as");
+			// Workshop palette file already on disk — do not clobber with hue swaps.
+			// size>2048: Flash JSON.parse can miss huge color arrays; still treat as palette.
+			if (file && file.exists && (costumesFileHasPalettes(file) || file.size > 2048))
+			{
+				try
+				{
+					ExpansionCostumeResources.loadExpansionCostumesJson(id, file);
+				}
+				catch (loadPal:*)
+				{
+				};
+				infoId = packInfoId(folder);
+				if (infoId && infoId != id)
+				{
+					try
+					{
+						ExpansionCostumeResources.loadExpansionCostumesJson(infoId, file);
+					}
+					catch (loadAlias:*)
+					{
+					};
+				};
+				ensureLog("costumes id=" + id + " keep=palette size=" + file.size);
+				return;
+			};
 			if (file && file.exists)
 			{
 				try
@@ -1173,6 +1208,104 @@ package com.mcleodgaming.ssf2.util
 			writeAdjustColorCostumes(folder, id, res);
 		}
 
+		/** True when costumes.json already has real paletteSwap colors (not hue backfill). */
+		private static function costumesFileHasPalettes(file:File):Boolean
+		{
+			var stream:FileStream;
+			var text:String;
+			var raw:*;
+			var list:Array;
+			var i:int;
+			var entry:Object;
+			var swap:Object;
+			var colors:Array;
+			if (!file || !file.exists)
+			{
+				return false;
+			};
+			try
+			{
+				stream = new FileStream();
+				stream.open(file, FileMode.READ);
+				text = stream.readUTFBytes(stream.bytesAvailable);
+				stream.close();
+				raw = JSON.parse(text);
+			}
+			catch (err:*)
+			{
+				return false;
+			};
+			list = null;
+			if (raw is Array)
+			{
+				list = raw as Array;
+			}
+			else if (raw && raw.costumes is Array)
+			{
+				list = raw.costumes as Array;
+			};
+			if (!list || list.length < 1)
+			{
+				return false;
+			};
+			i = 0;
+			while (i < list.length)
+			{
+				entry = list[i] as Object;
+				i++;
+				if (!entry)
+				{
+					continue;
+				};
+				swap = entry["paletteSwap"] as Object;
+				if (!swap)
+				{
+					continue;
+				};
+				colors = swap["colors"] as Array;
+				if (colors && colors.length > 0)
+				{
+					return true;
+				};
+			};
+			return false;
+		}
+
+		private static function packInfoId(folder:File):String
+		{
+			var info:File;
+			var stream:FileStream;
+			var text:String;
+			var raw:*;
+			var id:String;
+			if (!folder)
+			{
+				return null;
+			};
+			try
+			{
+				info = folder.resolvePath("info.json");
+				if (!info || !info.exists)
+				{
+					return null;
+				};
+				stream = new FileStream();
+				stream.open(info, FileMode.READ);
+				text = stream.readUTFBytes(stream.bytesAvailable);
+				stream.close();
+				raw = JSON.parse(text);
+				if (raw && raw.id)
+				{
+					id = String(raw.id);
+					return id ? id : null;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
 		/**
 		 * Identity base + ~9 alts using hue / saturation / contrast
 		 * (fl.motion.AdjustColor via Utils.setColorFilter). Used for beta and 0.9b
@@ -1189,8 +1322,25 @@ package com.mcleodgaming.ssf2.util
 			var slot:Object;
 			var stream:FileStream;
 			var via:String;
+			var existing:File;
 			if (!folder || !packId)
 			{
+				return;
+			};
+			// Never clobber a workshop palette costumes.json (Flash JSON.parse can
+			// fail on huge color arrays → false-negative in costumesFileHasPalettes).
+			existing = folder.resolvePath("costumes.json");
+			if (existing && existing.exists
+				&& (costumesFileHasPalettes(existing) || existing.size > 2048))
+			{
+				ensureLog("costumes id=" + packId + " keep=palette via=write-guard size=" + existing.size);
+				try
+				{
+					ExpansionCostumeResources.loadExpansionCostumesJson(packId, existing);
+				}
+				catch (guardLoad:*)
+				{
+				};
 				return;
 			};
 			file = ExpansionCssSidecars.writableFile(folder.resolvePath("costumes.json"));
@@ -1342,9 +1492,15 @@ package com.mcleodgaming.ssf2.util
 			{
 				return false;
 			};
-			if (label.toLowerCase() == packId.toLowerCase())
+			// Exact match (info.json name copied from id) — placeholder.
+			if (label == packId)
 			{
 				return true;
+			};
+			// Case-only difference (SWF "Gohan" vs id "gohan") is a real display name.
+			if (label.toLowerCase() == packId.toLowerCase())
+			{
+				return false;
 			};
 			a = label.toLowerCase().replace(/[^a-z0-9]+/g, "");
 			b = packId.toLowerCase().replace(/[^a-z0-9]+/g, "");
