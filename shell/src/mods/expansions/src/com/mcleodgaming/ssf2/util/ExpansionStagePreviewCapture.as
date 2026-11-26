@@ -13,6 +13,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.media.SoundMixer;
 	import flash.media.SoundTransform;
 	import flash.utils.ByteArray;
+	import flash.utils.getTimer;
 	import ssf2mm.shared.EngineRefs;
 
 	/**
@@ -27,8 +28,8 @@ package com.mcleodgaming.ssf2.util
 		private static const SETTLE_FRAMES:int = 24;
 		/** After sandbag is hot, stage swaps need less settle time. */
 		private static const SETTLE_FRAMES_REUSE:int = 10;
-		/** Frames to wait for RM.load oncomplete before skipping a broken stage. */
-		private static const LOAD_TIMEOUT_FRAMES:int = 300;
+		/** Wall-clock ms to wait for RM.load oncomplete (frame counts stall when Flash is blocked). */
+		private static const LOAD_TIMEOUT_MS:int = 20000;
 		private static var s_settleBudget:int = SETTLE_FRAMES;
 		private static const CHAR_ID:String = "sandbag";
 		private static var s_host:*;
@@ -38,6 +39,8 @@ package com.mcleodgaming.ssf2.util
 		private static var s_cover:Sprite;
 		private static var s_settleLeft:int;
 		private static var s_loadWait:int;
+		/** getTimer() when current RM.load started. */
+		private static var s_busyAt:int;
 		private static var s_captureId:String;
 		private static var s_captureOut:File;
 		private static var s_bootWait:int;
@@ -149,26 +152,9 @@ package com.mcleodgaming.ssf2.util
 					continue;
 				};
 				preview = entry.preview as File;
-				// Soft extract must recapture job stages — a leftover pack with the same id
-				// can leave a stale stagepreview.png that would otherwise skip the new folder.
-				if (via == "extract" && preview && preview.exists)
-				{
-					try
-					{
-						preview = ExpansionCssSidecars.writableFile(preview) || preview;
-						if (preview && preview.exists)
-						{
-							preview.deleteFile();
-						};
-					}
-					catch (delErr:*)
-					{
-					};
-					entry.preview = null;
-					preview = null;
-					capLog("stale preview cleared id=" + id);
-				};
-				if (preview && preview.exists)
+				// Boot: skip when PNG already exists. Soft extract: still queue and overwrite
+				// on success — do not delete first (abort would leave SSS blank + via=boot).
+				if (via != "extract" && preview && preview.exists)
 				{
 					continue;
 				};
@@ -250,11 +236,16 @@ package com.mcleodgaming.ssf2.util
 			};
 			if (s_busy)
 			{
-				// Waiting for RM.load — do not freeze the whole soft-extract queue forever.
+				// Waiting for RM.load — SoftFail/drop of the stage id never fires oncomplete.
 				if (s_settleLeft <= 0)
 				{
 					s_loadWait++;
-					if (s_loadWait >= LOAD_TIMEOUT_FRAMES)
+					if (captureResourceDead(s_captureId))
+					{
+						abortBusyCapture("soft-fail");
+						return;
+					};
+					if ((getTimer() - s_busyAt) >= LOAD_TIMEOUT_MS)
 					{
 						abortBusyCapture("load-timeout");
 					};
@@ -336,28 +327,19 @@ package com.mcleodgaming.ssf2.util
 				return;
 			};
 			out = ExpansionCssSidecars.writableFile(folder.resolvePath("stagepreview.png"));
-			if (out && out.exists)
+			if (out && out.exists && !ExpansionSoftExtract.active)
 			{
-				if (ExpansionSoftExtract.active)
-				{
-					try
-					{
-						out.deleteFile();
-					}
-					catch (delPrev:*)
-					{
-					};
-					capLog("stale preview cleared id=" + id + " via=capture");
-				}
-				else
-				{
-					ExpansionStageResources.setStagePreviewFile(id, out);
-					capLog("skip id=" + id + " reason=preview-exists");
-					return;
-				};
+				ExpansionStageResources.setStagePreviewFile(id, out);
+				capLog("skip id=" + id + " reason=preview-exists");
+				return;
+			};
+			if (out && out.exists && ExpansionSoftExtract.active)
+			{
+				capLog("recapture id=" + id + " via=extract");
 			};
 			s_busy = true;
 			s_loadWait = 0;
+			s_busyAt = getTimer();
 			s_captureId = id;
 			s_captureOut = out;
 			try
@@ -513,6 +495,39 @@ package com.mcleodgaming.ssf2.util
 			s_settleBudget = s_sandbagHot ? SETTLE_FRAMES_REUSE : SETTLE_FRAMES;
 			s_settleLeft = s_settleBudget;
 			capLog("settle id=" + id + " frames=" + s_settleBudget + " hot=" + (s_sandbagHot ? 1 : 0));
+		}
+
+		/** Stage SoftFailed/dropped while s_busy — RM.load oncomplete will never run. */
+		private static function captureResourceDead(id:String):Boolean
+		{
+			var RM:*;
+			var res:*;
+			if (!id)
+			{
+				return false;
+			};
+			try
+			{
+				RM = EngineRefs.ResourceManager;
+				res = RM.getResourceByID(id, false);
+				if (!res)
+				{
+					return true;
+				};
+				if (res.SoftFailed)
+				{
+					return true;
+				};
+				// Dropped from the pool after SoftFail unload.
+				if (!res.Loaded && s_loadWait > 30 && !(res.Loading))
+				{
+					return true;
+				};
+			}
+			catch (e0:*)
+			{
+			};
+			return false;
 		}
 
 		/** Drop a hung capture so the queue can continue (soft extract + boot). */
