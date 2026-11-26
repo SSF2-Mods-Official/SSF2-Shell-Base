@@ -79,6 +79,30 @@ package com.mcleodgaming.ssf2.util
          s_bd[cacheKey(packId, slot)] = bd;
       }
 
+      /** Drop a cached slot so the next read reloads from disk (kept charselect). */
+      public static function clearBd(packId:String, slot:String) : void
+      {
+         var key:String;
+         var old:BitmapData;
+         if(!packId || !slot)
+         {
+            return;
+         }
+         key = cacheKey(packId, slot);
+         old = s_bd[key] as BitmapData;
+         delete s_bd[key];
+         if(old)
+         {
+            try
+            {
+               old.dispose();
+            }
+            catch(err:*)
+            {
+            }
+         }
+      }
+
       /** Read cached slot bitmap (select_from_head nameplate wrap). */
       public static function getBdPublic(packId:String, slot:String) : BitmapData
       {
