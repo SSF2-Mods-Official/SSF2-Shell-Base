@@ -19,6 +19,8 @@ package com.mcleodgaming.ssf2.util
 	{
 		public static const STAMP_NAME:String = "select_from_head.ok";
 		public static const SELECT_NAME:String = "select.png";
+		/** Baked CSS plate is 44×8 = 352. Larger PNGs are FMC full-body `{id}_select`, not the chip. */
+		public static const SELECT_CHIP_MAX:int = 400;
 		public static const SELECT_SRC_NAME:String = "select_src.png";
 		/** Player-box PA on disk — same pixels as select_src; loaded as `{id}_charselect`. */
 		public static const CHARSELECT_NAME:String = "charselect.png";
@@ -173,13 +175,56 @@ package com.mcleodgaming.ssf2.util
 				return false;
 			};
 			// Stamp string alone is not enough — wiped assets/ must rebake select.
+			// Full-body FMC `{id}_select` (e.g. Frieza 715×959) is not the CSS chip.
 			try
 			{
 				selectPng = ExpansionCssSidecars.writableFile(folder.resolvePath("assets/" + SELECT_NAME));
-				return Boolean(selectPng && selectPng.exists);
+				return Boolean(selectPng && selectPng.exists && selectPngIsChip(selectPng));
 			}
 			catch (selErr:*)
 			{
+			};
+			return false;
+		}
+
+		/** True when PNG IHDR fits the CSS plate (both sides ≤ SELECT_CHIP_MAX). */
+		public static function selectPngIsChip(file:File):Boolean
+		{
+			var stream:FileStream;
+			var bytes:ByteArray;
+			var w:int;
+			var h:int;
+			if (!file || !file.exists || file.size < 24)
+			{
+				return false;
+			};
+			try
+			{
+				stream = new FileStream();
+				stream.open(file, FileMode.READ);
+				bytes = new ByteArray();
+				stream.readBytes(bytes, 0, 24);
+				stream.close();
+				if (bytes.length < 24 || bytes[0] != 137)
+				{
+					return false;
+				};
+				w = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19];
+				h = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23];
+				return w > 0 && h > 0 && w <= SELECT_CHIP_MAX && h <= SELECT_CHIP_MAX;
+			}
+			catch (err:*)
+			{
+				try
+				{
+					if (stream)
+					{
+						stream.close();
+					};
+				}
+				catch (closeErr:*)
+				{
+				};
 			};
 			return false;
 		}
