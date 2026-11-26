@@ -163,11 +163,15 @@ package com.mcleodgaming.ssf2.util
 			return true;
 		}
 
+		/** Max per-channel delta for soft match when exact RGB misses (8× SWF AA). */
+		private static const NEAR_RGB_SLACK:int = 12;
+
 		private static function applyExactRgbMap(bd:BitmapData, pal:Object):int
 		{
 			var colors:Array;
 			var reps:Array;
 			var map:Object;
+			var srcList:Array;
 			var i:int;
 			var src:uint;
 			var dst:uint;
@@ -178,8 +182,20 @@ package com.mcleodgaming.ssf2.util
 			var rgb:uint;
 			var a:uint;
 			var hits:int;
+			var near:int;
 			var w:int;
 			var h:int;
+			var best:uint;
+			var bestD:int;
+			var d:int;
+			var pr:int;
+			var pg:int;
+			var pb:int;
+			var sr:int;
+			var sg:int;
+			var sb:int;
+			var j:int;
+			var cand:uint;
 			if (!bd || !pal || !(pal.colors is Array) || !(pal.replacements is Array))
 			{
 				return 0;
@@ -187,6 +203,7 @@ package com.mcleodgaming.ssf2.util
 			colors = pal.colors as Array;
 			reps = pal.replacements as Array;
 			map = {};
+			srcList = [];
 			for (i = 0; i < colors.length && i < reps.length; i++)
 			{
 				src = uint(colors[i]);
@@ -197,8 +214,10 @@ package com.mcleodgaming.ssf2.util
 					continue;
 				};
 				map[srcRgb] = dst;
+				srcList.push(srcRgb);
 			};
 			hits = 0;
+			near = 0;
 			w = bd.width;
 			h = bd.height;
 			for (y = 0; y < h; y++)
@@ -212,18 +231,54 @@ package com.mcleodgaming.ssf2.util
 						continue;
 					};
 					rgb = px & 0x00FFFFFF;
-					if (map[rgb] === undefined)
+					if (map[rgb] !== undefined)
+					{
+						dst = uint(map[rgb]);
+						if (((dst >> 24) & 0xFF) != 0)
+						{
+							a = (dst >> 24) & 0xFF;
+						};
+						bd.setPixel32(x, y, (a << 24) | (dst & 0x00FFFFFF));
+						hits++;
+						continue;
+					};
+					// Soft match for AA fringe — keep mask alpha.
+					pr = (rgb >> 16) & 0xFF;
+					pg = (rgb >> 8) & 0xFF;
+					pb = rgb & 0xFF;
+					bestD = 9999;
+					best = 0;
+					for (j = 0; j < srcList.length; j++)
+					{
+						cand = uint(srcList[j]);
+						sr = (cand >> 16) & 0xFF;
+						sg = (cand >> 8) & 0xFF;
+						sb = cand & 0xFF;
+						d = Math.abs(pr - sr) + Math.abs(pg - sg) + Math.abs(pb - sb);
+						if (d < bestD)
+						{
+							bestD = d;
+							best = cand;
+						};
+					};
+					if (bestD > NEAR_RGB_SLACK * 3 || map[best] === undefined)
 					{
 						continue;
 					};
-					dst = uint(map[rgb]);
+					dst = uint(map[best]);
 					if (((dst >> 24) & 0xFF) != 0)
 					{
 						a = (dst >> 24) & 0xFF;
 					};
 					bd.setPixel32(x, y, (a << 24) | (dst & 0x00FFFFFF));
 					hits++;
+					near++;
 				};
+			};
+			if (near > 0)
+			{
+				ExpansionSelectFromHead.logBake(
+					"pa_recolor near=" + near + " slack=" + NEAR_RGB_SLACK);
 			};
 			return hits;
 		}

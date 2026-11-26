@@ -1045,6 +1045,17 @@ package com.mcleodgaming.ssf2.util
                            ExpansionPortraitResources.refreshCssPortraitIfSelected(packId);
                            ExpansionPortraitResources.refreshClassicMapPa(packId);
                         }
+                        // Classic/allstar prefer charselect — stamp once it is cached.
+                        if(slot == "charselect")
+                        {
+                           try
+                           {
+                              ExpansionWinStamp.stampPackIfNeeded(packId);
+                           }
+                           catch(stampErr:*)
+                           {
+                           }
+                        }
                         if(slot == "select" || slot == "event")
                         {
                            ExpansionPortraitResources.refreshCssSelectIcon(packId);

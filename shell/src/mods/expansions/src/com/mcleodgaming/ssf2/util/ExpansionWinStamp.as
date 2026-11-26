@@ -95,6 +95,34 @@ package com.mcleodgaming.ssf2.util
 			};
 		}
 
+		/** After charselect.png lands in the folder-UI cache — fill missing classic/allstar. */
+		public static function stampPackIfNeeded(packId:String):void
+		{
+			var folder:File;
+			var mapped:String;
+			if (!packId)
+			{
+				return;
+			};
+			try
+			{
+				mapped = RealExpansionsMod.packFolderPath(packId);
+				folder = mapped ? new File(mapped) : null;
+				if (!folder || !folder.exists)
+				{
+					folder = File.applicationDirectory.resolvePath(
+						"expansions/character/" + packId);
+				};
+				if (folder && folder.exists)
+				{
+					stampFolder(folder, packId, false);
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
 		/** Boot: if win_stamp_force.flag exists, overwrite every pack then delete the flag. */
 		public static function stampFromBootFlag():void
 		{
@@ -348,20 +376,46 @@ package com.mcleodgaming.ssf2.util
 			return s;
 		}
 
+		/**
+		 * Classic/allstar PA: prefer charselect (cache or disk warm), never select.png.
+		 * select_src only when charselect.png is absent.
+		 */
 		private static function loadSourcePng(packId:String):BitmapData
 		{
 			var bd:BitmapData;
+			var folder:File;
+			var file:File;
+			var hasCs:Boolean;
 			bd = ExpansionFolderUi.getBdPublic(packId, "charselect");
 			if (bd)
 			{
 				return bd;
 			};
-			bd = ExpansionFolderUi.getBdPublic(packId, "select_src");
-			if (bd)
+			hasCs = false;
+			try
 			{
-				return bd;
+				folder = File.applicationDirectory.resolvePath(
+					"expansions/character/" + packId);
+				file = ExpansionCssSidecars.writableFile(
+					folder.resolvePath("assets/charselect.png"));
+				hasCs = Boolean(file && file.exists);
+			}
+			catch (fErr:*)
+			{
+				hasCs = false;
 			};
-			bd = ExpansionFolderUi.getBdPublic(packId, "select");
+			if (hasCs)
+			{
+				// Kick async decode; stamp may retry next boot if still cold.
+				ExpansionFolderUi.warmCssSlots(packId);
+				bd = ExpansionFolderUi.getBdPublic(packId, "charselect");
+				if (bd)
+				{
+					return bd;
+				};
+				return null;
+			};
+			bd = ExpansionFolderUi.getBdPublic(packId, "select_src");
 			if (bd)
 			{
 				return bd;

@@ -520,147 +520,8 @@ package com.mcleodgaming.ssf2.util
 			return "";
 		}
 
-		/** Pack-root or assets/render.png — seed player-box PA only (not select.png). */
-		private static function findRenderPng(folder:File):File
-		{
-			var assets:File;
-			var render:File;
-			if (!folder)
-			{
-				return null;
-			};
-			try
-			{
-				assets = ExpansionCssSidecars.writableFile(folder.resolvePath("assets"));
-				render = ExpansionCssSidecars.writableFile(folder.resolvePath("render.png"));
-				if ((!render || !render.exists) && assets)
-				{
-					render = ExpansionCssSidecars.writableFile(assets.resolvePath("render.png"));
-				};
-				if (render && render.exists)
-				{
-					return render;
-				};
-			}
-			catch (err:*)
-			{
-			};
-			return null;
-		}
-
 		/**
-		 * When charselect is missing, seed it from workshop render.png (trimmed), then
-		 * continue ensureFromResource so select.png still comes from the SWF head.
-		 * If charselect already exists, return false — SWF bakes select; keep stays.
-		 */
-		private static function beginEnsureFromRender(
-			res:Resource, id:String, folder:File, assets:File):Boolean
-		{
-			var file:File;
-			var charselect:File;
-			var stream:FileStream;
-			var bytes:ByteArray;
-			var loader:Loader;
-			var ctx:LoaderContext;
-			if (!folder)
-			{
-				return false;
-			};
-			try
-			{
-				if (!assets)
-				{
-					assets = ExpansionCssSidecars.writableFile(folder.resolvePath("assets"));
-				};
-				charselect = assets
-					? ExpansionCssSidecars.writableFile(assets.resolvePath(CHARSELECT_NAME))
-					: null;
-				if (charselect && charselect.exists)
-				{
-					return false;
-				};
-			}
-			catch (csErr:*)
-			{
-			};
-			file = findRenderPng(folder);
-			if (!file)
-			{
-				return false;
-			};
-			try
-			{
-				stream = new FileStream();
-				stream.open(file, FileMode.READ);
-				bytes = new ByteArray();
-				stream.readBytes(bytes);
-				stream.close();
-			}
-			catch (readErr:*)
-			{
-				ensureLog("render read fail id=" + id + " err=" + readErr);
-				return false;
-			};
-			loader = new Loader();
-			loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function (e:Event):void
-			{
-				var content:*;
-				var bd:BitmapData;
-				var trimmed:BitmapData;
-				try
-				{
-					content = e.target.content;
-					if (!(content is Bitmap) || !(content as Bitmap).bitmapData)
-					{
-						ensureLog("render empty id=" + id);
-						return;
-					};
-					bd = (content as Bitmap).bitmapData.clone();
-					trimmed = trimToPortraitArt(bd);
-					if (trimmed && trimmed != bd)
-					{
-						try { bd.dispose(); } catch (d0:*) {}
-						bd = trimmed;
-					};
-					if (!assets.exists)
-					{
-						assets.createDirectory();
-					};
-					writeCharselectPng(
-						ExpansionCssSidecars.writableFile(assets.resolvePath(CHARSELECT_NAME)),
-						bd);
-					ensureLog("charselect seed id=" + id + " via=render.png");
-					try { bd.dispose(); } catch (d1:*) {}
-					// Select chip still from SWF head.
-					ensureFromResource(res);
-				}
-				catch (doneErr:*)
-				{
-					ensureLog("render seed fail id=" + id + " err=" + doneErr);
-				};
-			});
-			loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function (e:IOErrorEvent):void
-			{
-				ensureLog("render load err id=" + id);
-			});
-			ctx = new LoaderContext();
-			ctx.checkPolicyFile = false;
-			try
-			{
-				loader.loadBytes(bytes, ctx);
-			}
-			catch (loadErr:*)
-			{
-				ensureLog("render loadBytes fail id=" + id + " err=" + loadErr);
-				return false;
-			};
-			ensureLog("render schedule id=" + id + " file=" + file.name + " via=seed-charselect");
-			return true;
-		}
-
-		/**
-		 * Write select_src + select from SWF PA; keep existing charselect.png.
-		 * When charselect is kept, clear the cache slot so CSS reloads disk.
+		 * Write select_src + select from SWF; charselect only if missing on disk.
 		 */
 		private static function writeSelectOutputs(
 			id:String, folder:File, assets:File,
@@ -691,8 +552,9 @@ package com.mcleodgaming.ssf2.util
 				ExpansionFolderUi.putBd(id, "select_src", pa.clone());
 				if (kept)
 				{
-					// Do not cache SWF head as charselect — player box uses disk.
+					// Do not cache SWF as charselect — reload authored file for CSS / win stamp.
 					ExpansionFolderUi.clearBd(id, "charselect");
+					ExpansionFolderUi.warmCssSlots(id);
 				}
 				else
 				{
@@ -756,11 +618,6 @@ package com.mcleodgaming.ssf2.util
 			{
 				preloadDonor();
 			};
-			// Existing charselect / workshop render.png beats SWF head raster.
-			if (beginEnsureFromRender(res, id, folder, assets))
-			{
-				return true;
-			};
 			try
 			{
 				if (!res.Loaded || !res.MC || !res.MC.loaderInfo || !res.MC.loaderInfo.applicationDomain)
@@ -808,50 +665,56 @@ package com.mcleodgaming.ssf2.util
 			var chrome:BitmapData = s_donor;
 			var ownChrome:Boolean = false;
 			var paFull:BitmapData = null;
-			var paBust:BitmapData = null;
 			var paChip:BitmapData = null;
+			var keepCs:Boolean = false;
 			if (!chrome)
 			{
 				chrome = makeFallbackChrome();
 				ownChrome = true;
 				GameLog.write("[real_expansions] select_from_head donor=fallback id=" + id);
 			};
-			// Fresh clip for unmask — chip raster must not poison charselect.
 			try
 			{
-				var headUnmask:DisplayObject = resolvePortraitClip(domain, id, res, null);
-				if (headUnmask)
-				{
-					paFull = drawDisplayCharselect(headUnmask);
-				};
-				if (!paFull)
-				{
-					paFull = drawDisplayCharselect(head);
-				};
+				keepCs = Boolean(
+					ExpansionCssSidecars.writableFile(assets.resolvePath(CHARSELECT_NAME)).exists);
 			}
-			catch (unmaskErr:*)
+			catch (csErr:*)
 			{
-				ensureLog("charselect fail id=" + id + " err=" + unmaskErr + " using=chip-pa");
-				paFull = null;
+				keepCs = false;
 			};
-			// select.png: find head in charselect via select_src overlay, crop that bust.
-			paBust = paFull ? cropBustFromCharselect(pa, paFull, 0) : null;
+			// Charselect: normal SWF unmask only when the file is missing.
+			if (!keepCs)
+			{
+				try
+				{
+					var headUnmask:DisplayObject = resolvePortraitClip(domain, id, res, null);
+					if (headUnmask)
+					{
+						paFull = drawDisplayCharselect(headUnmask);
+					};
+					if (!paFull)
+					{
+						paFull = drawDisplayCharselect(head);
+					};
+				}
+				catch (unmaskErr:*)
+				{
+					ensureLog("charselect fail id=" + id + " err=" + unmaskErr + " using=chip-pa");
+					paFull = null;
+				};
+			};
 			if (paFull && pa)
 			{
 				warmFsBust(id, pa, paFull);
 			};
-			paChip = ExpansionSelectBake.paintChipExactMap(paBust ? paBust : pa, id);
-			chip = compositeChip(chrome, paChip ? paChip : (paBust ? paBust : pa));
-			if (paChip && paChip != pa && paChip != paBust)
+			// select.png never uses charselect — base-recolor masked select_src only.
+			paChip = ExpansionSelectBake.paintChipExactMap(pa, id);
+			chip = compositeChip(chrome, paChip ? paChip : pa);
+			if (paChip && paChip != pa)
 			{
 				try { paChip.dispose(); } catch (pcErr:*) {}
 			};
 			paChip = null;
-			if (paBust && paBust != pa && paBust != paFull)
-			{
-				try { paBust.dispose(); } catch (pbErr:*) {}
-			};
-			paBust = null;
 			if (ownChrome)
 			{
 				try { chrome.dispose(); } catch (cErr:*) {}
@@ -3124,7 +2987,8 @@ package com.mcleodgaming.ssf2.util
 				m = new Matrix();
 				m.translate(-bounds.x, -bounds.y);
 				m.scale(s, s);
-				bd.draw(obj, m, null, null, null, true);
+				// Nearest — exact-RGB base map needs unblended fill colors.
+				bd.draw(obj, m, null, null, null, false);
 				bd = trimTransparent(bd);
 				return trimSparseEdges(bd);
 			}
@@ -3511,7 +3375,7 @@ package com.mcleodgaming.ssf2.util
 				m = new Matrix();
 				m.translate(-bounds.x, -bounds.y);
 				m.scale(s, s);
-				bd.draw(obj, m, null, null, null, true);
+				bd.draw(obj, m, null, null, null, false);
 				if (isMostlyEmpty(bd))
 				{
 					bd.dispose();
@@ -4214,13 +4078,17 @@ package com.mcleodgaming.ssf2.util
 			return chip;
 		}
 
-		/** Write charselect.png only when missing — authored / install PA stays put. */
+		/** If charselect.png exists, leave it; else write. */
 		private static function writeCharselectPng(file:File, bd:BitmapData):Boolean
 		{
 			if (file && file.exists)
 			{
 				ensureLog("charselect keep path=" + file.nativePath);
 				return true;
+			};
+			if (!bd)
+			{
+				return false;
 			};
 			return writePng(file, bd);
 		}
