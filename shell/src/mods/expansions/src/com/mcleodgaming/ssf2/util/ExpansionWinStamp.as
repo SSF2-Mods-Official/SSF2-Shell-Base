@@ -134,6 +134,7 @@ package com.mcleodgaming.ssf2.util
 			var classicFile:File;
 			var allstarFile:File;
 			var src:BitmapData;
+			var painted:BitmapData;
 			var via:String;
 			var classic:int;
 			var allstar:int;
@@ -173,6 +174,22 @@ package com.mcleodgaming.ssf2.util
 			if (!src)
 			{
 				return false;
+			};
+			// Base costume on classic/allstar PA (same map as select.png).
+			painted = null;
+			try
+			{
+				painted = ExpansionSelectBake.paintChipExactMap(src, packId);
+				if (painted)
+				{
+					try { src.dispose(); } catch (srcDisp:*) {}
+					src = painted;
+					via = via + "+base";
+				};
+			}
+			catch (paintErr:*)
+			{
+				winLog("id=" + packId + " base-paint err " + paintErr);
 			};
 			colors = samplePaColors(src);
 			classic = 0;
