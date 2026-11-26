@@ -50,6 +50,13 @@ package com.mcleodgaming.ssf2.util
 
       public static function discoverStageExpansions() : void
       {
+         try
+         {
+            ExpansionMappingsOverlay.apply(null);
+         }
+         catch(ovErr:*)
+         {
+         }
          var root:File = null;
          var listing:Array = null;
          var folder:File = null;
@@ -202,6 +209,13 @@ package com.mcleodgaming.ssf2.util
          catch(err:Error)
          {
             ExpansionResourceLog.rmLog("[ResourceManager] Stage expansion discovery failed: " + err.message);
+         }
+         try
+         {
+            ExpansionMappingsOverlay.syncFromDiskScan();
+         }
+         catch(syncErr:*)
+         {
          }
       }
 

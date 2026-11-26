@@ -11,6 +11,7 @@ package
 	import com.mcleodgaming.ssf2.modhost.ModHooks;
 	import com.mcleodgaming.ssf2.util.ExpansionCharacterPacks;
 	import com.mcleodgaming.ssf2.util.ExpansionFolderUi;
+	import com.mcleodgaming.ssf2.util.ExpansionMappingsOverlay;
 	import com.mcleodgaming.ssf2.util.ExpansionPortraitLayout;
 	import com.mcleodgaming.ssf2.util.ExpansionPortraitResources;
 	import com.mcleodgaming.ssf2.util.ExpansionSelectFromHead;
@@ -97,7 +98,23 @@ package
 			catch (donorErr:*)
 			{
 			};
+			try
+			{
+				ExpansionMappingsOverlay.apply(host);
+			}
+			catch (mapOvErr:*)
+			{
+				trace("[real_expansions] mappings overlay failed: " + mapOvErr);
+			};
 			autoRegisterPacks();
+			try
+			{
+				ExpansionMappingsOverlay.syncFromDiskScan();
+			}
+			catch (mapSyncErr:*)
+			{
+				trace("[real_expansions] mappings sync failed: " + mapSyncErr);
+			};
 			try
 			{
 				ExpansionSoftExtract.load();
@@ -1024,14 +1041,41 @@ package
 		private function ensureCharacterEntry(mappings:Object, id:String, relFile:String):void
 		{
 			var entry:Object;
+			var info:Object;
+			var folderPath:String;
+			var name:String;
 			if (mappings.character[id])
 			{
+				entry = mappings.character[id];
+				if (entry && (!entry["name"] || String(entry["name"]) == id))
+				{
+					folderPath = s_packFolders[id] ? String(s_packFolders[id]) : null;
+					if (folderPath)
+					{
+						info = readPackInfo(new File(folderPath));
+						if (info && info["name"])
+						{
+							entry["name"] = String(info["name"]);
+						};
+					};
+				};
 				return;
+			};
+			name = id;
+			folderPath = s_packFolders[id] ? String(s_packFolders[id]) : null;
+			if (folderPath)
+			{
+				info = readPackInfo(new File(folderPath));
+				if (info && info["name"])
+				{
+					name = String(info["name"]);
+				};
 			};
 			entry = {
 				"file":relFile,
 				"file_pub":relFile,
-				"expansion":true
+				"expansion":true,
+				"name":name
 			};
 			mappings.character[id] = entry;
 			if (m_host)
