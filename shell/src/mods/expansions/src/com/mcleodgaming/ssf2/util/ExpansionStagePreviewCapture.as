@@ -30,6 +30,10 @@ package com.mcleodgaming.ssf2.util
 		private static const SETTLE_FRAMES_REUSE:int = 10;
 		/** Wall-clock ms to wait for RM.load oncomplete (frame counts stall when Flash is blocked). */
 		private static const LOAD_TIMEOUT_MS:int = 20000;
+		/** Whole capture (load + settle + stuck match) — abort and continue. */
+		private static const CAPTURE_TIMEOUT_MS:int = 40000;
+		/** Queue waiting on GameController.isStarted with no active capture. */
+		private static const MATCH_STUCK_MS:int = 15000;
 		private static var s_settleBudget:int = SETTLE_FRAMES;
 		private static const CHAR_ID:String = "sandbag";
 		private static var s_host:*;
@@ -41,6 +45,8 @@ package com.mcleodgaming.ssf2.util
 		private static var s_loadWait:int;
 		/** getTimer() when current RM.load started. */
 		private static var s_busyAt:int;
+		/** getTimer() when queue blocked on canStartMatch. */
+		private static var s_idleWaitAt:int;
 		private static var s_captureId:String;
 		private static var s_captureOut:File;
 		private static var s_bootWait:int;
@@ -152,6 +158,12 @@ package com.mcleodgaming.ssf2.util
 					continue;
 				};
 				preview = entry.preview as File;
+				// Manager stall / capture-timeout wrote this — do not re-hang.
+				if (stageSkipFile(id))
+				{
+					capLog("skip id=" + id + " reason=skip-file");
+					continue;
+				};
 				// Boot: skip when PNG already exists. Soft extract: still queue and overwrite
 				// on success — do not delete first (abort would leave SSS blank + via=boot).
 				if (via != "extract" && preview && preview.exists)
@@ -218,6 +230,13 @@ package com.mcleodgaming.ssf2.util
 		private static function onPump(e:Event):void
 		{
 			muteSounds();
+			// Whole-capture wall — covers settle and hung matches when frames still run.
+			if ((s_busy || s_settleLeft > 0) && s_busyAt > 0
+				&& (getTimer() - s_busyAt) >= CAPTURE_TIMEOUT_MS)
+			{
+				abortBusyCapture("capture-timeout");
+				return;
+			};
 			if (s_settleLeft > 0)
 			{
 				// Mid-settle: park once fighters exist, keep ghosting HUD/alpha.
@@ -269,8 +288,26 @@ package com.mcleodgaming.ssf2.util
 			};
 			if (!canStartMatch())
 			{
+				if (s_idleWaitAt <= 0)
+				{
+					s_idleWaitAt = getTimer();
+				}
+				else if ((getTimer() - s_idleWaitAt) >= MATCH_STUCK_MS)
+				{
+					capLog("fail id=" + (s_captureId || "?") + " reason=match-stuck");
+					try
+					{
+						teardownMatch(false);
+					}
+					catch (stuckTd:*)
+					{
+					};
+					s_idleWaitAt = 0;
+					s_bootWait = 12;
+				};
 				return;
 			};
+			s_idleWaitAt = 0;
 			captureOne(String(s_queue.shift()));
 		}
 
@@ -561,15 +598,70 @@ package com.mcleodgaming.ssf2.util
 			catch (ulErr:*)
 			{
 			};
+			// Soft extract: mark so manager incomplete retry / next boot do not re-hang.
+			if (reason == "capture-timeout" && ExpansionSoftExtract.active && id && id != "?")
+			{
+				writeStageSkip(id);
+			};
 			s_busy = false;
 			s_settleLeft = 0;
 			s_loadWait = 0;
+			s_idleWaitAt = 0;
 			s_captureId = null;
 			s_captureOut = null;
 			s_sandbagHot = sandbagLoaded();
 			// Let GC / RM settle before the next queue entry (avoids cascade timeouts).
 			s_bootWait = 12;
 			capLog("abort resume id=" + id + " reason=" + reason + " bootWait=12");
+		}
+
+		private static function stageSkipFile(id:String):Boolean
+		{
+			var folder:File;
+			var skip:File;
+			folder = stageFolder(id);
+			if (!folder)
+			{
+				return false;
+			};
+			try
+			{
+				skip = ExpansionCssSidecars.writableFile(folder.resolvePath("stagepreview.skip"));
+				return Boolean(skip && skip.exists);
+			}
+			catch (e0:*)
+			{
+			};
+			return false;
+		}
+
+		private static function writeStageSkip(id:String):void
+		{
+			var folder:File;
+			var skip:File;
+			var stream:FileStream;
+			folder = stageFolder(id);
+			if (!folder)
+			{
+				return;
+			};
+			try
+			{
+				skip = ExpansionCssSidecars.writableFile(folder.resolvePath("stagepreview.skip"));
+				if (!skip)
+				{
+					return;
+				};
+				stream = new FileStream();
+				stream.open(skip, FileMode.WRITE);
+				stream.writeUTFBytes("capture-timeout\n");
+				stream.close();
+				capLog("skip id=" + id + " reason=capture-timeout");
+			}
+			catch (e0:*)
+			{
+				capLog("skip id=" + id + " err=" + e0);
+			};
 		}
 
 		/**
