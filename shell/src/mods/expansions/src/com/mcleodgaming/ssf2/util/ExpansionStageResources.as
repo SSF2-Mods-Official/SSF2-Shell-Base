@@ -12,6 +12,7 @@ package com.mcleodgaming.ssf2.util
    import flash.system.*;
    import flash.utils.ByteArray;
    import ssf2mm.shared.EngineRefs;
+   import ssf2mm.shared.JsonFile;
 
    public class ExpansionStageResources
    {
@@ -128,11 +129,20 @@ package com.mcleodgaming.ssf2.util
                      removeStageExpansionEntry(id);
                      ExpansionResourceLog.rmLog("[ResourceManager] Replaced stage folder for id=" + id + " with " + folder.name);
                   }
+                  var preferredId:String = id;
                   id = uniqueExpansionId(id,folder.name);
                   if(!id)
                   {
                      ExpansionResourceLog.rmLog("[ResourceManager] Stage folder id collides with stock resource: " + folder.name);
                      continue;
+                  }
+                  if(preferredId != id && stockStageSwfExists(preferredId))
+                  {
+                     releaseStockStage(preferredId);
+                  }
+                  if(String(info.id || "") != id)
+                  {
+                     writeStageInfoId(folder,id);
                   }
                   // One id → one folder after bump (Luigi's Mansion vs emeraldcave2).
                   if(m_stageById[id])
@@ -165,9 +175,13 @@ package com.mcleodgaming.ssf2.util
                      ResourceManager.addResource(tmp);
                      ExpansionResourceLog.rmLog("[ResourceManager] Discovered stage expansion: " + id + " (" + rel + ")");
                   }
+                  else if(stockStageSwfExists(id))
+                  {
+                     releaseStockStage(id);
+                  }
                   else
                   {
-                     // Stock Beta or prior expansion claim — UrlOverride so stage_<id> loads this SWF.
+                     // Another expansion already owns this id — UrlOverride so stage_<id> loads this SWF.
                      try
                      {
                         var prevPath:String = String(existing.FileName || "").replace(/\\/g,"/");
@@ -382,10 +396,77 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
+      /** True when vanilla still has data/stage/<id>.swf. Mappings file is not the check. */
+      private static function stockStageSwfExists(id:String) : Boolean
+      {
+         var stock:File = null;
+         if(!id)
+         {
+            return false;
+         }
+         try
+         {
+            stock = File.applicationDirectory.resolvePath("data/stage/" + id + ".swf");
+            return Boolean(stock && stock.exists);
+         }
+         catch(stockErr:*)
+         {
+         }
+         return false;
+      }
+
+      /** Point a stock id back at data/stage/<id>.swf when the pack had claimed it. */
+      private static function releaseStockStage(id:String) : void
+      {
+         var existing:Resource = null;
+         var stock:File = null;
+         if(!stockStageSwfExists(id))
+         {
+            return;
+         }
+         stock = File.applicationDirectory.resolvePath("data/stage/" + id + ".swf");
+         existing = ResourceManager.getResourceByID(id) as Resource;
+         if(!existing)
+         {
+            return;
+         }
+         try
+         {
+            existing.UrlOverride = stock.url;
+            ExpansionResourceLog.rmLog("[ResourceManager] stock restore id=" + id + " via=data/stage");
+         }
+         catch(relErr:*)
+         {
+            ExpansionResourceLog.rmLog("[ResourceManager] stock restore fail id=" + id + " " + relErr);
+         }
+      }
+
+      private static function writeStageInfoId(folder:File, id:String) : void
+      {
+         var infoFile:File = null;
+         var parsed:Object = null;
+         if(!folder || !id)
+         {
+            return;
+         }
+         infoFile = folder.resolvePath("info.json");
+         parsed = JsonFile.read(infoFile);
+         if(!parsed)
+         {
+            parsed = {};
+         }
+         if(String(parsed.id || "") == id)
+         {
+            return;
+         }
+         parsed.id = id;
+         JsonFile.write(infoFile,parsed,true);
+         ExpansionResourceLog.rmLog("[ResourceManager] stage info id=" + id + " folder=" + folder.name);
+      }
+
       /**
-       * Next free stage id: skip ids already claimed by another expansion folder.
-       * Stock Beta ids stay preferred — caller UrlOverrides that Resource.
-       * Same folder may reclaim its own id.
+       * Next free stage id. Another expansion folder or a stock stage bumps
+       * (battlefield → battlefield2). Same folder may reclaim its own id.
        */
       private static function uniqueExpansionId(preferred:String, folderName:String) : String
       {
@@ -435,6 +516,11 @@ package com.mcleodgaming.ssf2.util
          {
             return false;
          }
+         // data/stage/<id>.swf is vanilla even when mappings.file already points at this pack.
+         if(stockStageSwfExists(id))
+         {
+            return false;
+         }
          claimed = m_stageById[id];
          if(claimed)
          {
@@ -457,8 +543,9 @@ package com.mcleodgaming.ssf2.util
          {
             return folderName == id;
          }
-         // Stock Beta / data/stage / DAT — remaster keeps id via UrlOverride.
-         return true;
+         // Stock data/stage / DAT keeps its id. This folder takes the next free id
+         // so a pack named Battlefield does not replace the vanilla stage.
+         return false;
       }
 
       private static function injectStageMapping(id:String, name:String, rel:String) : void

@@ -534,7 +534,7 @@ package com.mcleodgaming.ssf2.util
 			{
 				live["stage"] = {};
 			};
-			n = 0;
+			n = restoreStockStageFiles(live, disk);
 			i = 0;
 			while (i < listing.length)
 			{
@@ -546,6 +546,12 @@ package com.mcleodgaming.ssf2.util
 				};
 				info = readInfo(folder);
 				id = info && info["id"] ? String(info["id"]) : folder.name.replace(/[^a-zA-Z0-9_]/g, "_");
+				// Discovery already parked this pack off the vanilla id. Do not write the pack path back onto it.
+				if (stockStageSwfExists(id))
+				{
+					logLine("stock skip id=" + id + " folder=" + folder.name);
+					continue;
+				}
 				if (!id || id == "xpstage" || id == "random" || id == "sxp")
 				{
 					continue;
@@ -591,6 +597,59 @@ package com.mcleodgaming.ssf2.util
 				{
 					n++;
 				};
+			};
+			return n;
+		}
+
+		/** data/stage/<id>.swf is vanilla. A pack path saved on that row is put back. */
+		private static function stockStageSwfExists(id:String):Boolean
+		{
+			var stock:File;
+			if (!id)
+			{
+				return false;
+			};
+			try
+			{
+				stock = File.applicationDirectory.resolvePath("data/stage/" + id + ".swf");
+				return Boolean(stock && stock.exists);
+			}
+			catch (stockErr:*)
+			{
+			};
+			return false;
+		}
+
+		private static function restoreStockStageFiles(live:Object, disk:Object):int
+		{
+			var id:String;
+			var row:Object;
+			var file:String;
+			var n:int;
+			n = 0;
+			if (!disk || !disk["stage"])
+			{
+				return 0;
+			};
+			for (id in disk["stage"])
+			{
+				if (!stockStageSwfExists(id))
+				{
+					continue;
+				};
+				row = disk["stage"][id];
+				file = row ? String(row["file"] || "").replace(/\\/g, "/") : "";
+				if (file.indexOf("expansions/stages/") != 0)
+				{
+					continue;
+				};
+				row["file"] = id + ".swf";
+				if (live && live["stage"] && live["stage"][id])
+				{
+					live["stage"][id]["file"] = id + ".swf";
+				};
+				logLine("stock restore id=" + id + " file=" + id + ".swf");
+				n++;
 			};
 			return n;
 		}
