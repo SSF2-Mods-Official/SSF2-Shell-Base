@@ -93,7 +93,11 @@ package
 			};
 			try
 			{
-				ExpansionSelectFromHead.preloadDonor();
+				// Soft extract only — Play never bakes CSS from fighter/donor art.
+				if (ExpansionSoftExtract.active)
+				{
+					ExpansionSelectFromHead.preloadDonor();
+				};
 			}
 			catch (donorErr:*)
 			{
@@ -106,21 +110,37 @@ package
 			{
 				trace("[real_expansions] mappings overlay failed: " + mapOvErr);
 			};
-			autoRegisterPacks();
-			try
-			{
-				ExpansionMappingsOverlay.syncFromDiskScan(host);
-			}
-			catch (mapSyncErr:*)
-			{
-				trace("[real_expansions] mappings sync failed: " + mapSyncErr);
-			};
 			try
 			{
 				ExpansionSoftExtract.load();
 			}
 			catch (softErr:*)
 			{
+			};
+			// Soft extract still needs folder register during the quiet bake boot.
+			// Play: defer autoRegister + disk sync until first MENU_SHOW (Disclaimer).
+			if (ExpansionSoftExtract.active)
+			{
+				autoRegisterPacks();
+				try
+				{
+					ExpansionMappingsOverlay.syncFromDiskScan(host);
+				}
+				catch (mapSyncErr:*)
+				{
+					trace("[real_expansions] mappings sync failed: " + mapSyncErr);
+				};
+			}
+			else
+			{
+				try
+				{
+					EngineRefs.gameLog("[real_expansions] boot defer register via=play-stamp-only");
+				}
+				catch (logDef:*)
+				{
+					trace("[real_expansions] boot defer register via=play-stamp-only");
+				};
 			};
 			try
 			{
@@ -196,53 +216,34 @@ package
 					};
 					return true;
 				};
-				/* Apply saved CSS rows first — warm against stock rows kicks nothing (kicked=0). */
+				/* Play: stamp-only — bake fit/menus without awaiting CharMCHash / PNG warm. */
 				try
 				{
-					ModHost.door("css.prepareLoadRoster", [], false);
+					ExpansionPortraitResources.setDeferCssSelectFill(false);
 				}
-				catch (prepErr:*)
+				catch (deferPlayErr:*)
 				{
 				};
-				ExpansionPortraitResources.setDeferCssSelectFill(true);
-				ExpansionFolderUi.warmCssRosterAwait(function ():void
+				/* Do not css.prepareLoadRoster here — applySaved of ~160 saved ids Not Responds
+				 * before Disclaimer. CSS MENU_SHOW / load-bake-deferred apply restores the page. */
+				try
 				{
-					try
-					{
-						ExpansionPortraitResources.setDeferCssSelectFill(false);
-					}
-					catch (deferOffErr:*)
-					{
-					};
-					try
-					{
-						ModHost.runHook(ModHooks.CSS_LOAD_BAKE, {});
-					}
-					catch (bakeErr:*)
-					{
-					};
-					try
-					{
-						var held:* = ModHost.door("css.awaitLoadBake", [function ():void
-						{
-							if (onDone != null)
-							{
-								onDone();
-							};
-						}], false);
-						if (held != true && onDone != null)
-						{
-							onDone();
-						};
-					}
-					catch (awaitErr:*)
-					{
-						if (onDone != null)
-						{
-							onDone();
-						};
-					};
-				}, onProgress);
+					EngineRefs.gameLog("[real_expansions] css.loadFinish via=stamp-only");
+				}
+				catch (logStampErr:*)
+				{
+					trace("[real_expansions] css.loadFinish via=stamp-only");
+				};
+				if (onProgress != null)
+				{
+					try { onProgress(1); } catch (pPlayErr:*) {}
+				};
+				/* Play: skip CSS_LOAD_BAKE entirely — vsMenu/trainingMenu getters construct CSS. */
+				/* Do not css.awaitLoadBake — that held Disclaimer while hash stayed short of 163. */
+				if (onDone != null)
+				{
+					onDone();
+				};
 			}
 			catch (finishErr:*)
 			{
@@ -261,19 +262,12 @@ package
 			return true;
 		}
 
-		/** Load bar sibling: cache check only — css.loadFinish already awaited select. */
+		/** Load bar sibling: Play stamp-only — warm on CSS MENU_SHOW, not here. */
 		private function onCssLoadBakeWarm(ctx:Object):void
 		{
-			try
-			{
-				ExpansionFolderUi.warmCssRosterSync();
-			}
-			catch (warmBakeErr:*)
-			{
-			};
 		}
 
-		/** CSS open: warm any still-cold roster select/charselect PNGs. */
+		/** CSS open: warm select PNGs. Classic entry: start info.json merge pump. */
 		private function onCssMenuShowWarm(ctx:Object):void
 		{
 			var menu:*;
@@ -292,6 +286,36 @@ package
 				}
 				catch (nameErr:*)
 				{
+				};
+				/* Disclaimer/Title/home: release sidecar pump only — do not sync-register 75 SWFs. */
+				if (q.indexOf("Disclaimer") >= 0 || q.indexOf("Intro") >= 0 || q.indexOf("TitleMenu") >= 0
+					|| q.indexOf("MainMenu") >= 0 || q.indexOf("GroupMenu") >= 0)
+				{
+					ExpansionSidecarPump.releaseAfterMenu();
+					return;
+				};
+				/* CSS / Classic / mode menus: register folders then warm stamps. */
+				if (!ExpansionSoftExtract.active && countFolderPacks() < 1)
+				{
+					autoRegisterPacks();
+					try
+					{
+						ExpansionMappingsOverlay.syncFromDiskScan(m_host);
+					}
+					catch (syncShowErr:*)
+					{
+					};
+				};
+				ExpansionSidecarPump.releaseAfterMenu();
+				if (q.indexOf("ClassicMode") >= 0 || q.indexOf("Allstar") >= 0 || q.indexOf("AllStar") >= 0)
+				{
+					try
+					{
+						ExpansionCharacterPacks.startClassicMergePump();
+					}
+					catch (classicPumpErr:*)
+					{
+					};
 				};
 				if (q.indexOf("CharacterSelect") < 0 && q.indexOf("VSMenu") < 0 && q.indexOf("TrainingMenu") < 0
 					&& q.indexOf("ClassicMode") < 0 && q.indexOf("Allstar") < 0 && q.indexOf("AllStar") < 0
@@ -524,12 +548,16 @@ package
 			if (s_uiIds.length == 0)
 			{
 				bootLog("real_expansions ui loaded (folder only)");
-				try
+				// Play: no roster warm here — CSS MENU_SHOW warms stamps. Soft extract may warm.
+				if (ExpansionSoftExtract.active)
 				{
-					ExpansionFolderUi.warmCssRoster();
-				}
-				catch (warm0Err:*)
-				{
+					try
+					{
+						ExpansionFolderUi.warmCssRoster();
+					}
+					catch (warm0Err:*)
+					{
+					};
 				};
 				if (onDone != null)
 				{
@@ -543,12 +571,15 @@ package
 				host["ensureResourcesLoaded"](s_uiIds, function ():void
 				{
 					bootLog("real_expansions ui loaded");
-					try
+					if (ExpansionSoftExtract.active)
 					{
-						ExpansionFolderUi.warmCssRoster();
-					}
-					catch (warmErr:*)
-					{
+						try
+						{
+							ExpansionFolderUi.warmCssRoster();
+						}
+						catch (warmErr:*)
+						{
+						};
 					};
 					if (onDone != null)
 					{

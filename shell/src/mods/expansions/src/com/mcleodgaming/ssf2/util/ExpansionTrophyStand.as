@@ -114,17 +114,14 @@ package com.mcleodgaming.ssf2.util
 		 */
 		public static function bakeAllMissingFromBoot():void
 		{
+			// Play: stamp-only — Trophy Stand bakes on demand. Soft extract stamps earlier.
 			try
 			{
-				if (ExpansionSoftExtract.active)
-				{
-					return;
-				};
+				GameLog.write("[real_expansions] trophy bake boot skip via=play-stamp-only");
 			}
-			catch (softErr:*)
+			catch (logErr:*)
 			{
 			};
-			bakeAllMissing();
 		}
 
 		/**

@@ -12,6 +12,8 @@ package com.mcleodgaming.ssf2.util
    import flash.media.*;
    import flash.system.*;
    import flash.utils.ByteArray;
+   import flash.utils.getTimer;
+   import flash.utils.setTimeout;
    import ssf2mm.shared.EngineRefs;
 
    public class ExpansionCssSidecars
@@ -1045,67 +1047,15 @@ package com.mcleodgaming.ssf2.util
                maybeFinish();
             });
          };
-         // Soft extract: only the job character ids. Normal boot: every missing stamp.
-         if(ExpansionSoftExtract.hasCharacterFilter())
+         // Soft extract: job character ids only (may load fighter SWFs to bake stamps).
+         // Play: stamp-only — never queue fighter SWFs or mass-scan folders for CSS.
+         if(ExpansionSoftExtract.active || ExpansionSoftExtract.hasCharacterFilter())
          {
             queueExtractCharacters(needSwf);
          }
          else
          {
-            // Disk scan first so off-CSS packs (Mordecai & Rigby) are queued even if not in pool.
-            queueStampMissingFromDisk(needSwf);
-            // Already-stamped 0.9b packs still missing costumes.json.
-            queueHueCostumeMissingFromDisk(needSwf);
-            i = 0;
-            while(i < ResourceManager.pool.length)
-            {
-               res = ResourceManager.pool[i];
-               if(Boolean(res) && isExpansionCharacterRes(res))
-               {
-                  try
-                  {
-                     file = String(res.FileName || "");
-                     if(file.indexOf("expansions/") == 0)
-                     {
-                        folder = expansionPackFolder(res);
-                        svgFile = Boolean(folder) ? folder.resolvePath("assets/series_icon.png") : null;
-                        if(!svgFile || !svgFile.exists)
-                        {
-                           svgFile = Boolean(folder) ? folder.resolvePath("series_icon.svg") : null;
-                        }
-                        if(!svgFile || !svgFile.exists)
-                        {
-                           svgFile = Boolean(folder) ? folder.resolvePath("assets/series_icon.svg") : null;
-                        }
-                        if(!ExpansionSelectFromHead.hasStamp(String(res.ID)))
-                        {
-                           bootSelectLog("select_from_head queue id=" + res.ID + " via=pool");
-                           if(res.Loaded)
-                           {
-                              captureAndDisposeExpansionCss(res);
-                           }
-                           else if(needSwf.indexOf(res.ID) < 0)
-                           {
-                              needSwf.push(res.ID);
-                           }
-                        }
-                        else
-                        {
-                           // Stamped select: never force-load only for series_icon (noblit re-queues forever).
-                           if(Boolean(folder && applyCssMetaToStats(res.ID,folder) && svgFile) && Boolean(loadRosterSeriesIconSvg(res.ID,svgFile)))
-                           {
-                              queueSvgDecode(res.ID);
-                           }
-                        }
-                     }
-                  }
-                  catch(cssErr:*)
-                  {
-                     bootSelectLog("expansion css skip " + res.ID + ": " + cssErr);
-                  }
-               }
-               i++;
-            }
+            bootSelectLog("select_from_head play skip-swf via=stamp-only");
          }
          afterSwf = function():void
          {
@@ -1498,6 +1448,79 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
+      /** Drop CHARACTER_EXPANSION ids from CSS rows so boot menu construct stays responsive. */
+      private static function shrinkCssRowsToStockForBoot() : void
+      {
+         var meta:Object = null;
+         var rows:Array = null;
+         var flat:Array = null;
+         var kept:Array = null;
+         var out:Array = null;
+         var row:Array = null;
+         var i:int = 0;
+         var id:String = null;
+         var res:Resource = null;
+         var cols:int = 14;
+         meta = ResourceManager.getResourceByID("mappings").getProp("metadata");
+         if(!meta || !meta.character_select_screen || !(meta.character_select_screen.rows is Array))
+         {
+            return;
+         }
+         rows = meta.character_select_screen.rows as Array;
+         flat = [];
+         i = 0;
+         while(i < rows.length)
+         {
+            if(rows[i] is Array)
+            {
+               flat = flat.concat(rows[i] as Array);
+            }
+            i++;
+         }
+         kept = [];
+         i = 0;
+         while(i < flat.length)
+         {
+            id = String(flat[i] || "");
+            if(id == "random" || id == "cxp" || id == "xp")
+            {
+               kept.push(id);
+            }
+            else if(Boolean(id))
+            {
+               res = ResourceManager.getResourceByID(id,false);
+               if(Boolean(res) && res.Type == Resource.CHARACTER)
+               {
+                  kept.push(id);
+               }
+            }
+            i++;
+         }
+         out = [];
+         row = [];
+         i = 0;
+         while(i < kept.length)
+         {
+            row.push(kept[i]);
+            if(row.length >= cols)
+            {
+               out.push(row);
+               row = [];
+            }
+            i++;
+         }
+         if(row.length > 0)
+         {
+            out.push(row);
+         }
+         if(out.length < 1)
+         {
+            return;
+         }
+         meta.character_select_screen.rows = out;
+         GameLog.write("[sidecar_pump] boot css shrink flat=" + flat.length + " kept=" + kept.length);
+      }
+
       public static function loadRealExpansionUiTemplates(onDone:Function = null) : void
       {
          var finish:Function = null;
@@ -1519,6 +1542,14 @@ package com.mcleodgaming.ssf2.util
          {
             var cbs:Array = null;
             var ci:int = 0;
+            var t0:int = 0;
+            try
+            {
+               GameLog.write("[sidecar_pump] finish enter");
+            }
+            catch(logEnter:*)
+            {
+            }
             try
             {
                ExpansionCostumeResources.appendExpansionCostumes();
@@ -1526,44 +1557,35 @@ package com.mcleodgaming.ssf2.util
             catch(appendErr:*)
             {
             }
+            // Skip classic_mode ensure here — arm later on Classic entry. Sync ensure
+            // still ran on the boot call stack before MenuController.init.
+            cbs = ResourceManager.m_realExpansionUiLoadCallbacks;
+            ResourceManager.m_realExpansionUiLoadCallbacks = null;
+            /* MenuController.init → VS updateIcons getLibraryMC's every CSS row.
+             * A 160-id expansion roster Not Responds for ~20s. Keep stock-only rows
+             * for construct; css.prepareLoadRoster applySaved restores the full page. */
             try
             {
-               // Preload classic_mode then merge — boot-time call alone sees not-loaded.
-               ModHost.ensureResourcesLoaded(["classic_mode"],function():void
-               {
-                  try
-                  {
-                     ExpansionCharacterPacks.applyClassicJsonPacks();
-                  }
-                  catch(mergeErr:*)
-                  {
-                     GameLog.write("[xp_classic] merge after load failed: " + mergeErr);
-                  }
-               },function():void
-               {
-                  try
-                  {
-                     ExpansionCharacterPacks.applyClassicJsonPacks();
-                  }
-                  catch(mergeErr2:*)
-                  {
-                     GameLog.write("[xp_classic] merge after fail-cb: " + mergeErr2);
-                  }
-               });
+               shrinkCssRowsToStockForBoot();
             }
-            catch(classicErr:*)
+            catch(shrinkErr:*)
             {
                try
                {
-                  ExpansionCharacterPacks.applyClassicJsonPacks();
+                  GameLog.write("[sidecar_pump] boot css shrink err=" + shrinkErr);
                }
-               catch(classicErr2:*)
+               catch(logShrink:*)
                {
-                  GameLog.write("[xp_classic] ensure/merge failed: " + classicErr);
                }
             }
-            cbs = ResourceManager.m_realExpansionUiLoadCallbacks;
-            ResourceManager.m_realExpansionUiLoadCallbacks = null;
+            try
+            {
+               GameLog.write("[sidecar_pump] finish cbs n=" + (cbs ? cbs.length : 0));
+            }
+            catch(logCbs:*)
+            {
+            }
+            t0 = getTimer();
             if(Boolean(cbs))
             {
                ci = 0;
@@ -1582,11 +1604,55 @@ package com.mcleodgaming.ssf2.util
                   ci++;
                }
             }
+            try
+            {
+               GameLog.write("[sidecar_pump] finish cbs done ms=" + (getTimer() - t0));
+            }
+            catch(logCbsDone:*)
+            {
+            }
          };
          afterUi = function():void
          {
+            var soft:Boolean = false;
+            try
+            {
+               GameLog.write("[sidecar_pump] afterUi enter");
+            }
+            catch(logAfter:*)
+            {
+            }
+            try
+            {
+               soft = ExpansionSoftExtract.active;
+            }
+            catch(softErr:*)
+            {
+               soft = false;
+            }
             ExpansionCostumeResources.loadRealExpansionCostumesSidecars();
-            hydrateAndExtractExpansionCss(finish);
+            // Play: stamp-only — skip hydrate/select_from_head entirely (FMC/Sandbox model).
+            // Soft extract still hydrates to bake missing stamps.
+            if(soft)
+            {
+               hydrateAndExtractExpansionCss(finish);
+               return;
+            }
+            try
+            {
+               GameLog.write("[sidecar_pump] play boot via=stamp-only-fast");
+            }
+            catch(logFast:*)
+            {
+            }
+            try
+            {
+               shrinkCssRowsToStockForBoot();
+            }
+            catch(shrinkFast:*)
+            {
+            }
+            finish();
          };
          RealExpansionsMod.loadRealExpansionUi(afterUi);
 

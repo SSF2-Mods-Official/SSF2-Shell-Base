@@ -228,9 +228,13 @@ package com.mcleodgaming.ssf2.util
          {
             ExpansionResourceLog.rmLog("[ResourceManager] Stage expansion discovery failed: " + err.message);
          }
+         /* Soft extract: sync mappings now. Play defers to CSS MENU_SHOW (stamp-only boot). */
          try
          {
-            ExpansionMappingsOverlay.syncFromDiskScan();
+            if(ExpansionSoftExtract.active)
+            {
+               ExpansionMappingsOverlay.syncFromDiskScan();
+            }
          }
          catch(syncErr:*)
          {

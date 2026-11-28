@@ -59,11 +59,7 @@ package
 					trace("[event_expansions] hook/patch failed: " + err);
 				};
 			};
-			m_loader.scanAndLoad(function ():void
-			{
-				mergeAndPushToMenu();
-				dbg("scan complete packs=" + ExpansionEventRegistry.getPackIds().length);
-			});
+			/* Play: defer event SWF scan until AFTER_BOOT so Disclaimer stays Responding. */
 			dbg("boot");
 		}
 
@@ -112,7 +108,16 @@ package
 
 		private function onAfterBoot(ctx:Object):void
 		{
-			mergeAndPushToMenu();
+			if (!m_loader)
+			{
+				mergeAndPushToMenu();
+				return;
+			};
+			m_loader.scanAndLoad(function ():void
+			{
+				mergeAndPushToMenu();
+				dbg("scan complete packs=" + ExpansionEventRegistry.getPackIds().length);
+			});
 		}
 
 		/** EventMenu asks for the GameBanana event list; answered async via setDownloadList. */

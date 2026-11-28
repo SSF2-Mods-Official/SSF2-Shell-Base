@@ -5,6 +5,7 @@ package
 	import flash.display.Stage;
 	import flash.events.Event;
 	import flash.events.MouseEvent;
+	import flash.filesystem.File;
 	import flash.utils.getQualifiedClassName;
 	import flash.utils.getTimer;
 	import flash.utils.setTimeout;
@@ -313,14 +314,15 @@ package
 				{
 					return;
 				};
-				quietRefresh();
+				/* No quietRefresh/updateIcons loop — that was the boot Not Responding stall. */
 				hashN = parkedHash();
 				need = savedRosterIdCount();
 				if (!probed && hashN > 0 && need > hashN)
 				{
 					probeMiss();
 				};
-				if ((need < 1 || hashN >= need) || tries <= 0)
+				/* Accept partial hash quickly so Disclaimer paints; CSS show fills the rest. */
+				if (tries <= 56 || need < 1 || hashN >= need)
 				{
 					finish(hashN, need);
 					return;
@@ -412,15 +414,52 @@ package
 				{
 					m_roster.captureDefaults();
 				};
-				m_roster.applySaved();
+				/* Play stamp-only: skip applySaved during boot bake — ~160 ids Not Responds
+				 * before Disclaimer. Soft extract (extract.json) still applies; CSS show applies. */
+				try
+				{
+					var extractBoot:File = File.applicationDirectory.resolvePath("expansions/state/extract.json");
+					if (extractBoot && extractBoot.exists)
+					{
+						m_roster.applySaved();
+					}
+					else
+					{
+						cssLog("load bake skip-apply via=play-stamp-only");
+					};
+				}
+				catch (playSkipErr:*)
+				{
+					m_roster.applySaved();
+				};
+				/* Play stamp-only: do not touch vsMenu/trainingMenu — getters construct CSS
+				 * and updateIcons every chip (multi-second Not Responding). Soft extract still bakes. */
+				var playStampOnly:Boolean = true;
+				try
+				{
+					var extractChk:File = File.applicationDirectory.resolvePath("expansions/state/extract.json");
+					playStampOnly = !(extractChk && extractChk.exists);
+				}
+				catch (chkErr:*)
+				{
+					playStampOnly = true;
+				};
+				if (playStampOnly)
+				{
+					m_loadBaked = false;
+					m_menusReady = false;
+					cssLog("load bake ms=" + (getTimer() - t0) + " via=play-stamp-only-skip-menus");
+					return;
+				};
 				maps = EditorEngine.mappings();
 				if (maps && maps.character_select_screen)
 				{
 					rows = maps.character_select_screen.rows as Array;
 					fit = m_layout.bakeFitIntoMappings(maps, rows);
 				};
-				/* Expansions CSS_LOAD_BAKE warm runs as a sibling hook; then refill CharMCHash
-				 * from the saved rows (constructor often ran earlier with stock-only rows). */
+				/* Do not updateIcons the full saved roster here — that sync-loads every
+				 * select MC and leaves the AIR window Not Responding for tens of seconds.
+				 * Expansions CSS_LOAD_BAKE warm kicks openAsync chips; CSS show refills hash. */
 				MC = EngineRefs.MenuController as Class;
 				if (MC)
 				{
@@ -441,33 +480,13 @@ package
 						train = null;
 					};
 				};
-				try
-				{
-					if (vs)
-					{
-						vs["updateIcons"]();
-					};
-				}
-				catch (vsUp:*)
-				{
-				};
-				try
-				{
-					if (train)
-					{
-						train["updateIcons"]();
-					};
-				}
-				catch (trUp:*)
-				{
-				};
 				hashN = cssHashCount(vs);
 				if (hashN < 1)
 				{
 					hashN = cssHashCount(train);
 				};
-				/* Full roster only — hash=49 with live=1 used to mark baked and skip fill before Disclaimer. */
-				m_loadBaked = hashN > 0 && m_rosterLive && (savedRosterIdCount() < 1 || hashN >= savedRosterIdCount());
+				/* Roster rows are live; icon hash fills on first CSS open / async warm. */
+				m_loadBaked = m_rosterLive;
 				m_menusReady = true;
 				cssLog("load bake ms=" + (getTimer() - t0)
 					+ " hash=" + hashN
@@ -475,7 +494,8 @@ package
 					+ " vs=" + (vs ? 1 : 0)
 					+ " train=" + (train ? 1 : 0)
 					+ " live=" + (m_rosterLive ? 1 : 0)
-					+ " need=" + savedRosterIdCount());
+					+ " need=" + savedRosterIdCount()
+					+ " via=no-sync-icons");
 			}
 			catch (bakeErr:*)
 			{
@@ -853,10 +873,29 @@ package
 		private function onBeforeMenu(ctx:Object):void
 		{
 			m_menusReady = true;
-			if (!m_rosterLive || !m_loadBaked)
+			/* Play stamp-only: never applySaved here — ~160 ids Not Responds before Disclaimer.
+			 * Soft extract may still apply when load-bake did not; CSS MENU_SHOW applies on Play. */
+			var playStamp:Boolean = true;
+			try
+			{
+				var extractBefore:File = File.applicationDirectory.resolvePath("expansions/state/extract.json");
+				playStamp = !(extractBefore && extractBefore.exists);
+			}
+			catch (beforeChk:*)
+			{
+				playStamp = true;
+			};
+			if (playStamp)
+			{
+				cssLog("before menu skip-apply via=play-stamp-only");
+			}
+			else if (!m_rosterLive || !m_loadBaked)
 			{
 				m_roster.applySaved();
-				refreshParkedCssIcons();
+				/* Do not refreshParkedCssIcons here — updateIcons of ~160 roster ids
+				 * sync-loads select MCs and Not Responds before Disclaimer. CSS show fills. */
+				cssLog("before menu skip park refresh live=" + (m_rosterLive ? 1 : 0)
+					+ " baked=" + (m_loadBaked ? 1 : 0));
 			};
 			armCompact();
 		}

@@ -12,6 +12,7 @@ package com.mcleodgaming.ssf2.util
    import flash.media.*;
    import flash.system.*;
    import flash.utils.ByteArray;
+   import flash.utils.setTimeout;
    import ssf2mm.shared.EngineRefs;
 
    public class ExpansionCharacterPacks
@@ -350,6 +351,7 @@ package com.mcleodgaming.ssf2.util
          var costumesFile:File = null;
          var settingsFile:File = null;
          var announcerFile:File = null;
+         var aliasFolder:File = null;
          if(!resource || !expansionChars)
          {
             return;
@@ -359,6 +361,7 @@ package com.mcleodgaming.ssf2.util
          costumesFile = Boolean(ResourceManager.m_pendingExpansionCostumesFile[resource.ID]) ? ResourceManager.m_pendingExpansionCostumesFile[resource.ID] as File : null;
          settingsFile = Boolean(ResourceManager.m_pendingExpansionSettingsFile[resource.ID]) ? ResourceManager.m_pendingExpansionSettingsFile[resource.ID] as File : null;
          announcerFile = Boolean(ResourceManager.m_pendingExpansionAnnouncerFile[resource.ID]) ? ResourceManager.m_pendingExpansionAnnouncerFile[resource.ID] as File : null;
+         aliasFolder = announcerFile ? announcerFile.parent : (stockFile ? stockFile.parent : (paFile ? paFile.parent : null));
          j = 0;
          while(j < expansionChars.length)
          {
@@ -367,31 +370,11 @@ package com.mcleodgaming.ssf2.util
             {
                sanitizeExpansionUiLinkages(expansionChars[j]["cData"]);
                ResourceManager.m_expansionStatsToResourceId[statsName] = resource.ID;
-               if(Boolean(stockFile))
-               {
-                  loadExpansionPng(statsName,stockFile,false);
-               }
-               if(Boolean(paFile))
-               {
-                  loadExpansionPng(statsName,paFile,true);
-               }
-               if(Boolean(costumesFile))
-               {
-                  ExpansionCostumeResources.loadExpansionCostumesJson(statsName,costumesFile);
-               }
-               if(Boolean(settingsFile))
-               {
-                  loadExpansionSettingsJson(statsName,settingsFile);
-               }
-               if(Boolean(announcerFile))
-               {
-                  ExpansionAudioResources.loadExpansionAnnouncer(statsName,announcerFile);
-               }
-               else
-               {
-                  ExpansionAudioResources.ensurePackAnnouncer(statsName);
-               }
-               ExpansionAudioResources.aliasAnnouncer(statsName,String(resource.ID),announcerFile ? announcerFile.parent : (stockFile ? stockFile.parent : (paFile ? paFile.parent : null)));
+               // Play-ready: shared narrator fallback + roster alias stay sync.
+               // Pack announcer.mp3 / costumes.json / PNG FileStreams go on the frame pump.
+               ExpansionAudioResources.ensurePackAnnouncer(statsName);
+               ExpansionAudioResources.aliasAnnouncer(statsName,String(resource.ID),aliasFolder);
+               ExpansionSidecarPump.enqueueBind(statsName,String(resource.ID),stockFile,paFile,costumesFile,settingsFile,announcerFile);
             }
             j++;
          }
@@ -592,7 +575,21 @@ package com.mcleodgaming.ssf2.util
          });
       }
 
-      /** Merge pack info.json classicMode into ClassicModeData. No classic.json. */
+      private static var s_classicMergeListing:Array = null;
+      private static var s_classicMergeIdx:int = 0;
+      private static var s_classicMergeDomain:ApplicationDomain = null;
+      private static var s_classicMergeSeries:Object = null;
+      private static var s_classicMergeTeammate:Object = null;
+      private static var s_classicMergeSeriesChar:Object = null;
+      private static var s_classicMergeStages:Object = null;
+      private static var s_classicMergeListening:Boolean = false;
+      private static var s_classicMergeArmed:Boolean = false;
+      private static var s_classicMergeQuiet:Boolean = false;
+
+      /**
+       * Arm classic merge without walking expansion folders (Play stamp-only).
+       * Folder listing + FileStreams start in startClassicMergePump on Classic entry.
+       */
       public static function applyClassicJsonPacks() : void
       {
          var classicRes:Resource = null;
@@ -602,11 +599,9 @@ package com.mcleodgaming.ssf2.util
          var teammateList:Object = null;
          var seriesCharList:Object = null;
          var stagesList:Object = null;
-         var root:File = null;
-         var listing:Array = null;
-         var i:int = 0;
-         ExpansionResourceLog.rmLog("[xp_classic] apply enter merged=" + (ResourceManager.m_classicDataMerged ? 1 : 0));
-         if(ResourceManager.m_classicDataMerged)
+         ExpansionResourceLog.rmLog("[xp_classic] apply enter merged=" + (ResourceManager.m_classicDataMerged ? 1 : 0)
+            + " pumping=" + (s_classicMergeListening ? 1 : 0) + " armed=" + (s_classicMergeArmed ? 1 : 0));
+         if(ResourceManager.m_classicDataMerged || s_classicMergeListening || s_classicMergeArmed)
          {
             return;
          }
@@ -634,28 +629,118 @@ package com.mcleodgaming.ssf2.util
          try
          {
             loadClassicUniversesInto(stagesList);
-            root = File.applicationDirectory.resolvePath("expansions/character");
-            if(Boolean(root) && Boolean(root.exists) && Boolean(root.isDirectory))
-            {
-               listing = root.getDirectoryListing();
-               listing.sort(compareExpansionListingFiles);
-               i = 0;
-               while(i < listing.length)
-               {
-                  mergeClassicInfoFolder(listing[i] as File,seriesList,teammateList,seriesCharList,stagesList);
-                  i++;
-               }
-               fillMissingClassicDefaults(listing,seriesList,teammateList,stagesList);
-               ensureClassicMapPaDefaults(listing);
-            }
-            mergeStageClassicUniverses(stagesList);
          }
-         catch(scanErr:Error)
+         catch(uniErr:Error)
          {
-            ExpansionResourceLog.step("applyClassicJsonPacks scan",scanErr);
+            ExpansionResourceLog.step("applyClassicJsonPacks universes",uniErr);
          }
-         ResourceManager.m_classicDataMerged = true;
-         probeLiveClassicPools(domain,stagesList,teammateList,seriesList);
+         s_classicMergeListing = null;
+         s_classicMergeIdx = 0;
+         s_classicMergeDomain = domain;
+         s_classicMergeSeries = seriesList;
+         s_classicMergeTeammate = teammateList;
+         s_classicMergeSeriesChar = seriesCharList;
+         s_classicMergeStages = stagesList;
+         s_classicMergeArmed = true;
+         s_classicMergeQuiet = true;
+         ExpansionResourceLog.rmLog("[xp_classic] pump armed n=0 via=defer-classic");
+      }
+
+      /** Classic / All-Star menu — list folders then one-folder-per-frame merges. */
+      public static function startClassicMergePump() : void
+      {
+         var root:* = undefined;
+         var charRoot:File = null;
+         var listing:Array = null;
+         if(ResourceManager.m_classicDataMerged || s_classicMergeListening)
+         {
+            return;
+         }
+         if(!s_classicMergeArmed)
+         {
+            applyClassicJsonPacks();
+         }
+         if(!s_classicMergeArmed || ResourceManager.m_classicDataMerged)
+         {
+            return;
+         }
+         if(!s_classicMergeListing)
+         {
+            try
+            {
+               listing = [];
+               charRoot = File.applicationDirectory.resolvePath("expansions/character");
+               if(Boolean(charRoot) && Boolean(charRoot.exists) && Boolean(charRoot.isDirectory))
+               {
+                  listing = charRoot.getDirectoryListing();
+                  listing.sort(compareExpansionListingFiles);
+               }
+               s_classicMergeListing = listing;
+               s_classicMergeIdx = 0;
+            }
+            catch(scanErr:*)
+            {
+               s_classicMergeListing = [];
+               s_classicMergeIdx = 0;
+            }
+         }
+         root = EngineRefs.Main ? EngineRefs.Main["Root"] : null;
+         if(!root)
+         {
+            setTimeout(startClassicMergePump,16);
+            return;
+         }
+         ExpansionResourceLog.rmLog("[xp_classic] pump start n=" + (s_classicMergeListing ? s_classicMergeListing.length : 0));
+         root.addEventListener(Event.ENTER_FRAME, onClassicMergeFrame, false, 0, true);
+         s_classicMergeListening = true;
+      }
+
+      private static function onClassicMergeFrame(e:Event) : void
+      {
+         var folder:File = null;
+         var root:* = undefined;
+         if(!s_classicMergeListing || s_classicMergeIdx >= s_classicMergeListing.length)
+         {
+            try
+            {
+               if(Boolean(s_classicMergeListing) && Boolean(s_classicMergeStages))
+               {
+                  fillMissingClassicDefaults(s_classicMergeListing,s_classicMergeSeries,s_classicMergeTeammate,s_classicMergeStages);
+                  ensureClassicMapPaDefaults(s_classicMergeListing);
+                  mergeStageClassicUniverses(s_classicMergeStages);
+               }
+            }
+            catch(finErr:*)
+            {
+               ExpansionResourceLog.step("applyClassicJsonPacks finish",finErr);
+            }
+            ResourceManager.m_classicDataMerged = true;
+            try
+            {
+               probeLiveClassicPools(s_classicMergeDomain,s_classicMergeStages,s_classicMergeTeammate,s_classicMergeSeries);
+            }
+            catch(probeErr:*)
+            {
+            }
+            root = EngineRefs.Main ? EngineRefs.Main["Root"] : null;
+            if(root)
+            {
+               root.removeEventListener(Event.ENTER_FRAME, onClassicMergeFrame);
+            }
+            s_classicMergeListening = false;
+            ExpansionResourceLog.rmLog("[xp_classic] pump done n=" + (s_classicMergeListing ? s_classicMergeListing.length : 0));
+            s_classicMergeListing = null;
+            return;
+         }
+         folder = s_classicMergeListing[s_classicMergeIdx] as File;
+         s_classicMergeIdx++;
+         try
+         {
+            mergeClassicInfoFolder(folder,s_classicMergeSeries,s_classicMergeTeammate,s_classicMergeSeriesChar,s_classicMergeStages);
+         }
+         catch(mergeErr:*)
+         {
+         }
       }
 
       /** Sample getNextStage / getRandomTeammate for known custom-universe packs. */
@@ -1365,9 +1450,12 @@ package com.mcleodgaming.ssf2.util
                seriesCharList[series] = existingSeriesChars.length > 0 ? existingSeriesChars + "," + statsName : statsName;
             }
          }
-         ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " series=" + series
-            + " teammates=" + teammates + " stages=" + (stages != null ? stages : "")
-            + " nT=" + teammates.split(",").length + " nS=" + stageCount + " via=info");
+         if(!s_classicMergeQuiet)
+         {
+            ExpansionResourceLog.rmLog("[xp_classic] id=" + statsName + " series=" + series
+               + " teammates=" + teammates + " stages=" + (stages != null ? stages : "")
+               + " nT=" + teammates.split(",").length + " nS=" + stageCount + " via=info");
+         }
       }
 
       private static function classicModeListToCsv(value:*) : String

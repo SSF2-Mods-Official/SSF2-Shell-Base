@@ -458,87 +458,24 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
+      /**
+       * Play: do not walk / enqueue every character folder (lazy ensure on need).
+       * Soft extract may still enqueue job folders when that path calls this.
+       * Announcer roster aliases stay sync via bindExpansionStatsToResource.
+       */
       public static function loadRealExpansionCostumesSidecars() : void
       {
-         var root:File = null;
-         var listing:Array = null;
-         var i:int = 0;
-         var folder:File = null;
-         var costumesFile:File = null;
-         var folderName:String = null;
-         var packId:String = null;
-         var infoObj:Object = null;
-         var infoFile:File = null;
-         var infoStream:FileStream = null;
-         var infoText:String = null;
          try
          {
-            root = File.applicationDirectory.resolvePath("expansions/character");
-            if(!root || !root.exists || !root.isDirectory)
+            if(ExpansionSoftExtract.active)
             {
+               // Soft extract: leave empty — bake path loads what it needs per job id.
+               GameLog.write("[sidecar_pump] queue folders n=0 via=soft-extract");
                return;
             }
-            listing = root.getDirectoryListing();
-            listing.sort(ExpansionCharacterPacks.compareExpansionListingFiles);
-            i = 0;
-            while(i < listing.length)
-            {
-               folder = listing[i] as File;
-               if(Boolean(folder) && Boolean(folder.isDirectory))
-               {
-                  folderName = folder.name.replace(/[^a-zA-Z0-9_]/g,"_");
-                  // Pack id is info.id (CSS roster / SWF register id). Folder sanitize is the stats alias.
-                  packId = folderName;
-                  try
-                  {
-                     infoObj = null;
-                     infoFile = folder.resolvePath("info.json");
-                     if(infoFile.exists)
-                     {
-                        infoStream = new FileStream();
-                        infoStream.open(infoFile,FileMode.READ);
-                        infoText = infoStream.readUTFBytes(infoStream.bytesAvailable);
-                        infoStream.close();
-                        infoObj = JSON.parse(infoText);
-                        if(infoObj && infoObj.id)
-                        {
-                           packId = String(infoObj.id).replace(/[^a-zA-Z0-9_]/g,"_");
-                        }
-                     }
-                  }
-                  catch(infoErr:*)
-                  {
-                     packId = folderName;
-                  }
-                  if(!packId)
-                  {
-                     packId = folderName;
-                  }
-                  costumesFile = folder.resolvePath("costumes.json");
-                  if(!costumesFile.exists)
-                  {
-                     costumesFile = folder.resolvePath("costumes.as");
-                  }
-                  if(costumesFile.exists)
-                  {
-                     loadExpansionCostumesJson(packId,costumesFile);
-                     if(folderName && folderName != packId)
-                     {
-                        loadExpansionCostumesJson(folderName,costumesFile);
-                     }
-                  }
-                  ExpansionLibraryResources.noteOldAssetsFile(folderName,folder.resolvePath("css_meta.json"));
-                  // Announcer under folder sanitize; alias onto info.json id so CSS taunt_/narrator_ hits.
-                  ExpansionAudioResources.tryLoadExpansionAnnouncerFromFolder(folderName,folder);
-                  if(packId != folderName)
-                  {
-                     ExpansionAudioResources.aliasAnnouncer(folderName,packId,folder);
-                  }
-               }
-               i++;
-            }
+            GameLog.write("[sidecar_pump] queue folders n=0 via=play-lazy");
          }
-         catch(err:*)
+         catch(logErr:*)
          {
          }
       }
@@ -594,9 +531,15 @@ package com.mcleodgaming.ssf2.util
          }
          baseList = Boolean(costumeData) && costumeData[charName] is Array ? costumeData[charName] as Array : [];
          // Sidecar load may land in m_expansionCostumeData before append; prefer that when misc is empty.
+         // Boot defers FileStream onto ExpansionSidecarPump — pull this pack sync if CSS/select needs it now.
          try
          {
             fromExpansion = ResourceManager.m_expansionCostumeData[charName];
+            if((!baseList || baseList.length < 1) && !(fromExpansion is Array))
+            {
+               ExpansionSidecarPump.ensureExpansionCostumesLoaded(charName);
+               fromExpansion = ResourceManager.m_expansionCostumeData[charName];
+            }
             if((!baseList || baseList.length < 1) && fromExpansion is Array && (fromExpansion as Array).length > 0)
             {
                baseList = fromExpansion as Array;
@@ -774,6 +717,19 @@ package com.mcleodgaming.ssf2.util
             {
                metalCostumeList[id] = metalCostumeList[ExpansionLibraryResources.s_oldAssetId[id]];
             }
+         }
+         // Play stamp-only: empty append must not re-sync every expansion CharacterData
+         // (Stats.syncExpansionsFromResources + palette auto-link Not Responds ~20s).
+         if(n < 1 && !ExpansionSoftExtract.active)
+         {
+            try
+            {
+               GameLog.write("[ResourceManager] appendExpansionCostumes skip-sync via=play-stamp-only");
+            }
+            catch(logSkip:*)
+            {
+            }
+            return;
          }
          Stats.syncExpansionsFromResources();
       }

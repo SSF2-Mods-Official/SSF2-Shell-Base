@@ -130,16 +130,21 @@ package com.mcleodgaming.ssf2.util
 			};
 		}
 
-		/** Boot: if win_stamp_force.flag exists, overwrite every pack then delete the flag. */
+		/** Boot: mass walk only with force flag or soft extract. Play is stamp-only. */
 		public static function stampFromBootFlag():void
 		{
 			var flag:File;
 			try
 			{
+				if (ExpansionSoftExtract.active)
+				{
+					stampAllPacks(false);
+					return;
+				};
 				flag = File.applicationDirectory.resolvePath("expansions/state/win_stamp_force.flag");
 				if (!flag.exists)
 				{
-					stampAllPacks(false);
+					winLog("boot skip via=play-stamp-only");
 					return;
 				};
 				stampAllPacks(true);
@@ -159,7 +164,6 @@ package com.mcleodgaming.ssf2.util
 			catch (err:*)
 			{
 				winLog("boot flag " + err);
-				stampAllPacks(false);
 			};
 		}
 

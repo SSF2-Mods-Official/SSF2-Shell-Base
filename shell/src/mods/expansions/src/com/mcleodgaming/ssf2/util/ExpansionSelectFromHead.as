@@ -63,6 +63,8 @@ package com.mcleodgaming.ssf2.util
 		private static var s_donor:BitmapData = null;
 		private static var s_donorLoading:Boolean = false;
 		private static var s_failLogged:Object = {};
+		/** Cache hasStamp — Play getLibraryMC must not FileStream info.json per call. */
+		private static var s_stampCache:Object = {};
 
 		public static function preloadDonor():void
 		{
@@ -136,8 +138,18 @@ package com.mcleodgaming.ssf2.util
 			var text:String;
 			var parsed:Object;
 			var stamped:Boolean;
+			var ok:Boolean;
+			if (!packId)
+			{
+				return false;
+			};
+			if (s_stampCache[packId] != null)
+			{
+				return Boolean(s_stampCache[packId]);
+			};
 			if (!folder)
 			{
+				s_stampCache[packId] = false;
 				return false;
 			};
 			stamped = false;
@@ -172,19 +184,33 @@ package com.mcleodgaming.ssf2.util
 			};
 			if (!stamped)
 			{
+				s_stampCache[packId] = false;
 				return false;
 			};
 			// Stamp string alone is not enough — wiped assets/ must rebake select.
 			// Full-body FMC `{id}_select` (e.g. Frieza 715×959) is not the CSS chip.
+			ok = false;
 			try
 			{
 				selectPng = ExpansionCssSidecars.writableFile(folder.resolvePath("assets/" + SELECT_NAME));
-				return Boolean(selectPng && selectPng.exists && selectPngIsChip(selectPng));
+				ok = Boolean(selectPng && selectPng.exists && selectPngIsChip(selectPng));
 			}
 			catch (selErr:*)
 			{
 			};
-			return false;
+			s_stampCache[packId] = ok;
+			return ok;
+		}
+
+		/** Soft extract / stamp write — drop cache so next hasStamp re-reads disk. */
+		public static function clearStampCache(packId:String = null):void
+		{
+			if (packId)
+			{
+				delete s_stampCache[packId];
+				return;
+			};
+			s_stampCache = {};
 		}
 
 		/** True when PNG IHDR is the CSS plate (exactly SELECT_CHIP_SIZE square). */
@@ -4296,6 +4322,7 @@ package com.mcleodgaming.ssf2.util
 				stream.open(info, FileMode.WRITE);
 				stream.writeUTFBytes(JSON.stringify(parsed));
 				stream.close();
+				clearStampCache(id);
 			}
 			catch (err:*)
 			{

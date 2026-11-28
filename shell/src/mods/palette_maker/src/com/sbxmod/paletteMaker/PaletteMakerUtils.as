@@ -69,8 +69,24 @@ package com.sbxmod.paletteMaker
 		{
 			var allCharacters:Array;
 			var i:int;
-			trace("[PaletteMakerUtils] Importing costumes...");
 			ensureCssNoRecolorSettingLoaded();
+			/* Play stamp-only: do not fan out costume JSON loaders during MenuController.init.
+			 * Soft extract (extract.json) still imports; Palette Maker / CSS ensure on need. */
+			try
+			{
+				var extractInit:File = File.applicationDirectory.resolvePath("expansions/state/extract.json");
+				if (!extractInit || !extractInit.exists)
+				{
+					trace("[PaletteMakerUtils] init skip-bulk via=play-stamp-only");
+					return;
+				};
+			}
+			catch (playInitSkip:*)
+			{
+				trace("[PaletteMakerUtils] init skip-bulk via=play-stamp-only");
+				return;
+			};
+			trace("[PaletteMakerUtils] Importing costumes...");
 			allCharacters = CacheWarmPreload.listPaletteMakerCharacters();
 			i = 0;
 			while (i < allCharacters.length)
@@ -2578,6 +2594,20 @@ package com.sbxmod.paletteMaker
 		 */
 		public static function syncDuringLoad(onProgress:Function, onDone:Function):Boolean
 		{
+			// Play stamp-only: Color Vault preload Not Responds for tens of seconds with a full
+			// expansion roster. Soft extract (extract.json present) still syncs; Play skips.
+			try
+			{
+				var extractFile:File = File.applicationDirectory.resolvePath("expansions/state/extract.json");
+				if (!extractFile || !extractFile.exists)
+				{
+					return false;
+				};
+			}
+			catch (softSkip:*)
+			{
+				return false;
+			};
 			ColorVaultSync.preloadProgressFn = onProgress;
 			ColorVaultSync.preloadDoneFn = onDone;
 			if (onProgress != null)

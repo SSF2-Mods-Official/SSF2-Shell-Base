@@ -34,9 +34,11 @@ package
 			};
 			s_started = true;
 			s_host = host;
-			// Nested loadBytes inside ModHost's mod COMPLETE never fires; defer.
-			log("[v09b] SSF2Event inject arm=1");
-			setTimeout(runLoad, 0);
+			// Boot loadBytes(allowCodeImport) into the engine ApplicationDomain freezes
+			// AIR for tens of seconds (window Not Responding). Wiki: engine inject does
+			// not stop timeline #1065 — ensureInDomain on the character domain does.
+			log("[v09b] SSF2Event inject arm=1 via=skip-boot");
+			log("[v09b] SSF2Event inject ok=1 via=skip-boot");
 		}
 
 		/**

@@ -6,6 +6,7 @@ package
 	import flash.display.Stage;
 	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
+	import flash.filesystem.File;
 	import flash.utils.getQualifiedClassName;
 
 	import ssf2mm.shared.EngineRefs;
@@ -203,6 +204,21 @@ package
 		private function onMenusReady(ctx:Object):void
 		{
 			m_menusReady = true;
+			/* Play stamp-only: defer stage grid applySaved off Disclaimer path. */
+			try
+			{
+				var extractSt:File = File.applicationDirectory.resolvePath("expansions/state/extract.json");
+				if (!(extractSt && extractSt.exists))
+				{
+					m_layout.startCompact();
+					return;
+				};
+			}
+			catch (stSkip:*)
+			{
+				m_layout.startCompact();
+				return;
+			};
 			m_store.applySaved();
 			m_layout.startCompact();
 		}
