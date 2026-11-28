@@ -40,6 +40,13 @@ package com.mcleodgaming.ssf2.util
 		private static var s_charDoneCount:int;
 		private static var s_stageDoneCount:int;
 		private static var s_stageTotal:int;
+		/** Stage preview pump is armed. Late win-stamp remaps must not run. */
+		private static var s_stagePump:Boolean;
+
+		public static function get stagePump():Boolean
+		{
+			return s_stagePump;
+		}
 
 		private static var s_hud:Sprite;
 		private static var s_title:TextField;
@@ -172,6 +179,7 @@ package com.mcleodgaming.ssf2.util
 				report("stages", 0, 0, "");
 				return;
 			};
+			s_stagePump = true;
 			report("stages", 0, s_stageTotal, "starting…");
 		}
 
@@ -255,6 +263,7 @@ package com.mcleodgaming.ssf2.util
 			{
 				return;
 			};
+			s_stagePump = false;
 			s_stagesDone = true;
 			softLog("stages done");
 			report("done", 1, 1, "");

@@ -104,6 +104,13 @@ package com.mcleodgaming.ssf2.util
 			{
 				return;
 			};
+			// Charselect decodes finish after the stage queue is armed and paintChipExactMap
+			// blocks the frame, so the preview pump stays on "starting…".
+			if (ExpansionSoftExtract.stagePump)
+			{
+				winLog("hold id=" + packId + " via=stages");
+				return;
+			};
 			try
 			{
 				mapped = RealExpansionsMod.packFolderPath(packId);
