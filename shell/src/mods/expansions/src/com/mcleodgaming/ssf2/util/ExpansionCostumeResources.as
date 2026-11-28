@@ -487,6 +487,33 @@ package com.mcleodgaming.ssf2.util
                if(Boolean(folder) && Boolean(folder.isDirectory))
                {
                   folderName = folder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+                  // Pack id is info.id (CSS roster / SWF register id). Folder sanitize is the stats alias.
+                  packId = folderName;
+                  try
+                  {
+                     infoObj = null;
+                     infoFile = folder.resolvePath("info.json");
+                     if(infoFile.exists)
+                     {
+                        infoStream = new FileStream();
+                        infoStream.open(infoFile,FileMode.READ);
+                        infoText = infoStream.readUTFBytes(infoStream.bytesAvailable);
+                        infoStream.close();
+                        infoObj = JSON.parse(infoText);
+                        if(infoObj && infoObj.id)
+                        {
+                           packId = String(infoObj.id).replace(/[^a-zA-Z0-9_]/g,"_");
+                        }
+                     }
+                  }
+                  catch(infoErr:*)
+                  {
+                     packId = folderName;
+                  }
+                  if(!packId)
+                  {
+                     packId = folderName;
+                  }
                   costumesFile = folder.resolvePath("costumes.json");
                   if(!costumesFile.exists)
                   {
@@ -494,34 +521,6 @@ package com.mcleodgaming.ssf2.util
                   }
                   if(costumesFile.exists)
                   {
-                     // Pack id is info.id (SWF register id). Folder sanitize is only an alias
-                     // so Black Len / Zero keep costumes under len / mmzero.
-                     packId = folderName;
-                     try
-                     {
-                        infoObj = null;
-                        infoFile = folder.resolvePath("info.json");
-                        if(infoFile.exists)
-                        {
-                           infoStream = new FileStream();
-                           infoStream.open(infoFile,FileMode.READ);
-                           infoText = infoStream.readUTFBytes(infoStream.bytesAvailable);
-                           infoStream.close();
-                           infoObj = JSON.parse(infoText);
-                           if(infoObj && infoObj.id)
-                           {
-                              packId = String(infoObj.id).replace(/[^a-zA-Z0-9_]/g,"_");
-                           }
-                        }
-                     }
-                     catch(infoErr:*)
-                     {
-                        packId = folderName;
-                     }
-                     if(!packId)
-                     {
-                        packId = folderName;
-                     }
                      loadExpansionCostumesJson(packId,costumesFile);
                      if(folderName && folderName != packId)
                      {
@@ -529,7 +528,12 @@ package com.mcleodgaming.ssf2.util
                      }
                   }
                   ExpansionLibraryResources.noteOldAssetsFile(folderName,folder.resolvePath("css_meta.json"));
+                  // Announcer under folder sanitize; alias onto info.json id so CSS taunt_/narrator_ hits.
                   ExpansionAudioResources.tryLoadExpansionAnnouncerFromFolder(folderName,folder);
+                  if(packId != folderName)
+                  {
+                     ExpansionAudioResources.aliasAnnouncer(folderName,packId,folder);
+                  }
                }
                i++;
             }

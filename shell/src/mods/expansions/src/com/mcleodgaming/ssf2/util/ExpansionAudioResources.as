@@ -80,17 +80,16 @@ package com.mcleodgaming.ssf2.util
       private static function rememberAnnouncerId(statsName:String, id:String) : void
       {
          var sound:Sound = null;
-         var fallback:Sound = null;
          if(!statsName || !id || id == statsName)
          {
             return;
          }
          sound = ResourceManager.m_expansionAnnouncerSound[statsName] as Sound;
-         fallback = ResourceManager.m_expansionAnnouncerSound[FALLBACK_STATS] as Sound;
-         if(!sound || sound == fallback)
+         if(!sound)
          {
             return;
          }
+         // Copy pack clip and shared narrator_expansion fallback onto the roster id CSS asks for.
          ResourceManager.m_expansionAnnouncerSound[id] = sound;
          GameLog.write("[announcer] alias id=" + id + " key=" + statsName);
       }
@@ -128,14 +127,12 @@ package com.mcleodgaming.ssf2.util
          var statsName:String = null;
          var sound:Sound = null;
          var pack:Sound = null;
-         var fallback:Sound = null;
          if(!key)
          {
             return null;
          }
-         fallback = ResourceManager.m_expansionAnnouncerSound[FALLBACK_STATS] as Sound;
          sound = ResourceManager.m_expansionAnnouncerSound[key] as Sound;
-         if(Boolean(sound) && sound != fallback)
+         if(Boolean(sound))
          {
             return sound;
          }
@@ -146,13 +143,13 @@ package com.mcleodgaming.ssf2.util
                continue;
             }
             pack = ResourceManager.m_expansionAnnouncerSound[statsName] as Sound;
-            if(Boolean(pack) && pack != fallback)
+            if(Boolean(pack))
             {
                ResourceManager.m_expansionAnnouncerSound[key] = pack;
                return pack;
             }
          }
-         return sound;
+         return null;
       }
 
       public static function tryLoadExpansionAnnouncerFromFolder(statsName:String, folder:File) : void
