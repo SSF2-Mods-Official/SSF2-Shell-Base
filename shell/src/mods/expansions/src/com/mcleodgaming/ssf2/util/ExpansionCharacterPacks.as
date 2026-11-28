@@ -391,6 +391,7 @@ package com.mcleodgaming.ssf2.util
                {
                   ExpansionAudioResources.ensurePackAnnouncer(statsName);
                }
+               ExpansionAudioResources.aliasAnnouncer(statsName,String(resource.ID),announcerFile ? announcerFile.parent : null);
             }
             j++;
          }
