@@ -185,6 +185,8 @@ package
 			runStep("onBoot", "armUncaughtErrorLogging", uncaughtCtl.armUncaughtErrorLogging);
 			runStep("onBoot", "armCursorReporting", cursorCtl.armCursorReporting);
 			runStep("onBoot", "auditCredits", prefsCtl.auditCredits);
+			runStep("onBoot", "armFullscreenGuard", prefsCtl.armFullscreenGuard);
+			setTimeout(prefsCtl.armFullscreenGuard, 400);
 			runStep("onBoot", "applyFullscreenIfNeeded", prefsCtl.applyFullscreenIfNeeded);
 			setTimeout(prefsCtl.applyFullscreenIfNeeded, 400);
 			setTimeout(prefsCtl.applyFullscreenIfNeeded, 1500);

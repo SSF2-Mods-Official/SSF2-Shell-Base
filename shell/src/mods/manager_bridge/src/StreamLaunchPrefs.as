@@ -1,9 +1,15 @@
 package
 {
+	import flash.display.NativeWindow;
+	import flash.display.NativeWindowDisplayState;
 	import flash.display.Stage;
 	import flash.display.StageDisplayState;
+	import flash.events.FullScreenEvent;
+	import flash.events.NativeWindowDisplayStateEvent;
 	import flash.filesystem.File;
 	import flash.filesystem.FileStream;
+	import flash.utils.getTimer;
+	import flash.utils.setTimeout;
 
 	import ssf2mm.shared.EngineRefs;
 	import ssf2mm.shared.JsonFile;
@@ -15,6 +21,11 @@ package
 	internal class StreamLaunchPrefs
 	{
 		private var core:Ssf2StreamMod;
+		private var m_fullscreenGuard:Boolean;
+		private var m_fullscreenArm:Boolean;
+		private var m_wasFullscreen:Boolean;
+		private var m_leftFullscreenAt:int;
+		private var m_skipMaximizeLogged:Boolean;
 
 		public function StreamLaunchPrefs(owner:Ssf2StreamMod)
 		{
@@ -223,6 +234,139 @@ package
 			{
 				core.m_wantFullscreen = Boolean(data.fullscreen);
 			};
+		}
+
+		/**
+		 * Stock Main.windowStateChanged turns every normal-to-maximized change into
+		 * fullscreen. AIR sends that change while already fullscreen and again when
+		 * fullscreen ends, so restore and toggleFullScreen fight until the window
+		 * quota is gone. See Dev Wiki game-fullscreen.
+		 */
+		internal function armFullscreenGuard():void
+		{
+			var MainCls:Class;
+			var root:*;
+			var st:Stage;
+			var nw:NativeWindow;
+			var stock:Function;
+			if (m_fullscreenGuard)
+			{
+				return;
+			};
+			try
+			{
+				MainCls = EngineRefs.Main as Class;
+				if (!MainCls)
+				{
+					return;
+				};
+				root = MainCls["Root"] || MainCls["root"];
+				st = root && root.stage ? (root.stage as Stage) : (core.stage as Stage);
+				if (!st || !st.nativeWindow)
+				{
+					return;
+				};
+				nw = st.nativeWindow;
+				stock = MainCls["windowStateChanged"] as Function;
+				if (stock != null)
+				{
+					nw.removeEventListener(NativeWindowDisplayStateEvent.DISPLAY_STATE_CHANGE, stock);
+				};
+				nw.addEventListener(NativeWindowDisplayStateEvent.DISPLAY_STATE_CHANGE, onWindowState);
+				st.addEventListener(FullScreenEvent.FULL_SCREEN, onFullScreenEvent);
+				m_fullscreenGuard = true;
+				log("fullscreen guard");
+			}
+			catch (err:*)
+			{
+				log("fullscreen guard: " + err);
+			};
+		}
+
+		private function onFullScreenEvent(e:FullScreenEvent):void
+		{
+			if (e.fullScreen)
+			{
+				m_wasFullscreen = true;
+				return;
+			};
+			m_leftFullscreenAt = getTimer();
+			if (m_leftFullscreenAt < 1)
+			{
+				m_leftFullscreenAt = 1;
+			};
+			log("fullscreen off");
+		}
+
+		private function onWindowState(e:NativeWindowDisplayStateEvent):void
+		{
+			var MainCls:Class;
+			var nw:NativeWindow;
+			var root:*;
+			var st:Stage;
+			var leftAgo:int;
+			if (e.beforeDisplayState != NativeWindowDisplayState.NORMAL || e.afterDisplayState != NativeWindowDisplayState.MAXIMIZED)
+			{
+				return;
+			};
+			MainCls = EngineRefs.Main as Class;
+			if (m_fullscreenArm || (MainCls && MainCls["isFullscreen"]))
+			{
+				if (!m_skipMaximizeLogged)
+				{
+					m_skipMaximizeLogged = true;
+					log("fullscreen skip maximize");
+				};
+				return;
+			};
+			nw = e.currentTarget as NativeWindow;
+			leftAgo = m_leftFullscreenAt > 0 ? (getTimer() - m_leftFullscreenAt) : 99999;
+			if (m_wasFullscreen || leftAgo < 800)
+			{
+				m_wasFullscreen = false;
+				try
+				{
+					if (nw)
+					{
+						nw.restore();
+					};
+				}
+				catch (restoreErr:*)
+				{
+				};
+				log("fullscreen leave keep window");
+				return;
+			};
+			if (!nw)
+			{
+				return;
+			};
+			m_fullscreenArm = true;
+			try
+			{
+				nw.restore();
+			}
+			catch (armErr:*)
+			{
+			};
+			log("fullscreen arm");
+			setTimeout(function():void
+			{
+				m_fullscreenArm = false;
+				if (!MainCls || MainCls["isFullscreen"])
+				{
+					return;
+				};
+				root = MainCls["Root"] || MainCls["root"];
+				st = root && root.stage ? (root.stage as Stage) : null;
+				if (!st)
+				{
+					return;
+				};
+				st.displayState = StageDisplayState.FULL_SCREEN_INTERACTIVE;
+				m_wasFullscreen = true;
+				log("fullscreen on via=maximize");
+			}, 1);
 		}
 
 		/** Enter fullscreen when launch/boot asked for it (Configure → Open in fullscreen). */
