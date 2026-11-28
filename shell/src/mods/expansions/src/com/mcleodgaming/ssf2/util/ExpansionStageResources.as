@@ -73,6 +73,7 @@ package com.mcleodgaming.ssf2.util
          var i:int = 0;
          var stageType:int = 6;
          var ResCls:* = undefined;
+         var stockNames:Object = {};
          ResourceManager.m_stageExpansions = [];
          m_stageById = {};
          try
@@ -139,6 +140,7 @@ package com.mcleodgaming.ssf2.util
                   if(preferredId != id && stockStageSwfExists(preferredId))
                   {
                      releaseStockStage(preferredId);
+                     stockNames[preferredId] = String(info.name || "");
                   }
                   if(String(info.id || "") != id)
                   {
@@ -178,6 +180,7 @@ package com.mcleodgaming.ssf2.util
                   else if(stockStageSwfExists(id))
                   {
                      releaseStockStage(id);
+                     stockNames[id] = String(info.name || "");
                   }
                   else
                   {
@@ -212,6 +215,7 @@ package com.mcleodgaming.ssf2.util
                   };
                   m_stageById[id] = entry;
                   ResourceManager.m_stageExpansions.push(entry);
+                  rememberStockDisplayName(stockNames,id,String(info.name || ""));
                   injectStageMapping(id,name,rel);
                }
                catch(folderErr:Error)
@@ -231,6 +235,7 @@ package com.mcleodgaming.ssf2.util
          catch(syncErr:*)
          {
          }
+         applyParkedStageNames(stockNames);
       }
 
       public static function readStageExpansionName(file:File, fallback:String) : String
@@ -415,6 +420,108 @@ package com.mcleodgaming.ssf2.util
          return false;
       }
 
+      /** After the disk merge, write info.json names onto stock rows that still say the linkage. */
+      private static function applyParkedStageNames(stockNames:Object) : void
+      {
+         var id:String = null;
+         if(!stockNames)
+         {
+            return;
+         }
+         for(id in stockNames)
+         {
+            applyStageDisplayName(id,String(stockNames[id] || ""));
+         }
+      }
+
+      private static function alnumLower(name:String) : String
+      {
+         var i:int = 0;
+         var ch:String = null;
+         var alnum:String = "";
+         if(!name)
+         {
+            return "";
+         }
+         while(i < name.length)
+         {
+            ch = name.charAt(i);
+            i++;
+            if(ch >= "A" && ch <= "Z" || ch >= "a" && ch <= "z" || ch >= "0" && ch <= "9")
+            {
+               alnum += ch.toLowerCase();
+            }
+         }
+         return alnum;
+      }
+
+      /** Already-parked packs (finaldestination2) still name the stock row from the display name. */
+      private static function rememberStockDisplayName(stockNames:Object, parkedId:String, displayName:String) : void
+      {
+         var stockId:String = alnumLower(displayName);
+         if(!stockNames || !stockId || !parkedId || stockId == parkedId.toLowerCase())
+         {
+            return;
+         }
+         if(!stockStageSwfExists(stockId))
+         {
+            return;
+         }
+         stockNames[stockId] = displayName;
+      }
+
+      private static function displayNameMatchesId(name:String, id:String) : Boolean
+      {
+         var alnum:String = alnumLower(name);
+         return Boolean(alnum && id && alnum == id.toLowerCase());
+      }
+
+      /** Preview label is mappings.stage[id].name. Replace a linkage-only name with the display name. */
+      private static function applyStageDisplayName(id:String, name:String) : void
+      {
+         var mappings:Object = null;
+         var current:String = null;
+         var MenuCls:* = undefined;
+         if(!id || !name || name == id || !displayNameMatchesId(name,id))
+         {
+            return;
+         }
+         try
+         {
+            mappings = ResourceManager.getResourceByID("mappings").getProp("metadata");
+         }
+         catch(mapErr:Error)
+         {
+            mappings = null;
+         }
+         if(!mappings || !mappings.stage || !mappings.stage[id])
+         {
+            return;
+         }
+         current = String(mappings.stage[id].name || "");
+         if(current == name)
+         {
+            return;
+         }
+         if(current && current.toLowerCase() != id.toLowerCase())
+         {
+            return;
+         }
+         mappings.stage[id].name = name;
+         try
+         {
+            MenuCls = EngineRefs.ssf2("menus.StageSelectMenu");
+            if(MenuCls && MenuCls.rememberStageName is Function)
+            {
+               MenuCls.rememberStageName(id,name);
+            }
+         }
+         catch(nameErr:Error)
+         {
+         }
+         ExpansionResourceLog.rmLog("[ResourceManager] stage name id=" + id + " name=" + name);
+      }
+
       /** Point a stock id back at data/stage/<id>.swf when the pack had claimed it. */
       private static function releaseStockStage(id:String) : void
       {
@@ -574,9 +681,12 @@ package com.mcleodgaming.ssf2.util
                   "file_pub":rel
                };
             }
-            else if(!mappings.stage[id].name)
+            else if(!mappings.stage[id].name || String(mappings.stage[id].name).toLowerCase() == String(id).toLowerCase())
             {
-               mappings.stage[id].name = name;
+               if(name && String(name).toLowerCase() != String(id).toLowerCase())
+               {
+                  mappings.stage[id].name = name;
+               }
             }
          }
          try
