@@ -1199,11 +1199,15 @@ package com.mcleodgaming.ssf2.util
          return id;
       }
 
-      private static function loadExtractCharsOneByOne(ids:Array, index:int, onAllDone:Function) : void
+      private static function loadExtractCharsOneByOne(ids:Array, index:int, onAllDone:Function, seen:Object = null) : void
       {
          var id:String = null;
          var loaded:Resource = null;
          var next:Function = null;
+         if(!seen)
+         {
+            seen = {};
+         }
          if(!ids || index >= ids.length)
          {
             if(onAllDone != null)
@@ -1215,9 +1219,18 @@ package com.mcleodgaming.ssf2.util
          id = resolveExtractResourceId(String(ids[index] || ""));
          if(!id)
          {
-            loadExtractCharsOneByOne(ids,index + 1,onAllDone);
+            loadExtractCharsOneByOne(ids,index + 1,onAllDone,seen);
             return;
          }
+         // Mega_Man and Megaman_X both resolve to megamanx. The second ensure reloads
+         // the SWF after unload while its classes are still in the player and the import sits there.
+         if(Boolean(seen[id]))
+         {
+            bootSelectLog("select_from_head skip reload id=" + id);
+            loadExtractCharsOneByOne(ids,index + 1,onAllDone,seen);
+            return;
+         }
+         seen[id] = true;
          next = function():void
          {
             loaded = ResourceManager.getResourceByID(id,false);
@@ -1229,7 +1242,7 @@ package com.mcleodgaming.ssf2.util
             {
                bootSelectLog("select_from_head miss id=" + id);
             }
-            loadExtractCharsOneByOne(ids,index + 1,onAllDone);
+            loadExtractCharsOneByOne(ids,index + 1,onAllDone,seen);
          };
          bootSelectLog("select_from_head ensure batch id=" + id + " i=" + index + "/" + ids.length);
          try
