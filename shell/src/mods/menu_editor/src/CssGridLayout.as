@@ -221,6 +221,10 @@ package
 			{
 				rows = mod.m_paging.dropNavId(rows, CssEditorMod.PAGE_PREV);
 			};
+			if (!mod.m_dragging && GridRows.packEven(rows, 14))
+			{
+				mod.cssLog("grid pack rows=" + rows.length + " cols=14");
+			};
 			try
 			{
 				hash = menu.CharMCHash as Object;
@@ -992,6 +996,10 @@ package
 			if (!mappings || !mappings.character_select_screen || !rows)
 			{
 				return (null);
+			};
+			if (GridRows.packEven(rows, 14))
+			{
+				mod.cssLog("grid pack rows=" + rows.length + " cols=14");
 			};
 			maxCols = portraitCols(rows);
 			nRows = portraitRows(rows);

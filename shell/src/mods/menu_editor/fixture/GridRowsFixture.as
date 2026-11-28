@@ -72,18 +72,18 @@ package
 			GridRows.insertAt(rows, -1, 0, "never");
 			if ((f = same("insertAt", rows, [["z", "a", "b", "c"], ["n"]]))) return (f);
 
-			// insertBeforePinned: short last → before random; last >= longest → new row; empty page
+			// insertBeforePinned: shortest row grows; new row only when every row is maxCols
 			rows = [["a", "a", "a"], ["a", "a", "a"], ["x", "random"]];
 			GridRows.insertBeforePinned(rows, "b");
 			if ((f = same("insertBeforePinned short last", rows, [["a", "a", "a"], ["a", "a", "a"], ["x", "b", "random"]]))) return (f);
 			rows = [["a", "a"], ["a", "a"], ["a", "a"]];
 			GridRows.insertBeforePinned(rows, "b");
-			if ((f = same("insertBeforePinned equal rows", rows, [["a", "a"], ["a", "a"], ["a", "a"], ["b"]]))) return (f);
+			if ((f = same("insertBeforePinned equal rows", rows, [["b", "a", "a"], ["a", "a"], ["a", "a"]]))) return (f);
 			rows = [["a", "a"], ["a", "a"], ["a", "a", "a", "a"]];
 			GridRows.insertBeforePinned(rows, "b");
-			if ((f = same("insertBeforePinned long last", rows, [["a", "a"], ["a", "a"], ["a", "a", "a", "a"], ["b"]]))) return (f);
+			if ((f = same("insertBeforePinned long last", rows, [["b", "a", "a"], ["a", "a"], ["a", "a", "a", "a"]]))) return (f);
 			rows = [["a", "random"]];
-			GridRows.insertBeforePinned(rows, "b");
+			GridRows.insertBeforePinned(rows, "b", 2);
 			if ((f = same("insertBeforePinned single full", rows, [["a", "random"], ["b"]]))) return (f);
 			rows = [];
 			GridRows.insertBeforePinned(rows, "b");
@@ -116,6 +116,11 @@ package
 			rows = [["a", "b"], ["c"]];
 			GridRows.moveId(rows, "a", 0, 0, true, true, 2);
 			if ((f = same("moveId new row at max", rows, [["b"], ["c", "a"]]))) return (f);
+
+			rows = [["a", "b", "c", "d"], ["e"], ["f", "g"], ["random"]];
+			GridRows.packEven(rows, 4);
+			if ((f = same("packEven ragged", rows, [["a", "b", "c", "d"], ["e", "f", "g", "random"]]))) return (f);
+			if (GridRows.packEven(rows, 4)) return ("packEven already even");
 
 			// overflow spill and MAX_ROWS clamp
 			rows = [["a", "b", "c"], ["d"]];

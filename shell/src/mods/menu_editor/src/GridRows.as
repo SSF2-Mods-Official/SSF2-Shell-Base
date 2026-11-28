@@ -253,57 +253,178 @@ package
 		}
 
 		/**
-		 * Places id on the last row before the first pinned id, or on a new row when
-		 * the last row is already as long as (or longer than) the longest row.
+		 * Places id on the shortest row, before the first pinned id.
+		 * A new row starts only when every row is already maxCols long,
+		 * so 10/10/10/10 becomes 11/10/10/10 before any one-character row.
 		 * See Dev Wiki css-grid-add.
 		 */
-		public static function insertBeforePinned(rows:Array, id:String):void
+		public static function insertBeforePinned(rows:Array, id:String, maxCols:int = 14):void
 		{
-			var last:Array;
-			var i:int;
 			var r:int;
-			var longest:int;
 			var line:Array;
 			var len:int;
+			var shortest:int;
+			var target:Array;
 			if (!rows || rows.length <= 0)
 			{
 				rows.push([id]);
 				return;
 			};
-			longest = 0;
+			if (maxCols < 1)
+			{
+				maxCols = 14;
+			};
+			shortest = 999999;
 			r = 0;
 			while (r < rows.length)
 			{
 				line = rows[r] as Array;
 				len = line ? line.length : 0;
-				if (len > longest)
+				if (len < shortest)
 				{
-					longest = len;
+					shortest = len;
 				};
 				r++;
 			};
-			last = rows[rows.length - 1] as Array;
-			if (!last)
-			{
-				last = [];
-				rows[rows.length - 1] = last;
-			};
-			if (last.length > 0 && last.length >= longest)
+			if (shortest >= maxCols)
 			{
 				rows.push([id]);
 				return;
 			};
-			i = 0;
-			while (i < last.length)
+			r = 0;
+			while (r < rows.length)
 			{
-				if (isPinned(String(last[i])))
+				target = rows[r] as Array;
+				if (!target)
 				{
-					last.splice(i, 0, id);
+					target = [];
+					rows[r] = target;
+				};
+				if (target.length == shortest)
+				{
+					insertBeforePinOn(target, id);
+					return;
+				};
+				r++;
+			};
+		}
+
+		/**
+		 * Rebuild a ragged page into full rows of maxCols. Pinned ids stay last.
+		 * Returns true when the row list changed. See Dev Wiki css-grid-add.
+		 */
+		public static function packEven(rows:Array, maxCols:int = 14):Boolean
+		{
+			var ids:Array;
+			var pins:Array;
+			var all:Array;
+			var line:Array;
+			var r:int;
+			var c:int;
+			var id:String;
+			var i:int;
+			if (!rows || rows.length == 0)
+			{
+				return (false);
+			};
+			if (maxCols < 1)
+			{
+				maxCols = 14;
+			};
+			if (!pageNeedsPack(rows, maxCols))
+			{
+				return (false);
+			};
+			ids = [];
+			pins = [];
+			r = 0;
+			while (r < rows.length)
+			{
+				line = rows[r] as Array;
+				c = 0;
+				while (line && c < line.length)
+				{
+					id = String(line[c] || "");
+					c++;
+					if (!id || id == "cxp" || id == "xp")
+					{
+						continue;
+					};
+					if (isPinned(id))
+					{
+						pins.push(id);
+					}
+					else
+					{
+						ids.push(id);
+					};
+				};
+				r++;
+			};
+			all = ids.concat(pins);
+			rows.length = 0;
+			line = [];
+			i = 0;
+			while (i < all.length)
+			{
+				if (line.length >= maxCols)
+				{
+					rows.push(line);
+					line = [];
+				};
+				line.push(all[i]);
+				i++;
+			};
+			if (line.length > 0)
+			{
+				rows.push(line);
+			};
+			return (true);
+		}
+
+		private static function pageNeedsPack(rows:Array, maxCols:int):Boolean
+		{
+			var r:int;
+			var line:Array;
+			var n:int;
+			var last:int;
+			last = rows.length - 1;
+			r = 0;
+			while (r < rows.length)
+			{
+				line = rows[r] as Array;
+				n = 0;
+				if (line)
+				{
+					n = line.length;
+				};
+				if (n > maxCols)
+				{
+					return (true);
+				};
+				if (r < last && n < maxCols)
+				{
+					return (true);
+				};
+				r++;
+			};
+			return (false);
+		}
+
+		private static function insertBeforePinOn(line:Array, id:String):void
+		{
+			var i:int;
+			i = 0;
+			while (i < line.length)
+			{
+				if (isPinned(String(line[i])))
+				{
+					line.splice(i, 0, id);
 					return;
 				};
 				i++;
 			};
-			last.push(id);
+			line.push(id);
 		}
 
 		/** Pushes each id from ids onto dest when it is in neither dest nor rows. */
