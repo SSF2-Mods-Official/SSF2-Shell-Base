@@ -190,6 +190,97 @@ package com.mcleodgaming.ssf2.util
          return false;
       }
 
+      /** info.json id when present (may be SWF linkage like diojx). */
+      private static function infoIdFromFolder(packFolder:File) : String
+      {
+         var info:File = null;
+         var stream:FileStream = null;
+         var text:String = null;
+         var parsed:Object = null;
+         var id:String = null;
+         if(!packFolder)
+         {
+            return null;
+         }
+         try
+         {
+            info = writableFile(packFolder.resolvePath("info.json")) || packFolder.resolvePath("info.json");
+            if(info && info.exists)
+            {
+               stream = new FileStream();
+               stream.open(info, FileMode.READ);
+               text = stream.readUTFBytes(stream.bytesAvailable);
+               stream.close();
+               parsed = JSON.parse(text);
+               if(parsed && parsed.id)
+               {
+                  id = String(parsed.id).replace(/^\s+|\s+$/g,"");
+                  if(id)
+                  {
+                     return id;
+                  }
+               }
+            }
+         }
+         catch(infoErr:*)
+         {
+         }
+         return null;
+      }
+
+      /**
+       * Id that ModHost / soft-extract actually registered.
+       * Prefer sanitized folder name when soft extract asked for that pack (Dio_Brando),
+       * else a ResourceManager hit, else info.id.
+       */
+      private static function packIdFromFolder(packFolder:File) : String
+      {
+         var folderSan:String = null;
+         var infoId:String = null;
+         var pooled:Resource = null;
+         if(!packFolder)
+         {
+            return null;
+         }
+         folderSan = packFolder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+         infoId = infoIdFromFolder(packFolder);
+         try
+         {
+            if(ExpansionSoftExtract.active
+               && (ExpansionSoftExtract.wantsCharacter(folderSan)
+                  || ExpansionSoftExtract.wantsCharacter(packFolder.name)))
+            {
+               return folderSan;
+            }
+         }
+         catch(softErr:*)
+         {
+         }
+         try
+         {
+            if(folderSan)
+            {
+               pooled = ResourceManager.getResourceByID(folderSan,false);
+               if(pooled)
+               {
+                  return folderSan;
+               }
+            }
+            if(infoId)
+            {
+               pooled = ResourceManager.getResourceByID(infoId,false);
+               if(pooled)
+               {
+                  return infoId;
+               }
+            }
+         }
+         catch(resErr:*)
+         {
+         }
+         return folderSan || infoId;
+      }
+
       private static function packHasSeriesIconPng(folder:File) : Boolean
       {
          var png:File = null;
@@ -998,21 +1089,9 @@ package com.mcleodgaming.ssf2.util
                               needSwf.push(res.ID);
                            }
                         }
-                        else if(!packHasSeriesIconPng(folder))
-                        {
-                           bootSelectLog("select_from_head queue id=" + res.ID + " via=series_png");
-                           if(res.Loaded)
-                           {
-                              captureAndDisposeExpansionCss(res);
-                           }
-                           else if(needSwf.indexOf(res.ID) < 0)
-                           {
-                              needSwf.push(res.ID);
-                           }
-                        }
                         else
                         {
-                           // Stamped + series_icon on disk: never force-load the fighter SWF.
+                           // Stamped select: never force-load only for series_icon (noblit re-queues forever).
                            if(Boolean(folder && applyCssMetaToStats(res.ID,folder) && svgFile) && Boolean(loadRosterSeriesIconSvg(res.ID,svgFile)))
                            {
                               queueSvgDecode(res.ID);
@@ -1054,6 +1133,72 @@ package com.mcleodgaming.ssf2.util
          loadExtractCharsOneByOne(needSwf,0,afterSwf);
       }
 
+      /** Job id Black_Len is not the resource. Load info.json id len so the stamp runs during install. */
+      private static function resolveExtractResourceId(id:String) : String
+      {
+         var root:File = null;
+         var listing:Array = null;
+         var i:int = 0;
+         var folder:File = null;
+         var san:String = null;
+         var infoId:String = null;
+         var pooled:Resource = null;
+         if(!id)
+         {
+            return id;
+         }
+         try
+         {
+            pooled = ResourceManager.getResourceByID(id,false);
+            if(pooled)
+            {
+               return id;
+            }
+         }
+         catch(hitErr:*)
+         {
+         }
+         try
+         {
+            root = File.applicationDirectory.resolvePath("expansions/character");
+            if(!root || !root.exists)
+            {
+               return id;
+            }
+            listing = root.getDirectoryListing();
+            i = 0;
+            while(i < listing.length)
+            {
+               folder = listing[i] as File;
+               i++;
+               if(!folder || !folder.isDirectory)
+               {
+                  continue;
+               }
+               san = folder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+               if(san != id && folder.name != id)
+               {
+                  continue;
+               }
+               infoId = infoIdFromFolder(folder);
+               if(!infoId || infoId == id)
+               {
+                  return id;
+               }
+               pooled = ResourceManager.getResourceByID(infoId,false);
+               if(pooled)
+               {
+                  bootSelectLog("select_from_head id " + id + " -> " + infoId);
+                  return infoId;
+               }
+            }
+         }
+         catch(resolveErr:*)
+         {
+         }
+         return id;
+      }
+
       private static function loadExtractCharsOneByOne(ids:Array, index:int, onAllDone:Function) : void
       {
          var id:String = null;
@@ -1067,7 +1212,7 @@ package com.mcleodgaming.ssf2.util
             }
             return;
          }
-         id = String(ids[index] || "");
+         id = resolveExtractResourceId(String(ids[index] || ""));
          if(!id)
          {
             loadExtractCharsOneByOne(ids,index + 1,onAllDone);
@@ -1133,12 +1278,12 @@ package com.mcleodgaming.ssf2.util
                {
                   continue;
                }
-               pid = packFolder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+               pid = packIdFromFolder(packFolder);
                if(!pid || (!ExpansionSoftExtract.wantsCharacter(pid) && !ExpansionSoftExtract.wantsCharacter(packFolder.name)))
                {
                   continue;
                }
-               if(ExpansionSelectFromHead.hasStamp(pid) && packHasSeriesIconPng(packFolder))
+               if(ExpansionSelectFromHead.hasStamp(pid))
                {
                   continue;
                }
@@ -1147,7 +1292,7 @@ package com.mcleodgaming.ssf2.util
                {
                   pooled = ResourceManager.getResourceByID(packFolder.name,false);
                }
-               bootSelectLog("select_from_head queue id=" + pid + " via=" + (ExpansionSelectFromHead.hasStamp(pid) ? "extract-series" : "extract"));
+               bootSelectLog("select_from_head queue id=" + pid + " via=extract");
                // Progress ticks in captureAndDisposeExpansionCss after bake — not here (queue race).
                if(Boolean(pooled) && pooled.Loaded)
                {
@@ -1251,12 +1396,12 @@ package com.mcleodgaming.ssf2.util
                packFolder = listing[fi] as File;
                if(packFolder && packFolder.isDirectory && packFolder.name.charAt(0) != "_")
                {
-                  pid = packFolder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+                  pid = packIdFromFolder(packFolder);
                   if(pid && needSwf.indexOf(pid) < 0
-                     && (!ExpansionSelectFromHead.hasStamp(pid) || !packHasSeriesIconPng(packFolder)))
+                     && !ExpansionSelectFromHead.hasStamp(pid))
                   {
                      pooled = ResourceManager.getResourceByID(pid,false);
-                     bootSelectLog("select_from_head queue id=" + pid + " via=" + (ExpansionSelectFromHead.hasStamp(pid) ? "scan-series" : "scan"));
+                     bootSelectLog("select_from_head queue id=" + pid + " via=scan");
                      if(Boolean(pooled) && pooled.Loaded)
                      {
                         captureAndDisposeExpansionCss(pooled);
@@ -1306,7 +1451,7 @@ package com.mcleodgaming.ssf2.util
                packFolder = listing[fi] as File;
                if(packFolder && packFolder.isDirectory && packFolder.name.charAt(0) != "_")
                {
-                  pid = packFolder.name.replace(/[^a-zA-Z0-9_]/g,"_");
+                  pid = packIdFromFolder(packFolder);
                   if(pid && ExpansionSelectFromHead.needsHueCostumes(pid) && needSwf.indexOf(pid) < 0)
                   {
                      pooled = ResourceManager.getResourceByID(pid,false);

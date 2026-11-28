@@ -1790,6 +1790,34 @@ package com.mcleodgaming.ssf2.util
 			};
 		}
 
+		private static function folderInfoId(folder:File):String
+		{
+			var info:File;
+			var stream:FileStream;
+			var parsed:Object;
+			if (!folder)
+			{
+				return "";
+			};
+			try
+			{
+				info = folder.resolvePath("info.json");
+				if (!info || !info.exists)
+				{
+					return "";
+				};
+				stream = new FileStream();
+				stream.open(info, FileMode.READ);
+				parsed = JSON.parse(stream.readUTFBytes(stream.bytesAvailable));
+				stream.close();
+				return parsed && parsed.id ? String(parsed.id) : "";
+			}
+			catch (err:*)
+			{
+			};
+			return "";
+		}
+
 		private static function packFolder(packId:String):File
 		{
 			var mapped:String;
@@ -1836,6 +1864,18 @@ package com.mcleodgaming.ssf2.util
 					};
 					sanitized = kid.name.replace(/[^a-zA-Z0-9_]/g, "_");
 					if (sanitized == packId)
+					{
+						return kid;
+					};
+				};
+				for (i = 0; i < kids.length; i++)
+				{
+					kid = kids[i] as File;
+					if (!kid || !kid.isDirectory || kid.name.charAt(0) == "_")
+					{
+						continue;
+					};
+					if (folderInfoId(kid) == packId)
 					{
 						return kid;
 					};
