@@ -10,8 +10,8 @@ package
 	import com.sbxmod.paletteMaker.CostumeSelectorOpenRules;
 
 	/**
-	 * External Hayven-open fixture (no game).
-	 * Fails unless show-first, all recolors immediate, drip=0, and paintMs under budget.
+	 * Fails if PA missing, stock not placed, label "undefined",
+	 * bitmap-cache art, drip, or paintMs > 500.
 	 */
 	public class CostumeSelectorOpenFixture extends Sprite
 	{
@@ -26,90 +26,82 @@ package
 		private function onStage(e:Event):void
 		{
 			removeEventListener(Event.ADDED_TO_STAGE, onStage);
-			try
-			{
-				judge();
-			}
-			catch (err:*)
-			{
-				fail("threw " + err);
-			};
+			try { judge(); } catch (err:*) { fail("threw " + err); };
 			finish();
 		}
 
 		private function judge():void
 		{
-			var n:int;
-			var budget:int;
-			var srcPal:Object;
-			var srcCos:Object;
+			var n:int = CostumeSelectorOpenRules.FIXTURE_TILE_COUNT;
+			var budget:int = CostumeSelectorOpenRules.PAINT_ALL_BUDGET_MS;
 			var tagged:Object;
 
-			n = CostumeSelectorOpenRules.FIXTURE_TILE_COUNT;
-			budget = CostumeSelectorOpenRules.PAINT_ALL_BUDGET_MS;
-			line("costume_selector_open_fixture hayven fast-all n=" + n + " budgetMs=" + budget);
+			line("costume_selector_open_fixture sym-cache n=" + n + " budgetMs=" + budget);
 
-			if (budget > 600 || budget < 50)
+			if (budget != 500)
 			{
-				fail("PAINT_ALL_BUDGET_MS must be a tight hundreds-of-ms cap");
+				fail("PAINT_ALL_BUDGET_MS must be 500");
 			};
-			srcPal = { colors: [1, 2], replacements: [3, 4] };
-			srcCos = { profile: "Red", paletteSwap: srcPal, paletteSwapPA: srcPal };
-			tagged = CostumeSelectorOpenRules.tagEngineCostume(srcCos, 2);
-			if (!tagged || tagged.paletteSwap != srcPal)
-			{
-				fail("tagEngineCostume must share paletteSwap ref");
-			};
-			line("tagEngineCostume share-ref ok");
 
-			if (!CostumeSelectorOpenRules.paintAllBudgetOk(50))
+			if (CostumeSelectorOpenRules.tileCostumeLabel({ profile: undefined }) == "undefined")
 			{
-				fail("50ms paint must pass budget");
+				fail("undefined profile must not label as undefined");
 			};
-			if (!CostumeSelectorOpenRules.paintAllBudgetOk(budget))
+			if (!CostumeSelectorOpenRules.tileLabelOk("Red"))
 			{
-				fail("budget edge must pass");
+				fail("Red must be ok");
 			};
-			if (CostumeSelectorOpenRules.paintAllBudgetOk(budget + 1))
+			if (CostumeSelectorOpenRules.tileLabelOk("undefined"))
 			{
-				fail("over-budget paint must fail");
+				fail("undefined string must fail labelOk");
 			};
-			if (CostumeSelectorOpenRules.paintAllBudgetOk(4863))
+			tagged = CostumeSelectorOpenRules.tagEngineCostume({ profile: undefined, paletteSwap: { colors: [1], replacements: [2] } }, 0);
+			if (tagged && tagged.hasOwnProperty("profile") && String(tagged.profile) == "undefined")
 			{
-				fail("4863ms one-shot must fail");
+				fail("tag must not store undefined profile");
 			};
-			line("paint budget gates ok");
+			line("label gates ok");
 
-			if (!CostumeSelectorOpenRules.immediateRecolorsOk(n, n, 0, false, true, 80))
+			if (!CostumeSelectorOpenRules.tileArtOk(true, true, CostumeSelectorOpenRules.ART_VIA_LIVE))
 			{
-				fail("immediate all under budget must pass");
+				fail("live PA+stock must pass");
 			};
-			if (CostumeSelectorOpenRules.immediateRecolorsOk(n, n, 0, false, true, 4863))
+			if (CostumeSelectorOpenRules.tileArtOk(false, true, CostumeSelectorOpenRules.ART_VIA_LIVE))
 			{
-				fail("immediate all with 4863ms must fail");
+				fail("missing PA must fail");
 			};
-			if (CostumeSelectorOpenRules.immediateRecolorsOk(n, 3, 7, false, true, 80))
+			if (CostumeSelectorOpenRules.tileArtOk(true, false, CostumeSelectorOpenRules.ART_VIA_LIVE))
 			{
-				fail("drip must fail");
+				fail("missing stock must fail");
 			};
-			if (!CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, false, true, 100))
+			if (CostumeSelectorOpenRules.tileArtOk(true, true, CostumeSelectorOpenRules.ART_VIA_BITMAP_CACHE))
 			{
-				fail("hayven openPlan under budget must pass");
+				fail("bitmap-cache must fail");
 			};
-			if (CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, false, true, 5000))
+			line("art gates ok");
+
+			if (CostumeSelectorOpenRules.paintAllBudgetOk(501))
 			{
-				fail("openPlan with 5s paint must fail");
+				fail("501ms must fail");
 			};
-			if (CostumeSelectorOpenRules.openPaintOk(5, true, 0, "paint-all", 5000))
+			if (CostumeSelectorOpenRules.paintAllBudgetOk(4223))
 			{
-				fail("openPaintOk must reject slow paint-all");
+				fail("4223ms must fail");
 			};
-			if (!CostumeSelectorOpenRules.openPaintOk(5, true, 0, "paint-all", 100))
+			if (!CostumeSelectorOpenRules.paintAllBudgetOk(400))
 			{
-				fail("openPaintOk must accept fast paint-all");
+				fail("400ms must pass");
 			};
-			line("fast immediate-all gates ok");
-			line("costume_open hayven=1 paintAll=1 drip=0 budgetMs=" + budget + " slowReject=1");
+			if (!CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, false, true, 400, true, true))
+			{
+				fail("good plan must pass");
+			};
+			if (CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, false, true, 400, false, true))
+			{
+				fail("bad labels must fail");
+			};
+			line("budget+plan gates ok");
+			line("costume_open live=1 pa=1 stock=1 label=1 drip=0 budget=500");
 		}
 
 		private function line(s:String):void

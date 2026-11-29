@@ -67,199 +67,227 @@ package com.sbxmod.paletteMaker
 
 		protected var packBrowserHoveredRow:MovieClip = null;
 
-		/** Natural PA/stock bitmaps for one open (draw once; clone+threshold per tile). */
-		protected var m_gridPaBd:BitmapData = null;
-		protected var m_gridStockBd:BitmapData = null;
-		protected var m_gridArtChar:String = null;
-		protected var m_profPaGetMs:int = 0;
-		protected var m_profStockGetMs:int = 0;
-		protected var m_profRemapMs:int = 0;
-		protected var m_profTiles:int = 0;
+		/** Count of tiles that got a stock icon in ph2 this open. */
+		protected var m_openStockPlaced:int = 0;
 
-		protected function disposeGridArtCache():void
+		/** One getLibraryMC → Class; then `new` per tile (cuts N× linkage lookup). */
+		protected var m_gridPaCls:Class = null;
+		protected var m_gridStockCls:Class = null;
+		protected var m_gridShellCls:Class = null;
+		protected var m_gridSymChar:String = null;
+		protected var m_profSymGetMs:int = 0;
+		protected var m_profNewPaMs:int = 0;
+		protected var m_profNewStockMs:int = 0;
+		protected var m_profNewShellMs:int = 0;
+		protected var m_profPalMs:int = 0;
+
+		protected function clearGridSymbolCache():void
 		{
-			if (m_gridPaBd)
-			{
-				try { m_gridPaBd.dispose(); } catch (e1:Error) {};
-			};
-			if (m_gridStockBd)
-			{
-				try { m_gridStockBd.dispose(); } catch (e2:Error) {};
-			};
-			m_gridPaBd = null;
-			m_gridStockBd = null;
-			m_gridArtChar = null;
+			m_gridPaCls = null;
+			m_gridStockCls = null;
+			m_gridShellCls = null;
+			m_gridSymChar = null;
+			m_profSymGetMs = 0;
+			m_profNewPaMs = 0;
+			m_profNewStockMs = 0;
+			m_profNewShellMs = 0;
+			m_profPalMs = 0;
 		}
 
-		/** Raster library PA + stock once for this open (cuts N× getLibraryMC + replacePalette walks). */
-		protected function beginGridArtCache(statsName:String):void
+		/** Resolve PA/stock/shell Classes once for this open. */
+		protected function beginGridSymbolCache(statsName:String):void
 		{
 			var t0:int;
 			var pa:MovieClip;
 			var stock:MovieClip;
-			disposeGridArtCache();
-			m_profPaGetMs = 0;
-			m_profStockGetMs = 0;
-			m_profRemapMs = 0;
-			m_profTiles = 0;
+			var shell:MovieClip;
+			clearGridSymbolCache();
 			if (!statsName)
 			{
 				return;
 			};
-			m_gridArtChar = statsName;
+			m_gridSymChar = statsName;
 			t0 = getTimer();
 			pa = PaletteMakerUtils.getPixelArtForGrid(statsName);
-			m_profPaGetMs = getTimer() - t0;
-			m_gridPaBd = rasterTileSource(pa);
-			t0 = getTimer();
+			m_gridPaCls = movieClipClass(pa);
 			stock = PaletteMakerUtils.getStockIconForGrid(statsName);
-			m_profStockGetMs = getTimer() - t0;
-			m_gridStockBd = rasterTileSource(stock);
-			PaletteDeep.note("[palette_maker] grid art cache char=" + statsName
-				+ " paBd=" + (m_gridPaBd ? (m_gridPaBd.width + "x" + m_gridPaBd.height) : "0")
-				+ " stockBd=" + (m_gridStockBd ? (m_gridStockBd.width + "x" + m_gridStockBd.height) : "0")
-				+ " getPaMs=" + m_profPaGetMs
-				+ " getStockMs=" + m_profStockGetMs);
+			m_gridStockCls = movieClipClass(stock);
+			shell = Ssf2.ResourceManager.getLibraryMC("costume_selector_fla.container") as MovieClip;
+			m_gridShellCls = movieClipClass(shell);
+			m_profSymGetMs = getTimer() - t0;
+			PaletteDeep.note("[palette_maker] grid sym cache char=" + statsName
+				+ " paCls=" + (m_gridPaCls ? 1 : 0)
+				+ " stockCls=" + (m_gridStockCls ? 1 : 0)
+				+ " shellCls=" + (m_gridShellCls ? 1 : 0)
+				+ " paQn=" + (pa ? getQualifiedClassName(pa) : "null")
+				+ " stockQn=" + (stock ? getQualifiedClassName(stock) : "null")
+				+ " getMs=" + m_profSymGetMs);
+			try
+			{
+				if (pa && pa.parent)
+				{
+					pa.parent.removeChild(pa);
+				};
+			}
+			catch (dropPa:Error)
+			{
+			};
+			try
+			{
+				if (stock && stock.parent)
+				{
+					stock.parent.removeChild(stock);
+				};
+			}
+			catch (dropSt:Error)
+			{
+			};
+			try
+			{
+				if (shell && shell.parent)
+				{
+					shell.parent.removeChild(shell);
+				};
+			}
+			catch (dropSh:Error)
+			{
+			};
 		}
 
-		protected function rasterTileSource(mc:MovieClip):BitmapData
+		protected function movieClipClass(mc:MovieClip):Class
 		{
-			var bounds:Rectangle;
-			var w:int;
-			var h:int;
-			var bd:BitmapData;
-			var mat:Matrix;
+			var qn:String;
+			var cls:Class;
+			var domain:*;
 			if (!mc)
 			{
 				return null;
 			};
-			try { mc.gotoAndStop(10); } catch (fr:Error) {};
-			bounds = mc.getBounds(mc);
-			if (bounds.width < 1 || bounds.height < 1)
-			{
-				return null;
-			};
-			w = Math.ceil(bounds.width);
-			h = Math.ceil(bounds.height);
-			if (w > 256) { w = 256; };
-			if (h > 256) { h = 256; };
-			bd = new BitmapData(w, h, true, 0);
-			mat = new Matrix();
-			mat.translate(-bounds.x, -bounds.y);
 			try
 			{
-				bd.draw(mc, mat, null, null, null, true);
+				qn = getQualifiedClassName(mc);
+				if (!qn || qn == "flash.display.MovieClip" || qn == "flash.display.Sprite")
+				{
+					return null;
+				};
 			}
-			catch (drawErr:Error)
+			catch (qnErr:Error)
 			{
-				try { bd.dispose(); } catch (d:Error) {};
 				return null;
 			};
-			return bd;
+			try
+			{
+				cls = mc["constructor"] as Class;
+				if (cls && cls != MovieClip)
+				{
+					return cls;
+				};
+			}
+			catch (ctorErr:Error)
+			{
+			};
+			try
+			{
+				if (mc.loaderInfo && mc.loaderInfo.applicationDomain)
+				{
+					domain = mc.loaderInfo.applicationDomain;
+					if (domain.hasDefinition(qn))
+					{
+						return domain.getDefinition(qn) as Class;
+					};
+				};
+				return getDefinitionByName(qn) as Class;
+			}
+			catch (clsErr:Error)
+			{
+			};
+			return null;
+		}
+
+		protected function newGridPa(statsName:String):MovieClip
+		{
+			var t0:int;
+			var pa:MovieClip;
+			if (m_gridPaCls && statsName == m_gridSymChar)
+			{
+				t0 = getTimer();
+				try { pa = new m_gridPaCls() as MovieClip; } catch (n1:Error) { pa = null; };
+				m_profNewPaMs += getTimer() - t0;
+				if (pa)
+				{
+					PaletteMakerUtils.parkPixelArtForTile(pa);
+					return pa;
+				};
+			};
+			t0 = getTimer();
+			pa = PaletteMakerUtils.getPixelArtForGrid(statsName);
+			m_profNewPaMs += getTimer() - t0;
+			return pa;
+		}
+
+		protected function newGridStock(statsName:String):MovieClip
+		{
+			var t0:int;
+			var stock:MovieClip;
+			if (m_gridStockCls && statsName == m_gridSymChar)
+			{
+				t0 = getTimer();
+				try { stock = new m_gridStockCls() as MovieClip; } catch (n2:Error) { stock = null; };
+				m_profNewStockMs += getTimer() - t0;
+				if (stock)
+				{
+					return stock;
+				};
+			};
+			t0 = getTimer();
+			stock = PaletteMakerUtils.getStockIconForGrid(statsName);
+			m_profNewStockMs += getTimer() - t0;
+			return stock;
+		}
+
+		protected function newGridShell():MovieClip
+		{
+			var t0:int;
+			var shell:MovieClip;
+			if (m_gridShellCls)
+			{
+				t0 = getTimer();
+				try { shell = new m_gridShellCls() as MovieClip; } catch (n3:Error) { shell = null; };
+				m_profNewShellMs += getTimer() - t0;
+				if (shell)
+				{
+					return shell;
+				};
+			};
+			t0 = getTimer();
+			shell = Ssf2.ResourceManager.getLibraryMC("costume_selector_fla.container") as MovieClip;
+			m_profNewShellMs += getTimer() - t0;
+			return shell;
 		}
 
 		/**
-		 * Grid tile art: prefer cached BMD clone + threshold (fast open).
-		 * Deep customs still use live MC + applyCostumePreview.
+		 * Hayven tile art: live library PA in ph + stock in ph2.
+		 * Open: PA shallow palette only; stock placed natural (no second replacePalette).
+		 * Instances from cached Class (not getLibraryMC×N).
 		 */
 		protected function fillCostumeTileArt(btn:*, costume:Object, i:int, stockOnly:Boolean = false):Boolean
 		{
 			var previewIndex:int;
-			var previewChar:String = previewStatsNameForCostume(costume);
-			var paOk:Boolean;
-			var deep:Boolean;
-			var useCache:Boolean;
-			paOk = false;
-			deep = CostumeSelectorOpenRules.needsDeepTilePaint(costume);
-			previewIndex = includeNoRecolorSlot ? (i - 2) : (i - 1);
-			useCache = Boolean(m_gridPaBd || m_gridStockBd)
-				&& previewChar == m_gridArtChar
-				&& !deep
-				&& !stockOnly;
-			if (useCache)
-			{
-				paOk = fillCostumeTileArtCached(btn, costume, previewIndex);
-				m_profTiles++;
-				return paOk;
-			};
-			return fillCostumeTileArtLive(btn, costume, i, stockOnly, previewChar, previewIndex, deep);
-		}
-
-		protected function fillCostumeTileArtCached(btn:*, costume:Object, previewIndex:int):Boolean
-		{
-			var ph:MovieClip;
-			var ph2:MovieClip;
-			var holder:MovieClip;
-			var bd:BitmapData;
-			var bmp:Bitmap;
-			var colorObj:Object;
-			var palette:Object;
-			var t0:int;
-			var paOk:Boolean;
-			paOk = false;
-			colorObj = resolveTileColorObj(costume, m_gridArtChar, previewIndex);
-			ph = MovieClip(btn.ButtonInstance.getChildByName("ph"));
-			if (ph && m_gridPaBd)
-			{
-				bd = m_gridPaBd.clone();
-				if (!(costume && costume.noRecolor) && colorObj)
-				{
-					palette = colorObj.paletteSwapPA || colorObj.paletteSwap;
-					t0 = getTimer();
-					try { PaletteDeep.replacePaletteHelper(bd, palette, true); } catch (r1:Error) {};
-					m_profRemapMs += getTimer() - t0;
-				};
-				holder = new MovieClip();
-				bmp = new Bitmap(bd);
-				holder.addChild(bmp);
-				if (colorObj && !(costume && costume.noRecolor))
-				{
-					try { Ssf2.Utils.setColorFilter(holder, colorObj); } catch (f1:Error) {};
-				};
-				ph.addChild(holder);
-				paOk = true;
-			};
-			ph2 = MovieClip(btn.ButtonInstance.getChildByName("ph2"));
-			if (ph2 && m_gridStockBd)
-			{
-				bd = m_gridStockBd.clone();
-				if (!(costume && costume.noRecolor) && colorObj)
-				{
-					palette = colorObj.paletteSwap || colorObj.paletteSwapPA;
-					t0 = getTimer();
-					try { PaletteDeep.replacePaletteHelper(bd, palette, true); } catch (r2:Error) {};
-					m_profRemapMs += getTimer() - t0;
-				};
-				holder = new MovieClip();
-				bmp = new Bitmap(bd);
-				holder.addChild(bmp);
-				if (colorObj && !(costume && costume.noRecolor))
-				{
-					try { Ssf2.Utils.setColorFilter(holder, colorObj); } catch (f2:Error) {};
-				};
-				ph2.addChild(holder);
-			};
-			return paOk;
-		}
-
-		protected function fillCostumeTileArtLive(
-			btn:*,
-			costume:Object,
-			i:int,
-			stockOnly:Boolean,
-			previewChar:String,
-			previewIndex:int,
-			deep:Boolean):Boolean
-		{
 			var PA:MovieClip;
 			var charStock:MovieClip;
 			var ph:MovieClip;
 			var ph2:MovieClip;
+			var previewChar:String;
 			var paOk:Boolean;
+			var deep:Boolean;
+			var t0:int;
 			paOk = false;
+			deep = CostumeSelectorOpenRules.needsDeepTilePaint(costume);
+			previewChar = previewStatsNameForCostume(costume);
+			previewIndex = includeNoRecolorSlot ? (i - 2) : (i - 1);
 			if (!stockOnly)
 			{
-				PA = PaletteMakerUtils.getPixelArtForGrid(previewChar);
+				PA = newGridPa(previewChar);
 				if (PA)
 				{
 					ph = MovieClip(btn.ButtonInstance.getChildByName("ph"));
@@ -277,28 +305,24 @@ package com.sbxmod.paletteMaker
 						}
 						else
 						{
+							t0 = getTimer();
 							paintTileShallow(PA, previewChar, costume, previewIndex, true);
+							m_profPalMs += getTimer() - t0;
 						};
 					};
 				};
 			};
-			charStock = PaletteMakerUtils.getStockIcon(previewChar);
+			charStock = newGridStock(previewChar);
 			if (charStock)
 			{
 				ph2 = MovieClip(btn.ButtonInstance.getChildByName("ph2"));
 				if (ph2)
 				{
 					ph2.addChild(charStock);
-					if (costume && costume.noRecolor)
-					{
-					}
-					else if (deep && costume)
+					m_openStockPlaced++;
+					if (deep && costume && !(costume && costume.noRecolor))
 					{
 						applyCostumePreview(charStock, costume, false);
-					}
-					else
-					{
-						paintTileShallow(charStock, previewChar, costume, previewIndex, false);
 					};
 				};
 			};
@@ -321,7 +345,10 @@ package com.sbxmod.paletteMaker
 			return null;
 		}
 
-		/** Live-MC fallback: AdjustColor + replacePalette depth 2. */
+		/**
+		 * Open-tile recolor: palette depth 2 only (skip AdjustColor — setColorFilter on
+		 * full charselect was a large share of the multi-second open).
+		 */
 		protected function paintTileShallow(
 			mc:MovieClip,
 			statsName:String,
@@ -339,13 +366,6 @@ package com.sbxmod.paletteMaker
 			if (!colorObj)
 			{
 				return;
-			};
-			try
-			{
-				Ssf2.Utils.setColorFilter(mc, colorObj);
-			}
-			catch (filtErr:Error)
-			{
 			};
 			palette = usePA
 				? (colorObj.paletteSwapPA || colorObj.paletteSwap)

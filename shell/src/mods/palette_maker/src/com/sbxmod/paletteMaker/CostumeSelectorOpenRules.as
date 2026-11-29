@@ -2,35 +2,37 @@ package com.sbxmod.paletteMaker
 {
 	/**
 	 * Hayven open gates (AIR fixture + live).
-	 * Show menu first; all shallow recolors present immediately under a tight paint budget.
-	 * Deep only for customs that opt in.
+	 * Show first; all live PA+stock tiles under budget; real labels; no broken bitmap-cache art.
 	 */
 	public class CostumeSelectorOpenRules
 	{
-		/** Cap for sync work before the menu chrome is visible (show() only). */
 		public static const OPEN_BLOCK_MS:int = 32;
 
-		/** Cap for painting all shallow tiles in the open shot (hundreds of ms, not multi-second). */
+		/** Paint-all budget (~500ms Hayven-like; fixture rejects multi-second). */
 		public static const PAINT_ALL_BUDGET_MS:int = 500;
 
-		/** Pikachu-sized strip used by the external fixture. */
 		public static const FIXTURE_TILE_COUNT:int = 20;
 
+		public static const DEFAULT_LABEL:String = "In-Game";
+
+		/** Broken art path — fixture rejects this via. */
+		public static const ART_VIA_BITMAP_CACHE:String = "bitmap-cache";
+
+		public static const ART_VIA_LIVE:String = "live-mc";
+
 		/**
-		 * Stock/engine row for the grid: share palette array refs (Hayven).
-		 * Do not Utils.cloneObject — that deep-copies every palette on open.
+		 * Stock/engine row: share palette refs. Never write profile:undefined
+		 * (that becomes the label string "undefined").
 		 */
 		public static function tagEngineCostume(costume:Object, gameIndex:int):Object
 		{
 			var tagged:Object;
+			var label:String;
 			if (!costume)
 			{
 				return { _gameCostumeIndex: gameIndex };
 			};
 			tagged = {
-				profile: costume.profile,
-				info: costume.info,
-				character: costume.character,
 				base: costume.base,
 				team: costume.team,
 				metal: costume.metal,
@@ -42,6 +44,24 @@ package com.sbxmod.paletteMaker
 				paletteSwap: costume.paletteSwap,
 				paletteSwapPA: costume.paletteSwapPA,
 				_gameCostumeIndex: gameIndex
+			};
+			if (costume.info != null && costume.info !== undefined)
+			{
+				tagged.info = costume.info;
+			};
+			if (costume.character != null && costume.character !== undefined)
+			{
+				tagged.character = costume.character;
+			};
+			label = tileCostumeLabel(costume);
+			if (label && label != DEFAULT_LABEL)
+			{
+				tagged.profile = label;
+			}
+			else if (costume.profile != null && costume.profile !== undefined && String(costume.profile).length > 0
+				&& String(costume.profile) != "undefined" && String(costume.profile) != "null")
+			{
+				tagged.profile = String(costume.profile);
 			};
 			if (costume.noRecolor)
 			{
@@ -56,6 +76,72 @@ package com.sbxmod.paletteMaker
 				tagged.forceDeepTile = true;
 			};
 			return tagged;
+		}
+
+		/** Display name for a tile — never the literal "undefined". */
+		public static function tileCostumeLabel(costume:Object):String
+		{
+			var name:String;
+			if (!costume)
+			{
+				return DEFAULT_LABEL;
+			};
+			name = "";
+			if (costume.profile != null && costume.profile !== undefined)
+			{
+				name = String(costume.profile);
+			};
+			if (!name || name == "undefined" || name == "null")
+			{
+				name = "";
+			};
+			if (!name && costume.info != null && costume.info !== undefined)
+			{
+				name = String(costume.info);
+				if (name.indexOf(" by ") > 0)
+				{
+					name = name.substring(0, name.indexOf(" by "));
+				};
+			};
+			if (!name || name == "undefined" || name == "null")
+			{
+				return DEFAULT_LABEL;
+			};
+			return name;
+		}
+
+		public static function tileLabelOk(label:String):Boolean
+		{
+			if (!label || label.length < 1)
+			{
+				return false;
+			};
+			if (label == "undefined" || label == "null")
+			{
+				return false;
+			};
+			return true;
+		}
+
+		/**
+		 * PA must be present; artVia must be live-mc (not bitmap-cache).
+		 * stockPlaced: stock icon was parented into ph2 (Hayven placement).
+		 */
+		public static function tileArtOk(paVisible:Boolean, stockPlaced:Boolean, artVia:String):Boolean
+		{
+			if (!paVisible)
+			{
+				return false;
+			};
+			if (!stockPlaced)
+			{
+				return false;
+			};
+			if (artVia == ART_VIA_BITMAP_CACHE)
+			{
+				return false;
+			};
+			return artVia == ART_VIA_LIVE || artVia == "shallow" || artVia == "hayven";
 		}
 
 		public static function needsDeepTilePaint(costume:Object):Boolean
@@ -81,9 +167,6 @@ package com.sbxmod.paletteMaker
 			return paintMs >= 0 && paintMs <= PAINT_ALL_BUDGET_MS;
 		}
 
-		/**
-		 * All tiles painted at open, no drip, PA on, paintMs under budget.
-		 */
 		public static function immediateRecolorsOk(
 			tileCount:int,
 			paintedImmediate:int,
@@ -127,13 +210,19 @@ package com.sbxmod.paletteMaker
 			preRevealMs:int,
 			deepCrawl:Boolean,
 			paVisible:Boolean,
-			paintMs:int = 0):Boolean
+			paintMs:int = 0,
+			labelsOk:Boolean = true,
+			artOk:Boolean = true):Boolean
 		{
 			if (!showFirst)
 			{
 				return false;
 			};
 			if (!preRevealOk(preRevealMs))
+			{
+				return false;
+			};
+			if (!labelsOk || !artOk)
 			{
 				return false;
 			};
@@ -159,15 +248,16 @@ package com.sbxmod.paletteMaker
 			{
 				return false;
 			};
-			if (via == "stock" || via == "pa-deep-batch" || via == "drip")
+			if (via == "stock" || via == "pa-deep-batch" || via == "drip" || via == ART_VIA_BITMAP_CACHE)
 			{
 				return false;
 			};
-			if ((via == "paint-all" || via == "hayven" || via == "shallow") && !paintAllBudgetOk(paintMs))
+			if ((via == "paint-all" || via == "hayven" || via == "shallow" || via == ART_VIA_LIVE)
+				&& !paintAllBudgetOk(paintMs))
 			{
 				return false;
 			};
-			return via == "shallow" || via == "hayven" || via == "paint-all";
+			return via == "shallow" || via == "hayven" || via == "paint-all" || via == ART_VIA_LIVE;
 		}
 
 		public static function treeVisitCount(branching:int, height:int, maxDepth:int):int

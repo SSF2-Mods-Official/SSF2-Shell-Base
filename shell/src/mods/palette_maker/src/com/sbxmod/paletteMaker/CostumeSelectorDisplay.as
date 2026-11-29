@@ -219,6 +219,8 @@ package com.sbxmod.paletteMaker
 			m_openPaVisible = 0;
 			m_openDeepFrames = 0;
 			m_openTileLog = 0;
+			m_openStockPlaced = 0;
+			clearGridSymbolCache();
 			m_listPending = false;
 			m_openT0 = getTimer();
 			if (onlineImportMode)
@@ -281,7 +283,7 @@ package com.sbxmod.paletteMaker
 			paintT0 = getTimer();
 			if (n > 0 && m_statsName && !onlineImportMode)
 			{
-				beginGridArtCache(m_statsName);
+				beginGridSymbolCache(m_statsName);
 			};
 			if (n > 0)
 			{
@@ -298,24 +300,31 @@ package com.sbxmod.paletteMaker
 			catch (finErr:Error)
 			{
 			};
-			PaletteDeep.note("[palette_maker] grid paint profile tiles=" + m_profTiles
-				+ " getPaMs=" + m_profPaGetMs
-				+ " getStockMs=" + m_profStockGetMs
-				+ " remapMs=" + m_profRemapMs
+			PaletteDeep.note("[palette_maker] grid paint profile symGetMs=" + m_profSymGetMs
+				+ " newPaMs=" + m_profNewPaMs
+				+ " newStockMs=" + m_profNewStockMs
+				+ " newShellMs=" + m_profNewShellMs
+				+ " palMs=" + m_profPalMs
 				+ " paintMs=" + paintMs
 				+ " budget=" + CostumeSelectorOpenRules.PAINT_ALL_BUDGET_MS);
 			PaletteDeep.note("[palette_maker] grid paint all n=" + (containerButton ? containerButton.length : 0)
 				+ " pa=" + m_openPaVisible
+				+ " stock=" + m_openStockPlaced
 				+ " deepCustom=" + m_openDeepFrames
 				+ " drip=" + drip
+				+ " via=" + CostumeSelectorOpenRules.ART_VIA_LIVE
 				+ " ms=" + paintMs
-				+ " ok=" + (CostumeSelectorOpenRules.immediateRecolorsOk(
-					n, containerButton ? containerButton.length : 0, drip, false, m_openPaVisible >= n || n < 1, paintMs) ? 1 : 0));
+				+ " ok=" + (CostumeSelectorOpenRules.openPlanOk(
+					true, n, containerButton ? containerButton.length : 0, drip, 0, false,
+					m_openPaVisible >= n || n < 1, paintMs,
+					true,
+					CostumeSelectorOpenRules.tileArtOk(m_openPaVisible >= n || n < 1, m_openStockPlaced >= n || n < 1, CostumeSelectorOpenRules.ART_VIA_LIVE)) ? 1 : 0));
 			PaletteDeep.note("[palette_maker] grid build done n=" + (containerButton ? containerButton.length : 0)
 				+ " pa=" + m_openPaVisible
+				+ " stock=" + m_openStockPlaced
 				+ " drip=" + drip
 				+ " ok=" + (CostumeSelectorOpenRules.openPaintOk(0, m_openPaVisible >= n || n < 1, drip, "paint-all", paintMs) ? 1 : 0));
-			disposeGridArtCache();
+			clearGridSymbolCache();
 			container.alpha = 1;
 			m_gridRevealed = true;
 			stopCostumeGridFade();
@@ -368,7 +377,7 @@ package com.sbxmod.paletteMaker
 			};
 			try
 			{
-				shell = Ssf2.ResourceManager.getLibraryMC("costume_selector_fla.container") as MovieClip;
+				shell = newGridShell();
 				if (!shell)
 				{
 					return;
@@ -378,7 +387,7 @@ package com.sbxmod.paletteMaker
 				{
 					return;
 				};
-				costumeName = (costume && costume.hasOwnProperty("profile")) ? String(costume.profile) : PaletteMakerUtils.DEFAULT_COSTUME_NAME;
+				costumeName = CostumeSelectorOpenRules.tileCostumeLabel(costume);
 				if (costumeName.length > 28)
 				{
 					costumeName = costumeName.substring(0, 28);

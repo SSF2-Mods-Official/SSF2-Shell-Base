@@ -1393,7 +1393,7 @@ package com.sbxmod.paletteMaker
 		private static var s_tilePaLogged:Object = {};
 
 		/** Costume-tile PA must sit at origin. classicMap / placeCssPa park art above `ph`. */
-		private static function parkPixelArtForTile(mc:MovieClip):void
+		public static function parkPixelArtForTile(mc:MovieClip):void
 		{
 			var inner:*;
 			if (!mc)
