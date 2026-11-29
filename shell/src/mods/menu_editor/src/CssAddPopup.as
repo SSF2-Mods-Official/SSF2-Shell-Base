@@ -48,7 +48,22 @@ package
 			{
 				return (pending);
 			};
-			ids = mod.m_roster.collectIds(mappings);
+			/* Roster-scale: pending universe from index (O(n) over index, not live directory). */
+			try
+			{
+				if (RosterScaleSave.enabled())
+				{
+					ids = RosterScaleSave.orderedIds();
+				}
+				else
+				{
+					ids = mod.m_roster.collectIds(mappings);
+				};
+			}
+			catch (idxErr:*)
+			{
+				ids = mod.m_roster.collectIds(mappings);
+			};
 			ids.sort();
 			used = GridRows.flatten(mappings.character_select_screen.rows as Array);
 			i = 0;

@@ -226,6 +226,29 @@ package
 			var pages:*;
 			var i:int;
 			var line:Array;
+			var fixture:Array;
+			/* Live scale fixture: expansions/state/roster-scale-pages.json overrides saveExt. */
+			try
+			{
+				fixture = RosterScaleSave.fixturePages();
+				if (fixture && fixture.length > 0)
+				{
+					mod.m_pages = [];
+					i = 0;
+					while (i < fixture.length && i < CssEditorMod.MAX_PAGES)
+					{
+						line = GridRows.toRows(fixture[i]);
+						mod.m_pages.push(line ? line : [[]]);
+						i++;
+					};
+					mod.m_page = 0;
+					mod.cssLog("applySaved fixture pages=" + mod.m_pages.length + " via=roster-scale");
+					return (true);
+				};
+			}
+			catch (fixErr:*)
+			{
+			};
 			book = EditorSave.getJson(mod.m_host, SAVE_PAGES);
 			if (!book)
 			{

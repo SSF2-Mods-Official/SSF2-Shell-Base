@@ -1,0 +1,432 @@
+package com.mcleodgaming.ssf2.util
+{
+	import flash.events.Event;
+	import flash.filesystem.File;
+	import flash.filesystem.FileMode;
+	import flash.filesystem.FileStream;
+	import flash.utils.getTimer;
+	import flash.utils.setTimeout;
+	import com.mcleodgaming.ssf2.*;
+	import ssf2mm.shared.EngineRefs;
+
+	/**
+	 * O(1) roster index from expansions/state/roster-index.json (MM bake).
+	 * When present and kill-switch absent, Play/CSS register from the index —
+	 * no expansions/character directory listing on CSS open.
+	 * Kill-switch: expansions/state/roster-scale.off
+	 */
+	public class ExpansionRosterIndex
+	{
+		public static const INDEX_REL:String = "expansions/state/roster-index.json";
+		public static const KILL_REL:String = "expansions/state/roster-scale.off";
+		public static const PAGES_REL:String = "expansions/state/roster-scale-pages.json";
+		public static const BUDGET_MS:int = 8;
+
+		private static var s_loaded:Boolean;
+		private static var s_enabled:Boolean;
+		private static var s_entries:Array; /* {Id, DisplayName, FolderRelative, SelectChipRelative, …} */
+		private static var s_byId:Object;
+		private static var s_applied:Boolean;
+		private static var s_applyI:int;
+		private static var s_host:*;
+		private static var s_mappings:Object;
+		private static var s_pumping:Boolean;
+		private static var s_onApplied:Function;
+		private static var s_fixturePages:Array;
+
+		public static function resetSession():void
+		{
+			s_loaded = false;
+			s_enabled = false;
+			s_entries = null;
+			s_byId = null;
+			s_applied = false;
+			s_applyI = 0;
+			s_host = null;
+			s_mappings = null;
+			s_pumping = false;
+			s_onApplied = null;
+			s_fixturePages = null;
+		}
+
+		/** True when index file exists and kill-switch is absent. Default ON. */
+		public static function enabled():Boolean
+		{
+			ensureLoaded();
+			return s_enabled;
+		}
+
+		public static function count():int
+		{
+			ensureLoaded();
+			return s_entries ? s_entries.length : 0;
+		}
+
+		public static function applied():Boolean
+		{
+			return s_applied;
+		}
+
+		public static function getEntry(id:String):Object
+		{
+			ensureLoaded();
+			if (!s_byId || !id)
+			{
+				return null;
+			};
+			return s_byId[id];
+		}
+
+		public static function orderedIds():Array
+		{
+			var out:Array;
+			var i:int;
+			var e:Object;
+			ensureLoaded();
+			out = [];
+			if (!s_entries)
+			{
+				return out;
+			};
+			i = 0;
+			while (i < s_entries.length)
+			{
+				e = s_entries[i];
+				if (e && e.Id)
+				{
+					out.push(String(e.Id));
+				};
+				i++;
+			};
+			return out;
+		}
+
+		/** Optional fixture CSS page book from roster-scale-pages.json (does not touch saveExt). */
+		public static function fixturePages():Array
+		{
+			ensureLoaded();
+			return s_fixturePages;
+		}
+
+		public static function hasStamp(id:String):Boolean
+		{
+			var e:Object;
+			e = getEntry(id);
+			if (!e)
+			{
+				return false;
+			};
+			return Boolean(e.StampPresent) && e.SelectChipRelative && String(e.SelectChipRelative).length > 0;
+		}
+
+		public static function selectChipRel(id:String):String
+		{
+			var e:Object;
+			e = getEntry(id);
+			if (!e || !e.SelectChipRelative)
+			{
+				return "";
+			};
+			return String(e.SelectChipRelative);
+		}
+
+		public static function folderNativePath(id:String):String
+		{
+			var e:Object;
+			var rel:String;
+			var f:File;
+			e = getEntry(id);
+			if (!e || !e.FolderRelative)
+			{
+				return "";
+			};
+			rel = String(e.FolderRelative);
+			try
+			{
+				f = File.applicationDirectory.resolvePath(rel);
+				if (f && f.exists)
+				{
+					return f.nativePath;
+				};
+			}
+			catch (pathErr:*)
+			{
+			};
+			return "";
+		}
+
+		/**
+		 * Register all index entries into mappings + ModHost without directory listing.
+		 * Chunks under BUDGET_MS when stage is available; otherwise does a sync pass
+		 * (real ~75 packs stay under budget; N=1000 uses the pump).
+		 */
+		public static function applyRegister(host:*, mappings:Object, onDone:Function = null):void
+		{
+			ensureLoaded();
+			if (!s_enabled || !s_entries || s_entries.length < 1)
+			{
+				if (onDone != null)
+				{
+					onDone(false);
+				};
+				return;
+			};
+			if (s_applied)
+			{
+				if (onDone != null)
+				{
+					onDone(true);
+				};
+				return;
+			};
+			s_host = host;
+			s_mappings = mappings;
+			s_onApplied = onDone;
+			s_applyI = 0;
+			/* Always budgeted — sync register×N on Title/CSS Not Responds at 75+. */
+			startPump();
+		}
+
+		private static function ensureLoaded():void
+		{
+			var kill:File;
+			var file:File;
+			var stream:FileStream;
+			var raw:String;
+			var data:Object;
+			var pagesFile:File;
+			if (s_loaded)
+			{
+				return;
+			};
+			s_loaded = true;
+			s_enabled = false;
+			s_entries = [];
+			s_byId = {};
+			try
+			{
+				kill = File.applicationDirectory.resolvePath(KILL_REL);
+				if (kill && kill.exists)
+				{
+					GameLog.write("[roster_index] disabled via=kill-switch");
+					return;
+				};
+			}
+			catch (killErr:*)
+			{
+			};
+			try
+			{
+				file = File.applicationDirectory.resolvePath(INDEX_REL);
+				if (!file || !file.exists)
+				{
+					GameLog.write("[roster_index] miss path=" + INDEX_REL);
+					return;
+				};
+				stream = new FileStream();
+				stream.open(file, FileMode.READ);
+				raw = stream.readUTFBytes(stream.bytesAvailable);
+				stream.close();
+				data = JSON.parse(raw);
+				if (data && (data.Entries is Array))
+				{
+					s_entries = data.Entries as Array;
+				}
+				else if (data && (data.entries is Array))
+				{
+					s_entries = data.entries as Array;
+				}
+				indexEntries();
+				s_enabled = s_entries && s_entries.length > 0;
+				GameLog.write("[roster_index] load n=" + (s_entries ? s_entries.length : 0)
+					+ " on=" + (s_enabled ? 1 : 0));
+			}
+			catch (loadErr:*)
+			{
+				GameLog.write("[roster_index] load err " + loadErr);
+				s_enabled = false;
+				s_entries = [];
+			}
+			try
+			{
+				pagesFile = File.applicationDirectory.resolvePath(PAGES_REL);
+				if (pagesFile && pagesFile.exists)
+				{
+					stream = new FileStream();
+					stream.open(pagesFile, FileMode.READ);
+					raw = stream.readUTFBytes(stream.bytesAvailable);
+					stream.close();
+					data = JSON.parse(raw);
+					if (data && (data.pages is Array))
+					{
+						s_fixturePages = data.pages as Array;
+					}
+					else if (data is Array)
+					{
+						s_fixturePages = data as Array;
+					}
+					if (s_fixturePages)
+					{
+						GameLog.write("[roster_index] fixture pages=" + s_fixturePages.length);
+					}
+				}
+			}
+			catch (pagesErr:*)
+			{
+			}
+		}
+
+		private static function indexEntries():void
+		{
+			var i:int;
+			var e:Object;
+			var id:String;
+			s_byId = {};
+			if (!s_entries)
+			{
+				return;
+			};
+			i = 0;
+			while (i < s_entries.length)
+			{
+				e = s_entries[i];
+				if (e)
+				{
+					id = String(e.Id || e.id || "");
+					if (id)
+					{
+						e.Id = id;
+						s_byId[id] = e;
+					};
+				};
+				i++;
+			};
+		}
+
+		private static function pumpRoot():*
+		{
+			try
+			{
+				return EngineRefs.Main ? EngineRefs.Main["Root"] : null;
+			}
+			catch (rootErr:*)
+			{
+			};
+			return null;
+		}
+
+		private static function startPump():void
+		{
+			var root:*;
+			if (s_pumping)
+			{
+				return;
+			};
+			s_pumping = true;
+			root = pumpRoot();
+			if (root)
+			{
+				root.addEventListener(Event.ENTER_FRAME, onPumpFrame, false, 0, true);
+				GameLog.write("[roster_index] pump start n=" + s_entries.length + " budget=" + BUDGET_MS);
+				return;
+			};
+			setTimeout(function ():void
+			{
+				var r:*;
+				r = pumpRoot();
+				if (r)
+				{
+					r.addEventListener(Event.ENTER_FRAME, onPumpFrame, false, 0, true);
+					GameLog.write("[roster_index] pump start n=" + s_entries.length + " budget=" + BUDGET_MS);
+					return;
+				};
+				applySliceSync(999999);
+				finishApplied();
+			}, 16);
+		}
+
+		private static function onPumpFrame(e:Event):void
+		{
+			var root:*;
+			if (!s_pumping)
+			{
+				return;
+			};
+			applySliceSync(BUDGET_MS);
+			if (s_applyI >= s_entries.length)
+			{
+				root = pumpRoot();
+				if (root)
+				{
+					try
+					{
+						root.removeEventListener(Event.ENTER_FRAME, onPumpFrame);
+					}
+					catch (rmErr:*)
+					{
+					};
+				};
+				finishApplied();
+			};
+		}
+
+		private static function applySliceSync(budgetMs:int, maxCount:int = -1):void
+		{
+			var t0:int;
+			var e:Object;
+			var id:String;
+			var folder:String;
+			var fighter:String;
+			var name:String;
+			var did:int;
+			t0 = getTimer();
+			did = 0;
+			while (s_applyI < s_entries.length)
+			{
+				if (maxCount >= 0 && did >= maxCount)
+				{
+					break;
+				};
+				e = s_entries[s_applyI];
+				s_applyI++;
+				if (!e)
+				{
+					continue;
+				};
+				id = String(e.Id || "");
+				if (!id)
+				{
+					continue;
+				};
+				folder = folderNativePath(id);
+				if (folder)
+				{
+					RealExpansionsMod.notePackFolder(id, folder);
+				};
+				name = String(e.DisplayName || e.displayName || id);
+				fighter = String(e.FighterRelative || e.fighterRelative || "");
+				RealExpansionsMod.registerFromIndex(s_host, s_mappings, id, name, fighter);
+				did++;
+				if (budgetMs < 999999 && (getTimer() - t0) >= budgetMs)
+				{
+					break;
+				};
+			};
+		}
+
+		private static function finishApplied():void
+		{
+			var cb:Function;
+			s_applied = true;
+			s_pumping = false;
+			GameLog.write("[roster_index] applied n=" + (s_entries ? s_entries.length : 0)
+				+ " via=" + (s_entries && s_entries.length > 120 ? "pump" : "sync"));
+			cb = s_onApplied;
+			s_onApplied = null;
+			if (cb != null)
+			{
+				cb(true);
+			};
+		}
+	}
+}

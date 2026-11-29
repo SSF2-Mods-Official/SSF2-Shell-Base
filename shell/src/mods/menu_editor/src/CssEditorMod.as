@@ -590,17 +590,28 @@ package
 			if (!m_editing && (!m_rosterLive || !m_loadBaked || (need > 0 && hashN < need)))
 			{
 				m_roster.applySaved();
-				/* Classic / All-Star / Online own CharMCHash — VS park refresh alone leaves them at stock. */
-				hashN = refreshMenuCssIcons(menu);
-				refreshParkedCssIcons();
-				if (hashN < 1)
+				/* Roster-scale: never sync updateIcons the full page here — that Not Responds.
+				 * FolderUi warm + roster retry fill CharMCHash under the 8ms budget. */
+				if (RosterScaleSave.enabled())
 				{
 					hashN = cssHashCount(menu);
-				};
-				need = savedRosterIdCount();
-				if (need > 0 && hashN >= need && m_rosterLive)
+					need = savedRosterIdCount();
+					cssLog("show defer-icons via=roster-scale hash=" + hashN + " need=" + need);
+				}
+				else
 				{
-					m_loadBaked = true;
+					/* Classic / All-Star / Online own CharMCHash — VS park refresh alone leaves them at stock. */
+					hashN = refreshMenuCssIcons(menu);
+					refreshParkedCssIcons();
+					if (hashN < 1)
+					{
+						hashN = cssHashCount(menu);
+					};
+					need = savedRosterIdCount();
+					if (need > 0 && hashN >= need && m_rosterLive)
+					{
+						m_loadBaked = true;
+					};
 				};
 			};
 			applyMs = getTimer() - t0;
@@ -737,7 +748,8 @@ package
 				m_rosterSkip--;
 				return;
 			};
-			m_rosterSkip = 2;
+			/* Roster-scale: space updateIcons so each retry stays under the UI budget. */
+			m_rosterSkip = RosterScaleSave.enabled() ? 8 : 2;
 			need = savedRosterIdCount();
 			prev = cssHashCount(menu);
 			if (need < 1 || prev < 0 || prev >= need)

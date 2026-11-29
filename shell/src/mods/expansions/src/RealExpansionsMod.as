@@ -14,7 +14,9 @@ package
 	import com.mcleodgaming.ssf2.util.ExpansionMappingsOverlay;
 	import com.mcleodgaming.ssf2.util.ExpansionPortraitLayout;
 	import com.mcleodgaming.ssf2.util.ExpansionPortraitResources;
+	import com.mcleodgaming.ssf2.util.ExpansionRosterIndex;
 	import com.mcleodgaming.ssf2.util.ExpansionSelectFromHead;
+	import com.mcleodgaming.ssf2.util.ExpansionSidecarPump;
 	import com.mcleodgaming.ssf2.util.ExpansionSoftExtract;
 	import com.mcleodgaming.ssf2.util.ExpansionStagePreviewCapture;
 	import com.mcleodgaming.ssf2.util.ExpansionTrophyStand;
@@ -62,6 +64,13 @@ package
 		public function onBoot(host:*):void
 		{
 			m_host = host;
+			try
+			{
+				ExpansionRosterIndex.resetSession();
+			}
+			catch (idxResetErr:*)
+			{
+			};
 			if (host)
 			{
 				try
@@ -287,23 +296,53 @@ package
 				catch (nameErr:*)
 				{
 				};
-				/* Disclaimer/Title/home: release sidecar pump only — do not sync-register 75 SWFs. */
+				/* Disclaimer/Title/home: release sidecar pump; start roster-index apply early
+				 * so CSS open does not race an empty map. */
 				if (q.indexOf("Disclaimer") >= 0 || q.indexOf("Intro") >= 0 || q.indexOf("TitleMenu") >= 0
 					|| q.indexOf("MainMenu") >= 0 || q.indexOf("GroupMenu") >= 0)
 				{
 					ExpansionSidecarPump.releaseAfterMenu();
+					if (!ExpansionSoftExtract.active && ExpansionRosterIndex.enabled()
+						&& !ExpansionRosterIndex.applied() && countFolderPacks() < 1)
+					{
+						try
+						{
+							var RMEarly:Class = (EngineRefs.ssf2("util.ResourceManager") as Class);
+							var mapsEarly:Object = RMEarly["getResourceByID"]("mappings").getProp("metadata");
+							ExpansionRosterIndex.applyRegister(m_host, mapsEarly);
+						}
+						catch (earlyIdxErr:*)
+						{
+						};
+					};
 					return;
 				};
-				/* CSS / Classic / mode menus: register folders then warm stamps. */
+				/* CSS / Classic / mode menus: prefer roster-index (no folder walk). */
 				if (!ExpansionSoftExtract.active && countFolderPacks() < 1)
 				{
-					autoRegisterPacks();
-					try
+					if (ExpansionRosterIndex.enabled())
 					{
-						ExpansionMappingsOverlay.syncFromDiskScan(m_host);
+						try
+						{
+							var RMIdx:Class = (EngineRefs.ssf2("util.ResourceManager") as Class);
+							var mapsIdx:Object = RMIdx["getResourceByID"]("mappings").getProp("metadata");
+							ExpansionRosterIndex.applyRegister(m_host, mapsIdx);
+						}
+						catch (idxRegErr:*)
+						{
+							EngineRefs.gameLog("[roster_index] apply err " + idxRegErr);
+						};
 					}
-					catch (syncShowErr:*)
+					else
 					{
+						autoRegisterPacks();
+						try
+						{
+							ExpansionMappingsOverlay.syncFromDiskScan(m_host);
+						}
+						catch (syncShowErr:*)
+						{
+						};
 					};
 				};
 				ExpansionSidecarPump.releaseAfterMenu();
@@ -323,8 +362,8 @@ package
 				{
 					return;
 				};
-				/* Kick openAsync reads; COMPLETE + roster retry fill chips (sync FileStream blocked CSS). */
-				ExpansionFolderUi.warmCssRosterSync();
+				/* Page-first stamp warm under 8ms slices (sync FileStream blocked CSS). */
+				ExpansionFolderUi.warmCssRosterBudgeted();
 			}
 			catch (warmShowErr:*)
 			{
@@ -646,6 +685,70 @@ package
 			return (String(path));
 		}
 
+		/** Index path: remember folder without scanning disk. */
+		public static function notePackFolder(id:String, nativePath:String):void
+		{
+			if (!id || !nativePath)
+			{
+				return;
+			};
+			s_packFolders[id] = nativePath;
+		}
+
+		/**
+		 * Index path: register mappings entry without FileStream info.json.
+		 * Fighter path may be empty (CSS paint uses stamps only).
+		 */
+		public static function registerFromIndex(host:*, mappings:Object, id:String, displayName:String, fighterRel:String):void
+		{
+			var entry:Object;
+			var name:String;
+			var rel:String;
+			if (!mappings || !mappings.character || !id)
+			{
+				return;
+			};
+			name = displayName && displayName.length > 0 ? displayName : id;
+			rel = fighterRel && fighterRel.length > 0 ? fighterRel : "";
+			if (mappings.character[id])
+			{
+				entry = mappings.character[id];
+				if (entry)
+				{
+					if (!entry["name"] || String(entry["name"]) == id)
+					{
+						entry["name"] = name;
+					};
+					if (rel)
+					{
+						entry["file"] = rel;
+						entry["file_pub"] = rel;
+					};
+					entry["expansion"] = true;
+				};
+			}
+			else
+			{
+				entry = {
+					"file":rel,
+					"file_pub":rel,
+					"expansion":true,
+					"name":name
+				};
+				mappings.character[id] = entry;
+			};
+			if (host && entry)
+			{
+				try
+				{
+					host.registerMappedCharacter(id, entry);
+				}
+				catch (regErr:*)
+				{
+				};
+			};
+		}
+
 		/** Sanitized pack ids discovered under expansions/character/. */
 		public static function listPackIds():Array
 		{
@@ -694,6 +797,26 @@ package
 						}
 						catch (stampPngErr:*)
 						{
+						};
+						return (null);
+					};
+					/* Roster-scale: index says stamp present → PNG only; missing stamp → blank chip
+					 * (never fighter SWF / assets.swf for CSS paint). */
+					if ((suffix == "select" || suffix == "event") && ExpansionRosterIndex.enabled())
+					{
+						if (ExpansionRosterIndex.hasStamp(id))
+						{
+							try
+							{
+								mc = ExpansionFolderUi.tryFolderAssetMC(id, suffix);
+								if (mc)
+								{
+									return (mc);
+								};
+							}
+							catch (idxPngErr:*)
+							{
+							};
 						};
 						return (null);
 					};

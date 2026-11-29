@@ -16,6 +16,7 @@ package com.mcleodgaming.ssf2.util
    import flash.utils.ByteArray;
    import flash.utils.getTimer;
    import flash.utils.setTimeout;
+   import ssf2mm.shared.EngineRefs;
 
    /**
     * Folder PNG fallbacks for pack UI. Select/event prefer assets.swf (DefineText).
@@ -208,6 +209,127 @@ package com.mcleodgaming.ssf2.util
          }
          GameLog.write("[real_expansions] css warm sync n=" + n + " got=" + got);
          return got;
+      }
+
+      private static var s_warmQueue:Array = null;
+      private static var s_warmI:int = 0;
+      private static var s_warmListening:Boolean = false;
+      private static const WARM_BUDGET_MS:int = 8;
+
+      /**
+       * Page-first CSS stamp warm under an 8ms ENTER_FRAME budget.
+       * Saved CSS row ids first (cssRosterPackIds), then remaining index ids.
+       * Never opens fighter SWFs.
+       */
+      public static function warmCssRosterBudgeted() : void
+      {
+         var pageIds:Array = null;
+         var rest:Array = null;
+         var seen:Object = null;
+         var i:int = 0;
+         var id:String = null;
+         var root:* = undefined;
+         pageIds = cssRosterPackIds();
+         seen = {};
+         s_warmQueue = [];
+         i = 0;
+         while(i < pageIds.length)
+         {
+            id = String(pageIds[i]);
+            if(id && !seen[id])
+            {
+               seen[id] = true;
+               s_warmQueue.push(id);
+            }
+            i++;
+         }
+         try
+         {
+            if(ExpansionRosterIndex.enabled())
+            {
+               rest = ExpansionRosterIndex.orderedIds();
+               i = 0;
+               while(i < rest.length)
+               {
+                  id = String(rest[i]);
+                  if(id && !seen[id])
+                  {
+                     seen[id] = true;
+                     s_warmQueue.push(id);
+                  }
+                  i++;
+               }
+            }
+         }
+         catch(idxErr:*)
+         {
+         }
+         s_warmI = 0;
+         GameLog.write("[real_expansions] css warm budget n=" + s_warmQueue.length
+            + " page=" + pageIds.length + " budget=" + WARM_BUDGET_MS);
+         if(s_warmQueue.length < 1)
+         {
+            return;
+         }
+         if(s_warmListening)
+         {
+            return;
+         }
+         root = EngineRefs.Main ? EngineRefs.Main["Root"] : null;
+         if(!root)
+         {
+            /* Kick first slice sync; rest when Root exists. */
+            warmBudgetSlice();
+            return;
+         }
+         root.addEventListener(Event.ENTER_FRAME, onWarmBudgetFrame, false, 0, true);
+         s_warmListening = true;
+      }
+
+      private static function onWarmBudgetFrame(e:Event) : void
+      {
+         warmBudgetSlice();
+         if(s_warmI >= s_warmQueue.length)
+         {
+            var root:* = EngineRefs.Main ? EngineRefs.Main["Root"] : null;
+            if(root)
+            {
+               try
+               {
+                  root.removeEventListener(Event.ENTER_FRAME, onWarmBudgetFrame);
+               }
+               catch(rmErr:*)
+               {
+               }
+            }
+            s_warmListening = false;
+            GameLog.write("[real_expansions] css warm budget done n=" + s_warmQueue.length);
+         }
+      }
+
+      private static function warmBudgetSlice() : void
+      {
+         var t0:int = getTimer();
+         var id:String = null;
+         var kicked:int = 0;
+         while(s_warmQueue && s_warmI < s_warmQueue.length)
+         {
+            id = String(s_warmQueue[s_warmI]);
+            s_warmI++;
+            if(warmCssSlots(id))
+            {
+               kicked++;
+            }
+            if((getTimer() - t0) >= WARM_BUDGET_MS)
+            {
+               break;
+            }
+         }
+         if(kicked > 0)
+         {
+            GameLog.write("[real_expansions] css warm slice kicked=" + kicked + " i=" + s_warmI
+               + "/" + s_warmQueue.length + " ms=" + (getTimer() - t0));
+         }
       }
 
       /**
