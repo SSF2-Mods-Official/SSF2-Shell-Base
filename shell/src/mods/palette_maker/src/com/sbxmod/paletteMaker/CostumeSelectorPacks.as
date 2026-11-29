@@ -389,7 +389,10 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
-		/** Color Vault open: Class-cache instances + shallow palette (not deep drip). */
+		/**
+		 * Color Vault: Class-cache instances, then the same preview paint as a selected
+		 * costume tile (`applyCostumePreview`) — shallow depth-2 left vault PAs natural.
+		 */
 		override protected function ensureVaultTilePreview(index:int):void
 		{
 			var btn:*;
@@ -429,7 +432,7 @@ package com.sbxmod.paletteMaker
 						if (costume && !costume.noRecolor)
 						{
 							t0 = getTimer();
-							paintTileShallow(stock, previewChar, costume, index, false);
+							applyCostumePreview(stock, costume, false);
 							m_profPalMs += getTimer() - t0;
 						};
 					};
@@ -450,10 +453,15 @@ package com.sbxmod.paletteMaker
 						if (costume && !costume.noRecolor)
 						{
 							t0 = getTimer();
-							paintTileShallow(pa, previewChar, costume, index, true);
+							applyCostumePreview(pa, costume, true);
 							m_profPalMs += getTimer() - t0;
 						};
 					};
+				};
+				if (index < 3)
+				{
+					PaletteDeep.note("[palette_maker] vault pa paint via=preview-deep idx=" + index
+						+ " pa=" + (pa ? 1 : 0) + " stock=" + (stock ? 1 : 0));
 				};
 			}
 			catch (err:Error)

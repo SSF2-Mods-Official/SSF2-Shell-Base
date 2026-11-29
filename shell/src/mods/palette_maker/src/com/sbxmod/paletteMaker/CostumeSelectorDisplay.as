@@ -355,7 +355,7 @@ package com.sbxmod.paletteMaker
 			PaletteDeep.note("[palette_maker] vault paint all n=" + n
 				+ " pa=" + m_openPaVisible
 				+ " stock=" + m_openStockPlaced
-				+ " via=shallow");
+				+ " via=preview-deep");
 		}
 
 		private function paintCostumeBatch(maxSteps:int):void

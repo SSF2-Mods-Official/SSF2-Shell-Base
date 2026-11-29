@@ -274,6 +274,65 @@ package com.sbxmod.paletteMaker
 		}
 
 		/**
+		 * Exact-RGB remap into a BitmapData (vault PA proof). Returns hit count.
+		 * Source pixels matching colors[i] become replacements[i] (alpha preserved).
+		 */
+		public static function remapBitmapExact(bmd:*, colors:Array, replacements:Array):int
+		{
+			var x:int;
+			var y:int;
+			var w:int;
+			var h:int;
+			var px:uint;
+			var rgb:uint;
+			var i:int;
+			var hits:int;
+			var map:Object;
+			if (!bmd || !colors || !replacements)
+			{
+				return 0;
+			};
+			w = int(bmd.width);
+			h = int(bmd.height);
+			map = {};
+			i = 0;
+			while (i < colors.length && i < replacements.length)
+			{
+				map[uint(colors[i]) & 0xFFFFFF] = uint(replacements[i]) & 0xFFFFFF;
+				i++;
+			};
+			hits = 0;
+			y = 0;
+			while (y < h)
+			{
+				x = 0;
+				while (x < w)
+				{
+					px = uint(bmd.getPixel32(x, y));
+					rgb = px & 0xFFFFFF;
+					if (map.hasOwnProperty(rgb))
+					{
+						bmd.setPixel32(x, y, (px & 0xFF000000) | uint(map[rgb]));
+						hits++;
+					};
+					x++;
+				};
+				y++;
+			};
+			return hits;
+		}
+
+		/** True when PA bitmap pixels changed after remap (stock-only change is not enough). */
+		public static function vaultPaPixelsChanged(beforeArgb:uint, afterArgb:uint, hits:int):Boolean
+		{
+			if (hits < 1)
+			{
+				return false;
+			};
+			return beforeArgb != afterArgb;
+		}
+
+		/**
 		 * Random pool must stay inside the cycle (stock + favorites).
 		 * Fails if a non-cycle (non-favorited catalog) slot appears.
 		 */

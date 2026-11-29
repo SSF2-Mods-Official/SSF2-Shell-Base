@@ -1,6 +1,7 @@
 package
 {
 	import flash.desktop.NativeApplication;
+	import flash.display.BitmapData;
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.filesystem.File;
@@ -108,11 +109,20 @@ package
 			line("costume_open live=1 pa=1 stock=1 label=1 drip=0 budget=500 vaultPa=1 randPool=1");
 		}
 
-		/** Color Vault: empty paletteSwapPA must not leave PA unrecolored when body has pairs. */
+		/**
+		 * Color Vault: palette pick + PA *pixels* must change (stock-only remap is not enough).
+		 */
 		private function judgeVaultPaPalette():void
 		{
 			var vault:Object;
 			var chosen:Object;
+			var paBmd:BitmapData;
+			var stockBmd:BitmapData;
+			var beforePa:uint;
+			var afterPa:uint;
+			var afterStock:uint;
+			var paHits:int;
+			var stockHits:int;
 			vault = {
 				paletteSwap: { colors: [0xFF0000], replacements: [0x00FF00] },
 				paletteSwapPA: { colors: [], replacements: [] }
@@ -126,11 +136,32 @@ package
 			{
 				fail("vault PA chosen palette must have colors");
 			};
-			if (uint(chosen.colors[0]) != 0xFF0000)
+			paBmd = new BitmapData(4, 4, true, 0xFFFF0000);
+			stockBmd = new BitmapData(4, 4, true, 0xFFFF0000);
+			beforePa = uint(paBmd.getPixel32(1, 1));
+			paHits = CostumeSelectorOpenRules.remapBitmapExact(paBmd, chosen.colors, chosen.replacements);
+			stockHits = CostumeSelectorOpenRules.remapBitmapExact(stockBmd, chosen.colors, chosen.replacements);
+			afterPa = uint(paBmd.getPixel32(1, 1));
+			afterStock = uint(stockBmd.getPixel32(1, 1));
+			if (!CostumeSelectorOpenRules.vaultPaPixelsChanged(beforePa, afterPa, paHits))
 			{
-				fail("vault PA should pick body source color");
+				fail("vault PA pixels must change after remap hits=" + paHits);
 			};
-			line("vault PA palette gates ok");
+			if (paHits < 1)
+			{
+				fail("vault PA remap must hit pixels");
+			};
+			if (stockHits < 1 || afterStock == beforePa)
+			{
+				fail("stock remap control must also hit (shared palette)");
+			};
+			if ((afterPa & 0xFFFFFF) != 0x00FF00)
+			{
+				fail("vault PA pixel should be remapped green");
+			};
+			paBmd.dispose();
+			stockBmd.dispose();
+			line("vault PA pixel remap ok hits=" + paHits);
 		}
 
 		/** Random pool: stock+favorites only — non-favorited catalog slots must not appear. */
