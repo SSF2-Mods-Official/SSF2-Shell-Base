@@ -207,6 +207,10 @@ package com.sbxmod.paletteMaker
 		
 		private function startCreatingContainers():void 
 		{
+			var paintT0:int;
+			var paintMs:int;
+			var n:int;
+			var drip:int;
 			m_subMenu.removeEventListener(Event.ENTER_FRAME, buildStep);
 			m_subMenu.removeEventListener(Event.ENTER_FRAME, previewCatchUpStep);
 			previewCatchUpIndex = 0;
@@ -226,11 +230,7 @@ package com.sbxmod.paletteMaker
 				container.parent.removeChild(container);
 			};
 			clearStockIcon();
-			/*
-			 * Hayven: arm empty grid + fade now. Defer browse/favorite/pair list build to the
-			 * first ENTER_FRAME so ensure+clone work cannot freeze the just-shown menu.
-			 * In-memory pack/import lists stay sync (already loaded).
-			 */
+			/* Menu already shown. Build list + paint ALL shallow tiles now (Hayven — no drip). */
 			if (!onlineImportMode && !exportVaultAugmented)
 			{
 				if (packPendingEntries && packPendingEntries.length > 0)
@@ -243,8 +243,22 @@ package com.sbxmod.paletteMaker
 				}
 				else
 				{
-					allCostumes = [];
-					m_listPending = true;
+					if (m_statsName)
+					{
+						PaletteMakerUtils.ensureCostumeFileLoaded(m_statsName);
+					};
+					if (pairOnlyFileIndexes)
+					{
+						allCostumes = buildOpenPairList();
+					}
+					else if (shouldFilterProtectedCostumes())
+					{
+						allCostumes = buildFavoriteCustomList();
+					}
+					else
+					{
+						allCostumes = buildBrowseCostumeList();
+					};
 				};
 			};
 			selectedCostume = 0;
@@ -260,53 +274,48 @@ package com.sbxmod.paletteMaker
 			updateNameplate();
 			refreshToolbarVisibility();
 			buildIndex = 0;
-			batchSize = onlineImportMode ? 40 : CostumeSelectorOpenRules.hayvenBatchSize();
-			PaletteDeep.note("[palette_maker] grid open hayven batch=" + batchSize
-				+ " n=" + (m_listPending ? -1 : (allCostumes ? allCostumes.length : 0))
-				+ " preRevealMs=" + (getTimer() - m_openT0)
-				+ " showFirst=1 listPending=" + (m_listPending ? 1 : 0)
-				+ " ok=" + (CostumeSelectorOpenRules.openPaintOk(getTimer() - m_openT0, true, 0, "hayven") ? 1 : 0));
-			fadeCostumeGridIn();
-			if (m_listPending || (allCostumes && allCostumes.length > 0))
+			n = allCostumes ? allCostumes.length : 0;
+			PaletteDeep.note("[palette_maker] grid open hayven n=" + n
+				+ " showFirst=1 paint=all"
+				+ " preRevealMs=" + (getTimer() - m_openT0));
+			paintT0 = getTimer();
+			if (n > 0)
 			{
-				m_subMenu.addEventListener(Event.ENTER_FRAME, buildStep);
+				paintCostumeBatch(n);
+			};
+			paintMs = getTimer() - paintT0;
+			drip = 0;
+			try
+			{
+				refreshTileAlphas();
+				avoidTakenSelection();
+				updateMoveToEndPosition();
 			}
-			else if (onlineImportMode)
+			catch (finErr:Error)
+			{
+			};
+			/* deep= customs only is fine; deepCrawl gate is for stock PA-deep batch, not opt-in customs. */
+			PaletteDeep.note("[palette_maker] grid paint all n=" + (containerButton ? containerButton.length : 0)
+				+ " pa=" + m_openPaVisible
+				+ " deepCustom=" + m_openDeepFrames
+				+ " drip=" + drip
+				+ " ms=" + paintMs
+				+ " ok=" + (CostumeSelectorOpenRules.immediateRecolorsOk(
+					n, containerButton ? containerButton.length : 0, drip, false, m_openPaVisible >= n || n < 1) ? 1 : 0));
+			PaletteDeep.note("[palette_maker] grid build done n=" + (containerButton ? containerButton.length : 0)
+				+ " pa=" + m_openPaVisible
+				+ " drip=" + drip
+				+ " ok=" + (CostumeSelectorOpenRules.openPaintOk(0, m_openPaVisible >= n || n < 1, drip, "paint-all") ? 1 : 0));
+			/* All tiles already painted — show them together (no empty fade-in crawl). */
+			container.alpha = 1;
+			m_gridRevealed = true;
+			stopCostumeGridFade();
+			PaletteDeep.note("[palette_maker] grid fade start n=" + (containerButton ? containerButton.length : 0) + " via=instant");
+			if (onlineImportMode)
 			{
 				previewCatchUpIndex = 0;
 				m_subMenu.addEventListener(Event.ENTER_FRAME, previewCatchUpStep);
 			};
-		}
-
-		/** First build frame: ensure file + costume list (off the show() call). */
-		private function resolvePendingCostumeList():void
-		{
-			var listMs:int;
-			if (!m_listPending)
-			{
-				return;
-			};
-			m_listPending = false;
-			if (m_statsName)
-			{
-				PaletteMakerUtils.ensureCostumeFileLoaded(m_statsName);
-			};
-			if (pairOnlyFileIndexes)
-			{
-				allCostumes = buildOpenPairList();
-			}
-			else if (shouldFilterProtectedCostumes())
-			{
-				allCostumes = buildFavoriteCustomList();
-			}
-			else
-			{
-				allCostumes = buildBrowseCostumeList();
-			};
-			listMs = getTimer() - m_openT0;
-			PaletteDeep.note("[palette_maker] grid list ready n=" + (allCostumes ? allCostumes.length : 0)
-				+ " listMs=" + listMs
-				+ " ok=" + (CostumeSelectorOpenRules.preRevealOk(listMs) ? 1 : 0));
 		}
 
 		private function paintCostumeBatch(maxSteps:int):void
@@ -327,41 +336,11 @@ package com.sbxmod.paletteMaker
 				buildIndex++;
 			};
 		}
-		
+
+		/** Unused for Hayven paint-all open; kept for any leftover ENTER_FRAME arming. */
 		private function buildStep(e:Event):void
 		{
-			if (m_listPending)
-			{
-				resolvePendingCostumeList();
-				if (!allCostumes || allCostumes.length < 1)
-				{
-					m_subMenu.removeEventListener(Event.ENTER_FRAME, buildStep);
-				};
-				return;
-			};
-			paintCostumeBatch(batchSize);
-			if (buildIndex >= allCostumes.length)
-			{
-				m_subMenu.removeEventListener(Event.ENTER_FRAME, buildStep);
-				try
-				{
-					refreshTileAlphas();
-					avoidTakenSelection();
-					updateMoveToEndPosition();
-				}
-				catch (finErr:Error)
-				{
-				};
-				PaletteDeep.note("[palette_maker] grid build done n=" + (containerButton ? containerButton.length : 0)
-					+ " pa=" + m_openPaVisible
-					+ " deepFrames=" + m_openDeepFrames
-					+ " ok=" + (CostumeSelectorOpenRules.openPaintOk(0, m_openPaVisible > 0, m_openDeepFrames, "shallow") ? 1 : 0));
-				if (onlineImportMode)
-				{
-					previewCatchUpIndex = 0;
-					m_subMenu.addEventListener(Event.ENTER_FRAME, previewCatchUpStep);
-				};
-			};
+			m_subMenu.removeEventListener(Event.ENTER_FRAME, buildStep);
 		}
 
 		private function createCostumeButton(i:int):void

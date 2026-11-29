@@ -6,15 +6,13 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
-	import flash.utils.getTimer;
 
 	import com.sbxmod.paletteMaker.CostumeSelectorOpenRules;
 
 	/**
 	 * External Hayven-open fixture (no game).
-	 * Fails if: menu not shown first, preReveal too heavy, batch≠3, PA missing,
-	 * one-by-one / sync deep crawl, or shallow frame paint over budget.
-	 * Times synthetic depth-2 vs depth-12 walks + costume-list clone cost.
+	 * Fails unless: show first, all recolors present immediately (no drip),
+	 * PA visible, deep only for customs — not a one-by-one crawl.
 	 */
 	public class CostumeSelectorOpenFixture extends Sprite
 	{
@@ -42,48 +40,35 @@ package
 
 		private function judge():void
 		{
+			var n:int;
 			var shallowVisits:int;
 			var deepVisits:int;
-			var cloneMs:int;
-			var shallowMs:Number;
-			var deepMs:Number;
-			var n:int;
-			var batch:int;
+			var srcPal:Object;
+			var srcCos:Object;
+			var tagged:Object;
 
 			n = CostumeSelectorOpenRules.FIXTURE_TILE_COUNT;
-			batch = CostumeSelectorOpenRules.hayvenBatchSize();
-			line("costume_selector_open_fixture hayven external n=" + n + " batch=" + batch);
+			line("costume_selector_open_fixture hayven immediate-all n=" + n);
 
-			if (batch != 3)
+			srcPal = { colors: [1, 2], replacements: [3, 4] };
+			srcCos = { profile: "Red", paletteSwap: srcPal, paletteSwapPA: srcPal };
+			tagged = CostumeSelectorOpenRules.tagEngineCostume(srcCos, 2);
+			if (!tagged || tagged._gameCostumeIndex != 2 || tagged.paletteSwap != srcPal)
 			{
-				fail("hayven batch must be 3");
+				fail("tagEngineCostume must share paletteSwap ref");
 			};
-			/* tagEngineCostume must share palette refs (no deep clone on open). */
-			{
-				var srcPal:Object = { colors: [1, 2], replacements: [3, 4] };
-				var srcCos:Object = { profile: "Red", paletteSwap: srcPal, paletteSwapPA: srcPal };
-				var tagged:Object = CostumeSelectorOpenRules.tagEngineCostume(srcCos, 2);
-				if (!tagged || tagged._gameCostumeIndex != 2)
-				{
-					fail("tagEngineCostume index");
-				};
-				if (tagged.paletteSwap != srcPal)
-				{
-					fail("tagEngineCostume must share paletteSwap ref");
-				};
-				line("tagEngineCostume share-ref ok");
-			};
-			if (CostumeSelectorOpenRules.framesForTiles(n, 3) != 7)
-			{
-				fail("20 tiles / batch 3 must be 7 frames");
-			};
-			if (CostumeSelectorOpenRules.framesForTiles(14, 14) != 1)
-			{
-				fail("sync all-14 is one frame (anti-Hayven)");
-			};
-			line("schedule frames ok");
+			line("tagEngineCostume share-ref ok");
 
-			/* Depth crawl: depth-12 visits far more nodes than depth-2 (Shell PaletteDeep vs Hayven). */
+			if (CostumeSelectorOpenRules.needsDeepTilePaint({ profile: "Default" }))
+			{
+				fail("normal costume must not need deep");
+			};
+			if (!CostumeSelectorOpenRules.needsDeepTilePaint({ deepPreview: true }))
+			{
+				fail("deepPreview must need deep");
+			};
+			line("deep_gate ok");
+
 			shallowVisits = CostumeSelectorOpenRules.treeVisitCount(3, 5, 2);
 			deepVisits = CostumeSelectorOpenRules.treeVisitCount(3, 5, 12);
 			line("tree visits shallow(d2)=" + shallowVisits + " deep(d12)=" + deepVisits);
@@ -91,57 +76,45 @@ package
 			{
 				fail("depth-12 must visit more nodes than depth-2");
 			};
-			if (CostumeSelectorOpenRules.framePaintOk(3, 1, true))
-			{
-				fail("deep frame paint must fail");
-			};
-			if (!CostumeSelectorOpenRules.framePaintOk(3, 1, false))
-			{
-				fail("shallow 3×1ms must pass frame budget");
-			};
-			if (CostumeSelectorOpenRules.framePaintOk(3, 20, false))
-			{
-				fail("shallow 3×20ms must exceed frame budget");
-			};
-			line("depth + framePaintOk gates");
 
-			/* Time list-clone style work Shell still does before reveal (anti-Hayven). */
-			cloneMs = timeCloneCost(n);
-			shallowMs = Math.max(0.05, cloneMs / Number(n));
-			deepMs = shallowMs * (deepVisits / Math.max(1, shallowVisits));
-			line("timed cloneMs=" + cloneMs + " shallowMs~=" + shallowMs.toFixed(2)
-				+ " deepMs~=" + deepMs.toFixed(2));
+			/* Hayven: all n painted immediately, drip=0. */
+			if (!CostumeSelectorOpenRules.immediateRecolorsOk(n, n, 0, false, true))
+			{
+				fail("immediate all-recolors must pass");
+			};
+			if (!CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, false, true))
+			{
+				fail("hayven openPlan must pass");
+			};
 
-			/* Hayven plan: show first, batch 3, light preReveal, shallow, PA on. */
-			if (!CostumeSelectorOpenRules.openPlanOk(true, n, 3, 5, 1.0, false, true))
+			/* Fail: drip / crawl (batch-3 over frames). */
+			if (CostumeSelectorOpenRules.immediateRecolorsOk(n, 3, 7, false, true))
 			{
-				fail("hayven plan must pass");
+				fail("3-of-20 with dripFrames=7 must fail");
 			};
-			/* Shell anti-patterns that feel laggy vs Hayven. */
-			if (CostumeSelectorOpenRules.openPlanOk(false, n, 3, 5, 1.0, false, true))
+			if (CostumeSelectorOpenRules.immediateRecolorsOk(n, n, 1, false, true))
 			{
-				fail("show-after-heavy-work must fail");
+				fail("dripFrames>0 must fail even if painted count catches up");
 			};
-			if (CostumeSelectorOpenRules.openPlanOk(true, n, 14, 5, 1.0, false, true))
+			if (CostumeSelectorOpenRules.immediateRecolorsOk(n, n - 1, 0, false, true))
 			{
-				fail("batch 14 (sync strip) must fail");
+				fail("missing tiles at open must fail");
 			};
-			if (CostumeSelectorOpenRules.openPlanOk(true, n, 3, 200, 1.0, false, true))
+			if (CostumeSelectorOpenRules.openPlanOk(false, n, n, 0, 5, false, true))
 			{
-				fail("preReveal 200ms must fail");
+				fail("show-after-work must fail");
 			};
-			if (CostumeSelectorOpenRules.openPlanOk(true, n, 3, 5, 1.0, true, true))
+			if (CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, true, true))
 			{
 				fail("deep crawl must fail");
 			};
-			if (CostumeSelectorOpenRules.openPlanOk(true, n, 3, 5, 1.0, false, false))
+			if (CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, false, false))
 			{
 				fail("missing PA must fail");
 			};
-			/* Live miss: 14× PA deep before fade (~4314ms). */
-			if (CostumeSelectorOpenRules.openPlanOk(true, 14, 14, 4314, deepMs, true, true))
+			if (CostumeSelectorOpenRules.openPaintOk(5, true, 1, "drip"))
 			{
-				fail("4314ms pa-deep-batch must fail");
+				fail("openPaintOk must reject drip");
 			};
 			if (CostumeSelectorOpenRules.openPaintOk(4314, true, 0, "pa-deep-batch"))
 			{
@@ -151,86 +124,12 @@ package
 			{
 				fail("openPaintOk must reject stockOnly");
 			};
-			/* If clone-all-before-reveal alone exceeds budget, that path is not Hayven. */
-			if (cloneMs > CostumeSelectorOpenRules.OPEN_BLOCK_MS)
+			if (!CostumeSelectorOpenRules.openPaintOk(5, true, 0, "paint-all"))
 			{
-				if (CostumeSelectorOpenRules.preRevealOk(cloneMs))
-				{
-					fail("clone-all preReveal must fail when timed over budget");
-				};
-				line("clone-all preReveal rejected cloneMs=" + cloneMs);
-			}
-			else
-			{
-				line("clone-all under budget cloneMs=" + cloneMs + " (still require show-first)");
+				fail("paint-all via must pass");
 			};
-			/* Sync one-shot of all tiles with deep-scaled cost must fail frame budget. */
-			if (CostumeSelectorOpenRules.framePaintOk(n, deepMs, false) && deepMs > 0.5)
-			{
-				fail("unexpected: deep-scaled all-tiles still under frame budget");
-			};
-			if (CostumeSelectorOpenRules.framePaintOk(n, deepMs, true))
-			{
-				fail("deep all-tiles frame must fail");
-			};
-			line("anti-lag gates ok");
-			line("costume_open hayven=1 showFirst=1 batch=3 pa=1 deepCrawl=0 syncAll=0");
-		}
-
-		/** Clone N costume-like palette objects — Shell browse list style. */
-		private function timeCloneCost(count:int):int
-		{
-			var t0:int;
-			var i:int;
-			var src:Object;
-			var colors:Array;
-			var reps:Array;
-			var j:int;
-			var copy:Object;
-			colors = [];
-			reps = [];
-			for (j = 0; j < 48; j++)
-			{
-				colors.push(0xFF000000 + j);
-				reps.push(0xFF100000 + j);
-			};
-			src = {
-				profile: "Default",
-				paletteSwap: { colors: colors, replacements: reps },
-				paletteSwapPA: { colors: colors.concat(), replacements: reps.concat() }
-			};
-			t0 = getTimer();
-			for (i = 0; i < count; i++)
-			{
-				copy = cloneCostume(src);
-				if (!copy || !copy.paletteSwap)
-				{
-					fail("clone produced empty costume");
-					return getTimer() - t0;
-				};
-			};
-			return getTimer() - t0;
-		}
-
-		private function cloneCostume(src:Object):Object
-		{
-			var out:Object;
-			var ps:Object;
-			var pa:Object;
-			ps = src.paletteSwap;
-			pa = src.paletteSwapPA;
-			out = {
-				profile: src.profile,
-				paletteSwap: {
-					colors: (ps.colors as Array).concat(),
-					replacements: (ps.replacements as Array).concat()
-				},
-				paletteSwapPA: {
-					colors: (pa.colors as Array).concat(),
-					replacements: (pa.replacements as Array).concat()
-				}
-			};
-			return out;
+			line("immediate-all gates ok");
+			line("costume_open hayven=1 showFirst=1 paintAll=1 drip=0 pa=1 deepCrawl=0");
 		}
 
 		private function line(s:String):void

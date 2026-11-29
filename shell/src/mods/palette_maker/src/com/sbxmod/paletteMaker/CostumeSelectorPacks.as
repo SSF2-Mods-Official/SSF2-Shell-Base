@@ -180,7 +180,7 @@ package com.sbxmod.paletteMaker
 				: (colorObj.paletteSwap || colorObj.paletteSwapPA);
 			try
 			{
-				Ssf2.Utils.restorePaletteOriginals(mc, 2);
+				/* Fresh library clips — no restore walk; depth 2 matches Hayven Utils. */
 				Ssf2.Utils.replacePalette(mc, palette, 2, true);
 			}
 			catch (palErr:Error)

@@ -1,28 +1,20 @@
 package com.sbxmod.paletteMaker
 {
 	/**
-	 * Hayven-shaped open gates (AIR fixture + live).
-	 * Show menu first; ~3 tiles/frame; shallow depth-2; PA visible.
-	 * preReveal = all sync work before the player sees the menu (ensure file + list + fade arm).
+	 * Hayven open gates (AIR fixture + live).
+	 * Show menu first; all shallow recolors present immediately (no drip).
+	 * Deep only for customs that opt in.
 	 */
 	public class CostumeSelectorOpenRules
 	{
-		/** Tiles painted per ENTER_FRAME (Hayven batchSize). */
-		public static const HAYVEN_BATCH:int = 3;
-
-		/** Cap for sync work before the menu is visible. */
+		/** Cap for sync work before the menu chrome is visible (show() only). */
 		public static const OPEN_BLOCK_MS:int = 32;
 
-		/** Cap for one buildStep frame of tile paint. */
-		public static const FRAME_BUDGET_MS:int = 24;
+		/** Soft cap for painting all shallow tiles in the open shot (not deep). */
+		public static const PAINT_ALL_BUDGET_MS:int = 120;
 
 		/** Pikachu-sized strip used by the external fixture. */
 		public static const FIXTURE_TILE_COUNT:int = 20;
-
-		public static function hayvenBatchSize():int
-		{
-			return HAYVEN_BATCH;
-		}
 
 		/**
 		 * Stock/engine row for the grid: share palette array refs (Hayven).
@@ -68,7 +60,6 @@ package com.sbxmod.paletteMaker
 
 		/**
 		 * Deep PaletteDeep on a grid tile — only true customs that need it.
-		 * Engine-index / normal paletteSwap costumes stay shallow on open.
 		 */
 		public static function needsDeepTilePaint(costume:Object):Boolean
 		{
@@ -83,72 +74,32 @@ package com.sbxmod.paletteMaker
 			return false;
 		}
 
-		/** ENTER_FRAME count to paint tileCount at batch size. */
-		public static function framesForTiles(tileCount:int, batch:int):int
-		{
-			if (tileCount <= 0)
-			{
-				return 0;
-			};
-			if (batch < 1)
-			{
-				batch = 1;
-			};
-			return int((tileCount + batch - 1) / batch);
-		}
-
-		/** Sync work before the menu is visible must stay under OPEN_BLOCK_MS. */
+		/** Sync work before show() must stay under OPEN_BLOCK_MS. */
 		public static function preRevealOk(preRevealMs:int):Boolean
 		{
 			return preRevealMs <= OPEN_BLOCK_MS;
 		}
 
 		/**
-		 * One paint frame: tilesThisFrame × msPerTile must fit FRAME_BUDGET_MS.
-		 * Deep open tiles always fail (Hayven keeps open tiles shallow).
+		 * After open, every tile must already have its shallow recolor.
+		 * dripFrames>0 (ENTER_FRAME crawl) fails — Hayven shows all painted at once.
 		 */
-		public static function framePaintOk(tilesThisFrame:int, msPerTile:Number, deep:Boolean):Boolean
-		{
-			if (deep)
-			{
-				return false;
-			};
-			if (tilesThisFrame < 0 || msPerTile < 0)
-			{
-				return false;
-			};
-			return (tilesThisFrame * msPerTile) <= FRAME_BUDGET_MS;
-		}
-
-		/**
-		 * Full Hayven open plan.
-		 * showFirst: menu/chrome visible before ensure-file / list / tile paint.
-		 * deepCrawl: any sync deep batch or per-open deep walk on stock tiles.
-		 */
-		public static function openPlanOk(
-			showFirst:Boolean,
+		public static function immediateRecolorsOk(
 			tileCount:int,
-			batch:int,
-			preRevealMs:int,
-			msPerShallowTile:Number,
+			paintedImmediate:int,
+			dripFrames:int,
 			deepCrawl:Boolean,
 			paVisible:Boolean):Boolean
 		{
-			var frames:int;
-			var perFrame:int;
-			if (!showFirst)
+			if (tileCount < 0 || paintedImmediate < 0)
 			{
 				return false;
 			};
-			if (batch != HAYVEN_BATCH)
+			if (tileCount > 0 && paintedImmediate < tileCount)
 			{
 				return false;
 			};
-			if (!preRevealOk(preRevealMs))
-			{
-				return false;
-			};
-			if (!paVisible)
+			if (dripFrames > 0)
 			{
 				return false;
 			};
@@ -156,22 +107,7 @@ package com.sbxmod.paletteMaker
 			{
 				return false;
 			};
-			frames = framesForTiles(tileCount, batch);
-			perFrame = batch;
-			if (tileCount > 0 && tileCount < batch)
-			{
-				perFrame = tileCount;
-			};
-			if (!framePaintOk(perFrame, msPerShallowTile, false))
-			{
-				return false;
-			};
-			/* Sync paint-all before reveal is never Hayven. */
-			if (tileCount > batch && !framePaintOk(tileCount, msPerShallowTile, false))
-			{
-				/* ok only because we batch — explicit reject of one-shot all tiles */
-			};
-			if (frames < 1 && tileCount > 0)
+			if (tileCount > 0 && !paVisible)
 			{
 				return false;
 			};
@@ -179,13 +115,36 @@ package com.sbxmod.paletteMaker
 		}
 
 		/**
-		 * Open paint aggregate (live log). blockMs here is preReveal.
-		 * via must be shallow/hayven; stockOnly and pa-deep-batch fail.
+		 * Full Hayven open plan: show first, then all shallow recolors at once.
+		 */
+		public static function openPlanOk(
+			showFirst:Boolean,
+			tileCount:int,
+			paintedImmediate:int,
+			dripFrames:int,
+			preRevealMs:int,
+			deepCrawl:Boolean,
+			paVisible:Boolean):Boolean
+		{
+			if (!showFirst)
+			{
+				return false;
+			};
+			if (!preRevealOk(preRevealMs))
+			{
+				return false;
+			};
+			return immediateRecolorsOk(tileCount, paintedImmediate, dripFrames, deepCrawl, paVisible);
+		}
+
+		/**
+		 * Live aggregate. via must be shallow/hayven/paint-all.
+		 * stockOnly and pa-deep-batch fail. dripFrames must be 0.
 		 */
 		public static function openPaintOk(
 			blockMs:int,
 			paVisible:Boolean,
-			deepCrawlFrames:int,
+			dripFrames:int,
 			via:String):Boolean
 		{
 			if (!preRevealOk(blockMs))
@@ -196,20 +155,20 @@ package com.sbxmod.paletteMaker
 			{
 				return false;
 			};
-			if (deepCrawlFrames > 0)
+			if (dripFrames > 0)
 			{
 				return false;
 			};
-			if (via == "stock" || via == "pa-deep-batch")
+			if (via == "stock" || via == "pa-deep-batch" || via == "drip")
 			{
 				return false;
 			};
-			return via == "shallow" || via == "hayven";
+			return via == "shallow" || via == "hayven" || via == "paint-all";
 		}
 
 		/**
-		 * Visit count for a full tree walk capped at maxDepth (1 = root only).
-		 * Fixture uses this to prove depth-12 crawls more nodes than depth-2.
+		 * Visit count for a tree walk capped at maxDepth (1 = root only).
+		 * Fixture proves depth-12 crawls more nodes than depth-2.
 		 */
 		public static function treeVisitCount(branching:int, height:int, maxDepth:int):int
 		{
