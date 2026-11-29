@@ -1401,6 +1401,74 @@ package com.sbxmod.paletteMaker
 			Ssf2.gameLog("[palette_maker] tile pa via=" + via + " id=" + statsName);
 		}
 
+		/**
+		 * Grid/open tiles (Hayven-shaped): prefer library _charselect for stock.
+		 * Expansions still use folder charselect parked at origin.
+		 */
+		public static function getPixelArtForGrid(statsName:String):MovieClip
+		{
+			var PA:MovieClip = null;
+			var via:String = "none";
+			var isExp:Boolean;
+			if (!statsName)
+			{
+				noteTilePa("rand", statsName);
+				return Ssf2.ResourceManager.getLibraryMC("rand_mc");
+			};
+			isExp = false;
+			try
+			{
+				isExp = Boolean(Ssf2.ResourceManager.isExpansionStatsName
+					&& Ssf2.ResourceManager.isExpansionStatsName(statsName));
+			}
+			catch (expCheck:Error)
+			{
+				isExp = false;
+			};
+			if (!isExp)
+			{
+				PA = Ssf2.ResourceManager.getLibraryMC(statsName + "_charselect");
+				if (PA)
+				{
+					parkPixelArtForTile(PA);
+					noteTilePa("library", statsName);
+					return PA;
+				};
+			};
+			try
+			{
+				PA = Ssf2.ResourceManager.getExpansionCharSelectMC(statsName) as MovieClip;
+				if (PA)
+				{
+					via = "charselect";
+				};
+			}
+			catch (expPaErr:Error)
+			{
+				PA = null;
+			};
+			if (!PA && statsName == "gigabowser")
+			{
+				PA = Ssf2.ResourceManager.getLibraryMC("gbow_jab4")
+					|| Ssf2.ResourceManager.getLibraryMC("giga_bowser_classic_trophy")
+					|| Ssf2.ResourceManager.getLibraryMC("gigabowser_classic_trophy");
+				via = PA ? "giga" : via;
+			};
+			if (!PA)
+			{
+				PA = Ssf2.ResourceManager.getLibraryMC(statsName + "_charselect");
+				via = PA ? "library" : via;
+			};
+			if (PA)
+			{
+				parkPixelArtForTile(PA);
+				noteTilePa(via, statsName);
+				return PA;
+			};
+			noteTilePa("rand", statsName);
+			return Ssf2.ResourceManager.getLibraryMC("rand_mc");
+		}
+
 		public static function getPixelArt(statsName:String, applyDefaultColor:Boolean=false):MovieClip
 		{
 			var PA:MovieClip = null;

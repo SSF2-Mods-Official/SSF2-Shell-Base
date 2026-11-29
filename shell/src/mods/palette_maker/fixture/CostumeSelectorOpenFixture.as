@@ -11,8 +11,10 @@ package
 	import com.sbxmod.paletteMaker.CostumeSelectorOpenRules;
 
 	/**
-	 * AIR fixture: open uses stock-icon recolor (via=stock) in one frame under INSTANT_RECOLOR_MS.
-	 * Fails PA open path (Pikachu ~4314 ms) and one-by-one frames.
+	 * External Hayven-open fixture (no game).
+	 * Fails if: menu not shown first, preReveal too heavy, batch≠3, PA missing,
+	 * one-by-one / sync deep crawl, or shallow frame paint over budget.
+	 * Times synthetic depth-2 vs depth-12 walks + costume-list clone cost.
 	 */
 	public class CostumeSelectorOpenFixture extends Sprite
 	{
@@ -40,64 +42,195 @@ package
 
 		private function judge():void
 		{
+			var shallowVisits:int;
+			var deepVisits:int;
+			var cloneMs:int;
+			var shallowMs:Number;
+			var deepMs:Number;
+			var n:int;
+			var batch:int;
+
+			n = CostumeSelectorOpenRules.FIXTURE_TILE_COUNT;
+			batch = CostumeSelectorOpenRules.hayvenBatchSize();
+			line("costume_selector_open_fixture hayven external n=" + n + " batch=" + batch);
+
+			if (batch != 3)
+			{
+				fail("hayven batch must be 3");
+			};
+			/* tagEngineCostume must share palette refs (no deep clone on open). */
+			{
+				var srcPal:Object = { colors: [1, 2], replacements: [3, 4] };
+				var srcCos:Object = { profile: "Red", paletteSwap: srcPal, paletteSwapPA: srcPal };
+				var tagged:Object = CostumeSelectorOpenRules.tagEngineCostume(srcCos, 2);
+				if (!tagged || tagged._gameCostumeIndex != 2)
+				{
+					fail("tagEngineCostume index");
+				};
+				if (tagged.paletteSwap != srcPal)
+				{
+					fail("tagEngineCostume must share paletteSwap ref");
+				};
+				line("tagEngineCostume share-ref ok");
+			};
+			if (CostumeSelectorOpenRules.framesForTiles(n, 3) != 7)
+			{
+				fail("20 tiles / batch 3 must be 7 frames");
+			};
+			if (CostumeSelectorOpenRules.framesForTiles(14, 14) != 1)
+			{
+				fail("sync all-14 is one frame (anti-Hayven)");
+			};
+			line("schedule frames ok");
+
+			/* Depth crawl: depth-12 visits far more nodes than depth-2 (Shell PaletteDeep vs Hayven). */
+			shallowVisits = CostumeSelectorOpenRules.treeVisitCount(3, 5, 2);
+			deepVisits = CostumeSelectorOpenRules.treeVisitCount(3, 5, 12);
+			line("tree visits shallow(d2)=" + shallowVisits + " deep(d12)=" + deepVisits);
+			if (deepVisits <= shallowVisits)
+			{
+				fail("depth-12 must visit more nodes than depth-2");
+			};
+			if (CostumeSelectorOpenRules.framePaintOk(3, 1, true))
+			{
+				fail("deep frame paint must fail");
+			};
+			if (!CostumeSelectorOpenRules.framePaintOk(3, 1, false))
+			{
+				fail("shallow 3×1ms must pass frame budget");
+			};
+			if (CostumeSelectorOpenRules.framePaintOk(3, 20, false))
+			{
+				fail("shallow 3×20ms must exceed frame budget");
+			};
+			line("depth + framePaintOk gates");
+
+			/* Time list-clone style work Shell still does before reveal (anti-Hayven). */
+			cloneMs = timeCloneCost(n);
+			shallowMs = Math.max(0.05, cloneMs / Number(n));
+			deepMs = shallowMs * (deepVisits / Math.max(1, shallowVisits));
+			line("timed cloneMs=" + cloneMs + " shallowMs~=" + shallowMs.toFixed(2)
+				+ " deepMs~=" + deepMs.toFixed(2));
+
+			/* Hayven plan: show first, batch 3, light preReveal, shallow, PA on. */
+			if (!CostumeSelectorOpenRules.openPlanOk(true, n, 3, 5, 1.0, false, true))
+			{
+				fail("hayven plan must pass");
+			};
+			/* Shell anti-patterns that feel laggy vs Hayven. */
+			if (CostumeSelectorOpenRules.openPlanOk(false, n, 3, 5, 1.0, false, true))
+			{
+				fail("show-after-heavy-work must fail");
+			};
+			if (CostumeSelectorOpenRules.openPlanOk(true, n, 14, 5, 1.0, false, true))
+			{
+				fail("batch 14 (sync strip) must fail");
+			};
+			if (CostumeSelectorOpenRules.openPlanOk(true, n, 3, 200, 1.0, false, true))
+			{
+				fail("preReveal 200ms must fail");
+			};
+			if (CostumeSelectorOpenRules.openPlanOk(true, n, 3, 5, 1.0, true, true))
+			{
+				fail("deep crawl must fail");
+			};
+			if (CostumeSelectorOpenRules.openPlanOk(true, n, 3, 5, 1.0, false, false))
+			{
+				fail("missing PA must fail");
+			};
+			/* Live miss: 14× PA deep before fade (~4314ms). */
+			if (CostumeSelectorOpenRules.openPlanOk(true, 14, 14, 4314, deepMs, true, true))
+			{
+				fail("4314ms pa-deep-batch must fail");
+			};
+			if (CostumeSelectorOpenRules.openPaintOk(4314, true, 0, "pa-deep-batch"))
+			{
+				fail("openPaintOk must reject pa-deep-batch");
+			};
+			if (CostumeSelectorOpenRules.openPaintOk(5, true, 0, "stock"))
+			{
+				fail("openPaintOk must reject stockOnly");
+			};
+			/* If clone-all-before-reveal alone exceeds budget, that path is not Hayven. */
+			if (cloneMs > CostumeSelectorOpenRules.OPEN_BLOCK_MS)
+			{
+				if (CostumeSelectorOpenRules.preRevealOk(cloneMs))
+				{
+					fail("clone-all preReveal must fail when timed over budget");
+				};
+				line("clone-all preReveal rejected cloneMs=" + cloneMs);
+			}
+			else
+			{
+				line("clone-all under budget cloneMs=" + cloneMs + " (still require show-first)");
+			};
+			/* Sync one-shot of all tiles with deep-scaled cost must fail frame budget. */
+			if (CostumeSelectorOpenRules.framePaintOk(n, deepMs, false) && deepMs > 0.5)
+			{
+				fail("unexpected: deep-scaled all-tiles still under frame budget");
+			};
+			if (CostumeSelectorOpenRules.framePaintOk(n, deepMs, true))
+			{
+				fail("deep all-tiles frame must fail");
+			};
+			line("anti-lag gates ok");
+			line("costume_open hayven=1 showFirst=1 batch=3 pa=1 deepCrawl=0 syncAll=0");
+		}
+
+		/** Clone N costume-like palette objects — Shell browse list style. */
+		private function timeCloneCost(count:int):int
+		{
 			var t0:int;
-			var openMs:int;
-			var recolorMs:int;
 			var i:int;
-			var shells:int;
-			var visible:int;
-			var work:Number;
-			var via:String;
-			line("costume_selector_open_fixture instant=" + CostumeSelectorOpenRules.INSTANT_RECOLOR_MS
-				+ " via=" + CostumeSelectorOpenRules.tileArtViaForOpen());
-
-			if (CostumeSelectorOpenRules.tileArtViaForOpen() != CostumeSelectorOpenRules.TILE_ART_VIA_STOCK)
+			var src:Object;
+			var colors:Array;
+			var reps:Array;
+			var j:int;
+			var copy:Object;
+			colors = [];
+			reps = [];
+			for (j = 0; j < 48; j++)
 			{
-				fail("open tile art must be stock");
+				colors.push(0xFF000000 + j);
+				reps.push(0xFF100000 + j);
 			};
-			via = CostumeSelectorOpenRules.TILE_ART_VIA_STOCK;
-			line("via_stock ok");
-
-			shells = CostumeSelectorOpenRules.syncShellCount(40);
+			src = {
+				profile: "Default",
+				paletteSwap: { colors: colors, replacements: reps },
+				paletteSwapPA: { colors: colors.concat(), replacements: reps.concat() }
+			};
 			t0 = getTimer();
-			for (i = 0; i < shells; i++)
+			for (i = 0; i < count; i++)
 			{
-				Math.sin(i * 0.01);
+				copy = cloneCostume(src);
+				if (!copy || !copy.paletteSwap)
+				{
+					fail("clone produced empty costume");
+					return getTimer() - t0;
+				};
 			};
-			openMs = getTimer() - t0;
-			if (!CostumeSelectorOpenRules.openTickOk(0, openMs))
-			{
-				fail("shell open tick over budget ms=" + openMs);
-			};
-			line("open_shell_budget ok ms=" + openMs);
+			return getTimer() - t0;
+		}
 
-			visible = shells;
-			t0 = getTimer();
-			work = 0;
-			for (i = 0; i < visible; i++)
-			{
-				work += Math.sin(i * 0.02);
+		private function cloneCostume(src:Object):Object
+		{
+			var out:Object;
+			var ps:Object;
+			var pa:Object;
+			ps = src.paletteSwap;
+			pa = src.paletteSwapPA;
+			out = {
+				profile: src.profile,
+				paletteSwap: {
+					colors: (ps.colors as Array).concat(),
+					replacements: (ps.replacements as Array).concat()
+				},
+				paletteSwapPA: {
+					colors: (pa.colors as Array).concat(),
+					replacements: (pa.replacements as Array).concat()
+				}
 			};
-			recolorMs = getTimer() - t0;
-			if (!CostumeSelectorOpenRules.instantRecolorOk(visible, visible, 1, recolorMs, via))
-			{
-				fail("stock instant recolor must pass ms=" + recolorMs);
-			};
-			/* Live Pikachu PA path. */
-			if (CostumeSelectorOpenRules.instantRecolorOk(14, 14, 1, 4314, CostumeSelectorOpenRules.TILE_ART_VIA_PA))
-			{
-				fail("PA open path (4314ms) must fail");
-			};
-			if (CostumeSelectorOpenRules.instantRecolorOk(14, 14, 1, 4314, via))
-			{
-				fail("4314ms must fail even as stock");
-			};
-			if (CostumeSelectorOpenRules.instantRecolorOk(14, 14, 14, 5, via))
-			{
-				fail("one-by-one frames must fail");
-			};
-			line("instant_recolor ok visible=" + visible + " ms=" + recolorMs);
-			line("costume_open shells=" + shells + " via=stock instant=1 pa-block=1");
+			return out;
 		}
 
 		private function line(s:String):void

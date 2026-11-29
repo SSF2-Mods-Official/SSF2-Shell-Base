@@ -311,17 +311,10 @@ package com.sbxmod.paletteMaker
 					i++;
 					continue;
 				};
-				tagged = Ssf2.Utils.cloneObject(costume);
-				// No coded base (Peach/Fox): in-game -1 is identity. When the No Recolor
-				// tile is prepended, stock alts start at 0 so Red is not shared with -1.
-				if (includeNoRecolorSlot && !hasBase)
-				{
-					tagged._gameCostumeIndex = i;
-				}
-				else
-				{
-					tagged._gameCostumeIndex = (i - 1);
-				};
+				/* Hayven: share palette refs — do not deep-clone every stock row on open. */
+				tagged = CostumeSelectorOpenRules.tagEngineCostume(
+					costume,
+					(includeNoRecolorSlot && !hasBase) ? i : (i - 1));
 				if (tagged.metal || tagged.cssTeam || tagged.team)
 				{
 					teamMetal.push(tagged);
