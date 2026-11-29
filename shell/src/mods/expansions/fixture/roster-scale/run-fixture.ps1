@@ -29,6 +29,9 @@ try {
     if (Test-Path -LiteralPath $resultPath) { Remove-Item -LiteralPath $resultPath -Force }
     if (Test-Path -LiteralPath $probeLog) { Remove-Item -LiteralPath $probeLog -Force }
 
+    & (Join-Path $here "prepare-stamps.ps1")
+    if ($LASTEXITCODE -ne 0) { throw "prepare-stamps failed" }
+
     Write-Host "[roster_scale_css] compile"
     & $mxmlc "-load-config+=$airCfg" "-output" "RosterScaleCssFixture.swf" "-warnings=false" "-swf-version=40" "RosterScaleCssFixture.as"
     if ($LASTEXITCODE -ne 0) { throw "mxmlc failed exit=$LASTEXITCODE" }

@@ -2,10 +2,15 @@
 <application xmlns="http://ns.adobe.com/air/application/29.0">
   <id>RosterScaleCssFixture</id>
   <filename>RosterScaleCssFixture</filename>
-  <name>RosterScaleCssFixture</name>
+  <name>Roster-scale CSS — 1000 PNG on one page</name>
   <versionNumber>1.0.0</versionNumber>
   <initialWindow>
     <content>RosterScaleCssFixture.swf</content>
-    <visible>false</visible>
+    <title>Roster-scale — 1000 real PNGs ONE page (40×25)</title>
+    <visible>true</visible>
+    <width>920</width>
+    <height>640</height>
+    <maximizable>true</maximizable>
+    <resizable>true</resizable>
   </initialWindow>
 </application>

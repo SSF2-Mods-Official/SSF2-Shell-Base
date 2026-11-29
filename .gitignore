@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 shell/src/mods/**/fixture/*.swf
 shell/src/mods/**/fixture/adl-*.txt
+shell/src/mods/**/fixture/roster-scale/stamps/
 v09b-adl-out.txt
 tools/fixtures/**/*.swf
 
