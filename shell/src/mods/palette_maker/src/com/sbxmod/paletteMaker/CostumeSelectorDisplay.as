@@ -129,7 +129,6 @@ package com.sbxmod.paletteMaker
 			stopReasonBillboard();
 			dismissPackMetaOverlay();
 			m_subMenu.removeEventListener(Event.ENTER_FRAME, buildStep);
-			m_subMenu.removeEventListener(Event.ENTER_FRAME, artFillStep);
 			m_subMenu.removeEventListener(Event.ENTER_FRAME, previewCatchUpStep);
 			onCloseMenu = null;
 			onClickContainer = null;
@@ -207,7 +206,6 @@ package com.sbxmod.paletteMaker
 			var openT0:int;
 			var shellN:int;
 			m_subMenu.removeEventListener(Event.ENTER_FRAME, buildStep);
-			m_subMenu.removeEventListener(Event.ENTER_FRAME, artFillStep);
 			m_subMenu.removeEventListener(Event.ENTER_FRAME, previewCatchUpStep);
 			previewCatchUpIndex = 0;
 			m_artFillIndex = 0;
@@ -259,14 +257,14 @@ package com.sbxmod.paletteMaker
 			refreshToolbarVisibility();
 			buildIndex = 0;
 			openT0 = getTimer();
-			/* Shells sync (no PA recolor) so open stays under CostumeSelectorOpenRules budget. */
+			/* Shells only — fade immediately. PA deep before fade was ~4s on Pikachu. */
 			batchSize = onlineImportMode ? 40 : 7;
 			shellN = onlineImportMode ? 40 : CostumeSelectorOpenRules.syncShellCount(allCostumes ? allCostumes.length : 0);
 			paintCostumeBatch(shellN);
 			PaletteDeep.note("[palette_maker] grid open shells=" + (containerButton ? containerButton.length : 0)
 				+ " deferArt=" + (m_deferTileArt ? 1 : 0)
 				+ " ms=" + (getTimer() - openT0)
-				+ " budget=" + CostumeSelectorOpenRules.OPEN_BUDGET_MS);
+				+ " budget=" + CostumeSelectorOpenRules.OPEN_SHELL_BUDGET_MS);
 			try
 			{
 				refreshTileAlphas();
@@ -277,6 +275,11 @@ package com.sbxmod.paletteMaker
 			{
 			};
 			fadeCostumeGridIn();
+			if (m_deferTileArt)
+			{
+				/* Stock-icon recolor after fade — one shot, via=stock. */
+				fillVisibleArtInstant();
+			};
 			if (buildIndex < allCostumes.length)
 			{
 				m_subMenu.addEventListener(Event.ENTER_FRAME, buildStep);
@@ -286,10 +289,57 @@ package com.sbxmod.paletteMaker
 				previewCatchUpIndex = 0;
 				m_subMenu.addEventListener(Event.ENTER_FRAME, previewCatchUpStep);
 			};
-			if (m_deferTileArt)
+		}
+
+		/**
+		 * Stock-only recolor for every tile still needing art (visible + already-built).
+		 * Skips PA deep. See CostumeSelectorOpenRules.instantRecolorOk(..., via=stock).
+		 */
+		private function fillVisibleArtInstant():void
+		{
+			var t0:int;
+			var ms:int;
+			var i:int;
+			var n:int;
+			var btn:*;
+			var costume:Object;
+			var filled:int;
+			var ok:Boolean;
+			var via:String;
+			t0 = getTimer();
+			filled = 0;
+			via = CostumeSelectorOpenRules.tileArtViaForOpen();
+			n = containerButton ? containerButton.length : 0;
+			for (i = 0; i < n; i++)
 			{
-				m_subMenu.addEventListener(Event.ENTER_FRAME, artFillStep);
+				btn = containerButton[i];
+				costume = (allCostumes && i < allCostumes.length) ? allCostumes[i] : null;
+				try
+				{
+					if (btn && btn.ButtonInstance && btn.ButtonInstance["pmNeedsArt"])
+					{
+						fillCostumeTileArt(btn, costume, i, true);
+						btn.ButtonInstance["pmNeedsArt"] = false;
+						filled++;
+					};
+				}
+				catch (artErr:Error)
+				{
+					if (btn && btn.ButtonInstance)
+					{
+						btn.ButtonInstance["pmNeedsArt"] = false;
+					};
+				};
 			};
+			ms = getTimer() - t0;
+			m_artFillIndex = n;
+			ok = CostumeSelectorOpenRules.instantRecolorOk(n, filled, 1, ms, via);
+			PaletteDeep.note("[palette_maker] grid recolor instant n=" + filled
+				+ " visible=" + n
+				+ " ms=" + ms
+				+ " budget=" + CostumeSelectorOpenRules.INSTANT_RECOLOR_MS
+				+ " via=" + via
+				+ " ok=" + (ok ? 1 : 0));
 		}
 
 		private function paintCostumeBatch(maxSteps:int):void
@@ -314,6 +364,11 @@ package com.sbxmod.paletteMaker
 		private function buildStep(e:Event):void
 		{
 			paintCostumeBatch(batchSize);
+			if (m_deferTileArt)
+			{
+				/* Stock-fill new shells in this frame — no PA drip after open. */
+				fillPendingStockArt();
+			};
 			if (buildIndex >= allCostumes.length)
 			{
 				m_subMenu.removeEventListener(Event.ENTER_FRAME, buildStep);
@@ -334,30 +389,23 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
-		/** Fill deferred PA art under OPEN_BUDGET_MS so open stays Responding. */
-		private function artFillStep(e:Event):void
+		/** Stock-only fill for any tile still marked pmNeedsArt. */
+		private function fillPendingStockArt():void
 		{
-			var t0:int;
+			var i:int;
+			var n:int;
 			var btn:*;
 			var costume:Object;
-			var n:int;
-			if (!m_deferTileArt || !containerButton)
+			n = containerButton ? containerButton.length : 0;
+			for (i = m_artFillIndex; i < n; i++)
 			{
-				m_subMenu.removeEventListener(Event.ENTER_FRAME, artFillStep);
-				return;
-			};
-			t0 = getTimer();
-			n = containerButton.length;
-			while (m_artFillIndex < n
-				&& (getTimer() - t0) < CostumeSelectorOpenRules.OPEN_BUDGET_MS)
-			{
-				btn = containerButton[m_artFillIndex];
-				costume = (allCostumes && m_artFillIndex < allCostumes.length) ? allCostumes[m_artFillIndex] : null;
+				btn = containerButton[i];
+				costume = (allCostumes && i < allCostumes.length) ? allCostumes[i] : null;
 				try
 				{
 					if (btn && btn.ButtonInstance && btn.ButtonInstance["pmNeedsArt"])
 					{
-						fillCostumeTileArt(btn, costume, m_artFillIndex);
+						fillCostumeTileArt(btn, costume, i, true);
 						btn.ButtonInstance["pmNeedsArt"] = false;
 					};
 				}
@@ -368,13 +416,8 @@ package com.sbxmod.paletteMaker
 						btn.ButtonInstance["pmNeedsArt"] = false;
 					};
 				};
-				m_artFillIndex++;
 			};
-			if (m_artFillIndex >= n && buildIndex >= (allCostumes ? allCostumes.length : 0))
-			{
-				m_subMenu.removeEventListener(Event.ENTER_FRAME, artFillStep);
-				PaletteDeep.note("[palette_maker] grid art done n=" + n);
-			};
+			m_artFillIndex = n;
 		}
 
 		private function createCostumeButton(i:int):void
@@ -424,6 +467,7 @@ package com.sbxmod.paletteMaker
 				tintCostumeTile(btn, bestBackgroundColor);
 				if (m_deferTileArt)
 				{
+					/* Open/build: stock icon only — full PA deep blocked open (~4s Pikachu). */
 					btn.ButtonInstance["pmNeedsArt"] = true;
 				}
 				else

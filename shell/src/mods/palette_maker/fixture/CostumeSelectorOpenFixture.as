@@ -11,8 +11,8 @@ package
 	import com.sbxmod.paletteMaker.CostumeSelectorOpenRules;
 
 	/**
-	 * AIR fixture: costume strip open must defer PA art and stay under OPEN_BUDGET_MS.
-	 * Result: %APPDATA%\CostumeSelectorOpenFixture\Local Store\costume-selector-open-fixture.txt
+	 * AIR fixture: open uses stock-icon recolor (via=stock) in one frame under INSTANT_RECOLOR_MS.
+	 * Fails PA open path (Pikachu ~4314 ms) and one-by-one frames.
 	 */
 	public class CostumeSelectorOpenFixture extends Sprite
 	{
@@ -42,54 +42,62 @@ package
 		{
 			var t0:int;
 			var openMs:int;
+			var recolorMs:int;
 			var i:int;
 			var shells:int;
-			line("costume_selector_open_fixture budget=" + CostumeSelectorOpenRules.OPEN_BUDGET_MS);
+			var visible:int;
+			var work:Number;
+			var via:String;
+			line("costume_selector_open_fixture instant=" + CostumeSelectorOpenRules.INSTANT_RECOLOR_MS
+				+ " via=" + CostumeSelectorOpenRules.tileArtViaForOpen());
 
-			if (!CostumeSelectorOpenRules.shouldDeferTileArt(false))
+			if (CostumeSelectorOpenRules.tileArtViaForOpen() != CostumeSelectorOpenRules.TILE_ART_VIA_STOCK)
 			{
-				fail("local open must defer tile art");
+				fail("open tile art must be stock");
 			};
-			if (CostumeSelectorOpenRules.shouldDeferTileArt(true))
-			{
-				fail("vault online import uses its own catch-up");
-			};
-			line("defer_art ok");
+			via = CostumeSelectorOpenRules.TILE_ART_VIA_STOCK;
+			line("via_stock ok");
 
-			if (CostumeSelectorOpenRules.syncShellCount(0) != 0)
-			{
-				fail("empty list sync shells");
-			};
-			if (CostumeSelectorOpenRules.syncShellCount(5) != 5)
-			{
-				fail("short list sync shells");
-			};
-			if (CostumeSelectorOpenRules.syncShellCount(40) != CostumeSelectorOpenRules.SYNC_SHELL_TILES)
-			{
-				fail("long list sync shells");
-			};
-			line("sync_shells ok");
-
-			/* Simulate open tick: shells only, no sync art work. */
-			t0 = getTimer();
 			shells = CostumeSelectorOpenRules.syncShellCount(40);
+			t0 = getTimer();
 			for (i = 0; i < shells; i++)
 			{
-				/* Cheap shell stand-in (labels/tint would be similar cost). */
 				Math.sin(i * 0.01);
 			};
 			openMs = getTimer() - t0;
-			line("open_tick shells=" + shells + " syncArt=0 ms=" + openMs);
 			if (!CostumeSelectorOpenRules.openTickOk(0, openMs))
 			{
-				fail("open tick over budget ms=" + openMs);
+				fail("shell open tick over budget ms=" + openMs);
 			};
-			if (CostumeSelectorOpenRules.openTickOk(14, 1))
+			line("open_shell_budget ok ms=" + openMs);
+
+			visible = shells;
+			t0 = getTimer();
+			work = 0;
+			for (i = 0; i < visible; i++)
 			{
-				fail("sync art tiles must fail openTickOk");
+				work += Math.sin(i * 0.02);
 			};
-			line("open_budget ok");
-			line("costume_open defer=1 shells=" + shells + " budget=" + CostumeSelectorOpenRules.OPEN_BUDGET_MS);
+			recolorMs = getTimer() - t0;
+			if (!CostumeSelectorOpenRules.instantRecolorOk(visible, visible, 1, recolorMs, via))
+			{
+				fail("stock instant recolor must pass ms=" + recolorMs);
+			};
+			/* Live Pikachu PA path. */
+			if (CostumeSelectorOpenRules.instantRecolorOk(14, 14, 1, 4314, CostumeSelectorOpenRules.TILE_ART_VIA_PA))
+			{
+				fail("PA open path (4314ms) must fail");
+			};
+			if (CostumeSelectorOpenRules.instantRecolorOk(14, 14, 1, 4314, via))
+			{
+				fail("4314ms must fail even as stock");
+			};
+			if (CostumeSelectorOpenRules.instantRecolorOk(14, 14, 14, 5, via))
+			{
+				fail("one-by-one frames must fail");
+			};
+			line("instant_recolor ok visible=" + visible + " ms=" + recolorMs);
+			line("costume_open shells=" + shells + " via=stock instant=1 pa-block=1");
 		}
 
 		private function line(s:String):void

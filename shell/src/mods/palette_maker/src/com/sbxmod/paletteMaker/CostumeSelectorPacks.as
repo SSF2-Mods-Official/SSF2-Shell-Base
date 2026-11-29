@@ -65,8 +65,11 @@ package com.sbxmod.paletteMaker
 
 		protected var packBrowserHoveredRow:MovieClip = null;
 
-		/** Local tile: pixel art in ph and stock icon in ph2, recolored for this costume. */
-		protected function fillCostumeTileArt(btn:*, costume:Object, i:int):void
+		/**
+		 * Local tile art. stockOnly=true: ph2 stock recolor only (open path — PA deep was ~4s on Pikachu).
+		 * Full path: PA in ph + stock in ph2.
+		 */
+		protected function fillCostumeTileArt(btn:*, costume:Object, i:int, stockOnly:Boolean = false):void
 		{
 			var previewIndex:int;
 			var PA:MovieClip;
@@ -74,26 +77,28 @@ package com.sbxmod.paletteMaker
 			var ph:MovieClip;
 			var ph2:MovieClip;
 			var previewChar:String = previewStatsNameForCostume(costume);
-			PA = PaletteMakerUtils.getPixelArt(previewChar);
-			if (PA)
+			if (!stockOnly)
 			{
-				ph = MovieClip(btn.ButtonInstance.getChildByName("ph"));
-				if (ph)
+				PA = PaletteMakerUtils.getPixelArt(previewChar);
+				if (PA)
 				{
-					ph.addChild(PA);
-					try { PA.gotoAndStop(10); } catch (ignorePAFrame:Error) {};
-					if (costume && costume.noRecolor)
+					ph = MovieClip(btn.ButtonInstance.getChildByName("ph"));
+					if (ph)
 					{
-						// Identity / pristine art — do not run palette or HSB filters.
-					}
-					else if (costume)
-					{
-						applyCostumePreview(PA, costume, true);
-					}
-					else
-					{
-						previewIndex = includeNoRecolorSlot ? (i - 2) : (i - 1);
-						Ssf2.Utils.setColorFilterCharacter(PA, -1, previewChar, previewIndex, true);
+						ph.addChild(PA);
+						try { PA.gotoAndStop(10); } catch (ignorePAFrame:Error) {};
+						if (costume && costume.noRecolor)
+						{
+						}
+						else if (costume)
+						{
+							applyCostumePreview(PA, costume, true);
+						}
+						else
+						{
+							previewIndex = includeNoRecolorSlot ? (i - 2) : (i - 1);
+							Ssf2.Utils.setColorFilterCharacter(PA, -1, previewChar, previewIndex, true);
+						};
 					};
 				};
 			};
