@@ -185,10 +185,27 @@ package com.mcleodgaming.ssf2.util
 						hudOk2 = ExpansionCssPaPaint.paintHud(menu2, 1, id, "probe-ready");
 						paOk2 = ExpansionCssPaPaint.paintPort(menu2, 1, id, "probe-ready");
 						surface = paOk2 ? "folder" : "paint-fail";
-						/* Costume step must re-park folder PA (not Mario). */
+						/* Switch path: set costume>0 then re-park + apply (not Mario / not natural). */
+						try
+						{
+							if (menu2.GameObj && menu2.GameObj.PlayerSettings
+								&& menu2.GameObj.PlayerSettings.length > 0)
+							{
+								menu2.GameObj.PlayerSettings[0].costume = 6;
+							};
+						}
+						catch (cosSetErr:*)
+						{
+						};
 						costumeOk2 = ExpansionCssPaPaint.paintPort(menu2, 1, id, "costume");
 						costumeSurface = costumeOk2 ? "folder" : "paint-fail";
 						if (!ExpansionPickReadyRules.costumePaOk(true, costumeSurface))
+						{
+							costumeOk2 = false;
+						};
+						if (!ExpansionPickReadyRules.costumeApplyOk(
+							true, costumeSurface, ExpansionCssPaPaint.lastCostumeId,
+							ExpansionCssPaPaint.lastCostumeApplied))
 						{
 							costumeOk2 = false;
 						};

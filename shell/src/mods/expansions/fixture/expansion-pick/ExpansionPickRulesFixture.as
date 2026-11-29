@@ -156,7 +156,30 @@ package
 				fail("stock costume may keep mario fallback");
 			};
 			line("costume_pa ok");
-			line("pick_rules stock=0 arm=1 once=1 no-mario=1 hud=1 costume=1");
+
+			/* Select/switch: expansion costume>0 must apply; Mario fail; stock may skip. */
+			if (ExpansionPickReadyRules.costumeApplyOk(true, "folder", 6, false))
+			{
+				fail("expansion costume apply must require applied");
+			};
+			if (!ExpansionPickReadyRules.costumeApplyOk(true, "folder", 6, true))
+			{
+				fail("expansion costume apply with folder+applied must pass");
+			};
+			if (ExpansionPickReadyRules.costumeApplyOk(true, "mario", 6, true))
+			{
+				fail("expansion costume apply must reject mario");
+			};
+			if (!ExpansionPickReadyRules.costumeApplyOk(true, "folder", 0, false))
+			{
+				fail("expansion base costume may skip recolor");
+			};
+			if (!ExpansionPickReadyRules.costumeApplyOk(false, "mario", 6, false))
+			{
+				fail("stock may mario without apply");
+			};
+			line("costume_apply ok");
+			line("pick_rules stock=0 arm=1 once=1 no-mario=1 hud=1 costume=1 apply=1");
 		}
 
 		private function line(s:String):void

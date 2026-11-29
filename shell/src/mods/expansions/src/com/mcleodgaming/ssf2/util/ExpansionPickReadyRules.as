@@ -121,5 +121,30 @@ package com.mcleodgaming.ssf2.util
 			};
 			return surface != "mario";
 		}
+
+		/**
+		 * Select / costume switch: expansion with costume&gt;0 must have recolor applied
+		 * and must not land Mario. Stock may keep Mario / skip apply.
+		 */
+		public static function costumeApplyOk(
+			isExpansion:Boolean,
+			surface:String,
+			costumeId:int,
+			applied:Boolean):Boolean
+		{
+			if (!isExpansion)
+			{
+				return true;
+			};
+			if (surface == "mario")
+			{
+				return false;
+			};
+			if (costumeId > 0 && !applied)
+			{
+				return false;
+			};
+			return true;
+		}
 	}
 }

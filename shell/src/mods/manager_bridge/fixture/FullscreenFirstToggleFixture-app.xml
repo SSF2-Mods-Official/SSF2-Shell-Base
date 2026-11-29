@@ -1,0 +1,11 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<application xmlns="http://ns.adobe.com/air/application/29.0">
+  <id>FullscreenFirstToggleFixture</id>
+  <filename>FullscreenFirstToggleFixture</filename>
+  <name>FullscreenFirstToggleFixture</name>
+  <versionNumber>1.0.0</versionNumber>
+  <initialWindow>
+    <content>FullscreenFirstToggleFixture.swf</content>
+    <visible>false</visible>
+  </initialWindow>
+</application>

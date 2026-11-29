@@ -40,6 +40,8 @@ package com.sbxmod.paletteMaker
 		private var batchSize:int = 7;
 		private var m_gridFadeTick:Function = null;
 		private var m_gridRevealed:Boolean = false;
+		private var m_deferTileArt:Boolean = false;
+		private var m_artFillIndex:int = 0;
 		private static const GRID_COLS:int = 7;
 		private static const VISIBLE_ROWS:int = 2;
 		private var packBrowserSelectBusy:Boolean = false;
@@ -127,6 +129,7 @@ package com.sbxmod.paletteMaker
 			stopReasonBillboard();
 			dismissPackMetaOverlay();
 			m_subMenu.removeEventListener(Event.ENTER_FRAME, buildStep);
+			m_subMenu.removeEventListener(Event.ENTER_FRAME, artFillStep);
 			m_subMenu.removeEventListener(Event.ENTER_FRAME, previewCatchUpStep);
 			onCloseMenu = null;
 			onClickContainer = null;
@@ -201,9 +204,14 @@ package com.sbxmod.paletteMaker
 		
 		private function startCreatingContainers():void 
 		{
+			var openT0:int;
+			var shellN:int;
 			m_subMenu.removeEventListener(Event.ENTER_FRAME, buildStep);
+			m_subMenu.removeEventListener(Event.ENTER_FRAME, artFillStep);
 			m_subMenu.removeEventListener(Event.ENTER_FRAME, previewCatchUpStep);
 			previewCatchUpIndex = 0;
+			m_artFillIndex = 0;
+			m_deferTileArt = CostumeSelectorOpenRules.shouldDeferTileArt(onlineImportMode);
 			if (onlineImportMode)
 			{
 				clearVaultPreviewSource();
@@ -250,9 +258,15 @@ package com.sbxmod.paletteMaker
 			updateNameplate();
 			refreshToolbarVisibility();
 			buildIndex = 0;
-			// First two rows (visible) paint now so the grid can show immediately.
+			openT0 = getTimer();
+			/* Shells sync (no PA recolor) so open stays under CostumeSelectorOpenRules budget. */
 			batchSize = onlineImportMode ? 40 : 7;
-			paintCostumeBatch(onlineImportMode ? 40 : (GRID_COLS * VISIBLE_ROWS));
+			shellN = onlineImportMode ? 40 : CostumeSelectorOpenRules.syncShellCount(allCostumes ? allCostumes.length : 0);
+			paintCostumeBatch(shellN);
+			PaletteDeep.note("[palette_maker] grid open shells=" + (containerButton ? containerButton.length : 0)
+				+ " deferArt=" + (m_deferTileArt ? 1 : 0)
+				+ " ms=" + (getTimer() - openT0)
+				+ " budget=" + CostumeSelectorOpenRules.OPEN_BUDGET_MS);
 			try
 			{
 				refreshTileAlphas();
@@ -271,6 +285,10 @@ package com.sbxmod.paletteMaker
 			{
 				previewCatchUpIndex = 0;
 				m_subMenu.addEventListener(Event.ENTER_FRAME, previewCatchUpStep);
+			};
+			if (m_deferTileArt)
+			{
+				m_subMenu.addEventListener(Event.ENTER_FRAME, artFillStep);
 			};
 		}
 
@@ -313,6 +331,49 @@ package com.sbxmod.paletteMaker
 					previewCatchUpIndex = 0;
 					m_subMenu.addEventListener(Event.ENTER_FRAME, previewCatchUpStep);
 				};
+			};
+		}
+
+		/** Fill deferred PA art under OPEN_BUDGET_MS so open stays Responding. */
+		private function artFillStep(e:Event):void
+		{
+			var t0:int;
+			var btn:*;
+			var costume:Object;
+			var n:int;
+			if (!m_deferTileArt || !containerButton)
+			{
+				m_subMenu.removeEventListener(Event.ENTER_FRAME, artFillStep);
+				return;
+			};
+			t0 = getTimer();
+			n = containerButton.length;
+			while (m_artFillIndex < n
+				&& (getTimer() - t0) < CostumeSelectorOpenRules.OPEN_BUDGET_MS)
+			{
+				btn = containerButton[m_artFillIndex];
+				costume = (allCostumes && m_artFillIndex < allCostumes.length) ? allCostumes[m_artFillIndex] : null;
+				try
+				{
+					if (btn && btn.ButtonInstance && btn.ButtonInstance["pmNeedsArt"])
+					{
+						fillCostumeTileArt(btn, costume, m_artFillIndex);
+						btn.ButtonInstance["pmNeedsArt"] = false;
+					};
+				}
+				catch (artErr:Error)
+				{
+					if (btn && btn.ButtonInstance)
+					{
+						btn.ButtonInstance["pmNeedsArt"] = false;
+					};
+				};
+				m_artFillIndex++;
+			};
+			if (m_artFillIndex >= n && buildIndex >= (allCostumes ? allCostumes.length : 0))
+			{
+				m_subMenu.removeEventListener(Event.ENTER_FRAME, artFillStep);
+				PaletteDeep.note("[palette_maker] grid art done n=" + n);
 			};
 		}
 
@@ -359,9 +420,16 @@ package com.sbxmod.paletteMaker
 					fillVaultCostumeTile(btn, costume, costumeName, bestBackgroundColor);
 					return;
 				};
-				fillCostumeTileArt(btn, costume, i);
 				fillCostumeTileLabels(btn, costume, costumeName);
 				tintCostumeTile(btn, bestBackgroundColor);
+				if (m_deferTileArt)
+				{
+					btn.ButtonInstance["pmNeedsArt"] = true;
+				}
+				else
+				{
+					fillCostumeTileArt(btn, costume, i);
+				};
 			}
 			catch (err:Error)
 			{

@@ -69,4 +69,12 @@ foreach ($dir in $dirs) {
 		Copy-Item -LiteralPath $swf -Destination (Join-Path $destDir "mod.swf") -Force
 	}
 	Write-Host "[build-mod] OK $($dir.Name) -> $swf"
+	# Project rule: fixtures run on every build (red fails the build).
+	$fixtureHook = Join-Path $dir.FullName "fixture\run-build-fixtures.ps1"
+	if (Test-Path -LiteralPath $fixtureHook) {
+		Write-Host "[build-mod] fixtures $($dir.Name)"
+		& powershell -NoProfile -ExecutionPolicy Bypass -File $fixtureHook
+		if ($LASTEXITCODE -ne 0) { throw "fixture failed $($dir.Name) (exit $LASTEXITCODE)" }
+		Write-Host "[build-mod] fixtures OK $($dir.Name)"
+	}
 }

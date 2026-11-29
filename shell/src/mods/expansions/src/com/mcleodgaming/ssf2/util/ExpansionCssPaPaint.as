@@ -6,6 +6,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
+	import flash.utils.getDefinitionByName;
 	import ssf2mm.shared.EngineRefs;
 	import com.mcleodgaming.ssf2.*;
 
@@ -16,6 +17,10 @@ package com.mcleodgaming.ssf2.util
 	 */
 	public class ExpansionCssPaPaint
 	{
+		/** Last applyPortCostume costume id / applied flag (probe + fixtures). */
+		public static var lastCostumeId:int = -1;
+		public static var lastCostumeApplied:Boolean = false;
+
 		/**
 		 * @return true when folder charselect was parked on the port (not Mario).
 		 */
@@ -111,6 +116,8 @@ package com.mcleodgaming.ssf2.util
 				};
 				logLine("pa_paint id=" + rosterId + " port=" + port
 					+ " w=" + w + " h=" + h + " surface=folder via=" + via);
+				/* css_sprite_preview may be disabled — apply costume here after park. */
+				applyPortCostume(menu, port, rosterId, mc, via);
 				return w >= 64 && h >= 64;
 			}
 			catch (paintErr:*)
@@ -118,6 +125,74 @@ package com.mcleodgaming.ssf2.util
 				logLine("pa_paint fail id=" + rosterId + " " + paintErr);
 				return false;
 			};
+		}
+
+		/**
+		 * Recolor parked folder PA from PlayerSettings.costume.
+		 * @return true when setColorFilterCharacter ran for costume&gt;0 (or base apply attempted).
+		 */
+		public static function applyPortCostume(
+			menu:*,
+			port:int,
+			rosterId:String,
+			mc:MovieClip,
+			via:String = "select"):Boolean
+		{
+			var settings:*;
+			var costumeId:int;
+			var team:int;
+			var Utils:*;
+			var applied:Boolean;
+			costumeId = -1;
+			team = -1;
+			applied = false;
+			lastCostumeId = -1;
+			lastCostumeApplied = false;
+			if (!mc || !rosterId || ExpansionPickReadyRules.isStockOrJunkId(rosterId))
+			{
+				return false;
+			};
+			try
+			{
+				if (menu && menu.GameObj && menu.GameObj.PlayerSettings
+					&& port >= 1 && port <= menu.GameObj.PlayerSettings.length)
+				{
+					settings = menu.GameObj.PlayerSettings[port - 1];
+					if (settings)
+					{
+						costumeId = int(settings.costume);
+						team = int(settings.team);
+					};
+				};
+			}
+			catch (setErr:*)
+			{
+				settings = null;
+			};
+			try
+			{
+				Utils = EngineRefs.Utils;
+				if (!Utils)
+				{
+					Utils = getDefinitionByName("com.mcleodgaming.ssf2.util.Utils");
+				};
+				if (Utils && Utils.setColorFilterCharacter != null)
+				{
+					Utils.setColorFilterCharacter(mc, team, rosterId, costumeId, true, true);
+					applied = true;
+				};
+			}
+			catch (applyErr:*)
+			{
+				applied = false;
+				logLine("costume_apply fail id=" + rosterId + " " + applyErr);
+			};
+			lastCostumeId = costumeId;
+			lastCostumeApplied = applied;
+			logLine("costume_apply id=" + rosterId + " port=" + port
+				+ " costume=" + costumeId + " applied=" + (applied ? 1 : 0)
+				+ " via=" + via);
+			return ExpansionPickReadyRules.costumeApplyOk(true, "folder", costumeId, applied);
 		}
 
 		/**

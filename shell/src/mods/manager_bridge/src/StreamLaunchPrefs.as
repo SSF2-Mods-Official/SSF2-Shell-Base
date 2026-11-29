@@ -9,7 +9,6 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileStream;
 	import flash.utils.getTimer;
-	import flash.utils.setTimeout;
 
 	import ssf2mm.shared.EngineRefs;
 	import ssf2mm.shared.JsonFile;
@@ -25,6 +24,7 @@ package
 		private var m_fullscreenArm:Boolean;
 		private var m_wasFullscreen:Boolean;
 		private var m_leftFullscreenAt:int;
+		private var m_suppressEnterUntil:int;
 		private var m_skipMaximizeLogged:Boolean;
 
 		public function StreamLaunchPrefs(owner:Ssf2StreamMod)
@@ -288,6 +288,7 @@ package
 			if (e.fullScreen)
 			{
 				m_wasFullscreen = true;
+				m_suppressEnterUntil = 0;
 				return;
 			};
 			m_leftFullscreenAt = getTimer();
@@ -295,6 +296,7 @@ package
 			{
 				m_leftFullscreenAt = 1;
 			};
+			m_suppressEnterUntil = m_leftFullscreenAt + FullscreenFirstToggleRules.SUPPRESS_ENTER_MS;
 			log("fullscreen off");
 		}
 
@@ -305,12 +307,21 @@ package
 			var root:*;
 			var st:Stage;
 			var leftAgo:int;
+			var suppressLeft:int;
+			var action:String;
+			var alreadyFs:Boolean;
 			if (e.beforeDisplayState != NativeWindowDisplayState.NORMAL || e.afterDisplayState != NativeWindowDisplayState.MAXIMIZED)
 			{
 				return;
 			};
 			MainCls = EngineRefs.Main as Class;
-			if (m_fullscreenArm || (MainCls && MainCls["isFullscreen"]))
+			alreadyFs = Boolean(MainCls && MainCls["isFullscreen"]);
+			leftAgo = m_leftFullscreenAt > 0 ? (getTimer() - m_leftFullscreenAt) : 99999;
+			suppressLeft = m_suppressEnterUntil > 0 ? (m_suppressEnterUntil - getTimer()) : 0;
+			action = FullscreenFirstToggleRules.maximizeAction(
+				alreadyFs, m_fullscreenArm, m_wasFullscreen, leftAgo, suppressLeft);
+			nw = e.currentTarget as NativeWindow;
+			if (action == "ignore")
 			{
 				if (!m_skipMaximizeLogged)
 				{
@@ -319,9 +330,7 @@ package
 				};
 				return;
 			};
-			nw = e.currentTarget as NativeWindow;
-			leftAgo = m_leftFullscreenAt > 0 ? (getTimer() - m_leftFullscreenAt) : 99999;
-			if (m_wasFullscreen || leftAgo < 800)
+			if (action == "leave-keep")
 			{
 				m_wasFullscreen = false;
 				try
@@ -341,6 +350,7 @@ package
 			{
 				return;
 			};
+			/* Same user-gesture stack as maximize — deferred timer dropped first enter. */
 			m_fullscreenArm = true;
 			try
 			{
@@ -350,23 +360,25 @@ package
 			{
 			};
 			log("fullscreen arm");
-			setTimeout(function():void
+			try
 			{
-				m_fullscreenArm = false;
-				if (!MainCls || MainCls["isFullscreen"])
+				if (MainCls && !MainCls["isFullscreen"])
 				{
-					return;
+					root = MainCls["Root"] || MainCls["root"];
+					st = root && root.stage ? (root.stage as Stage) : null;
+					if (st)
+					{
+						st.displayState = StageDisplayState.FULL_SCREEN_INTERACTIVE;
+						m_wasFullscreen = true;
+						log("fullscreen on via=maximize");
+					};
 				};
-				root = MainCls["Root"] || MainCls["root"];
-				st = root && root.stage ? (root.stage as Stage) : null;
-				if (!st)
-				{
-					return;
-				};
-				st.displayState = StageDisplayState.FULL_SCREEN_INTERACTIVE;
-				m_wasFullscreen = true;
-				log("fullscreen on via=maximize");
-			}, 1);
+			}
+			catch (enterErr:*)
+			{
+				log("fullscreen enter: " + enterErr);
+			};
+			m_fullscreenArm = false;
 		}
 
 		/** Enter fullscreen when launch/boot asked for it (Configure → Open in fullscreen). */
