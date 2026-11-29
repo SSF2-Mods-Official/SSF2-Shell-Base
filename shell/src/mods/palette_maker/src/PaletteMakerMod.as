@@ -552,6 +552,57 @@ package
 			host["patch"]("palette.menu.setCharacter", function(n:String):void { PaletteMakerMenu.setCharacter(n); });
 			host["patch"]("palette.menu.isSessionActive", function():Boolean { return PaletteMakerMenu.isSessionActive; });
 			host["patch"]("palette.costumeSelectorClass", function():Class { return CostumeSelectorDisplay; });
+			/* Stream/test: open local costume grid for char. */
+			host["patch"]("palette.openCostumeGrid", function(charName:String):void
+			{
+				var cid:String = String(charName || "mario");
+				if (cid.length < 1)
+				{
+					cid = "mario";
+				};
+				try
+				{
+					Ssf2.MenuController.costumeSelectorDisplay.setCharacter(cid, 0, true, true);
+				}
+				catch (gridErr:*)
+				{
+					trace("[Palette Maker] openCostumeGrid: " + gridErr);
+				};
+			});
+			/* Stream/test: open Color Vault grid for char (same path as addonline_btn). */
+			host["patch"]("palette.openColorVault", function(charName:String):void
+			{
+				var cid:String = String(charName || "mario");
+				if (cid.length < 1)
+				{
+					cid = "mario";
+				};
+				try
+				{
+					Ssf2.MultiplayerManager.notify("Loading Color Vault costumes...");
+				}
+				catch (_n:*)
+				{
+				};
+				ColorVaultSync.fetchColorVaultCostumesFresh(cid,
+				{
+					"onComplete": function(costumes:Array):void
+					{
+						try
+						{
+							Ssf2.MenuController.costumeSelectorDisplay.setOnlineImportCostumes(cid, costumes);
+						}
+						catch (err:*)
+						{
+							trace("[Palette Maker] openColorVault show: " + err);
+						};
+					},
+					"onError": function(msg:String):void
+					{
+						trace("[Palette Maker] openColorVault err=" + msg);
+					}
+				});
+			});
 			host["patch"]("palette.discordClass", function():Class { return DiscordCostumePresence; });
 			host["patch"]("palette.discord.resolveLargeImage", function(k:String, t:String, ps:*):* { return DiscordCostumePresence.resolveLargeImage(k, t, ps); });
 			host["patch"]("mergeCostumeList", function(charName:String, baseList:Array):Array

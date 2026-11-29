@@ -435,6 +435,22 @@ package
 				};
 				return (true);
 			};
+			if (core.m_screen == "vault" && core.m_vaultAction == "colorvault")
+			{
+				if (core.introCtl.openColorVault(core.m_vaultPaletteChar))
+				{
+					log("applyLaunch color vault " + core.m_vaultPaletteChar);
+				};
+				return (true);
+			};
+			if (core.m_screen == "vault" && core.m_vaultAction == "costumegrid")
+			{
+				if (core.introCtl.openCostumeGrid(core.m_vaultPaletteChar))
+				{
+					log("applyLaunch costume grid " + core.m_vaultPaletteChar);
+				};
+				return (true);
+			};
 			if ((!core.m_screen || core.m_screen == "home") && !core.cssCtl.wantImmediateMatch())
 			{
 				core.introCtl.showPostIntroDestination();

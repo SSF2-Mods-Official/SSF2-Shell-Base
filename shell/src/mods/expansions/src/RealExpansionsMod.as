@@ -90,6 +90,47 @@ package
 						loadRealExpansionUi(onDone);
 					});
 					host.patch("expansions.trophyStandPose", ExpansionTrophyStand.pose);
+					/* Costume-grid cold open: note pack folder + kick charselect/stock decode. */
+					host.patch("expansion.ensureCostumeGridArt", function (id:String):void
+					{
+						var rid:String = String(id || "");
+						if (!rid || ExpansionPickReadyRules.isStockOrJunkId(rid))
+						{
+							return;
+						};
+						try
+						{
+							ExpansionPickReady.ensureOnPick(rid, "costume-grid");
+						}
+						catch (pickErr:*)
+						{
+						};
+						try
+						{
+							ExpansionFolderUi.ensureBd(rid, "charselect");
+							ExpansionFolderUi.ensureBd(rid, "stock");
+							ExpansionFolderUi.tryFolderAssetMC(rid, "charselect");
+							ExpansionFolderUi.tryFolderAssetMC(rid, "stock");
+						}
+						catch (folderErr:*)
+						{
+						};
+					});
+					host.patch("expansion.whenCharselectReady", function (id:String, onReady:Function):void
+					{
+						var rid:String = String(id || "");
+						if (!rid || onReady == null)
+						{
+							return;
+						};
+						try
+						{
+							ExpansionFolderUi.whenSlotReady(rid, "charselect", onReady);
+						}
+						catch (readyErr:*)
+						{
+						};
+					});
 					host.addHook("RESOURCE_LOADED", onClassicResourceLoaded);
 					host.addHook("MENU_SHOW", onCssMenuShowWarm);
 					host.addHook("CSS_LOAD_BAKE", onCssLoadBakeWarm);

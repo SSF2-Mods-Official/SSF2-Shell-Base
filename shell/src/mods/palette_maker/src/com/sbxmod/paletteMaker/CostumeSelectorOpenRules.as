@@ -333,6 +333,31 @@ package com.sbxmod.paletteMaker
 		}
 
 		/**
+		 * Class-cache must not store flash.display base types.
+		 * Folder PNG wrappers report qn flash.display::MovieClip; `new MovieClip()` is empty
+		 * and blanks expansion costume-menu PA/stock.
+		 */
+		public static function gridSymClassOk(qn:String):Boolean
+		{
+			var n:String;
+			if (!qn || qn.length < 1)
+			{
+				return false;
+			};
+			n = qn.split("::").join(".");
+			if (n == "flash.display.MovieClip"
+				|| n == "flash.display.Sprite"
+				|| n == "flash.display.Bitmap"
+				|| n == "flash.display.Shape"
+				|| n == "flash.display.DisplayObject"
+				|| n == "flash.display.DisplayObjectContainer")
+			{
+				return false;
+			};
+			return true;
+		}
+
+		/**
 		 * Random pool must stay inside the cycle (stock + favorites).
 		 * Fails if a non-cycle (non-favorited catalog) slot appears.
 		 */

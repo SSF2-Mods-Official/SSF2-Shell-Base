@@ -972,6 +972,102 @@ package
 			return (false);
 		}
 
+		/* Stream vaultAction=colorvault: fetch Color Vault + open costume grid (same as Online). */
+		internal function openColorVault(charName:String):Boolean
+		{
+			var ModHostCls:Class;
+			var RM:Class;
+			var charId:String;
+			var resId:String;
+			charId = String(charName || "mario");
+			if (charId.length < 1)
+			{
+				charId = "mario";
+			};
+			try
+			{
+				ModHostCls = EngineRefs.ModHost as Class;
+				RM = EngineRefs.ResourceManager as Class;
+				if (!ModHostCls || !RM)
+				{
+					log("openColorVault: engine classes missing");
+					return (false);
+				};
+				resId = String(RM["getResourceIdForCharacter"](charId));
+				RM["queueResources"]([resId]);
+				RM["load"]({"oncomplete": function (e:* = null):void
+				{
+					setTimeout(function ():void
+					{
+						try
+						{
+							ModHostCls["door"]("palette.openColorVault", [charId], undefined);
+							log("opened color vault " + charId);
+						}
+						catch (cvErr:*)
+						{
+							log("openColorVault door: " + cvErr);
+						};
+					}, 30);
+				}});
+				return (true);
+			}
+			catch (err:*)
+			{
+				log("openColorVault: " + err);
+				return (false);
+			};
+			return (false);
+		}
+
+		/* Stream vaultAction=costumegrid: local costume selector for char (expansion PA/stock check). */
+		internal function openCostumeGrid(charName:String):Boolean
+		{
+			var ModHostCls:Class;
+			var RM:Class;
+			var charId:String;
+			var resId:String;
+			charId = String(charName || "mario");
+			if (charId.length < 1)
+			{
+				charId = "mario";
+			};
+			try
+			{
+				ModHostCls = EngineRefs.ModHost as Class;
+				RM = EngineRefs.ResourceManager as Class;
+				if (!ModHostCls || !RM)
+				{
+					log("openCostumeGrid: engine classes missing");
+					return (false);
+				};
+				resId = String(RM["getResourceIdForCharacter"](charId));
+				RM["queueResources"]([resId]);
+				RM["load"]({"oncomplete": function (e:* = null):void
+				{
+					setTimeout(function ():void
+					{
+						try
+						{
+							ModHostCls["door"]("palette.openCostumeGrid", [charId], undefined);
+							log("opened costume grid " + charId);
+						}
+						catch (cgErr:*)
+						{
+							log("openCostumeGrid door: " + cgErr);
+						};
+					}, 30);
+				}});
+				return (true);
+			}
+			catch (err:*)
+			{
+				log("openCostumeGrid: " + err);
+				return (false);
+			};
+			return (false);
+		}
+
 		internal function maybeRedirectVaultToTitle(menu:*):void
 		{
 			var qn:String;

@@ -1392,7 +1392,22 @@ package com.sbxmod.paletteMaker
 					return stockIcon;
 				};
 			};
-			return getStockIcon(statsName, false);
+			stockIcon = getStockIcon(statsName, false);
+			/* getStockIcon falls back to random_stock — reject that for expansions. */
+			if (isExp && stockIcon)
+			{
+				try
+				{
+					if (getQualifiedClassName(stockIcon).indexOf("random_stock") >= 0)
+					{
+						return null;
+					};
+				}
+				catch (qnErr:*)
+				{
+				};
+			};
+			return stockIcon;
 		}
 		
 		public static function getSeriesIcon(statsName:String):MovieClip
@@ -1519,8 +1534,35 @@ package com.sbxmod.paletteMaker
 				noteTilePa(via, statsName);
 				return PA;
 			};
+			/* Never place rand_mc on expansion tiles — looks like "PA missing". */
+			if (isExp)
+			{
+				noteTilePa("miss", statsName);
+				return null;
+			};
 			noteTilePa("rand", statsName);
 			return Ssf2.ResourceManager.getLibraryMC("rand_mc");
+		}
+
+		/** Arm pack folder + charselect/stock before costume-grid paint (cold open). Once per open. */
+		public static function tryWarmExpansionGridArt(statsName:String):void
+		{
+			var ModHost:*;
+			if (!statsName)
+			{
+				return;
+			};
+			try
+			{
+				ModHost = Ssf2.ModHost;
+				if (ModHost && ModHost["door"] != null)
+				{
+					ModHost["door"]("expansion.ensureCostumeGridArt", [statsName], undefined);
+				};
+			}
+			catch (warmErr:*)
+			{
+			};
 		}
 
 		public static function getPixelArt(statsName:String, applyDefaultColor:Boolean=false):MovieClip

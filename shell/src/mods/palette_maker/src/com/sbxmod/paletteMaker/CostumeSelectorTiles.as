@@ -517,69 +517,10 @@ package com.sbxmod.paletteMaker
 		}
 
 		/**
-		 * Vault tile preview. Packs overrides with Class cache + shallow palette.
+		 * Vault tile preview. Packs overrides with paintCostumeTilePaStock (same as default menu).
 		 */
 		protected function ensureVaultTilePreview(index:int):void
 		{
-			var btn:*;
-			var costume:Object;
-			var ph:MovieClip;
-			var ph2:MovieClip;
-			var pa:MovieClip;
-			var stock:MovieClip;
-			if (!onlineImportMode || !containerButton || index < 0 || index >= containerButton.length)
-			{
-				return;
-			};
-			btn = containerButton[index];
-			if (!btn || !btn.ButtonInstance || !btn.ButtonInstance["pmNeedsPreview"])
-			{
-				return;
-			};
-			costume = allCostumes[index];
-			btn.ButtonInstance["pmNeedsPreview"] = false;
-			try
-			{
-				ph2 = MovieClip(btn.ButtonInstance.getChildByName("ph2"));
-				if (ph2)
-				{
-					while (ph2.numChildren > 0)
-					{
-						ph2.removeChildAt(0);
-					};
-					stock = PaletteMakerUtils.getStockIconForGrid(m_statsName);
-					if (stock)
-					{
-						ph2.addChild(stock);
-						if (costume && !costume.noRecolor)
-						{
-							Ssf2.Utils.replacePalette(stock, CostumeSelectorOpenRules.tilePaletteFor(costume, false), 2, true);
-						};
-					};
-				};
-				ph = MovieClip(btn.ButtonInstance.getChildByName("ph"));
-				if (ph)
-				{
-					while (ph.numChildren > 0)
-					{
-						ph.removeChildAt(0);
-					};
-					pa = PaletteMakerUtils.getPixelArtForGrid(m_statsName);
-					if (pa)
-					{
-						ph.addChild(pa);
-						try { pa.gotoAndStop(10); } catch (vaultPaFrame:Error) {};
-						if (costume && !costume.noRecolor)
-						{
-							Ssf2.Utils.replacePalette(pa, CostumeSelectorOpenRules.tilePaletteFor(costume, true), 2, true);
-						};
-					};
-				};
-			}
-			catch (err:Error)
-			{
-				btn.ButtonInstance["pmNeedsPreview"] = true;
-			};
 		}
 
 		protected function formatCostumeHoverTip(costume:Object):String

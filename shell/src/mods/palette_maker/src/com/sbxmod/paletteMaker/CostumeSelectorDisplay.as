@@ -334,6 +334,70 @@ package com.sbxmod.paletteMaker
 			m_gridRevealed = true;
 			stopCostumeGridFade();
 			PaletteDeep.note("[palette_maker] grid fade start n=" + (containerButton ? containerButton.length : 0) + " via=instant");
+			/* Expansion folder PNG decode is async — refill when charselect lands. */
+			if (!onlineImportMode && m_statsName && m_openPaVisible < n)
+			{
+				scheduleExpansionGridArtRefill(m_statsName);
+			};
+		}
+
+		/** After cold open miss: when folder charselect is ready, re-paint every tile. */
+		private function scheduleExpansionGridArtRefill(statsName:String):void
+		{
+			var ModHost:*;
+			var charId:String = String(statsName || "");
+			if (!charId)
+			{
+				return;
+			};
+			try
+			{
+				ModHost = Ssf2.ModHost;
+				if (!ModHost || ModHost["door"] == null)
+				{
+					return;
+				};
+				ModHost["door"]("expansion.whenCharselectReady", [charId, function ():void
+				{
+					var i:int;
+					var btn:*;
+					var costume:Object;
+					var paOk:Boolean;
+					var filled:int;
+					if (!containerButton || m_statsName != charId)
+					{
+						return;
+					};
+					filled = 0;
+					clearGridSymbolCache();
+					beginGridSymbolCache(charId);
+					i = 0;
+					while (i < containerButton.length)
+					{
+						btn = containerButton[i];
+						costume = allCostumes ? allCostumes[i] : null;
+						try
+						{
+							paOk = paintCostumeTilePaStock(btn, costume, i, false, true);
+							if (paOk)
+							{
+								filled++;
+							};
+						}
+						catch (refillErr:*)
+						{
+						};
+						i++;
+					};
+					m_openPaVisible = filled;
+					PaletteDeep.note("[palette_maker] grid art refill id=" + charId
+						+ " pa=" + filled + " n=" + containerButton.length + " via=charselect-ready");
+					clearGridSymbolCache();
+				}], undefined);
+			}
+			catch (schedErr:*)
+			{
+			};
 		}
 
 		/** Color Vault: paint every tile PA+stock shallow now (no 2/frame drip). */
@@ -355,7 +419,7 @@ package com.sbxmod.paletteMaker
 			PaletteDeep.note("[palette_maker] vault paint all n=" + n
 				+ " pa=" + m_openPaVisible
 				+ " stock=" + m_openStockPlaced
-				+ " via=preview-deep");
+				+ " via=shared");
 		}
 
 		private function paintCostumeBatch(maxSteps:int):void

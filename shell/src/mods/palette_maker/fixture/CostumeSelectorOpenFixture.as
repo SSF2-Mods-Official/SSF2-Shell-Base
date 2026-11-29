@@ -106,7 +106,34 @@ package
 
 			judgeVaultPaPalette();
 			judgeRandomCostumePool();
-			line("costume_open live=1 pa=1 stock=1 label=1 drip=0 budget=500 vaultPa=1 randPool=1");
+			judgeGridSymClass();
+			line("costume_open live=1 pa=1 stock=1 label=1 drip=0 budget=500 vaultPa=1 randPool=1 symCls=1");
+		}
+
+		/** Folder PNG wrappers must not Class-cache as flash.display::MovieClip (empty new). */
+		private function judgeGridSymClass():void
+		{
+			if (CostumeSelectorOpenRules.gridSymClassOk("flash.display::MovieClip"))
+			{
+				fail("flash.display::MovieClip must not Class-cache");
+			};
+			if (CostumeSelectorOpenRules.gridSymClassOk("flash.display.MovieClip"))
+			{
+				fail("flash.display.MovieClip must not Class-cache");
+			};
+			if (CostumeSelectorOpenRules.gridSymClassOk("flash.display::Sprite"))
+			{
+				fail("flash.display::Sprite must not Class-cache");
+			};
+			if (!CostumeSelectorOpenRules.gridSymClassOk("pikachu_charselect"))
+			{
+				fail("linkage Class must Class-cache");
+			};
+			if (!CostumeSelectorOpenRules.gridSymClassOk("costume_selector_fla.container"))
+			{
+				fail("shell linkage must Class-cache");
+			};
+			line("grid sym class gate ok");
 		}
 
 		/**
