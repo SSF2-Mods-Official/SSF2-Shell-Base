@@ -7,6 +7,7 @@ package
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 
+	import flash.display.BitmapData;
 	import com.mcleodgaming.ssf2.util.ExpansionPickReadyRules;
 
 	/**
@@ -179,7 +180,35 @@ package
 				fail("stock may mario without apply");
 			};
 			line("costume_apply ok");
-			line("pick_rules stock=0 arm=1 once=1 no-mario=1 hud=1 costume=1 apply=1");
+			judgeCostumeBitmapRecolor();
+			line("pick_rules stock=0 arm=1 once=1 no-mario=1 hud=1 costume=1 apply=1 bmp=1");
+		}
+
+		/**
+		 * Folder player-box PA is a Bitmap — costume pick must change pixels
+		 * (setColorFilterCharacter alone leaves natural art).
+		 */
+		private function judgeCostumeBitmapRecolor():void
+		{
+			var bd:BitmapData;
+			var before:uint;
+			var after:uint;
+			var hits:int;
+			bd = new BitmapData(4, 4, true, 0xFFFF0000);
+			before = uint(bd.getPixel32(1, 1));
+			hits = ExpansionPickReadyRules.remapPaBitmapExact(
+				bd, [0xFFFF0000], [0xFF00FF00]);
+			after = uint(bd.getPixel32(1, 1));
+			if (!ExpansionPickReadyRules.costumeBitmapRecolorOk(before, after, hits))
+			{
+				fail("costume bitmap PA pixels must change hits=" + hits);
+			};
+			if ((after & 0xFFFFFF) != 0x00FF00)
+			{
+				fail("costume bitmap PA pixel should be remapped green");
+			};
+			bd.dispose();
+			line("costume_bitmap_recolor ok hits=" + hits);
 		}
 
 		private function line(s:String):void

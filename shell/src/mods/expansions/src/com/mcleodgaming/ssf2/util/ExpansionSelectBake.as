@@ -11,6 +11,46 @@ package com.mcleodgaming.ssf2.util
 	public class ExpansionSelectBake
 	{
 		/**
+		 * Live CSS player-box PA: remap a folder BitmapData clone with costume
+		 * paletteSwapPA (body if PA empty) + AdjustColor bake. Mutates `bd`.
+		 * @return { hits:int, hs:Boolean, changed:Boolean }
+		 */
+		public static function paintCostumeOntoBd(bd:BitmapData, costume:Object):Object
+		{
+			var pal:Object;
+			var hits:int;
+			var hs:Boolean;
+			var UtilsCls:*;
+			if (!bd)
+			{
+				return { hits:0, hs:false, changed:false };
+			};
+			if (!costume)
+			{
+				return { hits:0, hs:false, changed:false };
+			};
+			pal = null;
+			if (costume.paletteSwapPA && costume.paletteSwapPA.colors is Array
+				&& (costume.paletteSwapPA.colors as Array).length > 0)
+			{
+				pal = costume.paletteSwapPA;
+			}
+			else if (costume.paletteSwap && costume.paletteSwap.colors is Array
+				&& (costume.paletteSwap.colors as Array).length > 0)
+			{
+				pal = costume.paletteSwap;
+			};
+			hits = pal ? applyExactRgbMap(bd, pal) : 0;
+			hs = false;
+			UtilsCls = EngineRefs.Utils;
+			if (UtilsCls && ("setColorFilter" in UtilsCls) && costumeHasAdjust(costume))
+			{
+				hs = applyCostumeAdjustToBd(bd, costume, UtilsCls);
+			};
+			return { hits:hits, hs:hs, changed:(hits > 0 || hs) };
+		}
+
+		/**
 		 * select.png PA: clone natural chip BD, exact-RGB palette map, then costume
 		 * AdjustColor (hue/sat/…) via Utils.setColorFilter — same order as
 		 * setColorFilterCharacter (filter on remapped pixels). Buu base is

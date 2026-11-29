@@ -3,6 +3,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.display.DisplayObject;
 	import flash.display.MovieClip;
 	import flash.display.Bitmap;
+	import flash.display.BitmapData;
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
@@ -129,7 +130,9 @@ package com.mcleodgaming.ssf2.util
 
 		/**
 		 * Recolor parked folder PA from PlayerSettings.costume.
-		 * @return true when setColorFilterCharacter ran for costume&gt;0 (or base apply attempted).
+		 * Folder charselect is a Bitmap — setColorFilterCharacter cannot remap pixels;
+		 * exact-RGB + AdjustColor bake (same as select bake) is required.
+		 * @return true when costume&gt;0 actually changed pixels/filters (or base attempted).
 		 */
 		public static function applyPortCostume(
 			menu:*,
@@ -142,10 +145,20 @@ package com.mcleodgaming.ssf2.util
 			var costumeId:int;
 			var team:int;
 			var Utils:*;
+			var RM:*;
+			var costume:Object;
+			var bmp:Bitmap;
+			var src:BitmapData;
+			var painted:BitmapData;
+			var bake:Object;
 			var applied:Boolean;
+			var hits:int;
+			var hs:int;
 			costumeId = -1;
 			team = -1;
 			applied = false;
+			hits = 0;
+			hs = 0;
 			lastCostumeId = -1;
 			lastCostumeApplied = false;
 			if (!mc || !rosterId || ExpansionPickReadyRules.isStockOrJunkId(rosterId))
@@ -171,15 +184,93 @@ package com.mcleodgaming.ssf2.util
 			};
 			try
 			{
-				Utils = EngineRefs.Utils;
-				if (!Utils)
+				bmp = null;
+				if (mc.numChildren > 0)
 				{
-					Utils = getDefinitionByName("com.mcleodgaming.ssf2.util.Utils");
+					bmp = mc.getChildAt(0) as Bitmap;
 				};
-				if (Utils && Utils.setColorFilterCharacter != null)
+				if (bmp && bmp.bitmapData)
 				{
-					Utils.setColorFilterCharacter(mc, team, rosterId, costumeId, true, true);
-					applied = true;
+					/* Folder PA is Bitmap — palette must hit pixels (filters alone stay natural). */
+					RM = EngineRefs.ssf2("util.ResourceManager");
+					if (!RM)
+					{
+						try
+						{
+							RM = getDefinitionByName("com.mcleodgaming.ssf2.util.ResourceManager");
+						}
+						catch (rmErr:*)
+						{
+							RM = null;
+						};
+					};
+					costume = null;
+					if (RM)
+					{
+						try
+						{
+							/*
+							 * getCostume(name, team:String|null, num).
+							 * Pass null team for strip index — an int team makes param2!=null and
+							 * skips every non-team costume (hits=0).
+							 * Class static — do not use ("getCostume" in RM).
+							 */
+							costume = RM["getCostume"](rosterId, null, costumeId) as Object;
+						}
+						catch (cosErr:*)
+						{
+							costume = null;
+							logLine("costume_apply getCostume fail id=" + rosterId
+								+ " costume=" + costumeId + " " + cosErr);
+						};
+					};
+					if (!costume)
+					{
+						logLine("costume_apply nocostume id=" + rosterId
+							+ " costume=" + costumeId + " via=" + via);
+					};
+					if (costume)
+					{
+						src = bmp.bitmapData;
+						painted = src.clone();
+						bake = ExpansionSelectBake.paintCostumeOntoBd(painted, costume);
+						hits = bake && bake.hits != null ? int(bake.hits) : 0;
+						hs = bake && bake.hs ? 1 : 0;
+						if (bake && bake.changed)
+						{
+							try
+							{
+								if (bmp.bitmapData && bmp.bitmapData != src)
+								{
+									bmp.bitmapData.dispose();
+								};
+							}
+							catch (dispErr:*)
+							{
+							};
+							bmp.bitmapData = painted;
+							applied = true;
+						}
+						else
+						{
+							try { painted.dispose(); } catch (d0:*) {};
+							/* Base / identity costume — park without remap still ok. */
+							applied = costumeId <= 0;
+						};
+					};
+				}
+				else
+				{
+					Utils = EngineRefs.Utils;
+					if (!Utils)
+					{
+						Utils = getDefinitionByName("com.mcleodgaming.ssf2.util.Utils");
+					};
+					if (Utils && Utils.setColorFilterCharacter != null)
+					{
+						Utils.setColorFilterCharacter(mc, team, rosterId, costumeId, true, true);
+						applied = true;
+					};
 				};
 			}
 			catch (applyErr:*)
@@ -191,6 +282,7 @@ package com.mcleodgaming.ssf2.util
 			lastCostumeApplied = applied;
 			logLine("costume_apply id=" + rosterId + " port=" + port
 				+ " costume=" + costumeId + " applied=" + (applied ? 1 : 0)
+				+ " hits=" + hits + " hs=" + hs
 				+ " via=" + via);
 			return ExpansionPickReadyRules.costumeApplyOk(true, "folder", costumeId, applied);
 		}

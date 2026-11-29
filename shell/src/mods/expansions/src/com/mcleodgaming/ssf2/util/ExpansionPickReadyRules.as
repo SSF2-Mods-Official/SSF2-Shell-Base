@@ -146,5 +146,70 @@ package com.mcleodgaming.ssf2.util
 			};
 			return true;
 		}
+
+		/**
+		 * Exact-RGB remap on a BitmapData (folder PA path). Returns hit count.
+		 * Live apply uses ExpansionSelectBake.paintCostumeOntoBd — same rule.
+		 */
+		public static function remapPaBitmapExact(
+			bmd:*,
+			colors:Array,
+			replacements:Array):int
+		{
+			var map:Object;
+			var i:int;
+			var w:int;
+			var h:int;
+			var x:int;
+			var y:int;
+			var px:uint;
+			var rgb:uint;
+			var hits:int;
+			if (!bmd || !colors || !replacements)
+			{
+				return 0;
+			};
+			map = {};
+			i = 0;
+			while (i < colors.length && i < replacements.length)
+			{
+				map[uint(colors[i]) & 0xFFFFFF] = uint(replacements[i]) & 0xFFFFFF;
+				i++;
+			};
+			hits = 0;
+			w = int(bmd.width);
+			h = int(bmd.height);
+			y = 0;
+			while (y < h)
+			{
+				x = 0;
+				while (x < w)
+				{
+					px = uint(bmd.getPixel32(x, y));
+					rgb = px & 0xFFFFFF;
+					if (map.hasOwnProperty(rgb))
+					{
+						bmd.setPixel32(x, y, (px & 0xFF000000) | uint(map[rgb]));
+						hits++;
+					};
+					x++;
+				};
+				y++;
+			};
+			return hits;
+		}
+
+		/** Folder PA costume apply must change pixels (not filters-only). */
+		public static function costumeBitmapRecolorOk(
+			beforeArgb:uint,
+			afterArgb:uint,
+			hits:int):Boolean
+		{
+			if (hits < 1)
+			{
+				return false;
+			};
+			return beforeArgb != afterArgb;
+		}
 	}
 }
