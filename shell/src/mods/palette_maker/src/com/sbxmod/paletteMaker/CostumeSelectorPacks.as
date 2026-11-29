@@ -66,10 +66,11 @@ package com.sbxmod.paletteMaker
 		protected var packBrowserHoveredRow:MovieClip = null;
 
 		/**
-		 * Local tile art. stockOnly=true: ph2 stock recolor only (open path — PA deep was ~4s on Pikachu).
-		 * Full path: PA in ph + stock in ph2.
+		 * Grid tile art (Hayven-shaped): PA in ph + stock in ph2 with shallow depth-2 recolor.
+		 * Deep applyCostumePreview only when CostumeSelectorOpenRules.needsDeepTilePaint.
+		 * @return true when PA was placed in ph (visible).
 		 */
-		protected function fillCostumeTileArt(btn:*, costume:Object, i:int, stockOnly:Boolean = false):void
+		protected function fillCostumeTileArt(btn:*, costume:Object, i:int, stockOnly:Boolean = false):Boolean
 		{
 			var previewIndex:int;
 			var PA:MovieClip;
@@ -77,9 +78,14 @@ package com.sbxmod.paletteMaker
 			var ph:MovieClip;
 			var ph2:MovieClip;
 			var previewChar:String = previewStatsNameForCostume(costume);
+			var paOk:Boolean;
+			var deep:Boolean;
+			paOk = false;
+			deep = CostumeSelectorOpenRules.needsDeepTilePaint(costume);
+			previewIndex = includeNoRecolorSlot ? (i - 2) : (i - 1);
 			if (!stockOnly)
 			{
-				PA = PaletteMakerUtils.getPixelArt(previewChar);
+				PA = PaletteMakerUtils.getPixelArtForGrid(previewChar);
 				if (PA)
 				{
 					ph = MovieClip(btn.ButtonInstance.getChildByName("ph"));
@@ -87,17 +93,17 @@ package com.sbxmod.paletteMaker
 					{
 						ph.addChild(PA);
 						try { PA.gotoAndStop(10); } catch (ignorePAFrame:Error) {};
+						paOk = true;
 						if (costume && costume.noRecolor)
 						{
 						}
-						else if (costume)
+						else if (deep && costume)
 						{
 							applyCostumePreview(PA, costume, true);
 						}
 						else
 						{
-							previewIndex = includeNoRecolorSlot ? (i - 2) : (i - 1);
-							Ssf2.Utils.setColorFilterCharacter(PA, -1, previewChar, previewIndex, true);
+							paintTileShallow(PA, previewChar, costume, previewIndex, true);
 						};
 					};
 				};
@@ -112,16 +118,73 @@ package com.sbxmod.paletteMaker
 					if (costume && costume.noRecolor)
 					{
 					}
-					else if (costume)
+					else if (deep && costume)
 					{
 						applyCostumePreview(charStock, costume, false);
 					}
 					else
 					{
-						previewIndex = includeNoRecolorSlot ? (i - 2) : (i - 1);
-						Ssf2.Utils.setColorFilterCharacter(charStock, -1, previewChar, previewIndex, false);
+						paintTileShallow(charStock, previewChar, costume, previewIndex, false);
 					};
 				};
+			};
+			return paOk;
+		}
+
+		/**
+		 * Hayven Utils path: AdjustColor + replacePalette depth 2.
+		 * Does not call PaletteDeep.setColorFilterCharacter (depth 12).
+		 */
+		protected function paintTileShallow(
+			mc:MovieClip,
+			statsName:String,
+			costume:Object,
+			costumeIndex:int,
+			usePA:Boolean):void
+		{
+			var colorObj:Object;
+			var palette:Object;
+			if (!mc)
+			{
+				return;
+			};
+			colorObj = null;
+			if (costume && (costume.paletteSwap || costume.paletteSwapPA))
+			{
+				colorObj = costume;
+			}
+			else
+			{
+				try
+				{
+					colorObj = Ssf2.ResourceManager.getCostume(statsName, null, costumeIndex);
+				}
+				catch (cosErr:Error)
+				{
+					colorObj = null;
+				};
+			};
+			if (!colorObj)
+			{
+				return;
+			};
+			try
+			{
+				Ssf2.Utils.setColorFilter(mc, colorObj);
+			}
+			catch (filtErr:Error)
+			{
+			};
+			palette = usePA
+				? (colorObj.paletteSwapPA || colorObj.paletteSwap)
+				: (colorObj.paletteSwap || colorObj.paletteSwapPA);
+			try
+			{
+				Ssf2.Utils.restorePaletteOriginals(mc, 2);
+				Ssf2.Utils.replacePalette(mc, palette, 2, true);
+			}
+			catch (palErr:Error)
+			{
 			};
 		}
 
