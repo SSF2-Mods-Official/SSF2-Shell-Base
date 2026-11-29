@@ -208,7 +208,7 @@ package com.mcleodgaming.ssf2.util
 				kill = File.applicationDirectory.resolvePath(KILL_REL);
 				if (kill && kill.exists)
 				{
-					GameLog.write("[roster_index] disabled via=kill-switch");
+					logLine("disabled via=kill-switch");
 					return;
 				};
 			}
@@ -220,7 +220,7 @@ package com.mcleodgaming.ssf2.util
 				file = File.applicationDirectory.resolvePath(INDEX_REL);
 				if (!file || !file.exists)
 				{
-					GameLog.write("[roster_index] miss path=" + INDEX_REL);
+					logLine("miss path=" + INDEX_REL);
 					return;
 				};
 				stream = new FileStream();
@@ -238,12 +238,12 @@ package com.mcleodgaming.ssf2.util
 				}
 				indexEntries();
 				s_enabled = s_entries && s_entries.length > 0;
-				GameLog.write("[roster_index] load n=" + (s_entries ? s_entries.length : 0)
+				logLine("load n=" + (s_entries ? s_entries.length : 0)
 					+ " on=" + (s_enabled ? 1 : 0));
 			}
 			catch (loadErr:*)
 			{
-				GameLog.write("[roster_index] load err " + loadErr);
+				logLine("load err " + loadErr);
 				s_enabled = false;
 				s_entries = [];
 			}
@@ -327,7 +327,7 @@ package com.mcleodgaming.ssf2.util
 			if (root)
 			{
 				root.addEventListener(Event.ENTER_FRAME, onPumpFrame, false, 0, true);
-				GameLog.write("[roster_index] pump start n=" + s_entries.length + " budget=" + BUDGET_MS);
+				logLine("pump start n=" + s_entries.length + " budget=" + BUDGET_MS);
 				return;
 			};
 			setTimeout(function ():void
@@ -337,7 +337,7 @@ package com.mcleodgaming.ssf2.util
 				if (r)
 				{
 					r.addEventListener(Event.ENTER_FRAME, onPumpFrame, false, 0, true);
-					GameLog.write("[roster_index] pump start n=" + s_entries.length + " budget=" + BUDGET_MS);
+					logLine("pump start n=" + s_entries.length + " budget=" + BUDGET_MS);
 					return;
 				};
 				applySliceSync(999999);
@@ -419,13 +419,30 @@ package com.mcleodgaming.ssf2.util
 			var cb:Function;
 			s_applied = true;
 			s_pumping = false;
-			GameLog.write("[roster_index] applied n=" + (s_entries ? s_entries.length : 0)
-				+ " via=" + (s_entries && s_entries.length > 120 ? "pump" : "sync"));
+			logLine("applied n=" + (s_entries ? s_entries.length : 0) + " via=pump");
 			cb = s_onApplied;
 			s_onApplied = null;
 			if (cb != null)
 			{
 				cb(true);
+			};
+		}
+
+		private static function logLine(msg:String):void
+		{
+			try
+			{
+				EngineRefs.gameLog("[roster_index] " + msg);
+			}
+			catch (logErr:*)
+			{
+				try
+				{
+					GameLog.write("[roster_index] " + msg);
+				}
+				catch (glErr:*)
+				{
+				};
 			};
 		}
 	}

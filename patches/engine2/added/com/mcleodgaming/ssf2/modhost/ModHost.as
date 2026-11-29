@@ -1345,7 +1345,16 @@ package com.mcleodgaming.ssf2.modhost
             }
             filePub = String(entry["file_pub"] || file);
             guid = entry["guid"] != null ? String(entry["guid"]) : "";
-            cssCache = ResourceManager.readExpansionCssCache(file);
+            /* Roster-scale index already has displayName — skip fighter SWF css-cache read
+             * (that sync open was the Title→CSS Not Responding storm at ~75 packs). */
+            if(Boolean(entry["skipCssCache"]))
+            {
+               cssCache = null;
+            }
+            else
+            {
+               cssCache = ResourceManager.readExpansionCssCache(file);
+            }
             Stats.writeStats({"cData":{
                "statsName":id,
                "displayName":(Boolean(cssCache) && Boolean(cssCache.displayName) ? cssCache.displayName : (entry["name"] != null ? entry["name"] : id)),

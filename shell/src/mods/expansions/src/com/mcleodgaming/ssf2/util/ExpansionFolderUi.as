@@ -307,16 +307,19 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
+      private static const WARM_KICKS_PER_SLICE:int = 6;
+
       private static function warmBudgetSlice() : void
       {
          var t0:int = getTimer();
          var id:String = null;
          var kicked:int = 0;
-         while(s_warmQueue && s_warmI < s_warmQueue.length)
+         /* Select chips only — charselect PA decode on CSS open flooded COMPLETE and Not Responded. */
+         while(s_warmQueue && s_warmI < s_warmQueue.length && kicked < WARM_KICKS_PER_SLICE)
          {
             id = String(s_warmQueue[s_warmI]);
             s_warmI++;
-            if(warmCssSlots(id))
+            if(ensureLoading(id, "select"))
             {
                kicked++;
             }
@@ -328,7 +331,7 @@ package com.mcleodgaming.ssf2.util
          if(kicked > 0)
          {
             GameLog.write("[real_expansions] css warm slice kicked=" + kicked + " i=" + s_warmI
-               + "/" + s_warmQueue.length + " ms=" + (getTimer() - t0));
+               + "/" + s_warmQueue.length + " ms=" + (getTimer() - t0) + " via=select-only");
          }
       }
 

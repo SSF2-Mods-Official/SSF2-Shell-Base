@@ -863,8 +863,8 @@ package com.mcleodgaming.ssf2.util
          return TRACE_UI_LINKS && ResourceManager.UI_LINK_DEBUG && Boolean(name);
       }
 
-      /** Same CSS surfaces as menu_editor CssGridLayout — Current can lag after mode switch. */
-      private static const CSS_MENU_KEYS:Array = ["CurrentCharacterSelectMenu","trainingMenu","vsMenu","classicMenu","allstarMenu","onlineCharacterMenu","eventMatchCharacterMenu"];
+      /** Live CSS only — trainingMenu/classicMenu getters construct + updateIcons (Not Responding). */
+      private static const CSS_MENU_KEYS:Array = ["CurrentCharacterSelectMenu"];
 
       /** Debounce updateIcons after select.png COMPLETE — never addChild at 0,0. */
       private static var s_cssIconsDirty:Boolean = false;

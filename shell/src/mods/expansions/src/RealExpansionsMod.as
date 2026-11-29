@@ -698,6 +698,7 @@ package
 		/**
 		 * Index path: register mappings entry without FileStream info.json.
 		 * Fighter path may be empty (CSS paint uses stamps only).
+		 * Does NOT call ModHost.registerMappedCharacter (that sync-reads fighter css cache).
 		 */
 		public static function registerFromIndex(host:*, mappings:Object, id:String, displayName:String, fighterRel:String):void
 		{
@@ -737,15 +738,64 @@ package
 				};
 				mappings.character[id] = entry;
 			};
-			if (host && entry)
+			if (entry)
 			{
-				try
+				entry["skipCssCache"] = true;
+				registerMappedLight(id, entry);
+			};
+		}
+
+		/**
+		 * Same as ModHost.registerMappedCharacter but never opens the fighter SWF
+		 * for css-cache — displayName comes from the roster index.
+		 */
+		private static function registerMappedLight(id:String, entry:Object):void
+		{
+			var RM:Class;
+			var ResCls:Class;
+			var res:*;
+			var file:String;
+			var filePub:String;
+			var type:*;
+			if (!id || !entry)
+			{
+				return;
+			};
+			file = String(entry["file"] || "");
+			if (!file)
+			{
+				return;
+			};
+			try
+			{
+				RM = EngineRefs.ssf2("util.ResourceManager") as Class;
+				ResCls = EngineRefs.ssf2("util.Resource") as Class;
+				if (!RM || !ResCls)
 				{
-					host.registerMappedCharacter(id, entry);
-				}
-				catch (regErr:*)
-				{
+					return;
 				};
+				if (RM["getResourceByID"](id))
+				{
+					return;
+				};
+				filePub = String(entry["file_pub"] || file);
+				/* Stats/displayName on pick — skip writeStats during index pump (was ×N UI cost). */
+				type = ResCls["CHARACTER_EXPANSION"];
+				res = new ResCls(id, file, filePub, "", type);
+				res["SoftFail"] = true;
+				RM["addResource"](res);
+				if (RM["manifestJSONData"])
+				{
+					if (!RM["manifestJSONData"]["character"])
+					{
+						RM["manifestJSONData"]["character"] = {};
+					};
+					RM["manifestJSONData"]["character"][id] = entry;
+				};
+			}
+			catch (lightErr:*)
+			{
+				EngineRefs.gameLog("[roster_index] map fail id=" + id + " err=" + lightErr);
 			};
 		}
 
@@ -784,24 +834,8 @@ package
 				{
 					id = mcName.substring(0, (mcName.length - tagged.length));
 					uiId = packUiId(id);
-					// Stamped select.png already has PA + baked name — folder PNG only (no assets.swf).
-					if ((suffix == "select" || suffix == "event") && ExpansionSelectFromHead.hasStamp(id))
-					{
-						try
-						{
-							mc = ExpansionFolderUi.tryFolderAssetMC(id, suffix);
-							if (mc)
-							{
-								return (mc);
-							};
-						}
-						catch (stampPngErr:*)
-						{
-						};
-						return (null);
-					};
-					/* Roster-scale: index says stamp present → PNG only; missing stamp → blank chip
-					 * (never fighter SWF / assets.swf for CSS paint). */
+					/* Roster-scale first: O(1) index — never sync-read info.json/select.png
+					 * via ExpansionSelectFromHead.hasStamp (that Not Responds on CSS open). */
 					if ((suffix == "select" || suffix == "event") && ExpansionRosterIndex.enabled())
 					{
 						if (ExpansionRosterIndex.hasStamp(id))
@@ -817,6 +851,22 @@ package
 							catch (idxPngErr:*)
 							{
 							};
+						};
+						return (null);
+					};
+					// Stamped select.png already has PA + baked name — folder PNG only (no assets.swf).
+					if ((suffix == "select" || suffix == "event") && ExpansionSelectFromHead.hasStamp(id))
+					{
+						try
+						{
+							mc = ExpansionFolderUi.tryFolderAssetMC(id, suffix);
+							if (mc)
+							{
+								return (mc);
+							};
+						}
+						catch (stampPngErr:*)
+						{
 						};
 						return (null);
 					};

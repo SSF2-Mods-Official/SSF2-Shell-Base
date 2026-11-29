@@ -1,5 +1,7 @@
 package
 {
+	import flash.utils.getTimer;
+
 	/**
 	 * Character Select roster persistence and sync: saved rows and page book (css_editor_rows,
 	 * css_editor_pages), stock defaults, id sanitizing, Random, and seen-expansion placement.
@@ -107,12 +109,16 @@ package
 			var saved:Array;
 			var liveCount:int;
 			var placed:int;
+			var t0:int;
+			var tBook:int;
+			var tFinish:int;
 			try
 			{
 				if (!mod.m_host)
 				{
 					return;
 				};
+				t0 = getTimer();
 				mappings = EditorEngine.mappings();
 				if (!mappings || !mappings.character_select_screen)
 				{
@@ -127,16 +133,20 @@ package
 				/* Reuse in-memory pages — re-parsing SAVE_PAGES every CSS show cost ~100ms. */
 				if ((mod.m_pages && mod.m_pages.length > 0) || loadPageBook())
 				{
+					tBook = getTimer() - t0;
 					if (mod.m_page < 0 || mod.m_page >= mod.m_pages.length)
 					{
 						mod.m_page = 0;
 					};
 					saved = GridRows.cloneRows(mod.m_pages[mod.m_page] as Array);
 					placed = finishSavedRoster(saved, mappings, true);
+					tFinish = getTimer() - t0;
 					/* Re-read rows after apply — pre-apply liveCount stays stock-sized. */
 					liveCount = GridRows.flatten(mappings.character_select_screen.rows as Array).length;
 					mod.m_rosterLive = GridRows.flatten(saved).length <= liveCount;
-					mod.cssLog("applySaved branch=pages savedIds=" + GridRows.flatten(saved).length + " liveIds=" + liveCount + " placed=" + placed);
+					mod.cssLog("applySaved branch=pages savedIds=" + GridRows.flatten(saved).length
+						+ " liveIds=" + liveCount + " placed=" + placed
+						+ " bookMs=" + tBook + " finishMs=" + tFinish);
 					return;
 				};
 				saved = EditorSave.loadRows(mod.m_host, SAVE_KEY, SAVE_KEY_OLD);

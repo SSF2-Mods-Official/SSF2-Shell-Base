@@ -764,9 +764,11 @@ package
 			m_rosterRetries--;
 			hashN = refreshMenuCssIcons(menu);
 			layoutSavedOnce(menu);
-			if (hashN != prev || m_rosterRetries < 1 || hashN >= need)
+			/* Roster-scale: always log so chip fill is visible in game.log. */
+			if (RosterScaleSave.enabled() || hashN != prev || m_rosterRetries < 1 || hashN >= need)
 			{
-				cssLog("roster retry hash=" + hashN + " need=" + need + " left=" + m_rosterRetries);
+				cssLog("roster retry hash=" + hashN + " need=" + need + " left=" + m_rosterRetries
+					+ (RosterScaleSave.enabled() ? " via=roster-scale" : ""));
 			};
 			if (need > 0 && hashN >= need && m_rosterLive)
 			{

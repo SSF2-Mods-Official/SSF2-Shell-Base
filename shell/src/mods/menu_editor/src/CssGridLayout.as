@@ -14,7 +14,8 @@ package
 	 */
 	public class CssGridLayout
 	{
-		private static const CSS_MENUS:Array = ["CurrentCharacterSelectMenu", "vsMenu", "trainingMenu", "classicMenu", "allstarMenu", "onlineCharacterMenu", "eventMatchCharacterMenu"];
+		/* Only the live CSS — vsMenu/trainingMenu/classic getters construct full menus + updateIcons (Not Responding). */
+		private static const CSS_MENUS:Array = ["CurrentCharacterSelectMenu"];
 		private static const MIN_CELL:Number = 8;
 
 		private var mod:CssEditorMod;
