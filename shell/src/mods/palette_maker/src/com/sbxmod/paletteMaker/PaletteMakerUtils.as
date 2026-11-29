@@ -1340,6 +1340,36 @@ package com.sbxmod.paletteMaker
 			};
 			return Ssf2.ResourceManager.getLibraryMC("random_stock");
 		}
+
+		/** Grid open: library stock first (skip expansion stock probe for registered stock chars). */
+		public static function getStockIconForGrid(statsName:String):MovieClip
+		{
+			var stockIcon:MovieClip;
+			var isExp:Boolean;
+			if (!statsName)
+			{
+				return Ssf2.ResourceManager.getLibraryMC("random_stock");
+			};
+			isExp = false;
+			try
+			{
+				isExp = Boolean(Ssf2.ResourceManager.isExpansionStatsName
+					&& Ssf2.ResourceManager.isExpansionStatsName(statsName));
+			}
+			catch (expCheck:Error)
+			{
+				isExp = false;
+			};
+			if (!isExp)
+			{
+				stockIcon = Ssf2.ResourceManager.getLibraryMC(statsName + "_stock");
+				if (stockIcon)
+				{
+					return stockIcon;
+				};
+			};
+			return getStockIcon(statsName, false);
+		}
 		
 		public static function getSeriesIcon(statsName:String):MovieClip
 		{

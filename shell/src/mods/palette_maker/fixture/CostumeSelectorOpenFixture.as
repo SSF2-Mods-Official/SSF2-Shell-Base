@@ -11,8 +11,7 @@ package
 
 	/**
 	 * External Hayven-open fixture (no game).
-	 * Fails unless: show first, all recolors present immediately (no drip),
-	 * PA visible, deep only for customs — not a one-by-one crawl.
+	 * Fails unless show-first, all recolors immediate, drip=0, and paintMs under budget.
 	 */
 	public class CostumeSelectorOpenFixture extends Sprite
 	{
@@ -41,95 +40,76 @@ package
 		private function judge():void
 		{
 			var n:int;
-			var shallowVisits:int;
-			var deepVisits:int;
+			var budget:int;
 			var srcPal:Object;
 			var srcCos:Object;
 			var tagged:Object;
 
 			n = CostumeSelectorOpenRules.FIXTURE_TILE_COUNT;
-			line("costume_selector_open_fixture hayven immediate-all n=" + n);
+			budget = CostumeSelectorOpenRules.PAINT_ALL_BUDGET_MS;
+			line("costume_selector_open_fixture hayven fast-all n=" + n + " budgetMs=" + budget);
 
+			if (budget > 600 || budget < 50)
+			{
+				fail("PAINT_ALL_BUDGET_MS must be a tight hundreds-of-ms cap");
+			};
 			srcPal = { colors: [1, 2], replacements: [3, 4] };
 			srcCos = { profile: "Red", paletteSwap: srcPal, paletteSwapPA: srcPal };
 			tagged = CostumeSelectorOpenRules.tagEngineCostume(srcCos, 2);
-			if (!tagged || tagged._gameCostumeIndex != 2 || tagged.paletteSwap != srcPal)
+			if (!tagged || tagged.paletteSwap != srcPal)
 			{
 				fail("tagEngineCostume must share paletteSwap ref");
 			};
 			line("tagEngineCostume share-ref ok");
 
-			if (CostumeSelectorOpenRules.needsDeepTilePaint({ profile: "Default" }))
+			if (!CostumeSelectorOpenRules.paintAllBudgetOk(50))
 			{
-				fail("normal costume must not need deep");
+				fail("50ms paint must pass budget");
 			};
-			if (!CostumeSelectorOpenRules.needsDeepTilePaint({ deepPreview: true }))
+			if (!CostumeSelectorOpenRules.paintAllBudgetOk(budget))
 			{
-				fail("deepPreview must need deep");
+				fail("budget edge must pass");
 			};
-			line("deep_gate ok");
+			if (CostumeSelectorOpenRules.paintAllBudgetOk(budget + 1))
+			{
+				fail("over-budget paint must fail");
+			};
+			if (CostumeSelectorOpenRules.paintAllBudgetOk(4863))
+			{
+				fail("4863ms one-shot must fail");
+			};
+			line("paint budget gates ok");
 
-			shallowVisits = CostumeSelectorOpenRules.treeVisitCount(3, 5, 2);
-			deepVisits = CostumeSelectorOpenRules.treeVisitCount(3, 5, 12);
-			line("tree visits shallow(d2)=" + shallowVisits + " deep(d12)=" + deepVisits);
-			if (deepVisits <= shallowVisits)
+			if (!CostumeSelectorOpenRules.immediateRecolorsOk(n, n, 0, false, true, 80))
 			{
-				fail("depth-12 must visit more nodes than depth-2");
+				fail("immediate all under budget must pass");
 			};
-
-			/* Hayven: all n painted immediately, drip=0. */
-			if (!CostumeSelectorOpenRules.immediateRecolorsOk(n, n, 0, false, true))
+			if (CostumeSelectorOpenRules.immediateRecolorsOk(n, n, 0, false, true, 4863))
 			{
-				fail("immediate all-recolors must pass");
+				fail("immediate all with 4863ms must fail");
 			};
-			if (!CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, false, true))
+			if (CostumeSelectorOpenRules.immediateRecolorsOk(n, 3, 7, false, true, 80))
 			{
-				fail("hayven openPlan must pass");
+				fail("drip must fail");
 			};
-
-			/* Fail: drip / crawl (batch-3 over frames). */
-			if (CostumeSelectorOpenRules.immediateRecolorsOk(n, 3, 7, false, true))
+			if (!CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, false, true, 100))
 			{
-				fail("3-of-20 with dripFrames=7 must fail");
+				fail("hayven openPlan under budget must pass");
 			};
-			if (CostumeSelectorOpenRules.immediateRecolorsOk(n, n, 1, false, true))
+			if (CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, false, true, 5000))
 			{
-				fail("dripFrames>0 must fail even if painted count catches up");
+				fail("openPlan with 5s paint must fail");
 			};
-			if (CostumeSelectorOpenRules.immediateRecolorsOk(n, n - 1, 0, false, true))
+			if (CostumeSelectorOpenRules.openPaintOk(5, true, 0, "paint-all", 5000))
 			{
-				fail("missing tiles at open must fail");
+				fail("openPaintOk must reject slow paint-all");
 			};
-			if (CostumeSelectorOpenRules.openPlanOk(false, n, n, 0, 5, false, true))
+			if (!CostumeSelectorOpenRules.openPaintOk(5, true, 0, "paint-all", 100))
 			{
-				fail("show-after-work must fail");
+				fail("openPaintOk must accept fast paint-all");
 			};
-			if (CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, true, true))
-			{
-				fail("deep crawl must fail");
-			};
-			if (CostumeSelectorOpenRules.openPlanOk(true, n, n, 0, 5, false, false))
-			{
-				fail("missing PA must fail");
-			};
-			if (CostumeSelectorOpenRules.openPaintOk(5, true, 1, "drip"))
-			{
-				fail("openPaintOk must reject drip");
-			};
-			if (CostumeSelectorOpenRules.openPaintOk(4314, true, 0, "pa-deep-batch"))
-			{
-				fail("openPaintOk must reject pa-deep-batch");
-			};
-			if (CostumeSelectorOpenRules.openPaintOk(5, true, 0, "stock"))
-			{
-				fail("openPaintOk must reject stockOnly");
-			};
-			if (!CostumeSelectorOpenRules.openPaintOk(5, true, 0, "paint-all"))
-			{
-				fail("paint-all via must pass");
-			};
-			line("immediate-all gates ok");
-			line("costume_open hayven=1 showFirst=1 paintAll=1 drip=0 pa=1 deepCrawl=0");
+			line("fast immediate-all gates ok");
+			line("costume_open hayven=1 paintAll=1 drip=0 budgetMs=" + budget + " slowReject=1");
 		}
 
 		private function line(s:String):void

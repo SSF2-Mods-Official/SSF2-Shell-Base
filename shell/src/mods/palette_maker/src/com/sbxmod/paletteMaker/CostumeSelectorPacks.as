@@ -5,7 +5,9 @@ package com.sbxmod.paletteMaker
     import flash.display.MovieClip;
     import flash.geom.Point;
     import flash.geom.Rectangle;
+	import flash.geom.Matrix;
     import flash.display.Bitmap;
+	import flash.display.BitmapData;
 	import flash.display.DisplayObject;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
@@ -65,24 +67,196 @@ package com.sbxmod.paletteMaker
 
 		protected var packBrowserHoveredRow:MovieClip = null;
 
+		/** Natural PA/stock bitmaps for one open (draw once; clone+threshold per tile). */
+		protected var m_gridPaBd:BitmapData = null;
+		protected var m_gridStockBd:BitmapData = null;
+		protected var m_gridArtChar:String = null;
+		protected var m_profPaGetMs:int = 0;
+		protected var m_profStockGetMs:int = 0;
+		protected var m_profRemapMs:int = 0;
+		protected var m_profTiles:int = 0;
+
+		protected function disposeGridArtCache():void
+		{
+			if (m_gridPaBd)
+			{
+				try { m_gridPaBd.dispose(); } catch (e1:Error) {};
+			};
+			if (m_gridStockBd)
+			{
+				try { m_gridStockBd.dispose(); } catch (e2:Error) {};
+			};
+			m_gridPaBd = null;
+			m_gridStockBd = null;
+			m_gridArtChar = null;
+		}
+
+		/** Raster library PA + stock once for this open (cuts N× getLibraryMC + replacePalette walks). */
+		protected function beginGridArtCache(statsName:String):void
+		{
+			var t0:int;
+			var pa:MovieClip;
+			var stock:MovieClip;
+			disposeGridArtCache();
+			m_profPaGetMs = 0;
+			m_profStockGetMs = 0;
+			m_profRemapMs = 0;
+			m_profTiles = 0;
+			if (!statsName)
+			{
+				return;
+			};
+			m_gridArtChar = statsName;
+			t0 = getTimer();
+			pa = PaletteMakerUtils.getPixelArtForGrid(statsName);
+			m_profPaGetMs = getTimer() - t0;
+			m_gridPaBd = rasterTileSource(pa);
+			t0 = getTimer();
+			stock = PaletteMakerUtils.getStockIconForGrid(statsName);
+			m_profStockGetMs = getTimer() - t0;
+			m_gridStockBd = rasterTileSource(stock);
+			PaletteDeep.note("[palette_maker] grid art cache char=" + statsName
+				+ " paBd=" + (m_gridPaBd ? (m_gridPaBd.width + "x" + m_gridPaBd.height) : "0")
+				+ " stockBd=" + (m_gridStockBd ? (m_gridStockBd.width + "x" + m_gridStockBd.height) : "0")
+				+ " getPaMs=" + m_profPaGetMs
+				+ " getStockMs=" + m_profStockGetMs);
+		}
+
+		protected function rasterTileSource(mc:MovieClip):BitmapData
+		{
+			var bounds:Rectangle;
+			var w:int;
+			var h:int;
+			var bd:BitmapData;
+			var mat:Matrix;
+			if (!mc)
+			{
+				return null;
+			};
+			try { mc.gotoAndStop(10); } catch (fr:Error) {};
+			bounds = mc.getBounds(mc);
+			if (bounds.width < 1 || bounds.height < 1)
+			{
+				return null;
+			};
+			w = Math.ceil(bounds.width);
+			h = Math.ceil(bounds.height);
+			if (w > 256) { w = 256; };
+			if (h > 256) { h = 256; };
+			bd = new BitmapData(w, h, true, 0);
+			mat = new Matrix();
+			mat.translate(-bounds.x, -bounds.y);
+			try
+			{
+				bd.draw(mc, mat, null, null, null, true);
+			}
+			catch (drawErr:Error)
+			{
+				try { bd.dispose(); } catch (d:Error) {};
+				return null;
+			};
+			return bd;
+		}
+
 		/**
-		 * Grid tile art (Hayven-shaped): PA in ph + stock in ph2 with shallow depth-2 recolor.
-		 * Deep applyCostumePreview only when CostumeSelectorOpenRules.needsDeepTilePaint.
-		 * @return true when PA was placed in ph (visible).
+		 * Grid tile art: prefer cached BMD clone + threshold (fast open).
+		 * Deep customs still use live MC + applyCostumePreview.
 		 */
 		protected function fillCostumeTileArt(btn:*, costume:Object, i:int, stockOnly:Boolean = false):Boolean
 		{
 			var previewIndex:int;
+			var previewChar:String = previewStatsNameForCostume(costume);
+			var paOk:Boolean;
+			var deep:Boolean;
+			var useCache:Boolean;
+			paOk = false;
+			deep = CostumeSelectorOpenRules.needsDeepTilePaint(costume);
+			previewIndex = includeNoRecolorSlot ? (i - 2) : (i - 1);
+			useCache = Boolean(m_gridPaBd || m_gridStockBd)
+				&& previewChar == m_gridArtChar
+				&& !deep
+				&& !stockOnly;
+			if (useCache)
+			{
+				paOk = fillCostumeTileArtCached(btn, costume, previewIndex);
+				m_profTiles++;
+				return paOk;
+			};
+			return fillCostumeTileArtLive(btn, costume, i, stockOnly, previewChar, previewIndex, deep);
+		}
+
+		protected function fillCostumeTileArtCached(btn:*, costume:Object, previewIndex:int):Boolean
+		{
+			var ph:MovieClip;
+			var ph2:MovieClip;
+			var holder:MovieClip;
+			var bd:BitmapData;
+			var bmp:Bitmap;
+			var colorObj:Object;
+			var palette:Object;
+			var t0:int;
+			var paOk:Boolean;
+			paOk = false;
+			colorObj = resolveTileColorObj(costume, m_gridArtChar, previewIndex);
+			ph = MovieClip(btn.ButtonInstance.getChildByName("ph"));
+			if (ph && m_gridPaBd)
+			{
+				bd = m_gridPaBd.clone();
+				if (!(costume && costume.noRecolor) && colorObj)
+				{
+					palette = colorObj.paletteSwapPA || colorObj.paletteSwap;
+					t0 = getTimer();
+					try { PaletteDeep.replacePaletteHelper(bd, palette, true); } catch (r1:Error) {};
+					m_profRemapMs += getTimer() - t0;
+				};
+				holder = new MovieClip();
+				bmp = new Bitmap(bd);
+				holder.addChild(bmp);
+				if (colorObj && !(costume && costume.noRecolor))
+				{
+					try { Ssf2.Utils.setColorFilter(holder, colorObj); } catch (f1:Error) {};
+				};
+				ph.addChild(holder);
+				paOk = true;
+			};
+			ph2 = MovieClip(btn.ButtonInstance.getChildByName("ph2"));
+			if (ph2 && m_gridStockBd)
+			{
+				bd = m_gridStockBd.clone();
+				if (!(costume && costume.noRecolor) && colorObj)
+				{
+					palette = colorObj.paletteSwap || colorObj.paletteSwapPA;
+					t0 = getTimer();
+					try { PaletteDeep.replacePaletteHelper(bd, palette, true); } catch (r2:Error) {};
+					m_profRemapMs += getTimer() - t0;
+				};
+				holder = new MovieClip();
+				bmp = new Bitmap(bd);
+				holder.addChild(bmp);
+				if (colorObj && !(costume && costume.noRecolor))
+				{
+					try { Ssf2.Utils.setColorFilter(holder, colorObj); } catch (f2:Error) {};
+				};
+				ph2.addChild(holder);
+			};
+			return paOk;
+		}
+
+		protected function fillCostumeTileArtLive(
+			btn:*,
+			costume:Object,
+			i:int,
+			stockOnly:Boolean,
+			previewChar:String,
+			previewIndex:int,
+			deep:Boolean):Boolean
+		{
 			var PA:MovieClip;
 			var charStock:MovieClip;
 			var ph:MovieClip;
 			var ph2:MovieClip;
-			var previewChar:String = previewStatsNameForCostume(costume);
 			var paOk:Boolean;
-			var deep:Boolean;
 			paOk = false;
-			deep = CostumeSelectorOpenRules.needsDeepTilePaint(costume);
-			previewIndex = includeNoRecolorSlot ? (i - 2) : (i - 1);
 			if (!stockOnly)
 			{
 				PA = PaletteMakerUtils.getPixelArtForGrid(previewChar);
@@ -131,10 +305,23 @@ package com.sbxmod.paletteMaker
 			return paOk;
 		}
 
-		/**
-		 * Hayven Utils path: AdjustColor + replacePalette depth 2.
-		 * Does not call PaletteDeep.setColorFilterCharacter (depth 12).
-		 */
+		protected function resolveTileColorObj(costume:Object, statsName:String, costumeIndex:int):Object
+		{
+			if (costume && (costume.paletteSwap || costume.paletteSwapPA))
+			{
+				return costume;
+			};
+			try
+			{
+				return Ssf2.ResourceManager.getCostume(statsName, null, costumeIndex);
+			}
+			catch (cosErr:Error)
+			{
+			};
+			return null;
+		}
+
+		/** Live-MC fallback: AdjustColor + replacePalette depth 2. */
 		protected function paintTileShallow(
 			mc:MovieClip,
 			statsName:String,
@@ -148,22 +335,7 @@ package com.sbxmod.paletteMaker
 			{
 				return;
 			};
-			colorObj = null;
-			if (costume && (costume.paletteSwap || costume.paletteSwapPA))
-			{
-				colorObj = costume;
-			}
-			else
-			{
-				try
-				{
-					colorObj = Ssf2.ResourceManager.getCostume(statsName, null, costumeIndex);
-				}
-				catch (cosErr:Error)
-				{
-					colorObj = null;
-				};
-			};
+			colorObj = resolveTileColorObj(costume, statsName, costumeIndex);
 			if (!colorObj)
 			{
 				return;
@@ -180,7 +352,6 @@ package com.sbxmod.paletteMaker
 				: (colorObj.paletteSwap || colorObj.paletteSwapPA);
 			try
 			{
-				/* Fresh library clips — no restore walk; depth 2 matches Hayven Utils. */
 				Ssf2.Utils.replacePalette(mc, palette, 2, true);
 			}
 			catch (palErr:Error)

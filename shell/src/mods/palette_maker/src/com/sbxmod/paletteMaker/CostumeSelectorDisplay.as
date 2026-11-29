@@ -279,6 +279,10 @@ package com.sbxmod.paletteMaker
 				+ " showFirst=1 paint=all"
 				+ " preRevealMs=" + (getTimer() - m_openT0));
 			paintT0 = getTimer();
+			if (n > 0 && m_statsName && !onlineImportMode)
+			{
+				beginGridArtCache(m_statsName);
+			};
 			if (n > 0)
 			{
 				paintCostumeBatch(n);
@@ -294,19 +298,24 @@ package com.sbxmod.paletteMaker
 			catch (finErr:Error)
 			{
 			};
-			/* deep= customs only is fine; deepCrawl gate is for stock PA-deep batch, not opt-in customs. */
+			PaletteDeep.note("[palette_maker] grid paint profile tiles=" + m_profTiles
+				+ " getPaMs=" + m_profPaGetMs
+				+ " getStockMs=" + m_profStockGetMs
+				+ " remapMs=" + m_profRemapMs
+				+ " paintMs=" + paintMs
+				+ " budget=" + CostumeSelectorOpenRules.PAINT_ALL_BUDGET_MS);
 			PaletteDeep.note("[palette_maker] grid paint all n=" + (containerButton ? containerButton.length : 0)
 				+ " pa=" + m_openPaVisible
 				+ " deepCustom=" + m_openDeepFrames
 				+ " drip=" + drip
 				+ " ms=" + paintMs
 				+ " ok=" + (CostumeSelectorOpenRules.immediateRecolorsOk(
-					n, containerButton ? containerButton.length : 0, drip, false, m_openPaVisible >= n || n < 1) ? 1 : 0));
+					n, containerButton ? containerButton.length : 0, drip, false, m_openPaVisible >= n || n < 1, paintMs) ? 1 : 0));
 			PaletteDeep.note("[palette_maker] grid build done n=" + (containerButton ? containerButton.length : 0)
 				+ " pa=" + m_openPaVisible
 				+ " drip=" + drip
-				+ " ok=" + (CostumeSelectorOpenRules.openPaintOk(0, m_openPaVisible >= n || n < 1, drip, "paint-all") ? 1 : 0));
-			/* All tiles already painted — show them together (no empty fade-in crawl). */
+				+ " ok=" + (CostumeSelectorOpenRules.openPaintOk(0, m_openPaVisible >= n || n < 1, drip, "paint-all", paintMs) ? 1 : 0));
+			disposeGridArtCache();
 			container.alpha = 1;
 			m_gridRevealed = true;
 			stopCostumeGridFade();

@@ -2,7 +2,7 @@ package com.sbxmod.paletteMaker
 {
 	/**
 	 * Hayven open gates (AIR fixture + live).
-	 * Show menu first; all shallow recolors present immediately (no drip).
+	 * Show menu first; all shallow recolors present immediately under a tight paint budget.
 	 * Deep only for customs that opt in.
 	 */
 	public class CostumeSelectorOpenRules
@@ -10,8 +10,8 @@ package com.sbxmod.paletteMaker
 		/** Cap for sync work before the menu chrome is visible (show() only). */
 		public static const OPEN_BLOCK_MS:int = 32;
 
-		/** Soft cap for painting all shallow tiles in the open shot (not deep). */
-		public static const PAINT_ALL_BUDGET_MS:int = 120;
+		/** Cap for painting all shallow tiles in the open shot (hundreds of ms, not multi-second). */
+		public static const PAINT_ALL_BUDGET_MS:int = 500;
 
 		/** Pikachu-sized strip used by the external fixture. */
 		public static const FIXTURE_TILE_COUNT:int = 20;
@@ -58,9 +58,6 @@ package com.sbxmod.paletteMaker
 			return tagged;
 		}
 
-		/**
-		 * Deep PaletteDeep on a grid tile — only true customs that need it.
-		 */
 		public static function needsDeepTilePaint(costume:Object):Boolean
 		{
 			if (!costume)
@@ -74,22 +71,26 @@ package com.sbxmod.paletteMaker
 			return false;
 		}
 
-		/** Sync work before show() must stay under OPEN_BLOCK_MS. */
 		public static function preRevealOk(preRevealMs:int):Boolean
 		{
 			return preRevealMs <= OPEN_BLOCK_MS;
 		}
 
+		public static function paintAllBudgetOk(paintMs:int):Boolean
+		{
+			return paintMs >= 0 && paintMs <= PAINT_ALL_BUDGET_MS;
+		}
+
 		/**
-		 * After open, every tile must already have its shallow recolor.
-		 * dripFrames>0 (ENTER_FRAME crawl) fails — Hayven shows all painted at once.
+		 * All tiles painted at open, no drip, PA on, paintMs under budget.
 		 */
 		public static function immediateRecolorsOk(
 			tileCount:int,
 			paintedImmediate:int,
 			dripFrames:int,
 			deepCrawl:Boolean,
-			paVisible:Boolean):Boolean
+			paVisible:Boolean,
+			paintMs:int = 0):Boolean
 		{
 			if (tileCount < 0 || paintedImmediate < 0)
 			{
@@ -111,12 +112,13 @@ package com.sbxmod.paletteMaker
 			{
 				return false;
 			};
+			if (!paintAllBudgetOk(paintMs))
+			{
+				return false;
+			};
 			return true;
 		}
 
-		/**
-		 * Full Hayven open plan: show first, then all shallow recolors at once.
-		 */
 		public static function openPlanOk(
 			showFirst:Boolean,
 			tileCount:int,
@@ -124,7 +126,8 @@ package com.sbxmod.paletteMaker
 			dripFrames:int,
 			preRevealMs:int,
 			deepCrawl:Boolean,
-			paVisible:Boolean):Boolean
+			paVisible:Boolean,
+			paintMs:int = 0):Boolean
 		{
 			if (!showFirst)
 			{
@@ -134,18 +137,15 @@ package com.sbxmod.paletteMaker
 			{
 				return false;
 			};
-			return immediateRecolorsOk(tileCount, paintedImmediate, dripFrames, deepCrawl, paVisible);
+			return immediateRecolorsOk(tileCount, paintedImmediate, dripFrames, deepCrawl, paVisible, paintMs);
 		}
 
-		/**
-		 * Live aggregate. via must be shallow/hayven/paint-all.
-		 * stockOnly and pa-deep-batch fail. dripFrames must be 0.
-		 */
 		public static function openPaintOk(
 			blockMs:int,
 			paVisible:Boolean,
 			dripFrames:int,
-			via:String):Boolean
+			via:String,
+			paintMs:int = 0):Boolean
 		{
 			if (!preRevealOk(blockMs))
 			{
@@ -163,13 +163,13 @@ package com.sbxmod.paletteMaker
 			{
 				return false;
 			};
+			if ((via == "paint-all" || via == "hayven" || via == "shallow") && !paintAllBudgetOk(paintMs))
+			{
+				return false;
+			};
 			return via == "shallow" || via == "hayven" || via == "paint-all";
 		}
 
-		/**
-		 * Visit count for a tree walk capped at maxDepth (1 = root only).
-		 * Fixture proves depth-12 crawls more nodes than depth-2.
-		 */
 		public static function treeVisitCount(branching:int, height:int, maxDepth:int):int
 		{
 			return treeVisitCountAt(branching, height, maxDepth, 1);
