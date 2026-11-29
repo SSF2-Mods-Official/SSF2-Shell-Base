@@ -15,6 +15,53 @@
 ## why: reset isStarted so a new match can start after teardown
 @@ 76 0 da39a3ee5e6b4b0d 1
 +         isStarted = false;
+## private static function setupRandomCostumes() : void
+## why: random costume pool = stock + favorites via palette.randomCostumePool
+@@ 119 1 ad4307eec6004feb 2
++               var doorPool:Array = ModHost.door(ModPatches.PALETTE_RANDOM_COSTUME_POOL,[statsName],null) as Array;
++               if(Boolean(doorPool) && doorPool.length > 0)
+@@ 121 1 37aaba1e8199126c 1
++                  for(costumeNum = 0; costumeNum < doorPool.length; costumeNum++)
+@@ 123 1 d76381ecb488a447 14
++                     found = false;
++                     var poolSlot:int = int(doorPool[costumeNum]);
++                     for(i = 0; i < currentGame.PlayerSettings.length; i++)
+=137
++                        altStatsName = GameController.getStatsNameForPlayer(i,currentGame.PlayerSettings);
++                        if(Boolean(currentGame.PlayerSettings[i].exist && altStatsName) && Boolean(currentGame.PlayerSettings[i].costume == poolSlot) && i != k)
++                        {
++                           found = true;
++                        }
+=139
++                     if(!found)
+=137
++                        randCostumeArr.push(poolSlot);
+=139
+@@ 126 1 bd9fcbb3c07e9071 1
++               else
+@@ 128 5 ce1c45c25e547704 0
+@@ 135 2 4f7554f74418c45c 1
++                     if(Boolean(currentGame.PlayerSettings[i].exist && currentGame.PlayerSettings[i].character) && Boolean(currentGame.PlayerSettings[i].costume == -1) && i != k)
+@@ 143 1 d0ac9faaca23cbb1 1
++                     randCostumeArr.push(-1);
+@@ 145 1 3e5b2213de17a5d6 17
++                  while(costumeNum < ResourceManager.getCostumeCount(statsName) - 2)
+=122
++                     found = false;
++                     for(i = 0; i < currentGame.PlayerSettings.length; i++)
+=137
++                        altStatsName = GameController.getStatsNameForPlayer(i,currentGame.PlayerSettings);
++                        if(Boolean(currentGame.PlayerSettings[i].exist && altStatsName) && Boolean(currentGame.PlayerSettings[i].costume == costumeNum) && i != k)
++                        {
++                           found = true;
++                        }
+=139
++                     if(!found)
+=137
++                        randCostumeArr.push(costumeNum);
+=139
++                     costumeNum++;
+=124
 ## public static function startMatch(_:Game = null) : void
 ## why: expansion stages via EXPANSION_RM door; music falls back to a loaded track; MODE_START hook
 @@ 158 0 da39a3ee5e6b4b0d 1

@@ -526,6 +526,7 @@ package
 			host["patch"]("palette.resolvePlayerSettingsCostumes", function(ps:*, cb:Function):void { P.resolvePlayerSettingsCostumes(ps, cb); });
 			host["patch"]("palette.isCostumeSlotInCycle", function(n:String, slot:int):Boolean { return P.isCostumeSlotInCycle(n, slot); });
 			host["patch"]("palette.stepCostumeCycle", function(n:String, slot:int, direction:int):int { return P.stepCostumeCycle(n, slot, direction); });
+			host["patch"]("palette.randomCostumePool", function(n:String):Array { return P.buildRandomCostumePool(n); });
 			host["patch"]("palette.syncDuringLoad", function(onProgress:Function, onDone:Function):Boolean { return P.syncDuringLoad(onProgress, onDone); });
 			host["patch"]("palette.preloadAllColorVaultCostumes", function():void { P.preloadAllColorVaultCostumes(); });
 			host["patch"]("palette.getCharsCompatibleWithCostumes", function():Array { return P.getCharsCompatibleWithCostumes(); });

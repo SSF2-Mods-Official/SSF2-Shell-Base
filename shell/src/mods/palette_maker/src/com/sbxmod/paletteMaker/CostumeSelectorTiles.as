@@ -553,7 +553,7 @@ package com.sbxmod.paletteMaker
 						ph2.addChild(stock);
 						if (costume && !costume.noRecolor)
 						{
-							Ssf2.Utils.replacePalette(stock, costume.paletteSwap || costume.paletteSwapPA, 2, true);
+							Ssf2.Utils.replacePalette(stock, CostumeSelectorOpenRules.tilePaletteFor(costume, false), 2, true);
 						};
 					};
 				};
@@ -571,7 +571,7 @@ package com.sbxmod.paletteMaker
 						try { pa.gotoAndStop(10); } catch (vaultPaFrame:Error) {};
 						if (costume && !costume.noRecolor)
 						{
-							Ssf2.Utils.replacePalette(pa, costume.paletteSwapPA || costume.paletteSwap, 2, true);
+							Ssf2.Utils.replacePalette(pa, CostumeSelectorOpenRules.tilePaletteFor(costume, true), 2, true);
 						};
 					};
 				};

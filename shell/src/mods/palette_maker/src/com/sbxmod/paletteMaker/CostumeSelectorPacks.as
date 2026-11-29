@@ -375,9 +375,11 @@ package com.sbxmod.paletteMaker
 			{
 				return;
 			};
-			palette = usePA
-				? (colorObj.paletteSwapPA || colorObj.paletteSwap)
-				: (colorObj.paletteSwap || colorObj.paletteSwapPA);
+			palette = CostumeSelectorOpenRules.tilePaletteFor(colorObj, usePA);
+			if (!CostumeSelectorOpenRules.paletteBlockHasColors(palette))
+			{
+				return;
+			};
 			try
 			{
 				Ssf2.Utils.replacePalette(mc, palette, 2, true);

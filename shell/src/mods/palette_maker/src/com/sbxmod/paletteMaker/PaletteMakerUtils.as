@@ -611,6 +611,30 @@ package com.sbxmod.paletteMaker
 			return isFavoriteIndex(statsName, slot - origin);
 		}
 
+		/**
+		 * Random-character costume pool: same stops as shield/grab (stock + favorited catalog).
+		 * Non-favorited customs are excluded.
+		 */
+		public static function buildRandomCostumePool(statsName:String):Array
+		{
+			var slots:Array;
+			var out:Array;
+			var i:int;
+			slots = buildCostumeCycle(statsName);
+			out = [];
+			i = 0;
+			while (slots && i < slots.length)
+			{
+				out.push(int(slots[i]));
+				i++;
+			};
+			if (out.length == 0)
+			{
+				out.push(-1);
+			};
+			return out;
+		}
+
 		/** Next shield/grab stop: stock slots in order, then favorites in favorites-file order. */
 		public static function stepCostumeCycle(statsName:String, current:int, direction:int):int
 		{

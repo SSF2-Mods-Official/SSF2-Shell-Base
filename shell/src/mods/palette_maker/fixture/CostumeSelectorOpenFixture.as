@@ -11,7 +11,8 @@ package
 
 	/**
 	 * Fails if PA missing, stock not placed, label "undefined",
-	 * bitmap-cache art, drip, or paintMs > 500.
+	 * bitmap-cache art, drip, paintMs > 500, vault PA palette empty,
+	 * or random costume pool includes non-cycle slots.
 	 */
 	public class CostumeSelectorOpenFixture extends Sprite
 	{
@@ -101,7 +102,59 @@ package
 				fail("bad labels must fail");
 			};
 			line("budget+plan gates ok");
-			line("costume_open live=1 pa=1 stock=1 label=1 drip=0 budget=500");
+
+			judgeVaultPaPalette();
+			judgeRandomCostumePool();
+			line("costume_open live=1 pa=1 stock=1 label=1 drip=0 budget=500 vaultPa=1 randPool=1");
+		}
+
+		/** Color Vault: empty paletteSwapPA must not leave PA unrecolored when body has pairs. */
+		private function judgeVaultPaPalette():void
+		{
+			var vault:Object;
+			var chosen:Object;
+			vault = {
+				paletteSwap: { colors: [0xFF0000], replacements: [0x00FF00] },
+				paletteSwapPA: { colors: [], replacements: [] }
+			};
+			chosen = CostumeSelectorOpenRules.tilePaletteFor(vault, true);
+			if (!CostumeSelectorOpenRules.vaultPaRecolorOk(vault, chosen))
+			{
+				fail("vault PA must use body colors when PA block empty");
+			};
+			if (!CostumeSelectorOpenRules.paletteBlockHasColors(chosen))
+			{
+				fail("vault PA chosen palette must have colors");
+			};
+			if (uint(chosen.colors[0]) != 0xFF0000)
+			{
+				fail("vault PA should pick body source color");
+			};
+			line("vault PA palette gates ok");
+		}
+
+		/** Random pool: stock+favorites only — non-favorited catalog slots must not appear. */
+		private function judgeRandomCostumePool():void
+		{
+			var cycle:Array;
+			var good:Array;
+			var bad:Array;
+			cycle = [-1, 0, 1, 5];
+			good = [-1, 0, 1, 5];
+			bad = [-1, 0, 1, 2, 5];
+			if (!CostumeSelectorOpenRules.randomCostumePoolOk(good, cycle))
+			{
+				fail("cycle-only pool must pass");
+			};
+			if (CostumeSelectorOpenRules.randomCostumePoolOk(bad, cycle))
+			{
+				fail("pool with non-favorited slot 2 must fail");
+			};
+			if (CostumeSelectorOpenRules.randomCostumePoolOk([], cycle))
+			{
+				fail("empty pool must fail");
+			};
+			line("random costume pool gates ok");
 		}
 
 		private function line(s:String):void

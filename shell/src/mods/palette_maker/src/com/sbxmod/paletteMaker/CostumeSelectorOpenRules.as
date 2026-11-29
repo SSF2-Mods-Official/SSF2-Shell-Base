@@ -157,6 +157,159 @@ package com.sbxmod.paletteMaker
 			return false;
 		}
 
+		/** True when a palette block has at least one color pair. */
+		public static function paletteBlockHasColors(block:Object):Boolean
+		{
+			if (!block)
+			{
+				return false;
+			};
+			if (!(block.colors is Array) || !(block.replacements is Array))
+			{
+				return false;
+			};
+			return block.colors.length > 0 && block.replacements.length > 0;
+		}
+
+		/**
+		 * Tile recolor palette. PA uses body+PA combined (vault often stores color only in
+		 * paletteSwap; an empty paletteSwapPA object must not win over body).
+		 */
+		public static function tilePaletteFor(costume:Object, usePA:Boolean):Object
+		{
+			var body:Object;
+			var pa:Object;
+			var combined:Object;
+			if (!costume)
+			{
+				return null;
+			};
+			body = costume.paletteSwap;
+			pa = costume.paletteSwapPA;
+			if (usePA)
+			{
+				combined = combinePaletteBlocksLite(body, pa);
+				if (paletteBlockHasColors(combined))
+				{
+					return combined;
+				};
+				if (paletteBlockHasColors(pa))
+				{
+					return pa;
+				};
+				if (paletteBlockHasColors(body))
+				{
+					return body;
+				};
+				return pa || body;
+			};
+			if (paletteBlockHasColors(body))
+			{
+				return body;
+			};
+			if (paletteBlockHasColors(pa))
+			{
+				return pa;
+			};
+			return body || pa;
+		}
+
+		/** Merge two palette blocks; later block wins on a shared source color. */
+		public static function combinePaletteBlocksLite(a:Object, b:Object):Object
+		{
+			var block:Object;
+			var i:int;
+			var key:String;
+			var colors:Array;
+			var replacements:Array;
+			var seen:Object;
+			var order:Array;
+			var blocks:Array;
+			colors = [];
+			replacements = [];
+			seen = {};
+			order = [];
+			blocks = [a, b];
+			for each (block in blocks)
+			{
+				if (!block || !(block.colors is Array) || !(block.replacements is Array))
+				{
+					continue;
+				};
+				i = 0;
+				while (i < block.colors.length && i < block.replacements.length)
+				{
+					key = String(uint(block.colors[i]));
+					if (!seen.hasOwnProperty(key))
+					{
+						order.push(key);
+					};
+					seen[key] = uint(block.replacements[i]);
+					i++;
+				};
+			};
+			for each (key in order)
+			{
+				colors.push(uint(key));
+				replacements.push(uint(seen[key]));
+			};
+			return { colors: colors, replacements: replacements };
+		}
+
+		/**
+		 * Vault PA must recolor when the costume has body and/or PA pairs.
+		 * Empty paletteSwapPA alone must not leave PA natural.
+		 */
+		public static function vaultPaRecolorOk(costume:Object, chosenPalette:Object):Boolean
+		{
+			if (!costume)
+			{
+				return false;
+			};
+			if (!paletteBlockHasColors(costume.paletteSwap) && !paletteBlockHasColors(costume.paletteSwapPA))
+			{
+				return true;
+			};
+			return paletteBlockHasColors(chosenPalette);
+		}
+
+		/**
+		 * Random pool must stay inside the cycle (stock + favorites).
+		 * Fails if a non-cycle (non-favorited catalog) slot appears.
+		 */
+		public static function randomCostumePoolOk(pool:Array, cycleSlots:Array):Boolean
+		{
+			var i:int;
+			var slot:int;
+			var inCycle:Object;
+			if (!pool || pool.length < 1)
+			{
+				return false;
+			};
+			if (!cycleSlots || cycleSlots.length < 1)
+			{
+				return false;
+			};
+			inCycle = {};
+			i = 0;
+			while (i < cycleSlots.length)
+			{
+				inCycle[int(cycleSlots[i])] = true;
+				i++;
+			};
+			i = 0;
+			while (i < pool.length)
+			{
+				slot = int(pool[i]);
+				if (!inCycle[slot])
+				{
+					return false;
+				};
+				i++;
+			};
+			return true;
+		}
+
 		public static function preRevealOk(preRevealMs:int):Boolean
 		{
 			return preRevealMs <= OPEN_BLOCK_MS;
