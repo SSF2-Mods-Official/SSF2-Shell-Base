@@ -863,8 +863,12 @@ package com.mcleodgaming.ssf2.util
          return TRACE_UI_LINKS && ResourceManager.UI_LINK_DEBUG && Boolean(name);
       }
 
-      /** Live CSS only — trainingMenu/classicMenu getters construct + updateIcons (Not Responding). */
-      private static const CSS_MENU_KEYS:Array = ["CurrentCharacterSelectMenu"];
+      /**
+       * Never call MenuController.trainingMenu / classicMenu getters here — they construct
+       * and updateIcons (Title→CSS Not Responding at roster scale). Use the MENU_SHOW note.
+       */
+      private static var s_liveCssMenu:* = null;
+      private static var s_refreshSkipLogged:Object = {};
 
       /** Debounce updateIcons after select.png COMPLETE — never addChild at 0,0. */
       private static var s_cssIconsDirty:Boolean = false;
@@ -888,8 +892,6 @@ package com.mcleodgaming.ssf2.util
       public static function refreshCssSelectIcon(statsName:String) : void
       {
          var menu:* = undefined;
-         var key:String = null;
-         var i:int = 0;
          var needFill:Boolean = false;
          if(!statsName)
          {
@@ -905,23 +907,12 @@ package com.mcleodgaming.ssf2.util
                   needFill = true;
                }
             }
-            i = 0;
-            while(i < CSS_MENU_KEYS.length)
+            if(s_liveCssMenu && s_liveCssMenu != menu && cssMenuHasHash(s_liveCssMenu))
             {
-               key = String(CSS_MENU_KEYS[i]);
-               try
-               {
-                  menu = MenuController[key];
-               }
-               catch(keyErr:*)
-               {
-                  menu = null;
-               }
-               if(cssMenuHasHash(menu) && !replaceCssSelectIconOnMenu(menu, statsName))
+               if(!replaceCssSelectIconOnMenu(s_liveCssMenu, statsName))
                {
                   needFill = true;
                }
-               i++;
             }
             if(needFill)
             {
@@ -950,8 +941,6 @@ package com.mcleodgaming.ssf2.util
       private static function flushCssIconsDirty() : void
       {
          var menu:* = undefined;
-         var key:String = null;
-         var i:int = 0;
          var n:int = 0;
          s_cssIconsDirty = false;
          try
@@ -968,30 +957,16 @@ package com.mcleodgaming.ssf2.util
                {
                }
             }
-            i = 0;
-            while(i < CSS_MENU_KEYS.length)
+            if(s_liveCssMenu && s_liveCssMenu != menu && cssMenuHasHash(s_liveCssMenu))
             {
-               key = String(CSS_MENU_KEYS[i]);
                try
                {
-                  menu = MenuController[key];
+                  s_liveCssMenu["updateIcons"]();
+                  n++;
                }
-               catch(keyErr:*)
+               catch(upLive:*)
                {
-                  menu = null;
                }
-               if(cssMenuHasHash(menu))
-               {
-                  try
-                  {
-                     menu["updateIcons"]();
-                     n++;
-                  }
-                  catch(upErr:*)
-                  {
-                  }
-               }
-               i++;
             }
             if(n > 0)
             {
@@ -1058,6 +1033,15 @@ package com.mcleodgaming.ssf2.util
          return false;
       }
 
+      /** Versus / Training CSS MENU_SHOW — refresh after charselect decode without heavy getters. */
+      public static function noteLiveCssMenu(menu:*) : void
+      {
+         if(cssMenuHasPorts(menu))
+         {
+            s_liveCssMenu = menu;
+         }
+      }
+
       public static function refreshCssPortraitIfSelected(statsName:String) : void
       {
          var menu:* = undefined;
@@ -1074,6 +1058,12 @@ package com.mcleodgaming.ssf2.util
             menu = cssMenuForPortraitRefresh();
             if(!menu || !menu.GameObj || !menu.GameObj.PlayerSettings)
             {
+               /* One line — avoid spam when classic map resolves before CSS MENU_SHOW. */
+               if(!s_refreshSkipLogged[statsName])
+               {
+                  s_refreshSkipLogged[statsName] = true;
+                  GameLog.write("[real_expansions] css pa refresh skip id=" + statsName + " via=no-menu");
+               }
                return;
             }
             i = 0;
@@ -1092,9 +1082,15 @@ package com.mcleodgaming.ssf2.util
             {
                GameLog.write("[real_expansions] css pa refresh id=" + statsName + " ports=" + n);
             }
+            else if(!s_refreshSkipLogged["port:" + statsName])
+            {
+               s_refreshSkipLogged["port:" + statsName] = true;
+               GameLog.write("[real_expansions] css pa refresh skip id=" + statsName + " via=no-port");
+            }
          }
          catch(err:*)
          {
+            GameLog.write("[real_expansions] css pa refresh err id=" + statsName + " " + err);
          }
       }
 
@@ -1283,43 +1279,49 @@ package com.mcleodgaming.ssf2.util
          return 0;
       }
 
-      /** On-screen CSS menu. CurrentCharacterSelectMenu alone misses Training after Versus. */
+      /**
+       * Live CSS for PA refresh. Prefer MENU_SHOW note (safe). CurrentCharacterSelectMenu
+       * when on-screen. Never touch trainingMenu/classicMenu getters (construct + NR).
+       */
       private static function cssMenuForPortraitRefresh() : *
       {
          var menu:* = undefined;
-         var key:String = null;
-         var i:int = 0;
-         menu = MenuController.CurrentCharacterSelectMenu;
-         if(cssMenuUsable(menu))
+         if(cssMenuUsable(s_liveCssMenu) || cssMenuHasPorts(s_liveCssMenu))
+         {
+            return s_liveCssMenu;
+         }
+         try
+         {
+            menu = MenuController.CurrentCharacterSelectMenu;
+         }
+         catch(curErr:*)
+         {
+            menu = null;
+         }
+         if(cssMenuUsable(menu) || cssMenuHasPorts(menu))
          {
             return menu;
          }
-         i = 0;
-         while(i < CSS_MENU_KEYS.length)
-         {
-            key = String(CSS_MENU_KEYS[i]);
-            try
-            {
-               menu = MenuController[key];
-            }
-            catch(keyErr:*)
-            {
-               menu = null;
-            }
-            if(cssMenuUsable(menu))
-            {
-               return menu;
-            }
-            i++;
-         }
          return null;
+      }
+
+      private static function cssMenuHasPorts(menu:*) : Boolean
+      {
+         try
+         {
+            return Boolean(menu) && Boolean(menu.GameObj) && Boolean(menu.GameObj.PlayerSettings) && menu.changePic != null;
+         }
+         catch(portsErr:*)
+         {
+            return false;
+         }
       }
 
       private static function cssMenuUsable(menu:*) : Boolean
       {
          try
          {
-            return Boolean(menu) && Boolean(menu.isOnscreen()) && Boolean(menu.GameObj) && Boolean(menu.GameObj.PlayerSettings) && menu.changePic != null;
+            return cssMenuHasPorts(menu) && Boolean(menu.isOnscreen());
          }
          catch(useErr:*)
          {

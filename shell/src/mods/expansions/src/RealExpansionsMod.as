@@ -10,8 +10,11 @@ package
 	import com.mcleodgaming.ssf2.modhost.ModHost;
 	import com.mcleodgaming.ssf2.modhost.ModHooks;
 	import com.mcleodgaming.ssf2.util.ExpansionCharacterPacks;
+	import com.mcleodgaming.ssf2.util.ExpansionAudioResources;
 	import com.mcleodgaming.ssf2.util.ExpansionFolderUi;
 	import com.mcleodgaming.ssf2.util.ExpansionMappingsOverlay;
+	import com.mcleodgaming.ssf2.util.ExpansionPickReady;
+	import com.mcleodgaming.ssf2.util.ExpansionPickReadyRules;
 	import com.mcleodgaming.ssf2.util.ExpansionPortraitLayout;
 	import com.mcleodgaming.ssf2.util.ExpansionPortraitResources;
 	import com.mcleodgaming.ssf2.util.ExpansionRosterIndex;
@@ -67,6 +70,7 @@ package
 			try
 			{
 				ExpansionRosterIndex.resetSession();
+				ExpansionPickReady.resetSession();
 			}
 			catch (idxResetErr:*)
 			{
@@ -88,6 +92,7 @@ package
 					host.addHook("RESOURCE_LOADED", onClassicResourceLoaded);
 					host.addHook("MENU_SHOW", onCssMenuShowWarm);
 					host.addHook("CSS_LOAD_BAKE", onCssLoadBakeWarm);
+					host.addHook("CHIP_SELECT", onChipSelectPickReady);
 					host.patch("css.loadFinish", function (onProgress:Function, onDone:Function):Boolean
 					{
 						return onCssLoadFinish(onProgress, onDone);
@@ -364,6 +369,22 @@ package
 				};
 				/* Page-first stamp warm under 8ms slices (sync FileStream blocked CSS). */
 				ExpansionFolderUi.warmCssRosterBudgeted();
+				/* PA refresh after charselect decode — note this menu (never trainingMenu getter). */
+				try
+				{
+					ExpansionPortraitResources.noteLiveCssMenu(menu);
+				}
+				catch (noteMenuErr:*)
+				{
+				};
+				/* Live pick verify: poll pick-probe.json while Versus CSS is open. */
+				try
+				{
+					ExpansionPickReady.armProbeWatch();
+				}
+				catch (probeArmErr:*)
+				{
+				};
 			}
 			catch (warmShowErr:*)
 			{
@@ -792,10 +813,52 @@ package
 					};
 					RM["manifestJSONData"]["character"][id] = entry;
 				};
+				/* Cheap: shared narrator_expansion under roster id so first taunt_<id> is not silent.
+				 * Pack announcer.mp3 + charselect PA arm on CHIP_SELECT / _charselect resolve. */
+				try
+				{
+					ExpansionAudioResources.ensurePackAnnouncer(id);
+				}
+				catch (annRegErr:*)
+				{
+				};
 			}
 			catch (lightErr:*)
 			{
 				EngineRefs.gameLog("[roster_index] map fail id=" + id + " err=" + lightErr);
+			};
+		}
+
+		private function onChipSelectPickReady(ctx:Object):void
+		{
+			var chip:*;
+			var id:String;
+			try
+			{
+				chip = ctx ? ctx["chip"] : null;
+				id = "";
+				if (chip)
+				{
+					try
+					{
+						id = String(chip["m_lastHit"] || chip["lastHit"] || "");
+					}
+					catch (hitErr:*)
+					{
+						id = "";
+					};
+				};
+				if (!id && ctx && ctx["character"])
+				{
+					id = String(ctx["character"]);
+				};
+				if (id)
+				{
+					ExpansionPickReady.ensureOnPick(id, "chip-select");
+				};
+			}
+			catch (pickErr:*)
+			{
 			};
 		}
 
@@ -834,6 +897,20 @@ package
 				{
 					id = mcName.substring(0, (mcName.length - tagged.length));
 					uiId = packUiId(id);
+					/* Expansion packs only — stock mario/null _charselect must not arm pick-ready (froze CSS). */
+					if (suffix == "charselect" || suffix == "cssp" || suffix == "classic" || suffix == "allstar")
+					{
+						try
+						{
+							if (!ExpansionPickReadyRules.isStockOrJunkId(id) && packFolderPath(id))
+							{
+								ExpansionPickReady.ensureOnPick(id, "lib-" + suffix);
+							};
+						}
+						catch (pickLibErr:*)
+						{
+						};
+					};
 					/* Roster-scale first: O(1) index — never sync-read info.json/select.png
 					 * via ExpansionSelectFromHead.hasStamp (that Not Responds on CSS open). */
 					if ((suffix == "select" || suffix == "event") && ExpansionRosterIndex.enabled())

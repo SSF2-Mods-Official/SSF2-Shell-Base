@@ -121,6 +121,12 @@ package com.mcleodgaming.ssf2.util
          return loadSlotSync(packId, slot);
       }
 
+      /** Kick decode (or use cache) then run onDone — used so first CSS pick re-changePic when PA lands. */
+      public static function whenSlotReady(packId:String, slot:String, onDone:Function) : void
+      {
+         ensureLoadingDone(packId, slot, onDone);
+      }
+
       /** Cap roster PNG warm so ~1000-pack installs stay cheap (see Dev Wiki performance). */
       private static const CSS_WARM_CAP:int = 120;
 

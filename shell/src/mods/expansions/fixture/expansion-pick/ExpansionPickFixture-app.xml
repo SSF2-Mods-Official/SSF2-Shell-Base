@@ -1,0 +1,11 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<application xmlns="http://ns.adobe.com/air/application/29.0">
+  <id>ExpansionPickFixture</id>
+  <filename>ExpansionPickFixture</filename>
+  <name>ExpansionPickFixture</name>
+  <versionNumber>1.0.0</versionNumber>
+  <initialWindow>
+    <content>ExpansionPickFixture.swf</content>
+    <visible>false</visible>
+  </initialWindow>
+</application>

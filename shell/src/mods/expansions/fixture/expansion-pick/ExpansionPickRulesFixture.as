@@ -1,0 +1,133 @@
+package
+{
+	import flash.desktop.NativeApplication;
+	import flash.display.Sprite;
+	import flash.events.Event;
+	import flash.filesystem.File;
+	import flash.filesystem.FileMode;
+	import flash.filesystem.FileStream;
+
+	import com.mcleodgaming.ssf2.util.ExpansionPickReadyRules;
+
+	/**
+	 * Regression: stock mario/null must not arm expansion pick-ready (CSS freeze).
+	 * Expansion id with pack folder must arm. Result: Local Store expansion-pick-rules.txt
+	 */
+	public class ExpansionPickRulesFixture extends Sprite
+	{
+		private var m_lines:Array = [];
+		private var m_failed:Boolean = false;
+
+		public function ExpansionPickRulesFixture()
+		{
+			addEventListener(Event.ADDED_TO_STAGE, onStage);
+		}
+
+		private function onStage(e:Event):void
+		{
+			removeEventListener(Event.ADDED_TO_STAGE, onStage);
+			try
+			{
+				run();
+			}
+			catch (err:*)
+			{
+				fail("threw " + err);
+			};
+			finish();
+		}
+
+		private function run():void
+		{
+			var stock:Array;
+			var i:int;
+			var id:String;
+			line("expansion_pick_rules via=stock-gate+pack-arm");
+			stock = ["mario", "null", "undefined", "random", "cxp", "xp", "rand", "blankmc", ""];
+			i = 0;
+			while (i < stock.length)
+			{
+				id = String(stock[i]);
+				if (!ExpansionPickReadyRules.isStockOrJunkId(id) && id != "")
+				{
+					fail("stock not junk id=" + id);
+				};
+				if (ExpansionPickReadyRules.shouldArmPick(id, true))
+				{
+					fail("stock must not arm even with folder id=" + id);
+				};
+				if (ExpansionPickReadyRules.shouldArmPick(id, false))
+				{
+					fail("stock must not arm without folder id=" + id);
+				};
+				i++;
+			};
+			line("stock_gate ok n=" + stock.length);
+
+			if (ExpansionPickReadyRules.shouldArmPick("len", false))
+			{
+				fail("len without folder must not arm");
+			};
+			if (!ExpansionPickReadyRules.shouldArmPick("len", true))
+			{
+				fail("len with folder must arm");
+			};
+			if (!ExpansionPickReadyRules.shouldArmPick("fox4", true))
+			{
+				fail("fox4 with folder must arm");
+			};
+			line("pack_arm ok");
+
+			if (!ExpansionPickReadyRules.shouldArmPaWaiter(false, false))
+			{
+				fail("first cold pa waiter must arm");
+			};
+			if (!ExpansionPickReadyRules.shouldArmPaWaiter(false, true))
+			{
+				fail("first warm pa must still refresh once");
+			};
+			if (ExpansionPickReadyRules.shouldArmPaWaiter(true, false))
+			{
+				fail("second pa waiter must not re-arm");
+			};
+			if (ExpansionPickReadyRules.shouldArmPaWaiter(true, true))
+			{
+				fail("second warm refresh must not re-arm");
+			};
+			line("pa_waiter_once ok");
+			line("pick_rules stock=0 arm=1 once=1");
+		}
+
+		private function line(s:String):void
+		{
+			m_lines.push(s);
+			trace("[pick_rules] " + s);
+		}
+
+		private function fail(s:String):void
+		{
+			m_failed = true;
+			m_lines.push("FAIL " + s);
+			trace("[pick_rules] FAIL " + s);
+		}
+
+		private function finish():void
+		{
+			var file:File;
+			var stream:FileStream;
+			m_lines.push(m_failed ? "FAIL" : "OK");
+			try
+			{
+				file = File.applicationStorageDirectory.resolvePath("expansion-pick-rules.txt");
+				stream = new FileStream();
+				stream.open(file, FileMode.WRITE);
+				stream.writeUTFBytes(m_lines.join("\n"));
+				stream.close();
+			}
+			catch (w:*)
+			{
+			};
+			NativeApplication.nativeApplication.exit(m_failed ? 1 : 0);
+		}
+	}
+}

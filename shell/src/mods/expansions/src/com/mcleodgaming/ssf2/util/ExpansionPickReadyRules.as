@@ -1,0 +1,52 @@
+package com.mcleodgaming.ssf2.util
+{
+	/**
+	 * Pure pick-ready gates (AIR fixture + live). Stock _charselect resolves must never
+	 * arm expansion PA refresh — that froze Versus CSS (mario/null storm).
+	 */
+	public class ExpansionPickReadyRules
+	{
+		/** Roster ids that are never expansion packs. */
+		public static function isStockOrJunkId(rosterId:String):Boolean
+		{
+			if (!rosterId || rosterId == "null" || rosterId == "undefined")
+			{
+				return true;
+			};
+			if (rosterId == "random" || rosterId == "cxp" || rosterId == "xp")
+			{
+				return true;
+			};
+			/* Engine size-ref / fallback clips changePic may request. */
+			if (rosterId == "mario" || rosterId == "rand" || rosterId == "blankmc")
+			{
+				return true;
+			};
+			return false;
+		}
+
+		/**
+		 * True only when this pick should load pack announcer + charselect + refresh.
+		 * hasPackFolder: index notePackFolder / folderNativePath resolved a real folder.
+		 */
+		public static function shouldArmPick(rosterId:String, hasPackFolder:Boolean):Boolean
+		{
+			if (isStockOrJunkId(rosterId))
+			{
+				return false;
+			};
+			return Boolean(hasPackFolder);
+		}
+
+		/** Arm PA waiter / refresh at most once per roster id per session. */
+		public static function shouldArmPaWaiter(alreadyArmed:Boolean, paReady:Boolean):Boolean
+		{
+			if (alreadyArmed)
+			{
+				return false;
+			};
+			/* Cold or warm: one refresh path is enough; warm still needs one changePic. */
+			return true;
+		}
+	}
+}
