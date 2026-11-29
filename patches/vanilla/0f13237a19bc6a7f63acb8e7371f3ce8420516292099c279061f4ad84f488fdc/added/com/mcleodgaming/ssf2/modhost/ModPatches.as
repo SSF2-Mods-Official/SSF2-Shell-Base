@@ -99,6 +99,9 @@ package com.mcleodgaming.ssf2.modhost
       
       public static const PALETTE_STEP_COSTUME_CYCLE:String = "palette.stepCostumeCycle";
       
+      /** Random-character costume pool: stock + favorited catalog only. */
+      public static const PALETTE_RANDOM_COSTUME_POOL:String = "palette.randomCostumePool";
+      
       public static const PALETTE_SYNC_DURING_LOAD:String = "palette.syncDuringLoad";
       
       /** Hold preloader ~99 until roster select warm + CSS_LOAD_BAKE finish. */
