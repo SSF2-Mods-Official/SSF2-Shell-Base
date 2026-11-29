@@ -73,5 +73,53 @@ package com.mcleodgaming.ssf2.util
 			};
 			return "mario";
 		}
+
+		/** Pack pick HUD: display name must be non-empty (not blank / not junk). */
+		public static function hudNameOk(displayName:String):Boolean
+		{
+			var s:String;
+			if (!displayName)
+			{
+				return false;
+			};
+			s = displayName.replace(/^\s+|\s+$/g, "");
+			if (!s || s == "null" || s == "undefined")
+			{
+				return false;
+			};
+			return true;
+		}
+
+		/**
+		 * Pack pick HUD: series badge must not be the default smash_symbol / empty.
+		 * Stock may keep smash_symbol; expansions must use pack seriesIcon (or blit).
+		 */
+		public static function hudSeriesOk(seriesIcon:String):Boolean
+		{
+			var s:String;
+			if (!seriesIcon)
+			{
+				return false;
+			};
+			s = seriesIcon.replace(/^\s+|\s+$/g, "");
+			if (!s || s == "null" || s == "undefined" || s == "smash_symbol")
+			{
+				return false;
+			};
+			return true;
+		}
+
+		/**
+		 * After a costume step: expansion PA surface must not be mario.
+		 * Stock may still use mario fallback.
+		 */
+		public static function costumePaOk(isExpansion:Boolean, surface:String):Boolean
+		{
+			if (!isExpansion)
+			{
+				return true;
+			};
+			return surface != "mario";
+		}
 	}
 }

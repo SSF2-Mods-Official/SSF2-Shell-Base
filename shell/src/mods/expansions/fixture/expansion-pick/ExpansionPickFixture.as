@@ -17,9 +17,13 @@ package
 	import flash.utils.ByteArray;
 	import flash.utils.getTimer;
 
+	import com.mcleodgaming.ssf2.util.ExpansionPickReadyRules;
+
 	/**
 	 * AIR fixture: expansion CSS pick must yield PA (charselect.png) and announcer
 	 * under the roster id (folder alias + narrator_expansion fallback).
+	 * Also fails when pack info.json is missing HUD name/series, or costume would
+	 * accept Mario PA for an expansion.
 	 * Result: %APPDATA%\ExpansionPickFixture\Local Store\expansion-pick-fixture.txt
 	 */
 	public class ExpansionPickFixture extends Sprite
@@ -129,6 +133,9 @@ package
 			var paOk:Boolean;
 			var lenOk:Boolean;
 			var gohanOk:Boolean;
+			var info:Object;
+			var hudName:String;
+			var hudSeries:String;
 			/* Real charselect is large; Mario/rand placeholder sizing refs are not the PA. */
 			paOk = Boolean(m_pa) && m_pa.width >= 64 && m_pa.height >= 64;
 			lenOk = Boolean(soundFor("len")) || Boolean(soundFor("taunt_len"));
@@ -148,11 +155,57 @@ package
 			{
 				fail("announcer missing for roster id=gohan (narrator_expansion)");
 			};
+			info = readPackInfo();
+			hudName = info && info.name ? String(info.name) : (info && info.displayName ? String(info.displayName) : "");
+			hudSeries = info && info.seriesIcon ? String(info.seriesIcon) : "";
+			line("hud name=" + hudName + " series=" + hudSeries);
+			if (!ExpansionPickReadyRules.hudNameOk(hudName))
+			{
+				fail("HUD name missing for pack pick (info.json name)");
+			};
+			if (!ExpansionPickReadyRules.hudSeriesOk(hudSeries))
+			{
+				fail("HUD series symbol missing/default for pack pick (info.json seriesIcon)");
+			};
+			if (!ExpansionPickReadyRules.costumePaOk(true, "folder"))
+			{
+				fail("costume folder PA must be ok for expansion");
+			};
+			if (ExpansionPickReadyRules.costumePaOk(true, "mario"))
+			{
+				fail("costume mario PA must fail for expansion");
+			};
 			if (!m_failed)
 			{
-				line("pick_ready pa=1 announcer=1");
+				line("pick_ready pa=1 announcer=1 hud=1 costume=1");
 			};
 			finish();
+		}
+
+		private function readPackInfo():Object
+		{
+			var file:File;
+			var stream:FileStream;
+			var text:String;
+			try
+			{
+				file = File.applicationDirectory.resolvePath("pack/info.json");
+				if (!file.exists)
+				{
+					fail("missing pack/info.json");
+					return null;
+				};
+				stream = new FileStream();
+				stream.open(file, FileMode.READ);
+				text = stream.readUTFBytes(stream.bytesAvailable);
+				stream.close();
+				return JSON.parse(text) as Object;
+			}
+			catch (err:*)
+			{
+				fail("info.json " + err);
+			};
+			return null;
 		}
 
 		private function alias(fromKey:String, rosterId:String):void

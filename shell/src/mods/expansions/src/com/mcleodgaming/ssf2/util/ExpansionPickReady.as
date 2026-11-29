@@ -160,19 +160,38 @@ package com.mcleodgaming.ssf2.util
 			{
 				var paOk2:Boolean;
 				var annOk2:Boolean;
+				var hudOk2:Boolean;
+				var costumeOk2:Boolean;
 				var sound2:Sound;
 				var surface:String;
+				var costumeSurface:String;
 				var lines2:Array;
 				var menu2:*;
+				var meta:Object;
+				var hudName:String;
+				var hudSeries:String;
 				paOk2 = false;
+				hudOk2 = false;
+				costumeOk2 = false;
 				surface = "missing";
+				costumeSurface = "missing";
+				hudName = "";
+				hudSeries = "";
 				try
 				{
 					menu2 = MenuController.CurrentCharacterSelectMenu;
 					if (menu2)
 					{
+						hudOk2 = ExpansionCssPaPaint.paintHud(menu2, 1, id, "probe-ready");
 						paOk2 = ExpansionCssPaPaint.paintPort(menu2, 1, id, "probe-ready");
 						surface = paOk2 ? "folder" : "paint-fail";
+						/* Costume step must re-park folder PA (not Mario). */
+						costumeOk2 = ExpansionCssPaPaint.paintPort(menu2, 1, id, "costume");
+						costumeSurface = costumeOk2 ? "folder" : "paint-fail";
+						if (!ExpansionPickReadyRules.costumePaOk(true, costumeSurface))
+						{
+							costumeOk2 = false;
+						};
 					};
 				}
 				catch (paint2:*)
@@ -184,24 +203,48 @@ package com.mcleodgaming.ssf2.util
 					/* BD exists but port paint failed — still not a Mario pass. */
 					surface = "cache-only";
 				};
+				try
+				{
+					meta = ExpansionCssPaPaint.resolveHudMeta(id);
+					if (meta)
+					{
+						hudName = meta.name ? String(meta.name) : "";
+						hudSeries = meta.series ? String(meta.series) : "";
+					};
+				}
+				catch (metaErr:*)
+				{
+				};
+				if (!hudOk2)
+				{
+					hudOk2 = ExpansionPickReadyRules.hudNameOk(hudName)
+						&& ExpansionPickReadyRules.hudSeriesOk(hudSeries);
+				};
 				sound2 = ExpansionAudioResources.tryGetExpansionAnnouncerSound("taunt_" + id);
 				if (!sound2)
 				{
 					sound2 = ExpansionAudioResources.tryGetExpansionAnnouncerSound("narrator_" + id);
 				};
 				annOk2 = Boolean(sound2) || Boolean(ready && ready.announcerReady);
-				/* Fail on Mario/default: only folder surface counts. */
+				/* Fail on Mario/default: folder PA + HUD name/series + costume folder. */
 				lines2 = [
 					"pick_probe id=" + id
 						+ " pa=" + (paOk2 ? 1 : 0)
 						+ " announcer=" + (annOk2 ? 1 : 0)
+						+ " hud=" + (hudOk2 ? 1 : 0)
+						+ " name=" + hudName
+						+ " series=" + hudSeries
+						+ " costume=" + (costumeOk2 ? 1 : 0)
 						+ " surface=" + surface
 						+ " via=probe-ready",
-					(paOk2 && annOk2 && surface == "folder") ? "OK" : "FAIL"
+					(paOk2 && annOk2 && hudOk2 && costumeOk2 && surface == "folder") ? "OK" : "FAIL"
 				];
 				writeProbeResult(lines2);
 				logLine("probe id=" + id + " pa=" + (paOk2 ? 1 : 0)
-					+ " announcer=" + (annOk2 ? 1 : 0) + " surface=" + surface + " via=ready");
+					+ " announcer=" + (annOk2 ? 1 : 0)
+					+ " hud=" + (hudOk2 ? 1 : 0)
+					+ " costume=" + (costumeOk2 ? 1 : 0)
+					+ " surface=" + surface + " via=ready");
 			});
 		}
 
@@ -242,6 +285,7 @@ package com.mcleodgaming.ssf2.util
 			catch (cpErr:*)
 			{
 			};
+			ExpansionCssPaPaint.paintHud(menu, 1, rosterId, "probe");
 			ExpansionCssPaPaint.paintPort(menu, 1, rosterId, "probe");
 			logLine("probe changePic id=" + rosterId);
 		}
@@ -419,55 +463,199 @@ package com.mcleodgaming.ssf2.util
 		{
 			var name:String;
 			var entry:Object;
-			var series:*;
+			var series:String;
 			var fromIndex:Boolean;
+			var fromInfo:Boolean;
+			var existing:*;
+			var needWrite:Boolean;
+			var info:Object;
+			var png:File;
+			var svg:File;
 			if (!rosterId)
 			{
 				return;
 			};
+			existing = null;
 			try
 			{
-				if (Stats.getStats(rosterId, -1))
-				{
-					return;
-				};
+				existing = Stats.getStats(rosterId, -1);
 			}
 			catch (hasErr:*)
 			{
+				existing = null;
 			};
 			name = rosterId;
 			series = null;
 			fromIndex = false;
+			fromInfo = false;
 			entry = null;
+			info = null;
+			/* info.json first — displayName + seriesIcon for HUD (Black Len → streetfighter_symbol). */
+			if (folder)
+			{
+				try
+				{
+					info = ExpansionCssSidecars.readExpansionCssCache("expansions/" + folder.name + "/x.ssf");
+				}
+				catch (cacheErr:*)
+				{
+					info = null;
+				};
+				if (!info)
+				{
+					info = readPackInfoJson(folder);
+				};
+				if (info)
+				{
+					if (info.name)
+					{
+						name = String(info.name);
+						fromInfo = true;
+					}
+					else if (info.displayName)
+					{
+						name = String(info.displayName);
+						fromInfo = true;
+					};
+					if (info.seriesIcon)
+					{
+						series = String(info.seriesIcon);
+						fromInfo = true;
+					};
+				};
+				try
+				{
+					png = folder.resolvePath("assets/series_icon.png");
+					if (!png.exists)
+					{
+						png = folder.resolvePath("series_icon.png");
+					};
+					if (png.exists)
+					{
+						ExpansionCssSidecars.loadRosterSeriesIconPng(rosterId, png);
+					}
+					else
+					{
+						svg = folder.resolvePath("assets/series_icon.svg");
+						if (!svg.exists)
+						{
+							svg = folder.resolvePath("series_icon.svg");
+						};
+						if (svg.exists)
+						{
+							ExpansionCssSidecars.loadRosterSeriesIconSvg(rosterId, svg);
+						};
+					};
+				}
+				catch (iconLoadErr:*)
+				{
+				};
+			};
 			try
 			{
 				entry = ExpansionRosterIndex.getEntry(rosterId);
 				if (entry)
 				{
-					if (entry.DisplayName)
+					if (!fromInfo && entry.DisplayName)
 					{
 						name = String(entry.DisplayName);
 						fromIndex = true;
 					}
-					else if (entry.displayName)
+					else if (!fromInfo && entry.displayName)
 					{
 						name = String(entry.displayName);
 						fromIndex = true;
+					};
+					if (!series && entry.seriesIcon)
+					{
+						series = String(entry.seriesIcon);
+					}
+					else if (!series && entry.SeriesIcon)
+					{
+						series = String(entry.SeriesIcon);
 					};
 				};
 			}
 			catch (idxErr:*)
 			{
 			};
-			if (folder && !fromIndex)
+			if (folder && !fromInfo && !fromIndex)
 			{
 				name = folder.name;
+			};
+			needWrite = !existing;
+			if (existing)
+			{
+				try
+				{
+					if (!existing.DisplayName || !ExpansionPickReadyRules.hudNameOk(String(existing.DisplayName)))
+					{
+						needWrite = true;
+					};
+					if (!existing.SeriesIcon || !ExpansionPickReadyRules.hudSeriesOk(String(existing.SeriesIcon)))
+					{
+						needWrite = true;
+					};
+					if (series && String(existing.SeriesIcon || "") != series)
+					{
+						needWrite = true;
+					};
+					if (name && String(existing.DisplayName || "") != name)
+					{
+						needWrite = true;
+					};
+				}
+				catch (cmpErr:*)
+				{
+					needWrite = true;
+				};
+			};
+			if (!needWrite)
+			{
+				return;
 			};
 			Stats.writeStats({"cData": {
 				"statsName":rosterId,
 				"displayName":name,
 				"seriesIcon":series
 			}});
+			logLine("stats id=" + rosterId + " name=" + name
+				+ " series=" + (series ? series : "null")
+				+ " via=" + (fromInfo ? "info" : (fromIndex ? "index" : "folder")));
+		}
+
+		private static function readPackInfoJson(folder:File):Object
+		{
+			var meta:File;
+			var stream:FileStream;
+			var text:String;
+			var parsed:Object;
+			if (!folder)
+			{
+				return null;
+			};
+			try
+			{
+				meta = folder.resolvePath("info.json");
+				if (!meta.exists)
+				{
+					meta = folder.resolvePath("css_meta.json");
+				};
+				if (!meta.exists)
+				{
+					return null;
+				};
+				stream = new FileStream();
+				stream.open(meta, FileMode.READ);
+				text = stream.readUTFBytes(stream.bytesAvailable);
+				stream.close();
+				parsed = JSON.parse(text) as Object;
+				return parsed;
+			}
+			catch (err:*)
+			{
+			};
+			return null;
 		}
 
 		private static function sanitizeFolderKey(name:String):String

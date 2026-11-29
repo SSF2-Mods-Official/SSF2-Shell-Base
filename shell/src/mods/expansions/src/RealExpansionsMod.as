@@ -95,6 +95,7 @@ package
 					host.addHook("CSS_LOAD_BAKE", onCssLoadBakeWarm);
 					host.addHook("CHIP_SELECT", onChipSelectPickReady);
 					host.addHook("CSS_SELECT_CHARACTER", onCssSelectCharacterPa);
+					host.addHook("CSS_CHANGE_COSTUME_INDEX", onCssChangeCostumePa);
 					host.patch("css.loadFinish", function (onProgress:Function, onDone:Function):Boolean
 					{
 						return onCssLoadFinish(onProgress, onDone);
@@ -889,6 +890,7 @@ package
 				};
 				ExpansionPickReady.ensureOnPick(id, "css-select");
 				ExpansionPortraitResources.noteLiveCssMenu(menu);
+				ExpansionCssPaPaint.paintHud(menu, port, id, "css-select");
 				if (ExpansionCssPaPaint.paintPort(menu, port, id, "css-select"))
 				{
 					return;
@@ -897,6 +899,7 @@ package
 				{
 					try
 					{
+						ExpansionCssPaPaint.paintHud(menu, port, id, "css-select-ready");
 						ExpansionCssPaPaint.paintPort(menu, port, id, "css-select-ready");
 					}
 					catch (paintReadyErr:*)
@@ -905,6 +908,66 @@ package
 				});
 			}
 			catch (selErr:*)
+			{
+			};
+		}
+
+		/**
+		 * Costume cycle / palette pick calls changePic without CSS_SELECT_CHARACTER —
+		 * re-park folder PA so mapped expansions never keep Mario after a costume step.
+		 */
+		private function onCssChangeCostumePa(ctx:Object):void
+		{
+			var id:String;
+			var port:int;
+			var menu:*;
+			var settings:*;
+			try
+			{
+				if (!ctx)
+				{
+					return;
+				};
+				port = int(ctx["port"] || 0);
+				menu = ctx["menu"];
+				if (!menu || port < 1)
+				{
+					return;
+				};
+				id = "";
+				try
+				{
+					settings = menu.GameObj.PlayerSettings[port - 1];
+					if (settings)
+					{
+						id = String(settings.character || "");
+					};
+				}
+				catch (setErr:*)
+				{
+					id = "";
+				};
+				if (!id || ExpansionPickReadyRules.isStockOrJunkId(id) || !packFolderPath(id))
+				{
+					return;
+				};
+				ExpansionPortraitResources.noteLiveCssMenu(menu);
+				if (!ExpansionCssPaPaint.paintPort(menu, port, id, "costume"))
+				{
+					ExpansionFolderUi.whenSlotReady(id, "charselect", function ():void
+					{
+						try
+						{
+							ExpansionCssPaPaint.paintPort(menu, port, id, "costume-ready");
+						}
+						catch (paintReadyErr:*)
+						{
+						};
+					});
+				};
+				ExpansionCssPaPaint.paintHud(menu, port, id, "costume");
+			}
+			catch (costErr:*)
 			{
 			};
 		}

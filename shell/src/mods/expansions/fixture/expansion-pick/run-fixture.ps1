@@ -24,8 +24,11 @@ try {
 
     if (Test-Path $resultPath) { Remove-Item $resultPath -Force }
 
-    Write-Host "[expansion_pick] compile"
-    & $mxmlc "-load-config+=$airCfg" "-output" "ExpansionPickFixture.swf" "-warnings=false" "-swf-version=40" "ExpansionPickFixture.as"
+    $modRoot = (Resolve-Path (Join-Path $here "..\..")).Path
+    $srcPath = Join-Path $modRoot "src"
+    Write-Host "[expansion_pick] compile src=$srcPath"
+    & $mxmlc "-load-config+=$airCfg" "-output" "ExpansionPickFixture.swf" "-warnings=false" "-swf-version=40" `
+        "-source-path+=$srcPath" "ExpansionPickFixture.as"
     if ($LASTEXITCODE -ne 0) { throw "mxmlc failed" }
 
     @(

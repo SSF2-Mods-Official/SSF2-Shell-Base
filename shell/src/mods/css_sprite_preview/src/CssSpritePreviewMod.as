@@ -4580,7 +4580,8 @@ package
 			};
 			try
 			{
-				if (!(isNaN(expansion)) && expansion >= 0 && ResourceManager.getExpansionCharSelectMC)
+				/* Mapped packs use expansionNum < 0 — still prefer folder charselect over Mario. */
+				if (ResourceManager.getExpansionCharSelectMC)
 				{
 					pa = (ResourceManager.getExpansionCharSelectMC(statsName) as MovieClip);
 				};

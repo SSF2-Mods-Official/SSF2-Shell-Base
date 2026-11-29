@@ -118,7 +118,45 @@ package
 				fail("expansion must never resolve to mario");
 			};
 			line("mapped_pa_surface ok");
-			line("pick_rules stock=0 arm=1 once=1 no-mario=1");
+
+			/* HUD: pack pick must have a real name + non-default series symbol. */
+			if (ExpansionPickReadyRules.hudNameOk(""))
+			{
+				fail("empty HUD name must fail");
+			};
+			if (ExpansionPickReadyRules.hudNameOk("   "))
+			{
+				fail("blank HUD name must fail");
+			};
+			if (!ExpansionPickReadyRules.hudNameOk("Black Len"))
+			{
+				fail("Black Len HUD name must pass");
+			};
+			if (ExpansionPickReadyRules.hudSeriesOk("") || ExpansionPickReadyRules.hudSeriesOk("smash_symbol"))
+			{
+				fail("default/empty series symbol must fail for pack");
+			};
+			if (!ExpansionPickReadyRules.hudSeriesOk("streetfighter_symbol"))
+			{
+				fail("pack seriesIcon must pass");
+			};
+			line("hud_name_series ok");
+
+			/* Costume change: expansion must not land Mario PA; stock may. */
+			if (ExpansionPickReadyRules.costumePaOk(true, "mario"))
+			{
+				fail("costume mario for expansion must fail");
+			};
+			if (!ExpansionPickReadyRules.costumePaOk(true, "folder"))
+			{
+				fail("costume folder for expansion must pass");
+			};
+			if (!ExpansionPickReadyRules.costumePaOk(false, "mario"))
+			{
+				fail("stock costume may keep mario fallback");
+			};
+			line("costume_pa ok");
+			line("pick_rules stock=0 arm=1 once=1 no-mario=1 hud=1 costume=1");
 		}
 
 		private function line(s:String):void

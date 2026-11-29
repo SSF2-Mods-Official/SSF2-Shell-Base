@@ -3,13 +3,16 @@ package com.mcleodgaming.ssf2.util
 	import flash.display.DisplayObject;
 	import flash.display.MovieClip;
 	import flash.display.Bitmap;
+	import flash.filesystem.File;
+	import flash.filesystem.FileMode;
+	import flash.filesystem.FileStream;
 	import ssf2mm.shared.EngineRefs;
 	import com.mcleodgaming.ssf2.*;
 
 	/**
 	 * After setPlayer/changePic, replace a Mario/rand fallback in the player-box pic
-	 * with the pack's folder charselect.png. Engine changePic must not leave Mario for
-	 * mapped expansions; this is the mod belt-and-suspenders + probe surface check.
+	 * with the pack's folder charselect.png. Also paint HUD name + series badge from
+	 * Stats (info.json via ensurePickStats). Stock mario/rand fallback stays for stock.
 	 */
 	public class ExpansionCssPaPaint
 	{
@@ -115,6 +118,298 @@ package com.mcleodgaming.ssf2.util
 				logLine("pa_paint fail id=" + rosterId + " " + paintErr);
 				return false;
 			};
+		}
+
+		/**
+		 * Set playerTxt + series badge from info.json (Stats alone can be wiped by costume load).
+		 * @return true when name and series are both non-default for the pack.
+		 */
+		public static function paintHud(menu:*, port:int, rosterId:String, via:String = "select"):Boolean
+		{
+			var boxes:*;
+			var charDisplay:MovieClip;
+			var stats:*;
+			var name:String;
+			var series:String;
+			var iconSlot:MovieClip;
+			var old:DisplayObject;
+			var iconMc:MovieClip;
+			var txt:*;
+			var Utils:*;
+			var meta:Object;
+			var cData:Object;
+			if (!menu || port < 1 || !rosterId || ExpansionPickReadyRules.isStockOrJunkId(rosterId))
+			{
+				return false;
+			};
+			try
+			{
+				try
+				{
+					boxes = menu.CharSelectionBoxes;
+				}
+				catch (boxErr:*)
+				{
+					boxes = null;
+				};
+				if (!boxes)
+				{
+					try
+					{
+						boxes = menu["CharSelectionBoxes"];
+					}
+					catch (box2:*)
+					{
+						boxes = null;
+					};
+				};
+				if (!boxes || port > boxes.length)
+				{
+					logLine("hud fail id=" + rosterId + " via=no-boxes");
+					return false;
+				};
+				charDisplay = boxes[port - 1] as MovieClip;
+				if (!charDisplay)
+				{
+					return false;
+				};
+				/* Prefer pack info.json — costume load can replace thin writeStats cData. */
+				meta = resolveHudMeta(rosterId);
+				name = meta && meta.name ? String(meta.name) : "";
+				series = meta && meta.series ? String(meta.series) : "";
+				try
+				{
+					stats = Stats.getStats(rosterId, -1);
+					if (stats)
+					{
+						if (!ExpansionPickReadyRules.hudNameOk(name) && stats.DisplayName)
+						{
+							name = String(stats.DisplayName);
+						};
+						if (!ExpansionPickReadyRules.hudSeriesOk(series) && stats.SeriesIcon
+							&& ExpansionPickReadyRules.hudSeriesOk(String(stats.SeriesIcon)))
+						{
+							series = String(stats.SeriesIcon);
+						};
+						/* Merge into existing cData so we do not wipe costume/attack bags. */
+						try
+						{
+							cData = stats.exportData();
+						}
+						catch (exErr:*)
+						{
+							cData = null;
+						};
+						if (!cData)
+						{
+							cData = {"statsName":rosterId};
+						};
+						cData.statsName = rosterId;
+						if (ExpansionPickReadyRules.hudNameOk(name))
+						{
+							cData.displayName = name;
+						};
+						if (ExpansionPickReadyRules.hudSeriesOk(series))
+						{
+							cData.seriesIcon = series;
+						};
+						Stats.writeStats({"cData":cData});
+					};
+				}
+				catch (stErr:*)
+				{
+				};
+				try
+				{
+					txt = charDisplay.playerTxt;
+					if (txt)
+					{
+						txt.text = name;
+						try
+						{
+							Utils = EngineRefs.Utils;
+							if (Utils && Utils.fitText != null)
+							{
+								Utils.fitText(txt, 20, 1);
+							};
+						}
+						catch (fitErr:*)
+						{
+						};
+					};
+				}
+				catch (nameErr:*)
+				{
+				};
+				iconSlot = null;
+				try
+				{
+					iconSlot = MovieClip(charDisplay.getChildByName("icon"));
+				}
+				catch (iconErr:*)
+				{
+					iconSlot = null;
+				};
+				if (iconSlot)
+				{
+					old = iconSlot.getChildByName("mc");
+					if (old && old.parent == iconSlot)
+					{
+						iconSlot.removeChild(old);
+					};
+					iconMc = null;
+					try
+					{
+						iconMc = ResourceManager.getRosterSeriesIconMC(rosterId);
+					}
+					catch (blitErr:*)
+					{
+						iconMc = null;
+					};
+					if (!iconMc && series && series != rosterId)
+					{
+						try
+						{
+							iconMc = ResourceManager.getLiveSeriesIconMC(series);
+						}
+						catch (liveErr:*)
+						{
+							iconMc = null;
+						};
+					};
+					if (!iconMc && series && ExpansionPickReadyRules.hudSeriesOk(series))
+					{
+						try
+						{
+							iconMc = ResourceManager.getSafeUiIconMC(series);
+						}
+						catch (safeErr:*)
+						{
+							iconMc = null;
+						};
+					};
+					/* Never park smash_symbol for a mapped expansion — leave empty and log. */
+					if (iconMc)
+					{
+						iconMc.name = "mc";
+						iconSlot.addChild(iconMc);
+					};
+				};
+				logLine("hud id=" + rosterId + " port=" + port
+					+ " name=" + (name ? name : "")
+					+ " series=" + (series ? series : "null")
+					+ " icon=" + (iconMc ? 1 : 0)
+					+ " via=" + via);
+				return ExpansionPickReadyRules.hudNameOk(name)
+					&& ExpansionPickReadyRules.hudSeriesOk(series);
+			}
+			catch (hudErr:*)
+			{
+				logLine("hud fail id=" + rosterId + " " + hudErr);
+				return false;
+			};
+		}
+
+		/** name + seriesIcon from info.json / index; empty strings when missing. */
+		public static function resolveHudMeta(rosterId:String):Object
+		{
+			var path:String;
+			var folder:File;
+			var info:Object;
+			var name:String;
+			var series:String;
+			var entry:Object;
+			var stream:FileStream;
+			var meta:File;
+			var text:String;
+			name = "";
+			series = "";
+			if (!rosterId)
+			{
+				return {"name":"", "series":""};
+			};
+			try
+			{
+				path = RealExpansionsMod.packFolderPath(rosterId);
+				if (path)
+				{
+					folder = new File(path);
+					if (folder.exists)
+					{
+						meta = folder.resolvePath("info.json");
+						if (!meta.exists)
+						{
+							meta = folder.resolvePath("css_meta.json");
+						};
+						if (meta.exists)
+						{
+							stream = new FileStream();
+							stream.open(meta, FileMode.READ);
+							text = stream.readUTFBytes(stream.bytesAvailable);
+							stream.close();
+							info = JSON.parse(text) as Object;
+							if (info)
+							{
+								if (info.name)
+								{
+									name = String(info.name);
+								}
+								else if (info.displayName)
+								{
+									name = String(info.displayName);
+								};
+								if (info.seriesIcon)
+								{
+									series = String(info.seriesIcon);
+								};
+							};
+						};
+						if (!ExpansionPickReadyRules.hudNameOk(name))
+						{
+							name = folder.name;
+						};
+					};
+				};
+			}
+			catch (folderErr:*)
+			{
+			};
+			if (!ExpansionPickReadyRules.hudNameOk(name) || !ExpansionPickReadyRules.hudSeriesOk(series))
+			{
+				try
+				{
+					entry = ExpansionRosterIndex.getEntry(rosterId);
+					if (entry)
+					{
+						if (!ExpansionPickReadyRules.hudNameOk(name))
+						{
+							if (entry.DisplayName)
+							{
+								name = String(entry.DisplayName);
+							}
+							else if (entry.displayName)
+							{
+								name = String(entry.displayName);
+							};
+						};
+						if (!ExpansionPickReadyRules.hudSeriesOk(series))
+						{
+							if (entry.seriesIcon)
+							{
+								series = String(entry.seriesIcon);
+							}
+							else if (entry.SeriesIcon)
+							{
+								series = String(entry.SeriesIcon);
+							};
+						};
+					};
+				}
+				catch (idxErr:*)
+				{
+				};
+			};
+			return {"name":name, "series":series};
 		}
 
 		private static function logLine(msg:String):void
