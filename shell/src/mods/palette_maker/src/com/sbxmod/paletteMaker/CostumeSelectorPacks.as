@@ -267,8 +267,7 @@ package com.sbxmod.paletteMaker
 
 		/**
 		 * Hayven tile art: live library PA in ph + stock in ph2.
-		 * Open: PA shallow palette only; stock placed natural (no second replacePalette).
-		 * Instances from cached Class (not getLibraryMC×N).
+		 * Open: PA + stock both shallow palette (depth 2). Instances from Class cache.
 		 */
 		protected function fillCostumeTileArt(btn:*, costume:Object, i:int, stockOnly:Boolean = false):Boolean
 		{
@@ -320,9 +319,18 @@ package com.sbxmod.paletteMaker
 				{
 					ph2.addChild(charStock);
 					m_openStockPlaced++;
-					if (deep && costume && !(costume && costume.noRecolor))
+					if (costume && costume.noRecolor)
+					{
+					}
+					else if (deep && costume)
 					{
 						applyCostumePreview(charStock, costume, false);
+					}
+					else
+					{
+						t0 = getTimer();
+						paintTileShallow(charStock, previewChar, costume, previewIndex, false);
+						m_profPalMs += getTimer() - t0;
 					};
 				};
 			};
@@ -376,6 +384,79 @@ package com.sbxmod.paletteMaker
 			}
 			catch (palErr:Error)
 			{
+			};
+		}
+
+		/** Color Vault open: Class-cache instances + shallow palette (not deep drip). */
+		override protected function ensureVaultTilePreview(index:int):void
+		{
+			var btn:*;
+			var costume:Object;
+			var ph:MovieClip;
+			var ph2:MovieClip;
+			var pa:MovieClip;
+			var stock:MovieClip;
+			var t0:int;
+			var previewChar:String;
+			if (!onlineImportMode || !containerButton || index < 0 || index >= containerButton.length)
+			{
+				return;
+			};
+			btn = containerButton[index];
+			if (!btn || !btn.ButtonInstance || !btn.ButtonInstance["pmNeedsPreview"])
+			{
+				return;
+			};
+			costume = allCostumes[index];
+			btn.ButtonInstance["pmNeedsPreview"] = false;
+			previewChar = m_statsName;
+			try
+			{
+				ph2 = MovieClip(btn.ButtonInstance.getChildByName("ph2"));
+				if (ph2)
+				{
+					while (ph2.numChildren > 0)
+					{
+						ph2.removeChildAt(0);
+					};
+					stock = newGridStock(previewChar);
+					if (stock)
+					{
+						ph2.addChild(stock);
+						m_openStockPlaced++;
+						if (costume && !costume.noRecolor)
+						{
+							t0 = getTimer();
+							paintTileShallow(stock, previewChar, costume, index, false);
+							m_profPalMs += getTimer() - t0;
+						};
+					};
+				};
+				ph = MovieClip(btn.ButtonInstance.getChildByName("ph"));
+				if (ph)
+				{
+					while (ph.numChildren > 0)
+					{
+						ph.removeChildAt(0);
+					};
+					pa = newGridPa(previewChar);
+					if (pa)
+					{
+						ph.addChild(pa);
+						try { pa.gotoAndStop(10); } catch (vaultPaFrame:Error) {};
+						m_openPaVisible++;
+						if (costume && !costume.noRecolor)
+						{
+							t0 = getTimer();
+							paintTileShallow(pa, previewChar, costume, index, true);
+							m_profPalMs += getTimer() - t0;
+						};
+					};
+				};
+			}
+			catch (err:Error)
+			{
+				btn.ButtonInstance["pmNeedsPreview"] = true;
 			};
 		}
 

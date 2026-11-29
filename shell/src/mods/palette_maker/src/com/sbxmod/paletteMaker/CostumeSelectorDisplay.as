@@ -281,13 +281,17 @@ package com.sbxmod.paletteMaker
 				+ " showFirst=1 paint=all"
 				+ " preRevealMs=" + (getTimer() - m_openT0));
 			paintT0 = getTimer();
-			if (n > 0 && m_statsName && !onlineImportMode)
+			if (n > 0 && m_statsName)
 			{
 				beginGridSymbolCache(m_statsName);
 			};
 			if (n > 0)
 			{
 				paintCostumeBatch(n);
+			};
+			if (onlineImportMode && containerButton && containerButton.length > 0)
+			{
+				paintVaultPreviewsAll();
 			};
 			paintMs = getTimer() - paintT0;
 			drip = 0;
@@ -306,6 +310,7 @@ package com.sbxmod.paletteMaker
 				+ " newShellMs=" + m_profNewShellMs
 				+ " palMs=" + m_profPalMs
 				+ " paintMs=" + paintMs
+				+ " vault=" + (onlineImportMode ? 1 : 0)
 				+ " budget=" + CostumeSelectorOpenRules.PAINT_ALL_BUDGET_MS);
 			PaletteDeep.note("[palette_maker] grid paint all n=" + (containerButton ? containerButton.length : 0)
 				+ " pa=" + m_openPaVisible
@@ -329,11 +334,28 @@ package com.sbxmod.paletteMaker
 			m_gridRevealed = true;
 			stopCostumeGridFade();
 			PaletteDeep.note("[palette_maker] grid fade start n=" + (containerButton ? containerButton.length : 0) + " via=instant");
-			if (onlineImportMode)
+		}
+
+		/** Color Vault: paint every tile PA+stock shallow now (no 2/frame drip). */
+		private function paintVaultPreviewsAll():void
+		{
+			var i:int;
+			var n:int;
+			n = containerButton ? containerButton.length : 0;
+			for (i = 0; i < n; i++)
 			{
-				previewCatchUpIndex = 0;
-				m_subMenu.addEventListener(Event.ENTER_FRAME, previewCatchUpStep);
+				try
+				{
+					ensureVaultTilePreview(i);
+				}
+				catch (vaultPaintErr:Error)
+				{
+				};
 			};
+			PaletteDeep.note("[palette_maker] vault paint all n=" + n
+				+ " pa=" + m_openPaVisible
+				+ " stock=" + m_openStockPlaced
+				+ " via=shallow");
 		}
 
 		private function paintCostumeBatch(maxSteps:int):void

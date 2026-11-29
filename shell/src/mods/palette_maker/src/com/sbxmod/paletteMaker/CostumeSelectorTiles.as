@@ -517,8 +517,7 @@ package com.sbxmod.paletteMaker
 		}
 
 		/**
-		 * Vault previews: stock → ph2, portrait PA → ph (same as local costume tiles).
-		 * Catch-up runs a few tiles/frame so 127×kirby_charselect doesn't freeze the build.
+		 * Vault tile preview. Packs overrides with Class cache + shallow palette.
 		 */
 		protected function ensureVaultTilePreview(index:int):void
 		{
@@ -528,7 +527,6 @@ package com.sbxmod.paletteMaker
 			var ph2:MovieClip;
 			var pa:MovieClip;
 			var stock:MovieClip;
-			var stageLabel:String = "init";
 			if (!onlineImportMode || !containerButton || index < 0 || index >= containerButton.length)
 			{
 				return;
@@ -542,7 +540,6 @@ package com.sbxmod.paletteMaker
 			btn.ButtonInstance["pmNeedsPreview"] = false;
 			try
 			{
-				stageLabel = "ph2-stock";
 				ph2 = MovieClip(btn.ButtonInstance.getChildByName("ph2"));
 				if (ph2)
 				{
@@ -550,14 +547,16 @@ package com.sbxmod.paletteMaker
 					{
 						ph2.removeChildAt(0);
 					};
-					stock = PaletteMakerUtils.getStockIcon(m_statsName);
+					stock = PaletteMakerUtils.getStockIconForGrid(m_statsName);
 					if (stock)
 					{
 						ph2.addChild(stock);
-						applyCostumePreview(stock, costume, false);
+						if (costume && !costume.noRecolor)
+						{
+							Ssf2.Utils.replacePalette(stock, costume.paletteSwap || costume.paletteSwapPA, 2, true);
+						};
 					};
 				};
-				stageLabel = "ph-portrait";
 				ph = MovieClip(btn.ButtonInstance.getChildByName("ph"));
 				if (ph)
 				{
@@ -565,19 +564,16 @@ package com.sbxmod.paletteMaker
 					{
 						ph.removeChildAt(0);
 					};
-					pa = PaletteMakerUtils.getPixelArt(m_statsName);
+					pa = PaletteMakerUtils.getPixelArtForGrid(m_statsName);
 					if (pa)
 					{
 						ph.addChild(pa);
-						pa.gotoAndStop(10);
-						applyCostumePreview(pa, costume, true);
-					}
-					else
-					{
+						try { pa.gotoAndStop(10); } catch (vaultPaFrame:Error) {};
+						if (costume && !costume.noRecolor)
+						{
+							Ssf2.Utils.replacePalette(pa, costume.paletteSwapPA || costume.paletteSwap, 2, true);
+						};
 					};
-				}
-				else
-				{
 				};
 			}
 			catch (err:Error)
