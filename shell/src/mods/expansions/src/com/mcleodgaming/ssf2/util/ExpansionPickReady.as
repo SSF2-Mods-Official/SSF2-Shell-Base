@@ -161,26 +161,28 @@ package com.mcleodgaming.ssf2.util
 				var paOk2:Boolean;
 				var annOk2:Boolean;
 				var sound2:Sound;
-				var mc2:MovieClip;
+				var surface:String;
 				var lines2:Array;
+				var menu2:*;
+				paOk2 = false;
+				surface = "missing";
 				try
 				{
-					ExpansionPortraitResources.refreshCssPortraitIfSelected(id);
-				}
-				catch (ref2:*)
-				{
-				};
-				paOk2 = Boolean(ExpansionFolderUi.getBdPublic(id, "charselect"));
-				if (!paOk2)
-				{
-					try
+					menu2 = MenuController.CurrentCharacterSelectMenu;
+					if (menu2)
 					{
-						mc2 = RealExpansionsMod.resolveLibraryMC(id + "_charselect");
-						paOk2 = Boolean(mc2);
-					}
-					catch (mc2Err:*)
-					{
+						paOk2 = ExpansionCssPaPaint.paintPort(menu2, 1, id, "probe-ready");
+						surface = paOk2 ? "folder" : "paint-fail";
 					};
+				}
+				catch (paint2:*)
+				{
+					surface = "paint-err";
+				};
+				if (!paOk2 && ExpansionFolderUi.getBdPublic(id, "charselect"))
+				{
+					/* BD exists but port paint failed — still not a Mario pass. */
+					surface = "cache-only";
 				};
 				sound2 = ExpansionAudioResources.tryGetExpansionAnnouncerSound("taunt_" + id);
 				if (!sound2)
@@ -188,15 +190,18 @@ package com.mcleodgaming.ssf2.util
 					sound2 = ExpansionAudioResources.tryGetExpansionAnnouncerSound("narrator_" + id);
 				};
 				annOk2 = Boolean(sound2) || Boolean(ready && ready.announcerReady);
+				/* Fail on Mario/default: only folder surface counts. */
 				lines2 = [
 					"pick_probe id=" + id
 						+ " pa=" + (paOk2 ? 1 : 0)
 						+ " announcer=" + (annOk2 ? 1 : 0)
+						+ " surface=" + surface
 						+ " via=probe-ready",
-					(paOk2 && annOk2) ? "OK" : "FAIL"
+					(paOk2 && annOk2 && surface == "folder") ? "OK" : "FAIL"
 				];
 				writeProbeResult(lines2);
-				logLine("probe id=" + id + " pa=" + (paOk2 ? 1 : 0) + " announcer=" + (annOk2 ? 1 : 0) + " via=ready");
+				logLine("probe id=" + id + " pa=" + (paOk2 ? 1 : 0)
+					+ " announcer=" + (annOk2 ? 1 : 0) + " surface=" + surface + " via=ready");
 			});
 		}
 
@@ -230,7 +235,14 @@ package com.mcleodgaming.ssf2.util
 			catch (exErr:*)
 			{
 			};
-			menu.changePic(1, rosterId, -1);
+			try
+			{
+				menu.changePic(1, rosterId, -1);
+			}
+			catch (cpErr:*)
+			{
+			};
+			ExpansionCssPaPaint.paintPort(menu, 1, rosterId, "probe");
 			logLine("probe changePic id=" + rosterId);
 		}
 

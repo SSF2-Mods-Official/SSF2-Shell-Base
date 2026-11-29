@@ -446,8 +446,35 @@
 =840
 =126
 =23
+## after refreshAltName — helper so mapped expansions never take mario/rand while PNG decodes
+@@ 825 0 da39a3ee5e6b4b0d 28
++      /** Stock mario/rand fallback stays for non-expansions. Expansions use folder PA. */
++      private static function isManifestExpansionCharacter(id:String) : Boolean
+=57
++         var entry:Object = null;
++         if(!id)
+=87
+=425
+=94
++         try
+=87
++            if(Boolean(ResourceManager.manifestJSONData) && Boolean(ResourceManager.manifestJSONData.character))
+=89
++               entry = ResourceManager.manifestJSONData.character[id];
++               if(Boolean(entry) && Boolean(entry.expansion))
+=89
++                  return true;
+=93
+=93
+=94
++         catch(manErr:*)
+=87
+=203
+=94
++         return false;
+=23
 ## public function changePic(_:Number, _:String, _:Number = -1) : void
-## why: CSS: portrait, name and series icon for expansion fighters with fallbacks; palette-aware preview paint
+## why: CSS: portrait uses getExpansionCharSelectMC for mapped packs; mario fallback only for stock
 @@ 826 0 da39a3ee5e6b4b0d 8
 +         var _loc0_:CharacterData = null;
 +         var _loc1_:CharacterData = null;
@@ -496,12 +523,23 @@
 =89
 +               _loc2_.removeChild(_loc3_);
 =93
-@@ 851 1 6682cfb0f8369087 2
+@@ 851 1 6682cfb0f8369087 14
 +            _loc4_ = Stats.getStats(character,-1);
-+            if(Boolean(_loc4_) && ResourceManager.getLibraryMC(_loc4_.StatsName + "_charselect") != null)
-@@ 853 1 59b48cb8f3e1ae22 1
-+               charMC = ResourceManager.getLibraryMC(_loc4_.StatsName + "_charselect");
-@@ 862 1 ab15c72a4ad90de2 19
++            _loc6_ = Boolean(_loc4_) && Boolean(_loc4_.StatsName) ? String(_loc4_.StatsName) : character;
++            charMC = ResourceManager.getExpansionCharSelectMC(_loc6_);
++            if(!charMC)
+=89
++               charMC = ResourceManager.getLibraryMC(_loc6_ + "_charselect");
+=93
++            if(!charMC && _loc6_ != character)
+=89
++               charMC = ResourceManager.getLibraryMC(character + "_charselect");
+=93
++            if(!charMC && !isManifestExpansionCharacter(character))
+=89
++               charMC = ResourceManager.getLibraryMC("mario_charselect");
+=93
+@@ 862 1 ab15c72a4ad90de2 15
 +            _loc5_ = Stats.getStats(character,expansionNum);
 +            _loc6_ = Boolean(_loc5_) ? _loc5_.StatsName : null;
 +            charMC = Boolean(_loc6_) ? ResourceManager.getExpansionCharSelectMC(_loc6_) : null;
@@ -509,12 +547,12 @@
 =89
 +               charMC = ResourceManager.getLibraryMC(_loc6_ + "_charselect");
 =93
-+            if(!charMC)
++            if(!charMC && !isManifestExpansionCharacter(character) && !(Boolean(_loc6_) && isManifestExpansionCharacter(_loc6_)))
 =89
-=857
++               charMC = ResourceManager.getLibraryMC("mario_charselect");
 =93
 =94
-+         if(!charMC)
++         if(!charMC && !isManifestExpansionCharacter(character))
 =87
 =847
 =94

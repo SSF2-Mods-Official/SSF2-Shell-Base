@@ -95,7 +95,30 @@ package
 				fail("second warm refresh must not re-arm");
 			};
 			line("pa_waiter_once ok");
-			line("pick_rules stock=0 arm=1 once=1");
+
+			/* changePic mapped-expansion surface: never Mario when pack pick. */
+			if (ExpansionPickReadyRules.mappedPickPaSurface(true, false, true) != "folder")
+			{
+				fail("folder PA must win");
+			};
+			if (ExpansionPickReadyRules.mappedPickPaSurface(false, true, true) != "library")
+			{
+				fail("library MC ok when no folder yet");
+			};
+			if (ExpansionPickReadyRules.mappedPickPaSurface(false, false, true) != "empty")
+			{
+				fail("expansion pending must be empty not mario");
+			};
+			if (ExpansionPickReadyRules.mappedPickPaSurface(false, false, false) != "mario")
+			{
+				fail("stock miss may use mario");
+			};
+			if (ExpansionPickReadyRules.mappedPickPaSurface(false, false, true) == "mario")
+			{
+				fail("expansion must never resolve to mario");
+			};
+			line("mapped_pa_surface ok");
+			line("pick_rules stock=0 arm=1 once=1 no-mario=1");
 		}
 
 		private function line(s:String):void

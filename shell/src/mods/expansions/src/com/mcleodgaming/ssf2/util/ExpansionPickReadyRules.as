@@ -48,5 +48,30 @@ package com.mcleodgaming.ssf2.util
 			/* Cold or warm: one refresh path is enough; warm still needs one changePic. */
 			return true;
 		}
+
+		/**
+		 * What changePic should park for expansionNum &lt; 0 (mapped roster id).
+		 * Returns "folder" | "library" | "mario" | "empty".
+		 * Expansion packs must NEVER resolve to "mario" (that was the live bug).
+		 */
+		public static function mappedPickPaSurface(
+			hasFolderPa:Boolean,
+			hasLibraryMc:Boolean,
+			isExpansion:Boolean):String
+		{
+			if (hasFolderPa)
+			{
+				return "folder";
+			};
+			if (hasLibraryMc)
+			{
+				return "library";
+			};
+			if (isExpansion)
+			{
+				return "empty";
+			};
+			return "mario";
+		}
 	}
 }

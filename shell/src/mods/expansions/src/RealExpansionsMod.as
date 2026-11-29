@@ -13,6 +13,7 @@ package
 	import com.mcleodgaming.ssf2.util.ExpansionAudioResources;
 	import com.mcleodgaming.ssf2.util.ExpansionFolderUi;
 	import com.mcleodgaming.ssf2.util.ExpansionMappingsOverlay;
+	import com.mcleodgaming.ssf2.util.ExpansionCssPaPaint;
 	import com.mcleodgaming.ssf2.util.ExpansionPickReady;
 	import com.mcleodgaming.ssf2.util.ExpansionPickReadyRules;
 	import com.mcleodgaming.ssf2.util.ExpansionPortraitLayout;
@@ -93,6 +94,7 @@ package
 					host.addHook("MENU_SHOW", onCssMenuShowWarm);
 					host.addHook("CSS_LOAD_BAKE", onCssLoadBakeWarm);
 					host.addHook("CHIP_SELECT", onChipSelectPickReady);
+					host.addHook("CSS_SELECT_CHARACTER", onCssSelectCharacterPa);
 					host.patch("css.loadFinish", function (onProgress:Function, onDone:Function):Boolean
 					{
 						return onCssLoadFinish(onProgress, onDone);
@@ -858,6 +860,51 @@ package
 				};
 			}
 			catch (pickErr:*)
+			{
+			};
+		}
+
+		/** After setPlayer/changePic — replace Mario fallback with folder charselect when ready. */
+		private function onCssSelectCharacterPa(ctx:Object):void
+		{
+			var id:String;
+			var port:int;
+			var menu:*;
+			try
+			{
+				if (!ctx)
+				{
+					return;
+				};
+				id = String(ctx["character"] || "");
+				port = int(ctx["port"] || 0);
+				menu = ctx["menu"];
+				if (!id || port < 1)
+				{
+					return;
+				};
+				if (ExpansionPickReadyRules.isStockOrJunkId(id) || !packFolderPath(id))
+				{
+					return;
+				};
+				ExpansionPickReady.ensureOnPick(id, "css-select");
+				ExpansionPortraitResources.noteLiveCssMenu(menu);
+				if (ExpansionCssPaPaint.paintPort(menu, port, id, "css-select"))
+				{
+					return;
+				};
+				ExpansionFolderUi.whenSlotReady(id, "charselect", function ():void
+				{
+					try
+					{
+						ExpansionCssPaPaint.paintPort(menu, port, id, "css-select-ready");
+					}
+					catch (paintReadyErr:*)
+					{
+					};
+				});
+			}
+			catch (selErr:*)
 			{
 			};
 		}
