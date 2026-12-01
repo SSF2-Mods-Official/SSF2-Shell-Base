@@ -333,6 +333,142 @@ package com.sbxmod.paletteMaker
 		}
 
 		/**
+		 * Vault and costumes menu must share the deep PA paint via (not vault-only shallow).
+		 * Live logs: tile pa paint via=shared-deep / vault pa paint via=shared-deep.
+		 */
+		/**
+		 * Live failure: vault paint all n=88 pa=0 stock=88.
+		 * Stock-filled grids must also place PA (shared-deep), not stock alone.
+		 */
+		public static function vaultPaPlaced(n:int, pa:int, stock:int):Boolean
+		{
+			if (n < 1)
+			{
+				return true;
+			};
+			if (stock > 0 && pa < 1)
+			{
+				return false;
+			};
+			return pa > 0;
+		}
+
+		public static function vaultPaPaintPathMatchesCostumes(vaultVia:String, costumesVia:String):Boolean
+		{
+			var v:String;
+			var c:String;
+			v = vaultVia ? String(vaultVia) : "";
+			c = costumesVia ? String(costumesVia) : "";
+			if (v.indexOf("shared-deep") < 0 && v != "shared-deep")
+			{
+				return false;
+			};
+			if (c.indexOf("shared-deep") < 0 && c != "shared-deep")
+			{
+				return false;
+			};
+			return true;
+		}
+
+		/** Favorite/custom game index must never be &lt; -1 (that was costume=-2 for OG cast). */
+		public static function gameCostumeIndexOk(gameIndex:int):Boolean
+		{
+			return gameIndex >= -1;
+		}
+
+		/**
+		 * Map a getAllCostumes identity hit to the CSS costume number.
+		 * A miss (raw index &lt; 0) must not become -2 — that was the ref-equality bug.
+		 * @return game index, or -100 when the costume is not in the merged list
+		 */
+		public static function favoriteGameIndexFromRaw(
+			identityRawIndex:int,
+			includeNoRecolorSlot:Boolean,
+			hasBase:Boolean):int
+		{
+			if (identityRawIndex < 0)
+			{
+				return -100;
+			};
+			if (includeNoRecolorSlot && !hasBase)
+			{
+				return identityRawIndex;
+			};
+			return identityRawIndex - 1;
+		}
+
+		/**
+		 * Find costume in getAllCostumes by vault id / profile (not reference equality).
+		 * @return raw list index or -1
+		 */
+		public static function indexOfCostumeIdentity(raw:Array, costume:Object):int
+		{
+			var i:int;
+			var entry:Object;
+			var vaultA:int;
+			var vaultB:int;
+			var profileA:String;
+			var profileB:String;
+			if (!raw || !costume)
+			{
+				return -1;
+			};
+			vaultA = -1;
+			try
+			{
+				if (costume.hasOwnProperty("colorVaultId") && costume.colorVaultId != null)
+				{
+					vaultA = int(costume.colorVaultId);
+				};
+			}
+			catch (vErr:*)
+			{
+				vaultA = -1;
+			};
+			profileA = costume.profile ? String(costume.profile).toLowerCase() : "";
+			i = 0;
+			while (i < raw.length)
+			{
+				entry = raw[i];
+				if (!entry)
+				{
+					i++;
+					continue;
+				};
+				if (entry == costume)
+				{
+					return i;
+				};
+				vaultB = -1;
+				try
+				{
+					if (entry.hasOwnProperty("colorVaultId") && entry.colorVaultId != null)
+					{
+						vaultB = int(entry.colorVaultId);
+					};
+				}
+				catch (v2:*)
+				{
+					vaultB = -1;
+				};
+				if (vaultA >= 0 && vaultA == vaultB)
+				{
+					return i;
+				};
+				profileB = entry.profile ? String(entry.profile).toLowerCase() : "";
+				if (profileA && profileA.length > 0 && profileA == profileB
+					&& Boolean(entry.base) == Boolean(costume.base)
+					&& Boolean(entry.team) == Boolean(costume.team)
+					&& Boolean(entry.metal) == Boolean(costume.metal))
+				{
+					return i;
+				};
+				i++;
+			};
+			return -1;
+		}
+
+		/**
 		 * Class-cache must not store flash.display base types.
 		 * Folder PNG wrappers report qn flash.display::MovieClip; `new MovieClip()` is empty
 		 * and blanks expansion costume-menu PA/stock.

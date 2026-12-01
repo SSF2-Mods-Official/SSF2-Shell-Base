@@ -462,6 +462,7 @@ package com.sbxmod.paletteMaker
 			var costume:Object;
 			var tagged:Object;
 			var rawIndex:int;
+			var gameIdx:int;
 			var i:int;
 			favs = PaletteMakerUtils.getFavoriteIndexes(m_statsName);
 			catalog = PaletteMakerUtils.getCostume(m_statsName);
@@ -482,25 +483,25 @@ package com.sbxmod.paletteMaker
 				};
 				tagged = Ssf2.Utils.cloneObject(costume);
 				tagged._catalogIndex = catIndex;
-				rawIndex = -1;
-				i = 0;
-				while (raw && i < raw.length)
+				/*
+				 * Never use raw[i]==costume — getCostume clones ≠ getAllCostumes refs,
+				 * which left _gameCostumeIndex=-2 and OG cast picks did not apply.
+				 */
+				gameIdx = PaletteMakerUtils.findMergedCostumeIndexByIdentity(m_statsName, costume);
+				if (gameIdx < 0)
 				{
-					if (raw[i] == costume)
-					{
-						rawIndex = i;
-						break;
-					};
-					i++;
+					rawIndex = CostumeSelectorOpenRules.indexOfCostumeIdentity(raw, costume);
+					gameIdx = CostumeSelectorOpenRules.favoriteGameIndexFromRaw(
+						rawIndex, includeNoRecolorSlot, hasBase);
 				};
-				if (includeNoRecolorSlot && !hasBase)
+				if (gameIdx < -1)
 				{
-					tagged._gameCostumeIndex = rawIndex;
-				}
-				else
-				{
-					tagged._gameCostumeIndex = rawIndex - 1;
+					PaletteDeep.note("[palette_maker] favorite index miss cat=" + catIndex
+						+ " char=" + m_statsName);
+					fi++;
+					continue;
 				};
+				tagged._gameCostumeIndex = gameIdx;
 				dest.push(tagged);
 				fi++;
 			};

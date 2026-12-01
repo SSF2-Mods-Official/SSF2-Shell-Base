@@ -73,6 +73,13 @@ package
 				};
 			};
 			trace("[palette_maker] boot doors registered linked=" + (_force != null));
+			try
+			{
+				CostumeSelectorDisplay.armApplyProbe();
+			}
+			catch (probeErr:*)
+			{
+			};
 		}
 
 		private function onAfterStancePaint(ctx:Object):void

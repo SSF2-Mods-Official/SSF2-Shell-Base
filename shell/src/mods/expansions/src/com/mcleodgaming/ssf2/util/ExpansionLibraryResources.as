@@ -39,6 +39,11 @@ package com.mcleodgaming.ssf2.util
          {
             return;
          }
+         /* Never point vanilla tails/mario at a pack donor (silver). */
+         if(ExpansionPickReadyRules.isVanillaRosterId(statsName))
+         {
+            return;
+         }
          s_oldAssetId[statsName] = donor;
          logOldAsset(statsName,"[ResourceManager] oldassets " + statsName + " id=" + donor);
          applyOldAssetCostumes(statsName);
@@ -132,6 +137,10 @@ package com.mcleodgaming.ssf2.util
             if(mcName.length > suffix.length && mcName.substr(mcName.length - suffix.length) == suffix)
             {
                statsName = mcName.substring(0,mcName.length - suffix.length);
+               if(ExpansionPickReadyRules.isVanillaRosterId(statsName))
+               {
+                  return null;
+               }
                donor = oldAssetId(statsName);
                if(Boolean(donor) && donor != statsName)
                {
@@ -297,6 +306,11 @@ package com.mcleodgaming.ssf2.util
          if(statsName == "xp")
          {
             statsName = resolveXpStatsNameForLibrary();
+         }
+         /* Stock tails_charselect must stay the engine symbol — never Silver folder art. */
+         if(ExpansionPickReadyRules.isVanillaRosterId(statsName))
+         {
+            return null;
          }
          if(suffix == "_fs_cutin")
          {

@@ -105,9 +105,87 @@ package
 			line("budget+plan gates ok");
 
 			judgeVaultPaPalette();
+			judgeVaultPaPath();
+			judgeGameCostumeIndex();
 			judgeRandomCostumePool();
 			judgeGridSymClass();
-			line("costume_open live=1 pa=1 stock=1 label=1 drip=0 budget=500 vaultPa=1 randPool=1 symCls=1");
+			line("costume_open live=1 pa=1 stock=1 label=1 drip=0 budget=500 vaultPa=1 path=1 idx=1 randPool=1 symCls=1");
+		}
+
+		/** Vault PA paint via must match costumes shared-deep path. */
+		private function judgeVaultPaPath():void
+		{
+			if (!CostumeSelectorOpenRules.vaultPaPaintPathMatchesCostumes("shared-deep", "shared-deep"))
+			{
+				fail("vault PA path must match costumes shared-deep");
+			};
+			if (CostumeSelectorOpenRules.vaultPaPaintPathMatchesCostumes("shared", "shared-deep"))
+			{
+				fail("shallow vault via must not match deep costumes");
+			};
+			if (CostumeSelectorOpenRules.vaultPaPaintPathMatchesCostumes("preview-shallow", "shared"))
+			{
+				fail("mismatched vault/costumes vias must fail");
+			};
+			if (CostumeSelectorOpenRules.vaultPaPlaced(88, 0, 88))
+			{
+				fail("vault n=88 pa=0 stock=88 must fail");
+			};
+			if (!CostumeSelectorOpenRules.vaultPaPlaced(88, 88, 88))
+			{
+				fail("vault pa+stock placed must pass");
+			};
+			line("vault PA path == costumes shared-deep ok");
+		}
+
+		/** OG cast favorite index must never be -2. */
+		private function judgeGameCostumeIndex():void
+		{
+			if (!CostumeSelectorOpenRules.gameCostumeIndexOk(-1))
+			{
+				fail("base index -1 must pass");
+			};
+			if (!CostumeSelectorOpenRules.gameCostumeIndexOk(0))
+			{
+				fail("alt index 0 must pass");
+			};
+			if (!CostumeSelectorOpenRules.gameCostumeIndexOk(10))
+			{
+				fail("custom index 10 must pass");
+			};
+			if (CostumeSelectorOpenRules.gameCostumeIndexOk(-2))
+			{
+				fail("index -2 must fail (OG apply miss)");
+			};
+			if (CostumeSelectorOpenRules.favoriteGameIndexFromRaw(-1, false, true) != -100)
+			{
+				fail("ref-miss must not become costume=-2");
+			};
+			if (CostumeSelectorOpenRules.favoriteGameIndexFromRaw(-1, false, true) == -2)
+			{
+				fail("ref-miss formula regressed to -2");
+			};
+			if (CostumeSelectorOpenRules.favoriteGameIndexFromRaw(5, false, true) != 4)
+			{
+				fail("identity raw 5 with base must be game index 4");
+			};
+			if (CostumeSelectorOpenRules.favoriteGameIndexFromRaw(0, true, false) != 0)
+			{
+				fail("no-base raw 0 must stay 0");
+			};
+			if (CostumeSelectorOpenRules.indexOfCostumeIdentity(
+				[{ profile: "Red", base: false }, { profile: "Blue", base: false }],
+				{ profile: "Blue", base: false }) != 1)
+			{
+				fail("identity index must find Blue");
+			};
+			if (CostumeSelectorOpenRules.indexOfCostumeIdentity(
+				[{ profile: "Red" }],
+				{ profile: "Missing" }) != -1)
+			{
+				fail("missing identity must be -1");
+			};
+			line("game costume index gates ok");
 		}
 
 		/** Folder PNG wrappers must not Class-cache as flash.display::MovieClip (empty new). */

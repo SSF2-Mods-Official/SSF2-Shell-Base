@@ -8,6 +8,7 @@ package
 	import flash.events.NativeWindowDisplayStateEvent;
 	import flash.filesystem.File;
 	import flash.filesystem.FileStream;
+	import flash.geom.Rectangle;
 	import flash.utils.getTimer;
 
 	import ssf2mm.shared.EngineRefs;
@@ -285,6 +286,10 @@ package
 
 		private function onFullScreenEvent(e:FullScreenEvent):void
 		{
+			var MainCls:Class;
+			var root:*;
+			var st:Stage;
+			var nw:NativeWindow;
 			if (e.fullScreen)
 			{
 				m_wasFullscreen = true;
@@ -298,6 +303,18 @@ package
 			};
 			m_suppressEnterUntil = m_leftFullscreenAt + FullscreenFirstToggleRules.SUPPRESS_ENTER_MS;
 			log("fullscreen off");
+			/* Leaving FS via Esc/Alt-Enter — restore default windowed size, not leftover maximize. */
+			try
+			{
+				MainCls = EngineRefs.Main as Class;
+				root = MainCls ? (MainCls["Root"] || MainCls["root"]) : null;
+				st = root && root.stage ? (root.stage as Stage) : (core.stage as Stage);
+				nw = st && st.nativeWindow ? st.nativeWindow : null;
+				restoreDefaultWindowedSize(nw, st);
+			}
+			catch (szErr:*)
+			{
+			};
 		}
 
 		private function onWindowState(e:NativeWindowDisplayStateEvent):void
@@ -335,10 +352,10 @@ package
 				m_wasFullscreen = false;
 				try
 				{
-					if (nw)
-					{
-						nw.restore();
-					};
+					MainCls = EngineRefs.Main as Class;
+					root = MainCls ? (MainCls["Root"] || MainCls["root"]) : null;
+					st = root && root.stage ? (root.stage as Stage) : null;
+					restoreDefaultWindowedSize(nw, st);
 				}
 				catch (restoreErr:*)
 				{
@@ -379,6 +396,84 @@ package
 				log("fullscreen enter: " + enterErr);
 			};
 			m_fullscreenArm = false;
+		}
+
+		/**
+		 * After leaving fullscreen, force the stock windowed content size
+		 * Default windowed client is 850×480. Main.Width×Height is the 640×360
+		 * stage — restore() alone keeps the maximized client, and sizing the
+		 * window to the stage shrinks it.
+		 */
+		private function restoreDefaultWindowedSize(nw:NativeWindow, st:Stage):void
+		{
+			var MainCls:Class;
+			var mainW:Number;
+			var mainH:Number;
+			var content:Object;
+			var chromeW:int;
+			var chromeH:int;
+			var outer:Object;
+			var b:Rectangle;
+			if (!nw)
+			{
+				return;
+			};
+			try
+			{
+				nw.restore();
+			}
+			catch (restErr:*)
+			{
+			};
+			MainCls = EngineRefs.Main as Class;
+			mainW = MainCls ? Number(MainCls["Width"]) : 0;
+			mainH = MainCls ? Number(MainCls["Height"]) : 0;
+			content = FullscreenFirstToggleRules.defaultWindowContentSize(mainW, mainH);
+			chromeW = 0;
+			chromeH = 0;
+			try
+			{
+				if (st && st.stageWidth > 0 && st.stageHeight > 0)
+				{
+					chromeW = int(nw.width) - int(st.stageWidth);
+					chromeH = int(nw.height) - int(st.stageHeight);
+				};
+			}
+			catch (chromeErr:*)
+			{
+				chromeW = 0;
+				chromeH = 0;
+			};
+			if (chromeW < 0)
+			{
+				chromeW = 0;
+			};
+			if (chromeH < 0)
+			{
+				chromeH = 0;
+			};
+			outer = FullscreenFirstToggleRules.windowSizeForContent(
+				int(content.w), int(content.h), chromeW, chromeH);
+			try
+			{
+				b = nw.bounds;
+				nw.bounds = new Rectangle(b.x, b.y, Number(outer.w), Number(outer.h));
+				log("fullscreen restore size=" + outer.w + "x" + outer.h
+					+ " content=" + content.w + "x" + content.h);
+			}
+			catch (boundErr:*)
+			{
+				try
+				{
+					nw.width = Number(outer.w);
+					nw.height = Number(outer.h);
+					log("fullscreen restore size=" + outer.w + "x" + outer.h + " via=wh");
+				}
+				catch (whErr:*)
+				{
+					log("fullscreen restore size fail " + whErr);
+				};
+			};
 		}
 
 		/** Enter fullscreen when launch/boot asked for it (Configure → Open in fullscreen). */

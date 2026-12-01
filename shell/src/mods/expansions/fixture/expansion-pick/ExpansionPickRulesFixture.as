@@ -44,7 +44,8 @@ package
 			var i:int;
 			var id:String;
 			line("expansion_pick_rules via=stock-gate+pack-arm");
-			stock = ["mario", "null", "undefined", "random", "cxp", "xp", "rand", "blankmc", ""];
+			stock = ["mario", "null", "undefined", "random", "cxp", "xp", "rand", "blankmc",
+				"tails", "pikachu", "sonic", "goku", ""];
 			i = 0;
 			while (i < stock.length)
 			{
@@ -64,6 +65,45 @@ package
 				i++;
 			};
 			line("stock_gate ok n=" + stock.length);
+
+			if (!ExpansionPickReadyRules.isVanillaRosterId("tails"))
+			{
+				fail("tails must be vanilla");
+			};
+			if (!ExpansionPickReadyRules.isVanillaRosterId("Tails"))
+			{
+				fail("Tails casing must be vanilla");
+			};
+			if (ExpansionPickReadyRules.isVanillaRosterId("silver"))
+			{
+				fail("silver pack id must not be vanilla");
+			};
+			if (!ExpansionPickReadyRules.tailsNotSilverOk(true, false, "tails"))
+			{
+				fail("vanilla tails → tails symbols must pass");
+			};
+			if (ExpansionPickReadyRules.tailsNotSilverOk(true, true, "tails"))
+			{
+				fail("vanilla tails with pack folder alias must fail");
+			};
+			if (ExpansionPickReadyRules.tailsNotSilverOk(true, false, "silver"))
+			{
+				fail("vanilla tails resolving silver must fail");
+			};
+			line("tails_not_silver ok");
+
+			if (ExpansionPickReadyRules.firstPackPath(
+				"C:/expansions/character/Silver",
+				"C:/expansions/character/Tails") != "C:/expansions/character/Silver")
+			{
+				fail("duplicate silver id must keep the Silver folder");
+			};
+			if (ExpansionPickReadyRules.firstPackPath("", "C:/expansions/character/Tails")
+				!= "C:/expansions/character/Tails")
+			{
+				fail("empty pack path must take the incoming folder");
+			};
+			line("first_pack_path ok");
 
 			if (ExpansionPickReadyRules.shouldArmPick("len", false))
 			{

@@ -28,6 +28,167 @@ package com.sbxmod.paletteMaker
     public class CostumeSelectorDisplay extends CostumeSelectorPacks 
     {
 
+		private static var s_applyProbeArmed:Boolean = false;
+
+		private static var s_applyProbeUntil:int = 0;
+
+		/** Live check: expansions/state/costume-apply-probe.json {id, index} confirms a CSS costume. */
+		public static function armApplyProbe():void
+		{
+			var root:*;
+			if (s_applyProbeArmed)
+			{
+				return;
+			};
+			s_applyProbeArmed = true;
+			s_applyProbeUntil = getTimer() + 50000;
+			try
+			{
+				root = Ssf2.Main.Root;
+				if (root)
+				{
+					root.addEventListener(Event.ENTER_FRAME, onApplyProbeFrame);
+				};
+			}
+			catch (armErr:*)
+			{
+			};
+		}
+
+		private static function onApplyProbeFrame(e:Event):void
+		{
+			var file:File;
+			var stream:FileStream;
+			var raw:String;
+			var parsed:Object;
+			var id:String;
+			var idx:int;
+			var display:CostumeSelectorDisplay;
+			var menu:*;
+			var root:*;
+			if (getTimer() > s_applyProbeUntil)
+			{
+				try
+				{
+					root = Ssf2.Main.Root;
+					if (root)
+					{
+						root.removeEventListener(Event.ENTER_FRAME, onApplyProbeFrame);
+					};
+				}
+				catch (rmLate:*)
+				{
+				};
+				return;
+			};
+			try
+			{
+				file = File.applicationDirectory.resolvePath("expansions/state/costume-apply-probe.json");
+				file = new File(file.nativePath);
+				if (!file.exists)
+				{
+					return;
+				};
+			}
+			catch (missErr:*)
+			{
+				return;
+			};
+			menu = Ssf2.MenuController.CurrentCharacterSelectMenu;
+			if (!menu)
+			{
+				return;
+			};
+			try
+			{
+				stream = new FileStream();
+				stream.open(file, FileMode.READ);
+				raw = stream.readUTFBytes(stream.bytesAvailable);
+				stream.close();
+				parsed = JSON.parse(raw);
+			}
+			catch (readErr:*)
+			{
+				return;
+			};
+			id = parsed && parsed.id ? String(parsed.id) : "tails";
+			try
+			{
+				if (!menu.GameObj || !menu.GameObj.PlayerSettings || int(menu.GameObj.PlayerSettings.length) < 1)
+				{
+					return;
+				};
+				if (!menu.GameObj.PlayerSettings[0] || String(menu.GameObj.PlayerSettings[0].character || "") != id)
+				{
+					return;
+				};
+			}
+			catch (gateErr:*)
+			{
+				return;
+			};
+			try
+			{
+				file.deleteFile();
+			}
+			catch (delErr:*)
+			{
+			};
+			try
+			{
+				root = Ssf2.Main.Root;
+				if (root)
+				{
+					root.removeEventListener(Event.ENTER_FRAME, onApplyProbeFrame);
+				};
+			}
+			catch (rmErr:*)
+			{
+			};
+			idx = (parsed && parsed.hasOwnProperty("index")) ? int(parsed.index) : -1;
+			noteCssMenu(menu);
+			display = Ssf2.MenuController.costumeSelectorDisplay as CostumeSelectorDisplay;
+			if (!display)
+			{
+				PaletteDeep.note("[palette_maker] costume apply probe no display");
+				return;
+			};
+			display.setCharacter(id, 0, false, true, true);
+			display.probeConfirm(idx);
+		}
+
+		/** CSS confirm used by the apply probe. Clamps to the built list. */
+		public function probeConfirm(index:int):void
+		{
+			var i:int;
+			var data:Object;
+			var gameIdx:int;
+			if (!allCostumes || allCostumes.length < 1)
+			{
+				return;
+			};
+			if (index < 0)
+			{
+				i = 0;
+				while (i < allCostumes.length)
+				{
+					data = allCostumes[i];
+					gameIdx = (data && data.hasOwnProperty("_gameCostumeIndex")) ? int(data._gameCostumeIndex) : -100;
+					if (gameIdx >= 0)
+					{
+						index = i;
+						break;
+					};
+					i++;
+				};
+			};
+			if (index < 0 || index >= allCostumes.length)
+			{
+				return;
+			};
+			confirmCostume(index, false);
+		}
+
 		public var onCloseMenu:Function = null;
 		public var onClickContainer:Function = null;
 		private var exportVaultLoading:Boolean = false;
@@ -334,8 +495,9 @@ package com.sbxmod.paletteMaker
 			m_gridRevealed = true;
 			stopCostumeGridFade();
 			PaletteDeep.note("[palette_maker] grid fade start n=" + (containerButton ? containerButton.length : 0) + " via=instant");
-			/* Expansion folder PNG decode is async — refill when charselect lands. */
-			if (!onlineImportMode && m_statsName && m_openPaVisible < n)
+			/* Expansion folder PNG decode is async — refill when charselect lands.
+			 * Color Vault used to skip this, so vault paint all stayed pa=0 while stock filled. */
+			if (m_statsName && m_openPaVisible < n)
 			{
 				scheduleExpansionGridArtRefill(m_statsName);
 			};
@@ -392,6 +554,13 @@ package com.sbxmod.paletteMaker
 					m_openPaVisible = filled;
 					PaletteDeep.note("[palette_maker] grid art refill id=" + charId
 						+ " pa=" + filled + " n=" + containerButton.length + " via=charselect-ready");
+					if (onlineImportMode)
+					{
+						PaletteDeep.note("[palette_maker] vault paint all n=" + containerButton.length
+							+ " pa=" + filled
+							+ " stock=" + m_openStockPlaced
+							+ " via=shared-deep");
+					};
 					clearGridSymbolCache();
 				}], undefined);
 			}
@@ -400,12 +569,15 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
-		/** Color Vault: paint every tile PA+stock shallow now (no 2/frame drip). */
+		/** Color Vault: place every PA now; deep-recolor a few per frame (no Not Responding). */
 		private function paintVaultPreviewsAll():void
 		{
 			var i:int;
 			var n:int;
+			stopPaDeepDrain();
 			n = containerButton ? containerButton.length : 0;
+			m_paDeepQueue = [];
+			m_deferPaDeep = true;
 			for (i = 0; i < n; i++)
 			{
 				try
@@ -416,10 +588,74 @@ package com.sbxmod.paletteMaker
 				{
 				};
 			};
+			m_deferPaDeep = false;
+			if (m_paDeepQueue && m_paDeepQueue.length > 0)
+			{
+				armPaDeepDrain();
+				return;
+			};
+			noteVaultPaintAll(n);
+		}
+
+		private function noteVaultPaintAll(n:int):void
+		{
 			PaletteDeep.note("[palette_maker] vault paint all n=" + n
 				+ " pa=" + m_openPaVisible
 				+ " stock=" + m_openStockPlaced
-				+ " via=shared");
+				+ " via=shared-deep");
+		}
+
+		private function armPaDeepDrain():void
+		{
+			var tick:Function;
+			stopPaDeepDrain();
+			tick = function (e:Event):void
+			{
+				var budget:int;
+				var item:Object;
+				budget = 3;
+				while (budget > 0 && m_paDeepQueue && m_paDeepQueue.length > 0)
+				{
+					item = m_paDeepQueue.shift();
+					budget--;
+					if (!item || !item.mc)
+					{
+						continue;
+					};
+					try
+					{
+						applyCostumePreview(item.mc as MovieClip, item.costume, true);
+					}
+					catch (deepErr:*)
+					{
+					};
+				};
+				if (!m_paDeepQueue || m_paDeepQueue.length < 1)
+				{
+					stopPaDeepDrain();
+					noteVaultPaintAll(containerButton ? containerButton.length : 0);
+				};
+			};
+			m_paDeepTick = tick;
+			if (m_subMenu)
+			{
+				m_subMenu.addEventListener(Event.ENTER_FRAME, tick);
+			};
+		}
+
+		private function stopPaDeepDrain():void
+		{
+			if (m_paDeepTick && m_subMenu)
+			{
+				try
+				{
+					m_subMenu.removeEventListener(Event.ENTER_FRAME, m_paDeepTick);
+				}
+				catch (rmDeep:*)
+				{
+				};
+			};
+			m_paDeepTick = null;
 		}
 
 		private function paintCostumeBatch(maxSteps:int):void
@@ -726,6 +962,13 @@ package com.sbxmod.paletteMaker
 				PaletteDeep.note("[palette_maker] costume gate row=0");
 				return;
 			};
+			/* Ref-equality favorite miss used to emit -2 and skip getCostume hits for OG cast. */
+			if (costumeID < -1)
+			{
+				PaletteDeep.note("[palette_maker] costume_apply id=" + settings.character
+					+ " port=" + (m_pid + 1) + " costume=" + costumeID + " applied=0 via=bad-index");
+				return;
+			};
 			settings.costume = costumeID;
 			PaletteDeep.note("[palette_maker] costume replay enter char=" + settings.character + " exp=" + settings.expansion + " costume=" + costumeID);
 			try
@@ -747,6 +990,8 @@ package com.sbxmod.paletteMaker
 					"menu":menu
 				});
 			};
+			PaletteDeep.note("[palette_maker] costume_apply id=" + settings.character
+				+ " port=" + (m_pid + 1) + " costume=" + costumeID + " applied=1 via=css-pick");
 			Ssf2.SoundQueue.instance.playSoundEffect("menu_select");
 		}
 

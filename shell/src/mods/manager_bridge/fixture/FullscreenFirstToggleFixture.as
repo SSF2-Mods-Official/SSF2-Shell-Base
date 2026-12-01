@@ -74,7 +74,33 @@ package
 				fail("cold maximize must enter");
 			};
 			line("maximize_actions ok");
-			line("fullscreen first=1 sync=1 leave-keep=1");
+
+			if (!FullscreenFirstToggleRules.leaveRestoresDefaultSize())
+			{
+				fail("leave must restore default windowed size");
+			};
+			var sz:Object = FullscreenFirstToggleRules.defaultWindowContentSize(0, 0);
+			if (!sz || int(sz.w) != 850 || int(sz.h) != 480)
+			{
+				fail("default content must be 850x480");
+			};
+			sz = FullscreenFirstToggleRules.defaultWindowContentSize(640, 360);
+			if (!sz || int(sz.w) != 850 || int(sz.h) != 480)
+			{
+				fail("stage 640x360 must not become the window");
+			};
+			sz = FullscreenFirstToggleRules.defaultWindowContentSize(853, 480);
+			if (!sz || int(sz.w) != 853 || int(sz.h) != 480)
+			{
+				fail("Main.Width/Height must win when set");
+			};
+			var outer:Object = FullscreenFirstToggleRules.windowSizeForContent(850, 480, 16, 39);
+			if (!outer || int(outer.w) != 866 || int(outer.h) != 519)
+			{
+				fail("outer size must add chrome");
+			};
+			line("leave_default_size ok");
+			line("fullscreen first=1 sync=1 leave-keep=1 default-size=1");
 		}
 
 		private function line(s:String):void

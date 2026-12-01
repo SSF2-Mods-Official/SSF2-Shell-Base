@@ -6,6 +6,72 @@ package com.mcleodgaming.ssf2.util
 	 */
 	public class ExpansionPickReadyRules
 	{
+		/**
+		 * OG cast roster ids (lowercase). Pack folders must never alias these —
+		 * live bug: expansions/character/Tails with info.json id=silver stole silver
+		 * and made vanilla Tails resolve Silver assets.
+		 */
+		private static const VANILLA_IDS:Object = {
+			mario:1, luigi:1, peach:1, bowser:1, yoshi:1, wario:1, waluigi:1, donkeykong:1,
+			link:1, zelda:1, sheik:1, ganondorf:1, gameandwatch:1, pikachu:1, jigglypuff:1,
+			pichu:1, lucario:1, kirby:1, dedede:1, metaknight:1, bandanadee:1, fox:1, falco:1,
+			krystal:1, samus:1, zamus:1, captainfalcon:1, ness:1, marth:1, pit:1, isaac:1,
+			chibirobo:1, sonic:1, tails:1, megaman:1, ryu:1, pacman:1, lloyd:1, simon:1,
+			bomberman:1, blackmage:1, sora:1, rayman:1, goku:1, luffy:1, naruto:1, ichigo:1,
+			sandbag:1, gigabowser:1
+		};
+
+		/** True for vanilla/OG cast ids (case-insensitive). */
+		public static function isVanillaRosterId(rosterId:String):Boolean
+		{
+			var key:String;
+			if (!rosterId)
+			{
+				return false;
+			};
+			key = String(rosterId).toLowerCase();
+			return Boolean(VANILLA_IDS[key]);
+		}
+
+		/**
+		 * Vanilla Tails must resolve Tails symbols, never Silver (or any other pack).
+		 * Fails when a pack folder alias would hijack the stock id.
+		 */
+		public static function tailsNotSilverOk(
+			tailsIsVanilla:Boolean,
+			packFolderForTails:Boolean,
+			resolvedLibraryId:String):Boolean
+		{
+			var resolved:String;
+			if (!tailsIsVanilla)
+			{
+				return true;
+			};
+			if (packFolderForTails)
+			{
+				return false;
+			};
+			resolved = resolvedLibraryId ? String(resolvedLibraryId).toLowerCase() : "";
+			if (resolved == "silver" || resolved.indexOf("silver") == 0)
+			{
+				return false;
+			};
+			return resolved == "" || resolved == "tails";
+		}
+
+		/**
+		 * Duplicate pack ids (Silver folder, then Tails folder both Id=silver):
+		 * keep the first path. Empty existing yields the incoming path.
+		 */
+		public static function firstPackPath(existing:String, incoming:String):String
+		{
+			if (existing && String(existing).length > 0)
+			{
+				return String(existing);
+			};
+			return incoming ? String(incoming) : "";
+		}
+
 		/** Roster ids that are never expansion packs. */
 		public static function isStockOrJunkId(rosterId:String):Boolean
 		{
@@ -19,6 +85,11 @@ package com.mcleodgaming.ssf2.util
 			};
 			/* Engine size-ref / fallback clips changePic may request. */
 			if (rosterId == "mario" || rosterId == "rand" || rosterId == "blankmc")
+			{
+				return true;
+			};
+			/* Full OG cast — packFolderPath / getLibraryMC must not treat these as packs. */
+			if (isVanillaRosterId(rosterId))
 			{
 				return true;
 			};

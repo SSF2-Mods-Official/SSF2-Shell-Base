@@ -132,10 +132,14 @@ package com.mcleodgaming.ssf2.util
 
 		public static function folderNativePath(id:String):String
 		{
-			var e:Object;
+			return entryFolderNativePath(getEntry(id));
+		}
+
+		/** Resolve FolderRelative on a specific index row (not s_byId last-wins). */
+		public static function entryFolderNativePath(e:Object):String
+		{
 			var rel:String;
 			var f:File;
-			e = getEntry(id);
 			if (!e || !e.FolderRelative)
 			{
 				return "";
@@ -296,7 +300,11 @@ package com.mcleodgaming.ssf2.util
 					if (id)
 					{
 						e.Id = id;
-						s_byId[id] = e;
+						/* First wins — duplicate Id=silver must keep Silver folder, not Tails. */
+						if (!s_byId[id])
+						{
+							s_byId[id] = e;
+						};
 					};
 				};
 				i++;
@@ -398,7 +406,14 @@ package com.mcleodgaming.ssf2.util
 				{
 					continue;
 				};
-				folder = folderNativePath(id);
+				/* Never register a vanilla roster id from the index. */
+				if (ExpansionPickReadyRules.isVanillaRosterId(id))
+				{
+					continue;
+				};
+				/* Use THIS row's FolderRelative — duplicate Id=silver must not
+				 * resolve via s_byId last-wins (Tails folder stole Silver). */
+				folder = entryFolderNativePath(e);
 				if (folder)
 				{
 					RealExpansionsMod.notePackFolder(id, folder);

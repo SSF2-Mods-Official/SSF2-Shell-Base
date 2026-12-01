@@ -70,6 +70,13 @@ package com.sbxmod.paletteMaker
 		/** Count of tiles that got a stock icon in ph2 this open. */
 		protected var m_openStockPlaced:int = 0;
 
+		/** Vault deep recolor is queued so a 200+ tile open does not Not Respond. */
+		protected var m_deferPaDeep:Boolean = false;
+
+		protected var m_paDeepQueue:Array = null;
+
+		protected var m_paDeepTick:Function = null;
+
 		/** One getLibraryMC → Class; then `new` per tile (cuts N× linkage lookup). */
 		protected var m_gridPaCls:Class = null;
 		protected var m_gridStockCls:Class = null;
@@ -231,11 +238,20 @@ package com.sbxmod.paletteMaker
 				t0 = getTimer();
 				try { pa = new m_gridPaCls() as MovieClip; } catch (n1:*) { pa = null; };
 				m_profNewPaMs += getTimer() - t0;
-				/* Empty `new MovieClip()` must not win over folder get. */
-				if (pa && pa.numChildren > 0)
+				if (pa)
 				{
-					PaletteMakerUtils.parkPixelArtForTile(pa);
-					return pa;
+					/* Library PA often empty on frame 1 — settle pose before rejecting. */
+					try { pa.gotoAndStop(10); } catch (fr10:*) {};
+					if (pa.numChildren < 1 && pa.totalFrames > 1)
+					{
+						try { pa.gotoAndStop(1); } catch (fr1:*) {};
+					};
+					/* Empty `new MovieClip()` (folder PNG Class-cache miss) must not win. */
+					if (pa.numChildren > 0 || pa.totalFrames > 1)
+					{
+						PaletteMakerUtils.parkPixelArtForTile(pa);
+						return pa;
+					};
 				};
 			};
 			t0 = getTimer();
@@ -286,8 +302,8 @@ package com.sbxmod.paletteMaker
 
 		/**
 		 * ONE shared PA+stock place/recolor for default costumes menu and Color Vault.
-		 * Class-cache instances; body+PA map; setColorFilter + Utils.replacePalette
-		 * (PA depth 12, stock depth 2). No vault-only paint path.
+		 * Class-cache instances; PA via applyCostumePreview (shared-deep); stock depth 2.
+		 * No vault-only paint path.
 		 */
 		protected function paintCostumeTilePaStock(
 			btn:*,
@@ -301,6 +317,7 @@ package com.sbxmod.paletteMaker
 			var charStock:MovieClip;
 			var ph:MovieClip;
 			var ph2:MovieClip;
+			var phObj:DisplayObject;
 			var previewChar:String;
 			var paOk:Boolean;
 			var t0:int;
@@ -315,9 +332,48 @@ package com.sbxmod.paletteMaker
 				previewChar = m_statsName;
 			};
 			previewIndex = includeNoRecolorSlot ? (i - 2) : (i - 1);
+			ph2 = MovieClip(btn.ButtonInstance.getChildByName("ph2"));
 			if (!stockOnly)
 			{
-				ph = MovieClip(btn.ButtonInstance.getChildByName("ph"));
+				phObj = btn.ButtonInstance.getChildByName("ph") as DisplayObject;
+				ph = phObj as MovieClip;
+				if (!ph && phObj && (phObj is Sprite))
+				{
+					/* Some shells park PA in a Sprite placeholder — wrap as host. */
+					ph = new MovieClip();
+					ph.name = "ph";
+					ph.x = phObj.x;
+					ph.y = phObj.y;
+					try
+					{
+						btn.ButtonInstance.addChildAt(ph, btn.ButtonInstance.getChildIndex(phObj));
+						btn.ButtonInstance.removeChild(phObj);
+					}
+					catch (wrapPh:*)
+					{
+						ph = null;
+					};
+				};
+				/* Shell timeline sometimes has ph2 on frame 1 and ph a frame later.
+				 * Vault then logged pa=0 stock=n. Host the PA next to ph2. */
+				if (!ph)
+				{
+					ph = new MovieClip();
+					ph.name = "ph";
+					if (ph2)
+					{
+						ph.x = ph2.x;
+						ph.y = ph2.y - 48;
+					};
+					try
+					{
+						btn.ButtonInstance.addChild(ph);
+					}
+					catch (addPh:*)
+					{
+						ph = null;
+					};
+				};
 				if (ph)
 				{
 					if (clearPlaceholders)
@@ -331,7 +387,7 @@ package com.sbxmod.paletteMaker
 					if (PA)
 					{
 						ph.addChild(PA);
-						try { PA.gotoAndStop(10); } catch (ignorePAFrame:Error) {};
+						try { PA.gotoAndStop(10); } catch (ignorePAFrame:*) {};
 						paOk = true;
 						if (costume && !costume.noRecolor)
 						{
@@ -339,10 +395,19 @@ package com.sbxmod.paletteMaker
 							paintTileShared(PA, previewChar, costume, previewIndex, true);
 							m_profPalMs += getTimer() - t0;
 						};
+					}
+					else if (i < 3)
+					{
+						PaletteDeep.note("[palette_maker] tile pa miss char=" + previewChar
+							+ " ph=1 paNull=1 idx=" + i);
 					};
+				}
+				else if (i < 3)
+				{
+					PaletteDeep.note("[palette_maker] tile pa miss char=" + previewChar
+						+ " ph=0 paNull=1 idx=" + i);
 				};
 			};
-			ph2 = MovieClip(btn.ButtonInstance.getChildByName("ph2"));
 			if (ph2)
 			{
 				if (clearPlaceholders)
@@ -392,8 +457,9 @@ package com.sbxmod.paletteMaker
 
 		/**
 		 * Shared tile recolor (default menu + Color Vault).
-		 * Body+PA map via tilePaletteFor; setColorFilter; Utils.replacePalette
-		 * (PA recursion 12, stock 2). No separate vault path.
+		 * PA: same deep path as applyCostumePreview (PaletteDeep walk + raster).
+		 * Stock: setColorFilter + Utils.replacePalette depth 2.
+		 * No vault-only / shallow-only PA path.
 		 */
 		protected function paintTileShared(
 			mc:MovieClip,
@@ -404,7 +470,6 @@ package com.sbxmod.paletteMaker
 		{
 			var colorObj:Object;
 			var palette:Object;
-			var depth:int;
 			var bodyN:int;
 			var paN:int;
 			var chosenN:int;
@@ -419,6 +484,33 @@ package com.sbxmod.paletteMaker
 				{
 					return;
 				};
+				bodyN = (colorObj.paletteSwap && colorObj.paletteSwap.colors is Array)
+					? int(colorObj.paletteSwap.colors.length) : 0;
+				paN = (colorObj.paletteSwapPA && colorObj.paletteSwapPA.colors is Array)
+					? int(colorObj.paletteSwapPA.colors.length) : 0;
+				if (usePA)
+				{
+					/* Costumes-menu PA path — vault must use this exact helper.
+					 * Large Color Vault opens queue it (a few tiles per frame). */
+					if (m_deferPaDeep)
+					{
+						if (!m_paDeepQueue)
+						{
+							m_paDeepQueue = [];
+						};
+						m_paDeepQueue.push({ mc:mc, costume:colorObj });
+						return;
+					};
+					applyCostumePreview(mc, colorObj, true);
+					palette = CostumeSelectorOpenRules.tilePaletteFor(colorObj, true);
+					chosenN = (palette && palette.colors is Array) ? int(palette.colors.length) : 0;
+					if (m_openTileLog < 3)
+					{
+						PaletteDeep.note("[palette_maker] tile pa paint via=shared-deep body=" + bodyN
+							+ " pa=" + paN + " chosen=" + chosenN + " depth=12");
+					};
+					return;
+				};
 				try
 				{
 					Ssf2.Utils.setColorFilter(mc, colorObj);
@@ -426,36 +518,19 @@ package com.sbxmod.paletteMaker
 				catch (filtErr:*)
 				{
 				};
-				palette = CostumeSelectorOpenRules.tilePaletteFor(colorObj, usePA);
+				palette = CostumeSelectorOpenRules.tilePaletteFor(colorObj, false);
 				if (!CostumeSelectorOpenRules.paletteBlockHasColors(palette))
 				{
 					return;
 				};
-				bodyN = (colorObj.paletteSwap && colorObj.paletteSwap.colors is Array)
-					? int(colorObj.paletteSwap.colors.length) : 0;
-				paN = (colorObj.paletteSwapPA && colorObj.paletteSwapPA.colors is Array)
-					? int(colorObj.paletteSwapPA.colors.length) : 0;
 				chosenN = (palette.colors is Array) ? int(palette.colors.length) : 0;
-				depth = usePA ? 12 : 2;
 				try
 				{
-					if (usePA)
-					{
-						try { Ssf2.Utils.restorePaletteOriginals(mc, depth); } catch (r0:*) {};
-					}
-					else
-					{
-						try { Ssf2.Utils.restorePaletteOriginals(mc, 2); } catch (r1:*) {};
-					};
-					Ssf2.Utils.replacePalette(mc, palette, depth, true);
+					try { Ssf2.Utils.restorePaletteOriginals(mc, 2); } catch (r1:*) {};
+					Ssf2.Utils.replacePalette(mc, palette, 2, true);
 				}
 				catch (palErr:*)
 				{
-				};
-				if (usePA && m_openTileLog < 3)
-				{
-					PaletteDeep.note("[palette_maker] tile pa paint via=shared body=" + bodyN
-						+ " pa=" + paN + " chosen=" + chosenN + " depth=" + depth);
 				};
 			}
 			catch (paintSharedErr:*)
@@ -500,7 +575,7 @@ package com.sbxmod.paletteMaker
 				};
 				if (index < 3)
 				{
-					PaletteDeep.note("[palette_maker] vault pa paint via=shared idx=" + index
+					PaletteDeep.note("[palette_maker] vault pa paint via=shared-deep idx=" + index
 						+ " pa=" + (paOk ? 1 : 0));
 				};
 			}

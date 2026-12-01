@@ -58,6 +58,9 @@ package
 		private static var s_uiIds:Array = [];
 		private static var s_packFolders:Object = {};
 
+		/** One vanilla-library skip line per roster id (live: tails must not take Silver). */
+		private static var s_vanillaLibLogged:Object = {};
+
 		private var m_host:*;
 
 		public function RealExpansionsMod()
@@ -550,7 +553,7 @@ package
 						catch (altErr:*)
 						{
 						};
-						folderId = folder.name.replace(/[^a-zA-Z0-9_]/g, "_");
+							folderId = folder.name.replace(/[^a-zA-Z0-9_]/g, "_");
 						id = folderId;
 						if (id)
 						{
@@ -566,6 +569,17 @@ package
 								i++;
 								continue;
 							};
+							/*
+							 * Never let a pack claim a vanilla roster id (tails/mario/…).
+							 * Live: folder Tails + info.json id=silver also aliased folderId=Tails
+							 * and made vanilla tails_charselect resolve Silver art.
+							 */
+							if (id && ExpansionPickReadyRules.isVanillaRosterId(id))
+							{
+								bootLog("skip vanilla-colliding pack id=" + id + " folder=" + folder.name);
+								i++;
+								continue;
+							};
 							if ((!hasUi) && (!fighter))
 							{
 								i++;
@@ -574,10 +588,24 @@ package
 							// Always remember the real folder path (spaces/& vs sanitized id).
 							if (fighter || hasUi)
 							{
-								s_packFolders[id] = folder.nativePath;
-								if (folderId && folderId != id)
+								/* First pack wins duplicate info.json ids (Silver before Tails→silver). */
+								if (!s_packFolders[id])
 								{
-									s_packFolders[folderId] = folder.nativePath;
+									s_packFolders[id] = folder.nativePath;
+								}
+								else if (String(s_packFolders[id]) != folder.nativePath)
+								{
+									bootLog("skip duplicate pack id=" + id + " folder=" + folder.name
+										+ " keep=" + s_packFolders[id]);
+								};
+								/* Never alias folder name onto a vanilla id (Tails → tails). */
+								if (folderId && folderId != id
+									&& !ExpansionPickReadyRules.isVanillaRosterId(folderId))
+								{
+									if (!s_packFolders[folderId])
+									{
+										s_packFolders[folderId] = folder.nativePath;
+									};
 								};
 							};
 							if (hasUi)
@@ -601,7 +629,9 @@ package
 								rel = (("expansions/character/" + folder.name) + "/" + fighter.name);
 								ensureCharacterEntry(mappings, id, rel);
 								// Folder casing alias so CSS saves that used Shadow still resolve while SWF id is shadow.
-								if (folderId && folderId != id)
+								// Never alias onto vanilla tails/mario/… (stock mappings stay stock).
+								if (folderId && folderId != id
+									&& !ExpansionPickReadyRules.isVanillaRosterId(folderId))
 								{
 									ensureCharacterEntry(mappings, folderId, rel);
 								};
@@ -757,7 +787,19 @@ package
 			{
 				return;
 			};
-			s_packFolders[id] = nativePath;
+			/* Never park vanilla tails/mario/… under a pack folder. */
+			if (ExpansionPickReadyRules.isVanillaRosterId(id))
+			{
+				return;
+			};
+			/* First wins — duplicate roster-index Id=silver (Silver + Tails folders) must not steal. */
+			var keptPath:String = ExpansionPickReadyRules.firstPackPath(
+				s_packFolders[id] ? String(s_packFolders[id]) : "", nativePath);
+			if (s_packFolders[id] && keptPath != nativePath)
+			{
+				return;
+			};
+			s_packFolders[id] = keptPath;
 		}
 
 		/**
@@ -1047,6 +1089,17 @@ package
 				if (((mcName.length > tagged.length) && (mcName.substring((mcName.length - tagged.length)) == tagged)))
 				{
 					id = mcName.substring(0, (mcName.length - tagged.length));
+					/* Vanilla tails_charselect etc. — never serve expansion/Silver folder art. */
+					if (ExpansionPickReadyRules.isVanillaRosterId(id)
+						|| ExpansionPickReadyRules.isStockOrJunkId(id))
+					{
+						if (id == "tails" && !s_vanillaLibLogged[id])
+						{
+							s_vanillaLibLogged[id] = true;
+							bootLog("vanilla library skip id=" + id + " mc=" + mcName);
+						};
+						return (null);
+					};
 					uiId = packUiId(id);
 					/* Expansion packs only — stock mario/null _charselect must not arm pick-ready (froze CSS). */
 					if (suffix == "charselect" || suffix == "cssp" || suffix == "classic" || suffix == "allstar")
