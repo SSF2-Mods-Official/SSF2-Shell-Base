@@ -25,6 +25,57 @@ package
 			return String(rows[index]);
 		}
 
+		public static function modsOrigin():Number
+		{
+			return -155;
+		}
+
+		public static function visibleBottom(origin:Number, view:int, step:Number, rowH:Number):Number
+		{
+			if (view < 1)
+			{
+				return origin;
+			};
+			return origin + (view - 1) * step + rowH;
+		}
+
+		public static function thumbBox(count:int, index:int, view:int, track:Number):Object
+		{
+			var h:Number;
+			var top:int;
+			var max:int;
+			var y:Number;
+			h = track;
+			y = 0;
+			if (count > view && view > 0 && track > 0)
+			{
+				h = track * view / count;
+				if (h < 16)
+				{
+					h = 16;
+				};
+				if (h > track)
+				{
+					h = track;
+				};
+				top = 0;
+				if (index >= view)
+				{
+					top = index - view + 1;
+				};
+				max = count - view;
+				if (top > max)
+				{
+					top = max;
+				};
+				if (max > 0)
+				{
+					y = top / max * (track - h);
+				};
+			};
+			return {"h": h, "y": y};
+		}
+
 		public static function listY(count:int, index:int, view:int, step:Number):Number
 		{
 			var top:Number;
@@ -48,6 +99,20 @@ package
 				top = 0;
 			};
 			return -top;
+		}
+
+		public static function rosterCell(rows:int, cell:Number, band:Number):Number
+		{
+			var fit:Number;
+			if (rows > 4 && band > 0)
+			{
+				fit = band / rows;
+				if (fit > 0 && fit < cell)
+				{
+					return fit;
+				};
+			};
+			return cell;
 		}
 
 		public static function versusCell(saved:Number, fitted:Number):Number

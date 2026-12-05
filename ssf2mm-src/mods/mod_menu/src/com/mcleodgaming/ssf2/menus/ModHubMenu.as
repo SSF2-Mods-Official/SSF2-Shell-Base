@@ -26,6 +26,7 @@ package com.mcleodgaming.ssf2.menus
 		private var m_pad:MenuMapper;
 		private var m_list:MovieClip;
 		private var m_mask:MovieClip;
+		private var m_bar:MovieClip;
 		private var m_upOk:Boolean;
 		private var m_downOk:Boolean;
 		private var m_leftOk:Boolean;
@@ -214,7 +215,7 @@ package com.mcleodgaming.ssf2.menus
 			i = 0;
 			while (i < labels.length)
 			{
-				clip = makeRow(String(labels[i]), i, step);
+				clip = makeRow(String(labels[i]), i, step, m_page == "mods" ? HubRows.modsOrigin() : -80);
 				node = new MenuMapperNode(clip);
 				m_nodes.push(node);
 				paintRow(clip, false);
@@ -251,7 +252,9 @@ package com.mcleodgaming.ssf2.menus
 		private function fitList():void
 		{
 			var view:int;
-			view = 7;
+			var origin:Number;
+			view = m_page == "mods" ? 6 : 7;
+			origin = m_page == "mods" ? HubRows.modsOrigin() : -80;
 			if (!m_list)
 			{
 				return;
@@ -260,7 +263,12 @@ package com.mcleodgaming.ssf2.menus
 			{
 				m_mask.parent.removeChild(m_mask);
 			};
+			if (m_bar && m_bar.parent)
+			{
+				m_bar.parent.removeChild(m_bar);
+			};
 			m_mask = null;
+			m_bar = null;
 			m_list.mask = null;
 			m_list.y = 0;
 			if (!m_nodes || m_nodes.length <= view)
@@ -269,10 +277,17 @@ package com.mcleodgaming.ssf2.menus
 			};
 			m_mask = new MovieClip();
 			m_mask.graphics.beginFill(0x000000, 1);
-			m_mask.graphics.drawRect(-210, -80, 420, view * 40);
+			m_mask.graphics.drawRect(-210, origin, 400, view * 40);
 			m_mask.graphics.endFill();
 			m_subMenu.addChild(m_mask);
 			m_list.mask = m_mask;
+			m_bar = new MovieClip();
+			m_bar.x = 196;
+			m_bar.y = origin;
+			m_bar.graphics.beginFill(0x222222, 1);
+			m_bar.graphics.drawRect(0, 0, 10, view * 40);
+			m_bar.graphics.endFill();
+			m_subMenu.addChild(m_bar);
 		}
 
 		private function followPad():void
@@ -289,13 +304,51 @@ package com.mcleodgaming.ssf2.menus
 			{
 				i++;
 			};
-			m_list.y = HubRows.listY(m_nodes.length, i, 7, 40);
+			m_list.y = HubRows.listY(m_nodes.length, i, m_page == "mods" ? 6 : 7, 40);
+			paintFocus();
+			paintThumb(i);
+		}
+
+		private function paintFocus():void
+		{
+			var i:int;
+			var hot:Boolean;
+			if (!m_nodes)
+			{
+				return;
+			};
+			i = 0;
+			while (i < m_nodes.length)
+			{
+				hot = m_pad && m_pad.currentNode && m_nodes[i].clip == m_pad.currentNode.clip;
+				paintRow(m_nodes[i].clip, hot);
+				i++;
+			};
+		}
+
+		private function paintThumb(index:int):void
+		{
+			var box:Object;
+			var view:int;
+			if (!m_bar || !m_nodes)
+			{
+				return;
+			};
+			view = m_page == "mods" ? 6 : 7;
+			box = HubRows.thumbBox(m_nodes.length, index, view, view * 40);
+			m_bar.graphics.clear();
+			m_bar.graphics.beginFill(0x222222, 1);
+			m_bar.graphics.drawRect(0, 0, 10, view * 40);
+			m_bar.graphics.endFill();
+			m_bar.graphics.beginFill(0xFFCC00, 1);
+			m_bar.graphics.drawRect(1, Number(box.y), 8, Number(box.h));
+			m_bar.graphics.endFill();
 		}
 
 		private function onWheel(e:MouseEvent):void
 		{
 			var i:int;
-			if (!m_pad || !m_nodes || m_nodes.length <= 7)
+			if (!m_pad || !m_nodes || m_nodes.length <= (m_page == "mods" ? 6 : 7))
 			{
 				return;
 			};
@@ -392,15 +445,20 @@ package com.mcleodgaming.ssf2.menus
 				m_mask.parent.removeChild(m_mask);
 			};
 			m_mask = null;
+			if (m_bar && m_bar.parent)
+			{
+				m_bar.parent.removeChild(m_bar);
+			};
+			m_bar = null;
 		}
 
-		private function makeRow(label:String, index:int, step:Number):MovieClip
+		private function makeRow(label:String, index:int, step:Number, origin:Number = -80):MovieClip
 		{
 			var clip:MovieClip;
 			var tf:TextField;
 			clip = new MovieClip();
 			clip.x = -199;
-			clip.y = -80 + index * step;
+			clip.y = origin + index * step;
 			clip.buttonMode = true;
 			clip.mouseChildren = false;
 			tf = new TextField();
@@ -511,8 +569,6 @@ package com.mcleodgaming.ssf2.menus
 				presses.push(toggleMod(String(info.id)));
 			};
 			EngineRefs.gameLog("[mod_menu] screen=mods via=hub-row n=" + labels.length);
-			labels.push("Back");
-			presses.push(onHub);
 			m_page = "mods";
 			buildRows(labels, presses, onHub);
 		}

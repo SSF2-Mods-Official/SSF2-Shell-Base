@@ -43,6 +43,7 @@ package
 		internal var m_mode:int;
 		internal var m_editBtn:Sprite;
 		internal var m_backBtn:Sprite;
+		internal var m_hubBack:Sprite;
 		internal var m_pagePrev:Sprite;
 		internal var m_pageNext:Sprite;
 		internal var m_pageLabel:TextField;

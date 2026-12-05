@@ -258,26 +258,43 @@ package
 		private function scaleHubBack():void
 		{
 			var sub:DisplayObjectContainer;
-			var back:DisplayObject;
-			if (!mod.m_returnHub)
-			{
-				return;
-			};
+			var top:DisplayObject;
 			sub = mod.m_layout.resolveSubMenu(mod.m_cachedSss) as DisplayObjectContainer;
-			back = null;
+			top = null;
 			try
 			{
-				back = sub["bg_top"]["back_btn"];
+				top = sub ? sub["bg_top"] : null;
 			}
 			catch (err:*)
 			{
-				back = null;
+				top = null;
 			};
-			if (back && back.scaleX < 1.4)
+			if (top)
 			{
-				back.scaleX = 1.5;
-				back.scaleY = 1.5;
+				top.visible = !mod.m_returnHub;
+				top.scaleX = 1;
+				top.scaleY = 1;
 			};
+			if (!mod.m_returnHub)
+			{
+				if (mod.m_hubBack && mod.m_hubBack.parent)
+				{
+					mod.m_hubBack.parent.removeChild(mod.m_hubBack);
+				};
+				return;
+			};
+			if (!mod.m_hubBack)
+			{
+				mod.m_hubBack = makeBarButton("BACK", onBackClick, int(BAR_W * 1.5));
+				mod.m_hubBack.scaleY = 1.5;
+			};
+			if (sub && mod.m_hubBack.parent != sub)
+			{
+				sub.addChild(mod.m_hubBack);
+			};
+			mod.m_hubBack.x = -mod.m_layout.gameSize().w * 0.5 + 12;
+			mod.m_hubBack.y = -mod.m_layout.gameSize().h * 0.5 + 12;
+			mod.m_hubBack.visible = true;
 		}
 
 		private function syncJukeboxVisible():void

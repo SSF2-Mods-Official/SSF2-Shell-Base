@@ -78,6 +78,22 @@ package
 			{
 				ok = false;
 			};
+			if (HubRows.visibleBottom(HubRows.modsOrigin(), 6, 40, 34) >= 130)
+			{
+				ok = false;
+			};
+			if (Number(HubRows.thumbBox(8, 0, 6, 240).y) != 0)
+			{
+				ok = false;
+			};
+			if (Number(HubRows.thumbBox(8, 7, 6, 240).y) <= 0)
+			{
+				ok = false;
+			};
+			if (HubRows.rosterCell(8, 42, 220) >= 42)
+			{
+				ok = false;
+			};
 			write(ok ? "OK" : "FAIL");
 		}
 

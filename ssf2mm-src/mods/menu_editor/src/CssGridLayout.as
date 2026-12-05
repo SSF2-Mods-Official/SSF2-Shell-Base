@@ -143,6 +143,20 @@ package
 			return (cols > stockCols || rows > stockRows);
 		}
 
+		private function rosterCell(rows:int, cell:Number, band:Number):Number
+		{
+			var fit:Number;
+			if (rows > 4 && band > 0)
+			{
+				fit = band / rows;
+				if (fit > 0 && fit < cell)
+				{
+					return fit;
+				};
+			};
+			return cell;
+		}
+
 		private function versusCell(saved:Number, fitted:Number):Number
 		{
 			if (saved > 0 && saved < fitted)
@@ -361,6 +375,7 @@ package
 			catch (sizeErr:*)
 			{
 			};
+			cell = rosterCell(nRows, cell, hudOk ? (hudY - artTop - 6) : 220);
 			originY = artTop + cell * 0.5;
 			if (int(originY) != int(mod.m_originY))
 			{
