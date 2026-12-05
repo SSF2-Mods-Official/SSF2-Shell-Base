@@ -507,6 +507,22 @@ class SwfTests(unittest.TestCase):
         self.assertTrue(sb.swf_tags_equal(a, b))
         self.assertFalse(sb.swf_tags_equal(a, c))
 
+    def test_verify_engine2_uses_the_compiled_swf(self):
+        import tempfile
+        head = bytes([0x00]) + struct.pack("<HH", 0x1800, 1)
+        swf = sb.write_swf(32, head, [(82, b"abc"), (0, b"")])
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            engine = root / "out" / "data" / "engine"
+            engine.mkdir(parents=True)
+            compiled = root / "work" / "engine2.swf"
+            compiled.parent.mkdir()
+            (engine / "engine2.swf").write_bytes(swf)
+            compiled.write_bytes(swf)
+            self.assertTrue(sb.verify_engine2(root / "out", compiled))
+            compiled.write_bytes(sb.write_swf(32, head, [(82, b"nope"), (0, b"")]))
+            self.assertFalse(sb.verify_engine2(root / "out", compiled))
+
 
 class VanillaHashTests(unittest.TestCase):
     def test_engine_for_picks_the_patch_set(self):

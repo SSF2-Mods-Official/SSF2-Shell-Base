@@ -117,7 +117,7 @@ Some vanilla mappings point at DATs that 1.4.0.1 doesn't ship. Five songs and th
 | Data | `data_layout`, `copy_data` | Copies each `data/<folder>/<file>` from vanilla `data/<file_pub>`. Entries come from the manifest (menu, misc, modes, audio) and from mappings (character, stage, music, extra). The engine skips the `.ssf` header ints, so vanilla bytes work as they are. | `data copied=<n> missing=<n>` |
 | Runtime and overlay | `copy_air`, `copy_overlay` | Copies the vanilla `Adobe AIR` folder, then `shell/` (without its top-level `src/`). A missing `ASSET_PATHS` file logs `asset missing shell/<path>`. | `AIR runtime files=12`, `shell files=<n>` |
 
-The output is deterministic. `verify` confirms that the built `engine2.swf` has exactly the tags of the shell's committed one. Only the ProductInfo tag differs, because it holds the compile date.
+The output is deterministic. `verify` confirms that `data/engine/engine2.swf` has the same tags as the SWF just compiled at `work/build/engine2.swf`. Only the ProductInfo tag is ignored.
 
 Three details are needed to get there:
 

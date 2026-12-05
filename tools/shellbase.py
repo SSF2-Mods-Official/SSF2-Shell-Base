@@ -1911,15 +1911,23 @@ def cmd_port(a):
         save_variant(ROOT / "work" / "variant" / sha[:12], new_base, tree, notes, sha, n2f.commit() or "release", set(meta["crlf"]))
 
 
+def verify_engine2(out, compiled):
+    """The output engine2.swf must match the SWF the build just compiled."""
+    built = (Path(out) / "data" / "engine" / "engine2.swf").read_bytes()
+    compiled = Path(compiled)
+    if not compiled.is_file():
+        raise SystemExit("verify has no compiled engine2.swf: %s" % compiled)
+    same = swf_tags_equal(built, compiled.read_bytes())
+    log("engine2 tags equal compiled %s: %s" % (compiled, same))
+    return same
+
+
 def cmd_verify(a):
     shell = Path(a.shell).resolve()
     out = Path(a.out).resolve() if a.out else ROOT / "Build"
     ok = True
-    built = (out / "data" / "engine" / "engine2.swf").read_bytes()
-    ref = (shell / "data" / "engine" / "engine2.swf").read_bytes()
-    same = swf_tags_equal(built, ref)
-    log("engine2 tags equal (ProductInfo ignored): %s" % same)
-    ok &= same
+    compiled = Path(a.compiled) if getattr(a, "compiled", None) else ROOT / "work" / "build" / "engine2.swf"
+    ok &= verify_engine2(out, compiled)
 
     mjson = json.loads(read_utf8(out / "data" / "misc" / "mappings.json"))
     sjson = json.loads((shell / "data" / "misc" / "mappings.json").read_text(encoding="utf-8-sig"))
@@ -1995,6 +2003,7 @@ def main(argv=None):
     v.add_argument("--shell", required=True)
     v.add_argument("--vanilla", help="also check data/ against the shell's vanilla-derived files")
     v.add_argument("--out")
+    v.add_argument("--compiled", help="compiled engine2.swf (default work/build/engine2.swf)")
     t = sub.add_parser("port")
     t.add_argument("--old-vanilla", required=True, help="the SSF2 install the patches were captured on")
     t.add_argument("--new-vanilla", required=True, help="the new SSF2 install to port the shell to")
