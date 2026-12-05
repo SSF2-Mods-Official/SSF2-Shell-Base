@@ -17,6 +17,7 @@ package
 	import flash.net.NetStream;
 	import flash.net.URLRequest;
 	import flash.utils.ByteArray;
+	import flash.utils.getTimer;
 	import flash.text.TextField;
 	import flash.text.TextFormat;
 	import flash.utils.getQualifiedClassName;
@@ -56,6 +57,7 @@ package
 		private var m_liveClips:Array;
 		/** Last stage id successfully painted into a live BackgroundContainer. */
 		private var m_paintedId:String;
+		private var m_clipCache:Object;
 		/** True while a match is loading/running — do not re-instantiate stage library clips. */
 		private var m_matchSuspended:Boolean;
 		/** PSB-style stage class host (initialize/update for hearts/clouds/etc). */
@@ -91,6 +93,7 @@ package
 			m_armed = false;
 			m_liveClips = [];
 			m_paintedId = null;
+			m_clipCache = {};
 			m_matchSuspended = false;
 			m_stub = null;
 			m_awaitingPick = false;
@@ -381,6 +384,60 @@ package
 				};
 			};
 			return moved > 0;
+		}
+
+		private function parkLiveClips():void
+		{
+			var i:int;
+			var clip:MovieClip;
+			if (m_paintedId && m_liveClips && m_liveClips.length > 0)
+			{
+				m_clipCache[m_paintedId] = m_liveClips;
+			};
+			i = 0;
+			while (m_liveClips && i < m_liveClips.length)
+			{
+				clip = m_liveClips[i] as MovieClip;
+				i++;
+				if (clip && clip.parent)
+				{
+					clip.parent.removeChild(clip);
+				};
+			};
+			m_liveClips = [];
+			m_paintedId = null;
+		}
+
+		private function showCached(stageId:String, container:*):Boolean
+		{
+			var clips:Array;
+			var i:int;
+			var clip:MovieClip;
+			var t0:int;
+			if (!m_clipCache || !m_clipCache[stageId] || !container)
+			{
+				return (false);
+			};
+			t0 = getTimer();
+			clips = m_clipCache[stageId] as Array;
+			parkLiveClips();
+			i = 0;
+			while (i < clips.length)
+			{
+				clip = clips[i] as MovieClip;
+				i++;
+				if (!clip)
+				{
+					continue;
+				};
+				container.addChild(clip);
+				clip.visible = true;
+			};
+			m_liveClips = clips;
+			m_paintedId = stageId;
+			delete m_clipCache[stageId];
+			EngineRefs.gameLog("[menu_background] paint id=" + stageId + " ms=" + (getTimer() - t0) + " via=cache");
+			return (true);
 		}
 
 		private function disposeLiveClips():void
@@ -1026,6 +1083,10 @@ package
 				return;
 			};
 			pinMenuBackgroundStage(stageId);
+			if (showCached(stageId, container))
+			{
+				return;
+			};
 			mustLoad = true;
 			try
 			{
@@ -1154,6 +1215,10 @@ package
 				return;
 			};
 			painted = paintStageBackgrounds(stageId, container);
+			if (painted)
+			{
+				EngineRefs.gameLog("[menu_background] paint id=" + stageId + " via=live");
+			};
 			if (allowRetry)
 			{
 				schedulePaintRetry(stageId, container, fallbackId);
@@ -1225,8 +1290,7 @@ package
 			{
 				Utils = null;
 			};
-			// Replace previous live clips (PSB setMenuStageStub(null) before rebuild).
-			disposeLiveClips();
+			parkLiveClips();
 			try
 			{
 				while (container.numChildren > 0)
@@ -1826,7 +1890,7 @@ package
 				reapplyLiveMenus();
 				return;
 			};
-			setTimeout(paintStageSelect, 1);
+			paintStageSelect();
 		}
 
 		private function onStageEvent(e:*):void

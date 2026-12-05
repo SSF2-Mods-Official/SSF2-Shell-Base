@@ -88,7 +88,6 @@ package
 			{
 				child.addEventListener(MouseEvent.CLICK, onClick, true);
 			};
-			log("decorate id=" + id + " hasFile=" + (file ? 1 : 0) + " click=" + (file ? 0 : 1) + " clip=" + child.x + "," + child.y + " size=" + child.width + "x" + child.height);
 		}
 
 		private static function onOver(e:MouseEvent):void

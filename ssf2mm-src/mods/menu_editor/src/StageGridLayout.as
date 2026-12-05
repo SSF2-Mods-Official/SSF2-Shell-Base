@@ -608,6 +608,7 @@ package
 			{
 				m_pickBound[id] = true;
 				child.addEventListener(MouseEvent.CLICK, onMenuBgClick);
+				child.addEventListener(MouseEvent.ROLL_OVER, onMenuBgOver);
 			};
 			StageBackgroundIcons.decorate(child, id);
 			StageAssetSlot.decorate(child, id);
@@ -753,6 +754,63 @@ package
 				child["mouseEnabled"] = false;
 			}
 			catch (err:*)
+			{
+			};
+		}
+
+		private function onMenuBgOver(e:MouseEvent):void
+		{
+			var id:String;
+			var clip:*;
+			var menu:*;
+			var sample:*;
+			var preview:*;
+			var maps:Object;
+			var name:String;
+			var SQ:*;
+			clip = e.currentTarget;
+			id = "";
+			try
+			{
+				id = String(clip.stageID || clip.name || "");
+			}
+			catch (err:*)
+			{
+				id = "";
+			};
+			if (!id)
+			{
+				return;
+			};
+			try
+			{
+				SQ = EngineRefs.ssf2("audio.SoundQueue");
+				if (SQ && SQ.instance)
+				{
+					SQ.instance.playSoundEffect("menu_hover");
+				};
+			}
+			catch (sndErr:*)
+			{
+			};
+			menu = mod.m_cachedSss;
+			try
+			{
+				sample = menu.SubMenu.stage_sample;
+				preview = sample.previewer.getChildByName("mc");
+				if (preview)
+				{
+					preview.gotoAndStop(id);
+				};
+				name = id;
+				maps = EngineRefs.ResourceManager.getResourceByID("mappings").getProp("metadata");
+				if (maps && maps.stage && maps.stage[id] && maps.stage[id].name)
+				{
+					name = String(maps.stage[id].name);
+				};
+				sample.stage_txt.text = name;
+			}
+			catch (prevErr:*)
 			{
 			};
 		}
