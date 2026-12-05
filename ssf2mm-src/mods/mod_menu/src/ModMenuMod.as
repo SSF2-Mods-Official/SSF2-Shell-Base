@@ -1,12 +1,9 @@
 package
 {
-	import flash.desktop.Clipboard;
-	import flash.desktop.ClipboardFormats;
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
 	import flash.display.Sprite;
 	import flash.utils.describeType;
-	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
@@ -24,7 +21,6 @@ package
 		private var m_button:Sprite;
 		private var m_panel:Sprite;
 		private var m_screen:String;
-		private var m_nudgeStage:*;
 
 		public function ModMenuMod()
 		{
@@ -105,8 +101,8 @@ package
 				parent = anchor.parent;
 			};
 			m_button = makeButton("Mod Menu", 140, 36, onOptionsClick);
-			m_button.x = -853 * 0.5 + 18;
-			m_button.y = 480 * 0.5 - 36;
+			m_button.x = -306;
+			m_button.y = 93;
 			try
 			{
 				parent.addChild(m_button);
@@ -114,74 +110,7 @@ package
 			catch (addErr:*)
 			{
 				m_button = null;
-				return;
 			};
-			hookNudge();
-		}
-
-		private function hookNudge():void
-		{
-			var st:*;
-			if (!m_host || m_nudgeStage)
-			{
-				return;
-			};
-			try
-			{
-				st = m_host.stage;
-			}
-			catch (err:*)
-			{
-				st = null;
-			};
-			if (!st)
-			{
-				return;
-			};
-			m_nudgeStage = st;
-			st.addEventListener(KeyboardEvent.KEY_DOWN, onNudge, true, 200);
-			EngineRefs.gameLog("[mod_menu] nudge on x=" + int(m_button.x) + " y=" + int(m_button.y));
-		}
-
-		private function onNudge(e:KeyboardEvent):void
-		{
-			var step:int;
-			var line:String;
-			if (!m_button || !m_button.visible)
-			{
-				return;
-			};
-			if (e.keyCode != 37 && e.keyCode != 38 && e.keyCode != 39 && e.keyCode != 40)
-			{
-				return;
-			};
-			e.stopImmediatePropagation();
-			step = e.shiftKey ? 10 : 1;
-			if (e.keyCode == 37)
-			{
-				m_button.x = m_button.x - step;
-			}
-			else if (e.keyCode == 39)
-			{
-				m_button.x = m_button.x + step;
-			}
-			else if (e.keyCode == 38)
-			{
-				m_button.y = m_button.y - step;
-			}
-			else
-			{
-				m_button.y = m_button.y + step;
-			};
-			line = "modMenu x=" + int(m_button.x) + " y=" + int(m_button.y);
-			try
-			{
-				Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, line);
-			}
-			catch (clipErr:*)
-			{
-			};
-			EngineRefs.gameLog("[mod_menu] " + line);
 		}
 
 		private function optionsBox(menu:*):*
