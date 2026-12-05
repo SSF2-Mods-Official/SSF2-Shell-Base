@@ -31,7 +31,7 @@ SHARED = ROOT / "patches" / "shared"
 OVERRIDES = ROOT / "patches" / "overrides"
 ADDED = ROOT / "patches" / "added"
 BASES = ROOT / "patches" / "bases"
-EXTERNS = ROOT / "ssf2mm-src" / "engine" / "resources"
+EXTERNS = ROOT / "ssf2mm-src" / "engine"
 # sha -> the one override folder checked before shared.
 SHA_BUILD = {
     "9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4": "installer-64",

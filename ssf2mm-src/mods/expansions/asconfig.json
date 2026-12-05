@@ -2,12 +2,12 @@
   "compilerOptions": {
     "source-path": ["src", "../_shared/src"],
     "load-externs": [
-      "../../engine/resources/engine2-link-report.xml",
-      "../../engine/resources/engine1-link-report.xml"
+      "../../engine/engine2-link-report.xml",
+      "../../engine/engine1-link-report.xml"
     ],
     "external-library-path": [
-      "../../engine/resources/engine1-code.swc",
-      "../../engine/resources/SSF2.swc"
+      "../../engine/engine1-code.swc",
+      "../../engine/SSF2.swc"
     ],
     "output": "../../../shell/data/ssf2mm/expansions.swf",
     "target-player": "32.0",

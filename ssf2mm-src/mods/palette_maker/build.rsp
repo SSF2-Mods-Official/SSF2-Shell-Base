@@ -1,10 +1,10 @@
 -load-config+=C:\aflex_sdk\frameworks\air-config.xml
 -source-path+=src
 -source-path+=../_shared/src
--load-externs+=../../engine/resources/engine2-link-report.xml
--load-externs+=../../engine/resources/engine1-link-report.xml
--external-library-path+=../../engine/resources/engine1-code.swc
--external-library-path+=../../engine/resources/SSF2.swc
+-load-externs+=../../engine/engine2-link-report.xml
+-load-externs+=../../engine/engine1-link-report.xml
+-external-library-path+=../../engine/engine1-code.swc
+-external-library-path+=../../engine/SSF2.swc
 -library-path+=DiscordANE.ane
 -library-path+=RumbleANE.ane
 -library-path+=NativeJoystick.ane

@@ -37,7 +37,7 @@ Make Mods → **Modding Tools** decompiles a SWF and compiles a folder or a mod.
 
 An engine edit is a file under `patches/engine2`. From `SSF2 Shell Base`, `python tools/shellbase.py build --vanilla <install> --n2f <Next2Flash>` writes `Build/data/engine/engine2.swf`. The class list stays the one in `patches/engine2/base.json`. Player updates always rebuild from vanilla; see [Shell rebuild](shell-rebuild.md).
 
-One mod: `tools/build-mod.ps1 <id>` compiles `ssf2mm-src/mods/<id>` with that folder's `asconfig.json`. Palette Maker: double-click `ssf2mm-src/mods/palette_maker/rebuild.bat`, or run `tools/build-mod.ps1 palette_maker`. The swf lands in `shell/data/ssf2mm/<id>.swf` and is copied to `Build/data/ssf2mm/<id>.swf`. If `Next2Flash/toolchain/aflex_lite` has no AIR descriptor template, `build-mod.ps1` writes a minimal one under `templates/air`. The compile reads `ssf2mm-src/engine/resources`. A game that is already open keeps the old swf until a full quit.
+One mod: `tools/build-mod.ps1 <id>` compiles `ssf2mm-src/mods/<id>` with that folder's `asconfig.json`. Palette Maker: double-click `ssf2mm-src/mods/palette_maker/rebuild.bat`, or run `tools/build-mod.ps1 palette_maker`. The swf lands in `shell/data/ssf2mm/<id>.swf` and is copied to `Build/data/ssf2mm/<id>.swf`. If `Next2Flash/toolchain/aflex_lite` has no AIR descriptor template, `build-mod.ps1` writes a minimal one under `templates/air`. The compile reads `ssf2mm-src/engine`. A game that is already open keeps the old swf until a full quit.
 
 ## How it works
 
@@ -56,7 +56,7 @@ One mod: `tools/build-mod.ps1 <id>` compiles `ssf2mm-src/mods/<id>` with that fo
 | Game | The launcher folder is `SSF2 Shell Base/Build` |
 | Engine SWFs | `SSF2 Shell Base/Build/data/engine/engine1.swf` and `engine2.swf` |
 | Engine edits | `SSF2 Shell Base/patches/engine2`. `build` applies them. There is no decompiled tree to edit |
-| Compiler library | `SSF2 Shell Base/ssf2mm-src/engine/resources` |
+| Compiler library | `SSF2 Shell Base/ssf2mm-src/engine` |
 | Essential packs | `Build/data/ssf2mm/<id>` holds `mod.json` and `mod.swf`. Source is `ssf2mm-src/mods/<id>`. |
 | Optional mods | `SSF2 Shell Base/Build/expansions/mods` |
 | Content packs | `SSF2 Shell Base/Build/expansions/packs/<id>/pack.json` (registry `data/ssf2mm/index.json`) |
@@ -64,7 +64,7 @@ One mod: `tools/build-mod.ps1 <id>` compiles `ssf2mm-src/mods/<id>` with that fo
 | Coding folder | `runtime/shell-dev` (`asconfig.json`). Visual Studio Code runs SSF2 Stream from `.vscode/extensions/ssf2-shell.ssf2-stream-0.8.21`. That copy's `resolveDevFolder` looks beside `SSF2 Shell` at `runtime/shell-dev`. |
 | Super Debug | `launchSsf2Debug` passes `resolveAneExtdir`, the junction with no space. ADL drops `-extdir` when the path contains a space, and `titleMenu` then throws Error #3500 on `updateActivity`. The debug session opens the SSF2 Game output. |
 
-`ssf2mm-src/engine/resources` is the one compiler library. A mod compile uses `engine1-code.swc`, `SSF2.swc`, and the two link reports. The engine2 compile uses `engine1.swc` and `link-report.xml` from that same folder, plus `airglobal.swc`. Do not ship those SWCs with the game.
+`ssf2mm-src/engine` is the one compiler library. A mod compile uses `engine1-code.swc`, `SSF2.swc`, and the two link reports. The engine2 compile uses `engine1.swc` and `link-report.xml` from that same folder, plus `airglobal.swc`. Do not ship those SWCs with the game.
 
 ## Essential packs
 
