@@ -22,6 +22,7 @@ package
 		private var m_soundsBtn:Sprite;
 		private var m_sssBtn:Sprite;
 		private var m_optionsBtn:Sprite;
+		private var m_optionsMenu:*;
 		private var m_box:Dictionary;
 		private var m_sssHandX:Number;
 		private var m_sssHandY:Number;
@@ -94,7 +95,10 @@ package
 		internal function attachOptionsButton(menu:*):void
 		{
 			var sub:*;
-			detachOptionsButton();
+			if (m_optionsBtn && m_optionsBtn.parent)
+			{
+				return;
+			};
 			sub = resolveSubMenu(menu);
 			if (!sub)
 			{
@@ -104,10 +108,24 @@ package
 			{
 				return;
 			};
+			m_optionsMenu = menu;
 			m_optionsBtn = makeJukeboxButton(140, 36, 15, 3, -8);
+			m_optionsBtn.name = "my_jukebox";
 			m_optionsBtn.x = -306 + 140 + 8;
 			m_optionsBtn.y = 93;
-			m_optionsBtn.addEventListener(MouseEvent.CLICK, onSoundsJukeboxClick);
+			m_optionsBtn.addEventListener(MouseEvent.CLICK, onOptionsPress);
+			m_optionsBtn.addEventListener(MouseEvent.MOUSE_OVER, onOptionsOver);
+			m_optionsBtn.addEventListener(MouseEvent.MOUSE_OUT, onOptionsOut);
+			if (mod.m_host)
+			{
+				mod.m_host.emit("options_pad.join", {
+					"menu": menu,
+					"clip": m_optionsBtn,
+					"over": onOptionsOver,
+					"out": onOptionsOut,
+					"press": onOptionsPress
+				});
+			};
 			try
 			{
 				sub.addChild(m_optionsBtn);
@@ -126,7 +144,9 @@ package
 			};
 			try
 			{
-				m_optionsBtn.removeEventListener(MouseEvent.CLICK, onSoundsJukeboxClick);
+				m_optionsBtn.removeEventListener(MouseEvent.CLICK, onOptionsPress);
+				m_optionsBtn.removeEventListener(MouseEvent.MOUSE_OVER, onOptionsOver);
+				m_optionsBtn.removeEventListener(MouseEvent.MOUSE_OUT, onOptionsOut);
 				if (m_optionsBtn.parent)
 				{
 					m_optionsBtn.parent.removeChild(m_optionsBtn);
@@ -136,6 +156,70 @@ package
 			{
 			};
 			m_optionsBtn = null;
+			m_optionsMenu = null;
+		}
+
+		private function onOptionsPress(e:MouseEvent = null):void
+		{
+			if (e)
+			{
+				e.stopPropagation();
+			};
+			playMenuSfx("menu_select");
+			setOptionsDesc("");
+			mod.openDeepLink(null, false, true);
+		}
+
+		private function onOptionsOver(e:MouseEvent = null):void
+		{
+			if (m_optionsBtn)
+			{
+				paintJuke(m_optionsBtn, true);
+			};
+			playMenuSfx("menu_hover");
+			setOptionsDesc("Open the music player.");
+		}
+
+		private function onOptionsOut(e:MouseEvent = null):void
+		{
+			if (m_optionsBtn)
+			{
+				paintJuke(m_optionsBtn, false);
+			};
+			setOptionsDesc("");
+		}
+
+		private function setOptionsDesc(text:String):void
+		{
+			var sub:*;
+			try
+			{
+				sub = m_optionsMenu ? m_optionsMenu["SubMenu"] : null;
+			}
+			catch (err:*)
+			{
+				sub = null;
+			};
+			if (sub && sub.desc_txt)
+			{
+				sub.desc_txt.text = text;
+			};
+		}
+
+		private function playMenuSfx(id:String):void
+		{
+			var SQ:*;
+			try
+			{
+				SQ = EngineRefs.ssf2("audio.SoundQueue");
+				if (SQ && SQ.instance && SQ.instance.playSoundEffect)
+				{
+					SQ.instance.playSoundEffect(id);
+				};
+			}
+			catch (err:*)
+			{
+			};
 		}
 
 		/** Stage Select bottom-right — opens jukebox in match-pick mode (picked song plays in match). */
@@ -327,12 +411,12 @@ package
 			return (null);
 		}
 
-		private function makeJukeboxButton(w:int, h:int, fontSize:int, stroke:int, textDx:int):Sprite
+		private function makeJukeboxButton(w:int, h:int, fontSize:int, stroke:int, textDx:int):MovieClip
 		{
-			var btn:Sprite;
+			var btn:MovieClip;
 			var tf:TextField;
 			var iconBox:int;
-			btn = new Sprite();
+			btn = new MovieClip();
 			m_box[btn] = {"w": w, "h": h, "stroke": stroke};
 			iconBox = h - 8;
 			tf = new TextField();

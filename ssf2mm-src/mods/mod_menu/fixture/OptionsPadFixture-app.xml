@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<application xmlns="http://ns.adobe.com/air/application/30.0">
+  <id>OptionsPadFixture</id>
+  <versionNumber>1.0.0</versionNumber>
+  <filename>OptionsPadFixture</filename>
+  <name>OptionsPadFixture</name>
+  <initialWindow>
+    <content>OptionsPadFixture.swf</content>
+    <visible>false</visible>
+  </initialWindow>
+</application>

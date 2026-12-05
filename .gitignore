@@ -5,6 +5,7 @@ work/
 __pycache__/
 *.pyc
 ssf2mm-src/mods/**/fixture/**/*.swf
+ssf2mm-src/mods/**/fixture/pad-src/
 ssf2mm-src/mods/**/fixture/adl-*.txt
 ssf2mm-src/mods/**/fixture/roster-scale/stamps/
 v09b-adl-out.txt

@@ -243,7 +243,7 @@ package com.mcleodgaming.ssf2.menus
 			i = 0;
 			while (i < m_nodes.length)
 			{
-				m_nodes[i].updateNodes(i > 0 ? [m_nodes[i - 1]] : null, i < m_nodes.length - 1 ? [m_nodes[i + 1]] : null, i > 0 ? [m_nodes[i - 1]] : null, i < m_nodes.length - 1 ? [m_nodes[i + 1]] : null, onHover, null, presses[i], back);
+				m_nodes[i].updateNodes(i > 0 ? [m_nodes[i - 1]] : null, i < m_nodes.length - 1 ? [m_nodes[i + 1]] : null, i > 0 ? [m_nodes[i - 1]] : null, i < m_nodes.length - 1 ? [m_nodes[i + 1]] : null, onHover, onRowOut, presses[i], back);
 				i++;
 			};
 			m_pad = new MenuMapper(m_nodes[0]);
@@ -547,13 +547,17 @@ package com.mcleodgaming.ssf2.menus
 			tf.x = int((388 - tf.width) * 0.5);
 			tf.y = int((34 - tf.height) * 0.5);
 			clip.addChild(tf);
+			clip.hubIndex = index;
 			clip.addEventListener(MouseEvent.MOUSE_OVER, function (e:MouseEvent):void
 			{
 				paintRow(clip, true);
+				SoundQueue.instance.playSoundEffect("menu_hover");
+				setDesc(HubRows.blurb(int(clip.hubIndex)));
 			});
 			clip.addEventListener(MouseEvent.MOUSE_OUT, function (e:MouseEvent):void
 			{
 				paintRow(clip, false);
+				setDesc("");
 			});
 			return clip;
 		}
@@ -760,7 +764,33 @@ package com.mcleodgaming.ssf2.menus
 
 		private function onHover(e:MouseEvent = null):void
 		{
+			var clip:MovieClip;
 			SoundQueue.instance.playSoundEffect("menu_hover");
+			clip = m_pad && m_pad.currentNode ? m_pad.currentNode.clip : null;
+			setDesc(clip ? HubRows.blurb(int(clip.hubIndex)) : "");
+			if (clip)
+			{
+				paintRow(clip, true);
+			};
+		}
+
+		private function onRowOut(e:MouseEvent = null):void
+		{
+			var clip:MovieClip;
+			clip = m_pad && m_pad.currentNode ? m_pad.currentNode.clip : null;
+			if (clip)
+			{
+				paintRow(clip, false);
+			};
+			setDesc("");
+		}
+
+		private function setDesc(text:String):void
+		{
+			if (m_subMenu && m_subMenu.desc_txt)
+			{
+				m_subMenu.desc_txt.text = text;
+			};
 		}
 	}
 }

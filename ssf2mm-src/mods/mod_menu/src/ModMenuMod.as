@@ -2,6 +2,7 @@ package
 {
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
+	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.utils.describeType;
 	import flash.events.KeyboardEvent;
@@ -12,7 +13,9 @@ package
 	import flash.text.TextFormat;
 
 	import _shared.EngineRefs;
+	import com.mcleodgaming.ssf2.audio.SoundQueue;
 	import com.mcleodgaming.ssf2.menus.ModHubMenu;
+	import com.mcleodgaming.ssf2.menus.OptionsPadBridge;
 
 	/**
 	 * Options-menu hub. A button sits with Sound, Quality, and Controls.
@@ -53,7 +56,9 @@ package
 				return;
 			};
 			host.addHook("MENU_SHOW", onMenuShow);
+			host.addHook("GROUP_MENU_NAV", onPadNav);
 			host.addEventListener("mod_menu.open", onOpenRequest);
+			host.addEventListener("options_pad.join", onPadJoin);
 			trace("[mod_menu] boot — Options button");
 		}
 
@@ -70,7 +75,9 @@ package
 				try
 				{
 					m_host["removeHook"]("MENU_SHOW", onMenuShow);
+					m_host["removeHook"]("GROUP_MENU_NAV", onPadNav);
 					m_host["removeEventListener"]("mod_menu.open", onOpenRequest);
+					m_host["removeEventListener"]("options_pad.join", onPadJoin);
 				}
 				catch (err:*)
 				{
@@ -137,8 +144,11 @@ package
 			m_list = parent;
 			m_anchor = anchor;
 			m_button = makeButton("Mod Menu", 140, 36, onOptionsClick);
+			m_button.name = "mod_menu";
 			m_button.x = -306;
 			m_button.y = 93;
+			m_button.addEventListener(MouseEvent.MOUSE_OVER, onOptionsOver);
+			m_button.addEventListener(MouseEvent.MOUSE_OUT, onOptionsOut);
 			try
 			{
 				parent.addChild(m_button);
@@ -146,6 +156,10 @@ package
 			catch (addErr:*)
 			{
 				m_button = null;
+			};
+			if (m_button)
+			{
+				OptionsPadBridge.attach(menu, m_button as MovieClip, onOptionsOver, onOptionsOut, onOptionsClick);
 			};
 		}
 
@@ -307,9 +321,61 @@ package
 			return "";
 		}
 
-		private function onOptionsClick(e:MouseEvent):void
+		private function onOptionsClick(e:MouseEvent = null):void
 		{
+			SoundQueue.instance.playSoundEffect("menu_select");
+			setOptionsDesc("");
 			openHub();
+		}
+
+		private function onOptionsOver(e:MouseEvent = null):void
+		{
+			paintModButton(m_button, true, 140, 36);
+			SoundQueue.instance.playSoundEffect("menu_hover");
+			setOptionsDesc("Open the hub for mods, stage select, character select, and the menu background.");
+		}
+
+		private function onOptionsOut(e:MouseEvent = null):void
+		{
+			paintModButton(m_button, false, 140, 36);
+			setOptionsDesc("");
+		}
+
+		private function setOptionsDesc(text:String):void
+		{
+			var sub:*;
+			sub = m_optionsMenu ? m_optionsMenu["SubMenu"] : null;
+			if (sub && sub.desc_txt)
+			{
+				sub.desc_txt.text = text;
+			};
+		}
+
+		private function onPadJoin(e:*):void
+		{
+			var data:Object;
+			var clip:MovieClip;
+			data = e ? e.data : null;
+			clip = data ? (data.clip as MovieClip) : null;
+			if (!clip || !data.menu)
+			{
+				return;
+			};
+			OptionsPadBridge.attach(data.menu, clip, data.over as Function, data.out as Function, data.press as Function);
+		}
+
+		private function onPadNav(ctx:Object):void
+		{
+			var node:*;
+			var clip:*;
+			var name:String;
+			node = ctx ? ctx["node"] : null;
+			clip = node ? node.clip : null;
+			name = clip ? String(clip.name) : "";
+			if (name == "sounds_btn" || name == "quality_btn" || name == "controls_btn" || name == "mod_menu" || name == "my_jukebox")
+			{
+				EngineRefs.gameLog("[options_pad] node=" + name);
+			};
 		}
 
 		private function openHub():void
@@ -478,11 +544,11 @@ package
 			return btn;
 		}
 
-		private function makeButton(label:String, w:int, h:int, click:Function):Sprite
+		private function makeButton(label:String, w:int, h:int, click:Function):MovieClip
 		{
-			var btn:Sprite;
+			var btn:MovieClip;
 			var tf:TextField;
-			btn = new Sprite();
+			btn = new MovieClip();
 			paintModButton(btn, false, w, h);
 			tf = new TextField();
 			tf.defaultTextFormat = new TextFormat("Arial", 15, 0xB0B0B0, true);

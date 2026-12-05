@@ -25,6 +25,23 @@ package
 			return String(rows[index]);
 		}
 
+		/** Options-style line for desc_txt. One sentence per hub row. */
+		public static function blurb(index:int):String
+		{
+			var lines:Array;
+			lines = [
+				"Turn installed mods on or off.",
+				"Change the stages on the stage select screen.",
+				"Change the characters on the character select screen.",
+				"Pick the picture behind the menus."
+			];
+			if (index < 0 || index >= lines.length)
+			{
+				return "";
+			};
+			return String(lines[index]);
+		}
+
 		public static function modsOrigin():Number
 		{
 			return -155;
