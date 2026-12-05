@@ -3,6 +3,7 @@ package
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
 	import flash.display.Sprite;
+	import flash.utils.describeType;
 	import flash.events.MouseEvent;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
@@ -95,7 +96,7 @@ package
 				return;
 			};
 			anchor = findOptionsAnchor(parent);
-			if (anchor && anchor.parent)
+			if (anchor && anchor.parent && hasAddChild(anchor.parent))
 			{
 				parent = anchor.parent;
 			};
@@ -107,8 +108,8 @@ package
 			}
 			else
 			{
-				m_button.x = 520;
-				m_button.y = 180;
+				m_button.x = -853 * 0.5 + 18;
+				m_button.y = 480 * 0.5 - 36;
 			};
 			try
 			{
@@ -122,16 +123,81 @@ package
 
 		private function optionsBox(menu:*):*
 		{
+			var names:Array;
+			var i:int;
 			var sub:*;
+			var info:XML;
+			var node:XML;
+			names = ["SubMenu", "m_subMenu", "subMenu", "content", "m_content", "view", "m_view"];
+			i = 0;
+			while (i < names.length)
+			{
+				sub = readProp(menu, String(names[i]));
+				if (hasAddChild(sub))
+				{
+					trace("[mod_menu] options button box=" + names[i]);
+					return sub;
+				};
+				i++;
+			};
 			try
 			{
-				sub = menu["SubMenu"] || menu["m_subMenu"] || menu["subMenu"];
+				info = describeType(menu);
+			}
+			catch (descErr:*)
+			{
+				info = null;
+			};
+			if (info)
+			{
+				for each (node in info.accessor)
+				{
+					sub = readProp(menu, String(node.@name));
+					if (sub != menu && hasAddChild(sub))
+					{
+						trace("[mod_menu] options button box=" + node.@name);
+						return sub;
+					};
+				};
+				for each (node in info.variable)
+				{
+					sub = readProp(menu, String(node.@name));
+					if (hasAddChild(sub))
+					{
+						trace("[mod_menu] options button box=" + node.@name);
+						return sub;
+					};
+				};
+			};
+			trace("[mod_menu] options button missing");
+			return null;
+		}
+
+		private function readProp(obj:*, name:String):*
+		{
+			try
+			{
+				return obj[name];
 			}
 			catch (err:*)
 			{
-				sub = null;
+				return null;
 			};
-			return sub;
+		}
+
+		private function hasAddChild(obj:*):Boolean
+		{
+			var ok:Boolean;
+			ok = false;
+			try
+			{
+				ok = obj != null && (obj.addChild is Function);
+			}
+			catch (err:*)
+			{
+				ok = false;
+			};
+			return ok;
 		}
 
 		private function findOptionsAnchor(root:*):*
