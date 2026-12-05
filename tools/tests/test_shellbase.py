@@ -141,7 +141,7 @@ class PackTests(unittest.TestCase):
         root = self.tmp / "repo"
         files = {
             "tools/shellbase.py": "print('builder')\n",
-            "patches/builds/installer-64/base.json": json.dumps({"vanilla_ssf2_sha256": "v" * 64, "next2flash_commit": "da21d6a1"}),
+            "patches/bases/installer-64/base.json": json.dumps({"vanilla_ssf2_sha256": "v" * 64, "next2flash_commit": "da21d6a1"}),
             "patches/shared/a.X.as.patch": "# a/X.as\n## class header\n## why: hook\n@@ 1 0 da39a3ee5e6b4b0d 1\n+x\n",
             "patches/mappings/patch.json": "{}",
             "shell/data/ssf2mm/mod_menu/mod.json": "{}",
@@ -153,7 +153,7 @@ class PackTests(unittest.TestCase):
             (root / rel).write_text(text, encoding="utf-8")
         self.saved = (sb.ROOT, sb.INSTALLER64, sb.SHARED, sb.OVERRIDES, sb.SHELL)
         sb.ROOT = root
-        sb.INSTALLER64 = root / "patches" / "builds" / "installer-64"
+        sb.INSTALLER64 = root / "patches" / "bases" / "installer-64"
         sb.SHARED = root / "patches" / "shared"
         sb.OVERRIDES = root / "patches" / "overrides"
         sb.SHELL = root / "shell"
@@ -479,16 +479,16 @@ class SwfTests(unittest.TestCase):
 class VanillaHashTests(unittest.TestCase):
     def test_engine_for_picks_the_patch_set(self):
         captured = "9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4"
-        self.assertEqual(sb.engine_for(captured), sb.BUILDS / "installer-64")
+        self.assertEqual(sb.engine_for(captured), sb.BASES / "installer-64")
         self.assertEqual(
             sb.engine_for("0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc"),
-            sb.BUILDS / "installer-32")
+            sb.BASES / "installer-32")
         self.assertEqual(
             sb.engine_for("ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5"),
-            sb.BUILDS / "portable-32")
+            sb.BASES / "portable-32")
         self.assertEqual(
             sb.engine_for("d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea"),
-            sb.BUILDS / "portable-64")
+            sb.BASES / "portable-64")
         with self.assertRaises(SystemExit):
             sb.engine_for("0" * 64)
 
@@ -549,13 +549,13 @@ class VanillaHashTests(unittest.TestCase):
         self.assertEqual(problems, ["SSF2.swf", "data/DAT51.ssf"])
 
     def test_patch_file_uses_group_then_shared(self):
-        main = sb.patch_file(sb.BUILDS / "installer-64", "com/mcleodgaming/ssf2/Main.as")
+        main = sb.patch_file(sb.BASES / "installer-64", "com/mcleodgaming/ssf2/Main.as")
         self.assertEqual(main.parent.name, "installer-64")
-        portable_main = sb.patch_file(sb.BUILDS / "portable-64", "com/mcleodgaming/ssf2/Main.as")
+        portable_main = sb.patch_file(sb.BASES / "portable-64", "com/mcleodgaming/ssf2/Main.as")
         self.assertEqual(portable_main.parent.name, "portable-64")
-        game = sb.patch_file(sb.BUILDS / "installer-32", "com/mcleodgaming/ssf2/controllers/GameController.as")
+        game = sb.patch_file(sb.BASES / "installer-32", "com/mcleodgaming/ssf2/controllers/GameController.as")
         self.assertEqual(game.parent.name, "installer-32")
-        resource = sb.patch_file(sb.BUILDS / "portable-32", "com/mcleodgaming/ssf2/util/Resource.as")
+        resource = sb.patch_file(sb.BASES / "portable-32", "com/mcleodgaming/ssf2/util/Resource.as")
         self.assertEqual(resource.parent, sb.SHARED)
         self.assertEqual(resource.name, "com.mcleodgaming.ssf2.util.Resource.as.patch")
 

@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SHARED = ROOT / "patches" / "shared"
 OVERRIDES = ROOT / "patches" / "overrides"
 BUILDS = ROOT / "patches" / "builds"
+BASES = ROOT / "patches" / "bases"
 EXTERNS = ROOT / "patches" / "externs"
 # sha -> the one override folder checked before shared.
 SHA_BUILD = {
@@ -38,7 +39,7 @@ SHA_BUILD = {
     "ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5": "portable-32",
     "d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea": "portable-64",
 }
-INSTALLER64 = BUILDS / "installer-64"
+INSTALLER64 = BASES / "installer-64"
 MAPPINGS = ROOT / "patches" / "mappings"
 SHELL = ROOT / "shell"
 # Large shell files shipped in their own release zip (shell-assets-<id>), so a new release does not resend them.
@@ -1431,7 +1432,9 @@ def cmd_capture(a):
             rel = f.name[:-len(".as.patch")].replace(".", "/") + ".as"
             notes[rel] = read_notes(read_utf8(f))
     patches = reset_dir(SHARED)
-    added = reset_dir(INSTALLER64 / "added")
+    BUILDS.mkdir(parents=True, exist_ok=True)
+    for old in BUILDS.glob("*.as"):
+        old.unlink()
     removed = sorted(r for r in base if r not in target)
     n_patch = n_added = n_sections = n_todo = 0
     todo = []
@@ -1449,7 +1452,7 @@ def cmd_capture(a):
                             todo.append("%s :: %s" % (rel, prev[3:].rstrip()))
                     prev = line
         else:
-            write_text(added / rel, text)
+            write_text(BUILDS / rel.replace("/", "."), text)
             n_added += 1
     if (shell_assets / EMBED_ASSETS[MANIFEST_ASSET]).read_bytes() != manifest_bin(vanilla):
         raise SystemExit("shell manifest embed differs from the vanilla manifest; run rebaseline first")
@@ -1489,7 +1492,7 @@ def cmd_capture(a):
     for rel, text in target.items():
         pp = patches / (rel + ".patch")
         if rel not in base:
-            got = read_utf8(added / rel)
+            got = read_utf8(BUILDS / rel.replace("/", "."))
         elif pp.exists():
             got = apply_patch(base[rel], read_utf8(pp), rel)
         else:
@@ -1590,12 +1593,26 @@ def replace_engine2(out, built):
     return dest
 
 
+def added_rel(name):
+    """com.mcleodgaming.ssf2.modhost.ModHost.as -> com/mcleodgaming/ssf2/modhost/ModHost.as"""
+    return name[:-3].replace(".", "/") + ".as"
+
+
+def read_added():
+    """The one added list, installer-32 sources, used for every build."""
+    tree = {}
+    if BUILDS.is_dir():
+        for f in sorted(BUILDS.glob("*.as")):
+            tree[added_rel(f.name)] = read_utf8(f)
+    return tree
+
+
 def engine_for(sha):
-    """Build folder for this SSF2.swf. Patches come from its override groups, then shared."""
+    """base.json folder for this SSF2.swf. Patches come from its override folder, then shared."""
     hit = SHA_BUILD.get(sha)
     if hit is None:
         raise SystemExit("SSF2.swf sha256 %s is not a known 1.4.0.1 build" % sha)
-    return BUILDS / hit
+    return BASES / hit
 
 
 def save_variant(dest, base, tree, notes, sha, n2f_commit, crlf):
@@ -1685,10 +1702,8 @@ def cmd_build(a, engine_only=False):
                 "%s; patch base drifted (Next2Flash %s, pin %s). "
                 "Often stale base.json targets after an edit — not a second patch of the Shell"
                 % (e, n2f_label, pin))
-    added_dir = eng_root / "added"
-    if added_dir.is_dir():
-        for f in sorted(added_dir.rglob("*.as")):
-            tree[f.relative_to(added_dir).as_posix()] = read_utf8(f)
+    for rel, text in read_added().items():
+        tree[rel] = text
     bad = sorted(r for r, h in meta["target"].items() if sha256_text(tree.get(r, "")) != h)
     extra = sorted(r for r in tree if r not in meta["target"])
     log("engine2 source classes=%d mismatched=%d extra=%d" % (len(tree), len(bad), len(extra)))
@@ -1856,8 +1871,7 @@ def cmd_port(a):
             notes[rel] = read_notes(patch)
         else:
             shell[rel] = text
-    for f in sorted((INSTALLER64 / "added").rglob("*.as")):
-        shell[f.relative_to(INSTALLER64 / "added").as_posix()] = read_utf8(f)
+    shell.update(read_added())
     tree, stats, report = port_tree(old_base, shell, new_base, notes)
     for rel in meta["removed"]:
         tree.pop(rel, None)
