@@ -4,9 +4,7 @@ package
 	import flash.display.DisplayObjectContainer;
 	import flash.display.Sprite;
 	import flash.utils.describeType;
-	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
-	import flash.ui.Keyboard;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
@@ -26,7 +24,10 @@ package
 		private var m_optionsMenu:*;
 		private var m_optionsBox:*;
 		private var m_backBtn:*;
-		private var m_keyOn:Boolean;
+		private var m_title:TextField;
+		private var m_titleText:String;
+		private var m_hand:*;
+		private var m_handLists:Array;
 		private var m_list:*;
 		private var m_anchor:*;
 		private var m_rowX:Number;
@@ -87,6 +88,13 @@ package
 			{
 				m_optionsMenu = menu;
 				ensureOptionsButton(menu);
+			}
+			else if ((m_screen == "hub" || m_screen == "mods") && MC && menu == MC["groupMenu"])
+			{
+				m_screen = "options";
+				closePanel();
+				MC["optionsMenu"]["show"]();
+				EngineRefs.gameLog("[mod_menu] screen=options via=header-back");
 			}
 			else
 			{
@@ -482,8 +490,8 @@ package
 				EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-screen hidden=0");
 				return;
 			};
-			m_rowX = -260;
-			m_rowY = -30;
+			m_rowX = -199;
+			m_rowY = -80;
 			m_hidden = [];
 			try
 			{
@@ -499,22 +507,95 @@ package
 				child = box.getChildAt(i);
 				if (child && child != m_panel && child.visible && !isChrome(child))
 				{
-					if (m_hidden.length == 0)
+					if (mentionsOption(child))
 					{
-						m_rowX = Number(child.x);
-						m_rowY = Number(child.y);
+						setModMenuText(child);
+						i++;
+						continue;
 					};
 					child.visible = false;
+					try
+					{
+						child.mouseEnabled = false;
+						child.mouseChildren = false;
+					}
+					catch (mouseErr:*)
+					{
+					};
 					m_hidden.push(child);
 				};
 				i++;
 			};
 			if (m_panel)
 			{
-				m_panel.x = m_rowX;
-				m_panel.y = m_rowY;
+				m_panel.x = -199;
+				m_panel.y = -80;
 			};
-			EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=vault-chrome hidden=" + m_hidden.length + " group=" + int(m_rowX) + "," + int(m_rowY));
+			silenceHand();
+			EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=vault-chrome hidden=" + m_hidden.length + " group=-199,-80");
+		}
+
+		private function mentionsOption(node:*):Boolean
+		{
+			var tf:TextField;
+			var i:int;
+			var n:int;
+			tf = node as TextField;
+			if (tf && tf.text && tf.text.toLowerCase().indexOf("option") >= 0)
+			{
+				return true;
+			};
+			try
+			{
+				n = int(node.numChildren);
+			}
+			catch (err:*)
+			{
+				return false;
+			};
+			i = 0;
+			while (i < n && i < 8)
+			{
+				if (mentionsOption(node.getChildAt(i)))
+				{
+					return true;
+				};
+				i++;
+			};
+			return false;
+		}
+
+		private function setModMenuText(node:*):void
+		{
+			var tf:TextField;
+			var i:int;
+			var n:int;
+			tf = node as TextField;
+			if (tf && tf.text && tf.text.toLowerCase().indexOf("option") >= 0)
+			{
+				if (!m_title)
+				{
+					m_title = tf;
+					m_titleText = tf.text;
+				};
+				tf.text = "MOD MENU";
+				tf.visible = true;
+				return;
+			};
+			try
+			{
+				n = int(node.numChildren);
+			}
+			catch (err:*)
+			{
+				return;
+			};
+			i = 0;
+			while (i < n)
+			{
+				setModMenuText(node.getChildAt(i));
+				i++;
+			};
 		}
 
 		private function isChrome(child:*):Boolean
@@ -550,7 +631,6 @@ package
 		{
 			var top:*;
 			var back:*;
-			var st:*;
 			top = readProp(m_optionsBox, "bg_top");
 			if (!top)
 			{
@@ -566,13 +646,136 @@ package
 				m_backBtn = back;
 				m_backBtn.addEventListener(MouseEvent.CLICK, onHeaderBack, true, 0, true);
 			};
-			st = m_host ? m_host.stage : null;
-			if (st && !m_keyOn)
+			EngineRefs.gameLog("[mod_menu] chrome back=" + (back ? 1 : 0) + " top=" + (top ? 1 : 0) + " title=" + (m_title ? 1 : 0));
+		}
+
+		private function silenceHand():void
+		{
+			var names:Array;
+			var i:int;
+			var hand:*;
+			var info:XML;
+			var node:XML;
+			names = ["selectHand", "m_selectHand", "hand", "m_hand"];
+			hand = null;
+			i = 0;
+			while (!hand && i < names.length)
 			{
-				st.addEventListener(KeyboardEvent.KEY_DOWN, onGroupKey);
-				m_keyOn = true;
+				hand = readProp(m_optionsMenu, String(names[i]));
+				if (!hand)
+				{
+					hand = readProp(m_optionsBox, String(names[i]));
+				};
+				i++;
 			};
-			EngineRefs.gameLog("[mod_menu] chrome back=" + (back ? 1 : 0) + " top=" + (top ? 1 : 0));
+			m_hand = hand;
+			if (!hand)
+			{
+				EngineRefs.gameLog("[mod_menu] hand=0");
+				return;
+			};
+			m_handLists = [];
+			try
+			{
+				info = describeType(hand);
+			}
+			catch (descErr:*)
+			{
+				info = null;
+			};
+			if (info)
+			{
+				for each (node in info.accessor)
+				{
+					stripHandList(hand, String(node.@name));
+				};
+				for each (node in info.variable)
+				{
+					stripHandList(hand, String(node.@name));
+				};
+			};
+			EngineRefs.gameLog("[mod_menu] hand=1 lists=" + m_handLists.length);
+		}
+
+		private function stripHandList(hand:*, name:String):void
+		{
+			var list:*;
+			var i:int;
+			var n:int;
+			var item:*;
+			var removed:Array;
+			list = readProp(hand, name);
+			if (!list || !(list.splice is Function))
+			{
+				return;
+			};
+			try
+			{
+				n = int(list.length);
+			}
+			catch (err:*)
+			{
+				return;
+			};
+			if (n <= 0 || n > 40)
+			{
+				return;
+			};
+			removed = [];
+			i = 0;
+			while (i < n)
+			{
+				item = list[i];
+				if (m_hidden && m_hidden.indexOf(item) >= 0)
+				{
+					removed.push(item);
+					list.splice(i, 1);
+					n--;
+					if (hand["removeClickEventClipCheckBounds"] is Function)
+					{
+						hand["removeClickEventClipCheckBounds"](item);
+					};
+				}
+				else
+				{
+					i++;
+				};
+			};
+			if (removed.length > 0)
+			{
+				m_handLists.push({"list": list, "items": removed});
+			};
+		}
+
+		private function restoreHand():void
+		{
+			var i:int;
+			var saved:*;
+			if (!m_hand || !m_handLists)
+			{
+				m_handLists = null;
+				return;
+			};
+			i = 0;
+			while (i < m_handLists.length)
+			{
+				saved = m_handLists[i];
+				try
+				{
+					var j:int = 0;
+					while (j < saved.items.length)
+					{
+						saved.list.push(saved.items[j]);
+						j++;
+					};
+				}
+				catch (err:*)
+				{
+				};
+				i++;
+			};
+			m_handLists = null;
+			m_hand = null;
 		}
 
 		private function onHeaderBack(e:MouseEvent):void
@@ -583,35 +786,6 @@ package
 			};
 			e.stopImmediatePropagation();
 			showOptions(null);
-		}
-
-		private function onGroupKey(e:KeyboardEvent):void
-		{
-			if (!m_panel || (m_screen != "hub" && m_screen != "mods"))
-			{
-				return;
-			};
-			if (e.keyCode == Keyboard.LEFT)
-			{
-				m_panel.x = m_panel.x - 1;
-			}
-			else if (e.keyCode == Keyboard.RIGHT)
-			{
-				m_panel.x = m_panel.x + 1;
-			}
-			else if (e.keyCode == Keyboard.UP)
-			{
-				m_panel.y = m_panel.y - 1;
-			}
-			else if (e.keyCode == Keyboard.DOWN)
-			{
-				m_panel.y = m_panel.y + 1;
-			}
-			else
-			{
-				return;
-			};
-			EngineRefs.gameLog("[mod_menu] group x=" + int(m_panel.x) + " y=" + int(m_panel.y));
 		}
 
 		private function restoreOptions():void
@@ -629,6 +803,8 @@ package
 				try
 				{
 					child.visible = true;
+					child.mouseEnabled = true;
+					child.mouseChildren = true;
 				}
 				catch (err:*)
 				{
@@ -636,21 +812,17 @@ package
 				i++;
 			};
 			m_hidden = null;
+			if (m_title)
+			{
+				m_title.text = m_titleText;
+				m_title = null;
+			};
 		}
 
 		private function closePanel():void
 		{
-			var st:*;
+			restoreHand();
 			restoreOptions();
-			if (m_keyOn && m_host)
-			{
-				st = m_host.stage;
-				if (st)
-				{
-					st.removeEventListener(KeyboardEvent.KEY_DOWN, onGroupKey);
-				};
-				m_keyOn = false;
-			};
 			if (m_panel && m_panel.parent)
 			{
 				m_panel.parent.removeChild(m_panel);
