@@ -123,6 +123,8 @@ package
 			host.addEventListener("menu_background.preview", onPreviewEvent);
 			host.addEventListener("menu_background.clearPreview", onClearPreviewEvent);
 			host.addEventListener("menu_background.hubPick", onHubPick);
+			host.addEventListener("menu_background.upload", onPickUpload);
+			host.addEventListener("menu_background.useDefault", onPickDefault);
 			armStage();
 			registerMenu();
 			/* A resource load while another mod's loadBytes is in flight never finishes that mod. */
@@ -734,11 +736,9 @@ package
 			};
 			if (m_hubPick)
 			{
-				m_filePath = null;
-				m_previewId = stageId;
-				reapplyLiveMenus();
 				ctx.cancel = true;
 				ctx.consume = true;
+				saveMenuStage(stageId);
 				return;
 			};
 			m_awaitingPick = false;
@@ -1751,7 +1751,64 @@ package
 			{
 				EngineRefs.gameLog("[menu_background] screen=stage via=hub-row fail=" + err);
 			};
-			showPickBar();
+			EngineRefs.gameLog("[menu_background] chrome=stage-bar");
+		}
+
+		private function saveMenuStage(stageId:String):void
+		{
+			m_filePath = null;
+			m_previewId = null;
+			m_stageId = stageId && stageId.length > 0 ? stageId : null;
+			pinMenuBackgroundStage(m_stageId);
+			if (m_host)
+			{
+				try
+				{
+					m_host.saveExtSet(SAVE_FILE_KEY, null);
+					m_host.saveExtSet(SAVE_KEY, m_stageId);
+				}
+				catch (err:*)
+				{
+					EngineRefs.gameLog("[menu_background] pick fail=save " + err);
+					return;
+				};
+			};
+			paintStageSelect();
+			EngineRefs.gameLog("[menu_background] pick id=" + m_stageId + " persist=1");
+		}
+
+		private function paintStageSelect():void
+		{
+			var MC:*;
+			var menu:*;
+			var container:*;
+			try
+			{
+				MC = EngineRefs.MenuController;
+				menu = MC ? MC["stageSelectMenu"] : null;
+				container = menu ? menu["BackgroundContainer"] : null;
+			}
+			catch (err:*)
+			{
+				EngineRefs.gameLog("[menu_background] pick fail=paint " + err);
+				return;
+			};
+			if (!container)
+			{
+				EngineRefs.gameLog("[menu_background] pick fail=no-container");
+				return;
+			};
+			if (m_filePath)
+			{
+				paintFile(container);
+				return;
+			};
+			if (m_stageId)
+			{
+				ensureAndPaint(m_stageId, container, "space");
+				return;
+			};
+			defaultMenuBg("space", container);
 		}
 
 		private function showPickBar():void
@@ -1834,19 +1891,12 @@ package
 			finishHubPick();
 		}
 
-		private function onPickDefault(e:MouseEvent):void
+		private function onPickDefault(e:MouseEvent = null):void
 		{
-			m_filePath = null;
-			m_previewId = null;
-			if (m_host)
-			{
-				m_host.saveExtSet(SAVE_FILE_KEY, null);
-			};
-			setStageId(null, true);
-			finishHubPick();
+			saveMenuStage(null);
 		}
 
-		private function onPickUpload(e:MouseEvent):void
+		private function onPickUpload(e:* = null):void
 		{
 			var picked:File;
 			picked = new File();
@@ -1876,7 +1926,9 @@ package
 					m_host.saveExtSet(SAVE_FILE_KEY, m_filePath);
 					m_host.saveExtSet(SAVE_KEY, null);
 				};
-				reapplyLiveMenus();
+				pinMenuBackgroundStage(null);
+				paintStageSelect();
+				EngineRefs.gameLog("[menu_background] pick file=1 persist=1");
 			});
 			picked.browseForOpen("Menu background", [new FileFilter("Image or video", "*.png;*.jpg;*.jpeg;*.gif;*.mp4;*.flv")]);
 		}

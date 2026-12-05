@@ -189,7 +189,7 @@ package
 			{
 				mod.m_bgBtn.x = leftClusterX();
 				mod.m_bgBtn.y = clusterY;
-				mod.m_bgBtn.visible = !mod.m_editing;
+				mod.m_bgBtn.visible = !mod.m_editing && !mod.m_menuBg;
 				mod.m_bgBtn.alpha = 1;
 				EditBar.setLabel(mod.m_bgBtn, mod.m_bgPicking ? "CANCEL BG" : "SET STAGE BG");
 				paint(mod.m_bgBtn, false);
@@ -202,6 +202,7 @@ package
 				mod.m_spaceBtn.alpha = 1;
 				paint(mod.m_spaceBtn, false);
 			};
+			placeMenuBgButtons(clusterY);
 			layoutPageArrows(clusterY);
 			if (mod.m_sortBtn)
 			{
@@ -313,7 +314,7 @@ package
 				child = sub.getChildAt(i);
 				if (isJukeboxButton(child))
 				{
-					child.visible = !(mod.m_editing || mod.m_returnHub);
+					child.visible = !(mod.m_editing || mod.m_returnHub || mod.m_menuBg);
 					try
 					{
 						child["mouseEnabled"] = !mod.m_editing;
@@ -709,6 +710,10 @@ package
 		{
 			var x:Number;
 			x = leftClusterX() + 108 + 8;
+			if (mod.m_menuBg && mod.m_defaultBtn)
+			{
+				x = mod.m_defaultBtn.x + BAR_W + 8;
+			};
 			if (mod.m_spaceBtn && mod.m_spaceBtn.visible)
 			{
 				x = mod.m_spaceBtn.x + BAR_W + 8;
@@ -739,6 +744,58 @@ package
 			icon.scaleX = right ? -1 : 1;
 			icon.x = right ? (ARROW_W + box) * 0.5 : (ARROW_W - box) * 0.5;
 			icon.y = (BAR_H - box) * 0.5;
+		}
+
+		private function placeMenuBgButtons(y:Number):void
+		{
+			if (!mod.m_uploadBtn)
+			{
+				mod.m_uploadBtn = makeBarButton("UPLOAD", onUploadClick, 120);
+			};
+			if (!mod.m_defaultBtn)
+			{
+				mod.m_defaultBtn = makeBarButton("DEFAULT", onDefaultClick);
+			};
+			if (mod.m_uploadBtn)
+			{
+				mod.m_uploadBtn.x = leftClusterX();
+				mod.m_uploadBtn.y = y;
+				mod.m_uploadBtn.visible = mod.m_menuBg;
+			};
+			if (mod.m_defaultBtn)
+			{
+				mod.m_defaultBtn.x = leftClusterX() + 128;
+				mod.m_defaultBtn.y = y;
+				mod.m_defaultBtn.visible = mod.m_menuBg;
+			};
+			var sub:DisplayObjectContainer;
+			sub = mod.m_layout.resolveSubMenu(mod.m_cachedSss) as DisplayObjectContainer;
+			if (sub && mod.m_uploadBtn && mod.m_uploadBtn.parent != sub)
+			{
+				sub.addChild(mod.m_uploadBtn);
+			};
+			if (sub && mod.m_defaultBtn && mod.m_defaultBtn.parent != sub)
+			{
+				sub.addChild(mod.m_defaultBtn);
+			};
+		}
+
+		private function onUploadClick(e:MouseEvent):void
+		{
+			e.stopPropagation();
+			if (mod.m_host)
+			{
+				mod.m_host.emit("menu_background.upload", {});
+			};
+		}
+
+		private function onDefaultClick(e:MouseEvent):void
+		{
+			e.stopPropagation();
+			if (mod.m_host)
+			{
+				mod.m_host.emit("menu_background.useDefault", {});
+			};
 		}
 
 		private function layoutPageArrows(y:Number):void

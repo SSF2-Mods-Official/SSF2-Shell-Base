@@ -40,6 +40,7 @@ package
 		internal var m_editing:Boolean;
 		/** Opened from the Options mod menu. Back returns there; the Edit/Done button stays hidden. */
 		internal var m_returnHub:Boolean;
+		internal var m_menuBg:Boolean;
 		internal var m_mode:int;
 		internal var m_editBtn:Sprite;
 		internal var m_backBtn:Sprite;
@@ -50,6 +51,7 @@ package
 		internal var m_bgBtn:Sprite;
 		internal var m_uploadBtn:Sprite;
 		internal var m_spaceBtn:Sprite;
+		internal var m_defaultBtn:Sprite;
 		internal var m_bgPicking:Boolean;
 		internal var m_sortBtn:Sprite;
 		internal var m_removeBtn:Sprite;
@@ -148,6 +150,7 @@ package
 				host.addHook("STAGE_SELECT_GESTURE", m_book.onPageGesture);
 				host.addEventListener("mod_menu.ready", onMenuReady);
 				host.addEventListener("stage_editor.open", onStageEditOpen);
+				host.addEventListener("menu_background.hubPick", onMenuBgPick);
 				registerMenu();
 				log("boot");
 			}
@@ -303,8 +306,9 @@ package
 			menu = ctx.menu;
 			if (menu && menu == m_cachedSss)
 			{
-				backToHub = m_returnHub;
+				backToHub = m_returnHub || m_menuBg;
 				m_returnHub = false;
+				m_menuBg = false;
 				exitLiveEdit(false);
 				m_bar.cancelBgPick();
 				m_bar.detachEditButton();
@@ -383,6 +387,13 @@ package
 			{
 				log("fail step=openEditor err=" + stepErr);
 			};
+		}
+
+		private function onMenuBgPick(e:*):void
+		{
+			m_menuBg = true;
+			m_returnHub = true;
+			m_bar.layoutBottomButtons();
 		}
 
 		private function onStageEditOpen(e:*):void
