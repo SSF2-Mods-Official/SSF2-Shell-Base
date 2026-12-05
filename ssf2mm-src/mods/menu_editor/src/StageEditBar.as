@@ -4,7 +4,10 @@ package
 	import flash.display.DisplayObjectContainer;
 	import flash.display.Sprite;
 	import flash.events.MouseEvent;
+	import flash.filters.GlowFilter;
 	import flash.utils.Dictionary;
+
+	import _shared.LucideIcons;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
@@ -52,8 +55,10 @@ package
 			mod.m_removeAllBtn = makeBarButton("REMOVE ALL", onRemoveAllClick);
 			mod.m_editBtn = makeBarButton("EDIT STAGES", onEditButtonClick);
 			mod.m_backBtn = makeBarButton("BACK", onBackClick);
-			mod.m_pagePrev = makeMiniButton("<", ARROW_W, onPagePrev);
-			mod.m_pageNext = makeMiniButton(">", ARROW_W, onPageNext);
+			mod.m_pagePrev = makeMiniButton("", ARROW_W, onPagePrev);
+			mod.m_pagePrev.name = "pagePrev";
+			mod.m_pageNext = makeMiniButton("", ARROW_W, onPageNext);
+			mod.m_pageNext.name = "pageNext";
 			mod.m_pageLabel = pageLabel();
 			mod.m_bgBtn = makeBarButton("SET STAGE BG", onBgButtonClick, 108);
 			mod.m_spaceBtn = makeBarButton("SPACE BG", onSpaceButtonClick);
@@ -135,6 +140,12 @@ package
 			{
 				tf.defaultTextFormat = new TextFormat("_sans", tf.defaultTextFormat.size, color, true);
 				tf.setTextFormat(tf.defaultTextFormat);
+				tf.x = int((w - tf.width) * 0.5);
+				tf.y = int((h - tf.height) * 0.5);
+			};
+			if (btn.name == "pagePrev" || btn.name == "pageNext")
+			{
+				drawArrow(btn, btn.name == "pageNext", color);
 			};
 			return (btn);
 		}
@@ -156,7 +167,7 @@ package
 		internal function layoutBottomButtons():void
 		{
 			var y:Number;
-			y = mod.m_layout.gameSize().h * 0.5 - 22;
+			y = mod.m_layout.gameSize().h * 0.5 - 36;
 			if (mod.m_editBtn)
 			{
 				mod.m_editBtn.visible = false;
@@ -169,7 +180,7 @@ package
 			};
 			if (mod.m_bgBtn)
 			{
-				mod.m_bgBtn.x = LEFT_X;
+				mod.m_bgBtn.x = leftClusterX();
 				mod.m_bgBtn.y = y;
 				mod.m_bgBtn.visible = !mod.m_editing;
 				mod.m_bgBtn.alpha = 1;
@@ -178,7 +189,7 @@ package
 			};
 			if (mod.m_spaceBtn)
 			{
-				mod.m_spaceBtn.x = LEFT_X + 108 + 8;
+				mod.m_spaceBtn.x = leftClusterX() + 108 + 8;
 				mod.m_spaceBtn.y = y;
 				mod.m_spaceBtn.visible = !mod.m_editing && mod.m_bgPicking;
 				mod.m_spaceBtn.alpha = 1;
@@ -608,23 +619,69 @@ package
 			tf.defaultTextFormat = new TextFormat("_sans", 16, 0xFFFFFF, true);
 			tf.autoSize = TextFieldAutoSize.LEFT;
 			tf.mouseEnabled = false;
+			tf.filters = [new GlowFilter(0x000000, 1, 2, 2, 8, 2)];
 			tf.text = "PAGE 1";
 			return (tf);
+		}
+
+		/** Left of My Jukebox. Page arrows stay beside Set Stage BG, not under that button. */
+		private function leftClusterX():Number
+		{
+			var size:Object;
+			var jukeX:Number;
+			var labelW:Number;
+			var groupW:Number;
+			var x:Number;
+			size = mod.m_layout.gameSize();
+			jukeX = size.w * 0.5 - 118 - 18;
+			labelW = mod.m_pageLabel ? mod.m_pageLabel.width : 72;
+			groupW = 108 + 8 + ARROW_W + 8 + labelW + 8 + ARROW_W;
+			if (mod.m_bgPicking)
+			{
+				groupW = groupW + BAR_W + 8;
+			};
+			x = jukeX - 12 - groupW;
+			if (x < LEFT_X)
+			{
+				x = LEFT_X;
+			};
+			return (x);
 		}
 
 		private function pageRowX():Number
 		{
 			var x:Number;
-			x = LEFT_X;
-			if (mod.m_bgBtn && mod.m_bgBtn.visible)
-			{
-				x = mod.m_bgBtn.x + 108 + 8;
-			};
+			x = leftClusterX() + 108 + 8;
 			if (mod.m_spaceBtn && mod.m_spaceBtn.visible)
 			{
 				x = mod.m_spaceBtn.x + BAR_W + 8;
 			};
 			return (x);
+		}
+
+		private function drawArrow(btn:Sprite, right:Boolean, color:uint):void
+		{
+			var icon:Sprite;
+			var tf:TextField;
+			var box:Number;
+			tf = btn.getChildByName("label") as TextField;
+			if (tf)
+			{
+				tf.visible = false;
+			};
+			icon = btn.getChildByName("arrow") as Sprite;
+			if (!icon)
+			{
+				icon = new Sprite();
+				icon.name = "arrow";
+				icon.mouseEnabled = false;
+				btn.addChild(icon);
+			};
+			box = 16;
+			LucideIcons.draw(icon.graphics, LucideIcons.ARROW_LEFT, box, color, 0);
+			icon.scaleX = right ? -1 : 1;
+			icon.x = right ? (ARROW_W + box) * 0.5 : (ARROW_W - box) * 0.5;
+			icon.y = (BAR_H - box) * 0.5;
 		}
 
 		private function layoutPageArrows(y:Number):void
