@@ -6,12 +6,16 @@ package
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.events.MouseEvent;
+	import flash.events.NetStatusEvent;
 	import flash.filesystem.File;
+	import flash.filesystem.FileMode;
+	import flash.filesystem.FileStream;
 	import flash.media.Video;
 	import flash.net.FileFilter;
 	import flash.net.NetConnection;
 	import flash.net.NetStream;
 	import flash.net.URLRequest;
+	import flash.utils.ByteArray;
 	import flash.text.TextField;
 	import flash.text.TextFormat;
 	import flash.utils.getQualifiedClassName;
@@ -19,6 +23,7 @@ package
 
 	import _shared.EngineRefs;
 	import _shared.JsonFile;
+	import _shared.StageBackgroundGif;
 
 	/**
 	 * Use a stage's camera backgrounds as the menu backdrop.
@@ -60,6 +65,13 @@ package
 		private var m_hubPick:Boolean;
 		private var m_backUp:Boolean;
 		private var m_filePath:String;
+		private var m_gifBitmap:Bitmap;
+		private var m_gifFrames:Array;
+		private var m_gifIndex:int;
+		private var m_gifWait:int;
+		private var m_mediaRoot:*;
+		private var m_net:NetStream;
+		private var m_netConn:NetConnection;
 		private var m_pickBar:Sprite;
 		/** Last unknown backdrop id already written to the log. */
 		private var m_skipLogged:String;
@@ -938,8 +950,13 @@ package
 				defaultMenuBg(id, container);
 				return;
 			};
+			if (m_filePath)
+			{
+				paintFile(container);
+				return;
+			};
 			paintId = paintIdFor(menu);
-			if (!paintId || !container)
+			if (!paintId || paintId == "default" || !container)
 			{
 				defaultMenuBg(id, container);
 				return;
@@ -1705,19 +1722,31 @@ package
 				{
 				};
 			};
-			if (saved && savedStamp == m_lastInfoStamp)
+			if (saved == "default")
+			{
+				m_stageId = null;
+			}
+			else if (saved && savedStamp == m_lastInfoStamp)
+			{
+				m_stageId = saved;
+			}
+			else if (saved)
 			{
 				m_stageId = saved;
 			}
 			else
 			{
-				m_stageId = fromInfo || saved;
+				m_stageId = fromInfo;
 				saveInfoStamp();
 			};
 			trace("[menu_background] loadSettings stage=" + m_stageId + " info=" + fromInfo + " saved=" + saved + " stampMatch=" + (savedStamp == m_lastInfoStamp));
 			try
 			{
 				m_filePath = m_host ? (m_host.saveExtGet(SAVE_FILE_KEY, null) as String) : null;
+				if (!m_filePath || m_filePath.length == 0)
+				{
+					m_filePath = null;
+				};
 			}
 			catch (fileErr:*)
 			{
@@ -1756,6 +1785,7 @@ package
 
 		private function saveMenuStage(stageId:String):void
 		{
+			dropUploadedFile();
 			m_filePath = null;
 			m_previewId = null;
 			m_stageId = stageId && stageId.length > 0 ? stageId : null;
@@ -1764,8 +1794,8 @@ package
 			{
 				try
 				{
-					m_host.saveExtSet(SAVE_FILE_KEY, null);
-					m_host.saveExtSet(SAVE_KEY, m_stageId);
+					m_host.saveExtSet(SAVE_FILE_KEY, "");
+					m_host.saveExtSet(SAVE_KEY, m_stageId ? m_stageId : "default");
 				}
 				catch (err:*)
 				{
@@ -1773,8 +1803,30 @@ package
 					return;
 				};
 			};
-			paintStageSelect();
-			EngineRefs.gameLog("[menu_background] pick id=" + m_stageId + " persist=1");
+			EngineRefs.gameLog("[menu_background] pick id=" + (m_stageId ? m_stageId : "default") + " persist=1");
+			setTimeout(paintStageSelect, 1);
+		}
+
+		private function dropUploadedFile():void
+		{
+			var file:File;
+			stopMedia();
+			if (!m_filePath || m_filePath.toLowerCase().indexOf("menu-bg") < 0)
+			{
+				return;
+			};
+			try
+			{
+				file = new File(m_filePath);
+				if (file.exists)
+				{
+					file.deleteFile();
+				};
+			}
+			catch (err:*)
+			{
+			};
+			m_filePath = null;
 		}
 
 		private function paintStageSelect():void
@@ -1924,7 +1976,7 @@ package
 				if (m_host)
 				{
 					m_host.saveExtSet(SAVE_FILE_KEY, m_filePath);
-					m_host.saveExtSet(SAVE_KEY, null);
+					m_host.saveExtSet(SAVE_KEY, "default");
 				};
 				pinMenuBackgroundStage(null);
 				paintStageSelect();
@@ -1933,14 +1985,56 @@ package
 			picked.browseForOpen("Menu background", [new FileFilter("Image or video", "*.png;*.jpg;*.jpeg;*.gif;*.mp4;*.flv")]);
 		}
 
+		private function stopMedia():void
+		{
+			if (m_mediaRoot)
+			{
+				try
+				{
+					m_mediaRoot.removeEventListener(Event.ENTER_FRAME, onGifFrame);
+				}
+				catch (err:*)
+				{
+				};
+			};
+			m_mediaRoot = null;
+			m_gifFrames = null;
+			m_gifBitmap = null;
+			if (m_net)
+			{
+				try
+				{
+					m_net.removeEventListener(NetStatusEvent.NET_STATUS, onNetLoop);
+					m_net.close();
+				}
+				catch (netErr:*)
+				{
+				};
+			};
+			m_net = null;
+			if (m_netConn)
+			{
+				try
+				{
+					m_netConn.close();
+				}
+				catch (connErr:*)
+				{
+				};
+			};
+			m_netConn = null;
+		}
+
 		private function paintFile(container:*):void
 		{
 			var file:File;
 			var lower:String;
 			var loader:Loader;
 			var video:Video;
-			var nc:NetConnection;
-			var ns:NetStream;
+			var stream:FileStream;
+			var bytes:ByteArray;
+			var frames:Array;
+			var bitmap:Bitmap;
 			if (!m_filePath)
 			{
 				return;
@@ -1950,6 +2044,7 @@ package
 			{
 				return;
 			};
+			stopMedia();
 			try
 			{
 				while (container.numChildren > 0)
@@ -1966,13 +2061,44 @@ package
 				video = new Video(853, 480);
 				video.x = -426;
 				video.y = -240;
-				nc = new NetConnection();
-				nc.connect(null);
-				ns = new NetStream(nc);
-				video.attachNetStream(ns);
-				ns.play(file.url);
+				m_netConn = new NetConnection();
+				m_netConn.connect(null);
+				m_net = new NetStream(m_netConn);
+				m_net.client = {"onMetaData": function (info:Object):void { }, "onCuePoint": function (info:Object):void { }};
+				m_net.addEventListener(NetStatusEvent.NET_STATUS, onNetLoop);
+				video.attachNetStream(m_net);
+				m_net.play(file.url);
 				container.addChild(video);
 				return;
+			};
+			if (lower.indexOf(".gif") >= 0)
+			{
+				stream = new FileStream();
+				bytes = new ByteArray();
+				stream.open(file, FileMode.READ);
+				stream.readBytes(bytes);
+				stream.close();
+				frames = StageBackgroundGif.frames(bytes);
+				if (frames && frames.length > 0)
+				{
+					m_gifFrames = frames;
+					m_gifIndex = 0;
+					m_gifWait = 0;
+					bitmap = new Bitmap(frames[0].image);
+					bitmap.smoothing = true;
+					bitmap.width = 853;
+					bitmap.height = 480;
+					bitmap.x = -426;
+					bitmap.y = -240;
+					m_gifBitmap = bitmap;
+					container.addChild(bitmap);
+					m_mediaRoot = EngineRefs.Main ? EngineRefs.Main["Root"] : null;
+					if (m_mediaRoot && frames.length > 1)
+					{
+						m_mediaRoot.addEventListener(Event.ENTER_FRAME, onGifFrame);
+					};
+					return;
+				};
 			};
 			loader = new Loader();
 			loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function (ev:Event):void
@@ -1989,6 +2115,45 @@ package
 			});
 			loader.load(new URLRequest(file.url));
 			container.addChild(loader);
+		}
+
+		private function onGifFrame(e:Event):void
+		{
+			var item:Object;
+			var delay:int;
+			if (!m_gifFrames || m_gifFrames.length < 2 || !m_gifBitmap)
+			{
+				return;
+			};
+			item = m_gifFrames[m_gifIndex];
+			delay = item && item.delay ? int(item.delay) : 100;
+			m_gifWait += 16;
+			if (m_gifWait < delay)
+			{
+				return;
+			};
+			m_gifWait = 0;
+			m_gifIndex = (m_gifIndex + 1) % m_gifFrames.length;
+			item = m_gifFrames[m_gifIndex];
+			if (item && item.image)
+			{
+				m_gifBitmap.bitmapData = item.image;
+			};
+		}
+
+		private function onNetLoop(e:NetStatusEvent):void
+		{
+			if (e.info && e.info.code == "NetStream.Play.Stop" && m_net)
+			{
+				try
+				{
+					m_net.seek(0);
+					m_net.resume();
+				}
+				catch (err:*)
+				{
+				};
+			};
 		}
 
 		private function saveInfoStamp():void
@@ -2075,7 +2240,7 @@ package
 					return;
 				};
 				stamp = String(file.modificationDate ? file.modificationDate.getTime() : 0) + ":" + file.size;
-				if (stamp == m_lastInfoStamp)
+				if (stamp == m_lastInfoStamp || m_filePath || m_stageId == null)
 				{
 					return;
 				};
