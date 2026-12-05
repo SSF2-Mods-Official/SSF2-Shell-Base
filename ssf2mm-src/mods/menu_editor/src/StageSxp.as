@@ -127,7 +127,6 @@ package
 		internal function showSxp(menu:*, sxp:MovieClip, pos:Object, size:Object, maxCols:int):void
 		{
 			var host:MovieClip;
-			var art:MovieClip;
 			host = mod.m_layout.resolveSubMenu(menu) as MovieClip;
 			if (!sxp)
 			{
@@ -160,37 +159,10 @@ package
 				hookSxpInput();
 				return;
 			};
-			if (!mod.m_xpBtn)
+			if (mod.m_xpBtn)
 			{
-				mod.m_xpBtn = mod.m_bar.makeMiniButton("XP", 48, onSxpClick);
-				mod.m_xpBtn.name = "sxpBtn";
-				art = EditorEngine.libraryMC("xpstage_stage_select");
-				if (art)
-				{
-					try
-					{
-						art.gotoAndStop(1);
-					}
-					catch (artErr:*)
-					{
-					};
-					art.x = 24;
-					art.y = 14;
-					art.mouseEnabled = false;
-					art.mouseChildren = false;
-					mod.m_xpBtn.addChild(art);
-				};
+				mod.m_xpBtn.visible = false;
 			};
-			mod.m_xpBtn.x = SXP_X;
-			mod.m_xpBtn.y = sxpTopY(host);
-			mod.m_xpBtn.visible = true;
-			mod.m_xpBtn.alpha = 1;
-			if (mod.m_xpBtn.parent != host)
-			{
-				host.addChild(mod.m_xpBtn);
-			};
-			mod.m_layout.hookSssHandClip(mod.m_xpBtn);
-			hookSxpInput();
 		}
 
 		private function sxpTopY(host:MovieClip):Number

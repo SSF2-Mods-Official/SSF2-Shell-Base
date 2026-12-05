@@ -190,7 +190,7 @@ package
 			{
 				return (false);
 			};
-			btns = [mod.m_editBtn, mod.m_bgBtn, mod.m_sortBtn, mod.m_removeBtn, mod.m_restoreBtn, mod.m_addBtn, mod.m_pageBtn, mod.m_confirmBtn, mod.m_removeAllBtn];
+			btns = [mod.m_editBtn, mod.m_backBtn, mod.m_pagePrev, mod.m_pageNext, mod.m_bgBtn, mod.m_sortBtn, mod.m_removeBtn, mod.m_restoreBtn, mod.m_addBtn, mod.m_pageBtn, mod.m_confirmBtn, mod.m_removeAllBtn];
 			i = 0;
 			while (i < btns.length)
 			{

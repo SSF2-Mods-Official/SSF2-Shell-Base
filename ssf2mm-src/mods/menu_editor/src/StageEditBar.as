@@ -5,6 +5,8 @@ package
 	import flash.display.Sprite;
 	import flash.events.MouseEvent;
 	import flash.text.TextField;
+	import flash.text.TextFieldAutoSize;
+	import flash.text.TextFormat;
 
 	/**
 	 * The Stage Select edit bar: the Edit and BG buttons on the menu, the bottom Sort / Remove /
@@ -38,6 +40,10 @@ package
 			mod.m_confirmBtn = makeBarButton("Confirm", onConfirmClick);
 			mod.m_removeAllBtn = makeBarButton("Remove All", onRemoveAllClick);
 			mod.m_editBtn = makeBarButton("Edit Stages", onEditButtonClick);
+			mod.m_backBtn = makeBarButton("Back", onBackClick);
+			mod.m_pagePrev = makeMiniButton("<", 36, onPagePrev);
+			mod.m_pageNext = makeMiniButton(">", 36, onPageNext);
+			mod.m_pageLabel = pageLabel();
 			mod.m_bgBtn = makeBarButton("Set Stage BG", onBgButtonClick);
 			mod.m_spaceBtn = makeBarButton("Space BG", onSpaceButtonClick);
 			try
@@ -50,6 +56,10 @@ package
 				sub.addChild(mod.m_confirmBtn);
 				sub.addChild(mod.m_removeAllBtn);
 				sub.addChild(mod.m_editBtn);
+				sub.addChild(mod.m_backBtn);
+				sub.addChild(mod.m_pagePrev);
+				sub.addChild(mod.m_pageLabel);
+				sub.addChild(mod.m_pageNext);
 				sub.addChild(mod.m_bgBtn);
 				sub.addChild(mod.m_spaceBtn);
 			}
@@ -67,6 +77,9 @@ package
 			mod.m_layout.hookSssHandClip(mod.m_confirmBtn);
 			mod.m_layout.hookSssHandClip(mod.m_removeAllBtn);
 			mod.m_layout.hookSssHandClip(mod.m_editBtn);
+			mod.m_layout.hookSssHandClip(mod.m_backBtn);
+			mod.m_layout.hookSssHandClip(mod.m_pagePrev);
+			mod.m_layout.hookSssHandClip(mod.m_pageNext);
 			mod.m_layout.hookSssHandClip(mod.m_bgBtn);
 		}
 
@@ -100,11 +113,15 @@ package
 			y = mod.m_layout.gameSize().h * 0.5 - 36;
 			if (mod.m_editBtn)
 			{
-				mod.m_editBtn.x = bottomSlotX(1);
-				mod.m_editBtn.y = y;
-				mod.m_editBtn.visible = !mod.m_editing || mod.m_mode != StageEditorMod.MODE_REMOVE;
-				mod.m_editBtn.alpha = 1;
+				mod.m_editBtn.visible = false;
 			};
+			if (mod.m_backBtn)
+			{
+				mod.m_backBtn.x = bottomSlotX(1);
+				mod.m_backBtn.y = y;
+				mod.m_backBtn.visible = mod.m_editing;
+			};
+			layoutPageArrows(y);
 			if (mod.m_bgBtn)
 			{
 				mod.m_bgBtn.x = bottomSlotX(2);
@@ -207,7 +224,7 @@ package
 			var i:int;
 			var ch:DisplayObject;
 			var tf:TextField;
-			if (!mc || mc == mod.m_editBtn || mc == mod.m_bgBtn || mc == mod.m_sortBtn || mc == mod.m_removeBtn || mc == mod.m_restoreBtn || mc == mod.m_addBtn || mc == mod.m_pageBtn || mc == mod.m_confirmBtn || mc == mod.m_removeAllBtn)
+			if (!mc || mc == mod.m_editBtn || mc == mod.m_backBtn || mc == mod.m_pagePrev || mc == mod.m_pageNext || mc == mod.m_pageLabel || mc == mod.m_bgBtn || mc == mod.m_sortBtn || mc == mod.m_removeBtn || mc == mod.m_restoreBtn || mc == mod.m_addBtn || mc == mod.m_pageBtn || mc == mod.m_confirmBtn || mc == mod.m_removeAllBtn)
 			{
 				return (false);
 			};
@@ -256,6 +273,13 @@ package
 		{
 			mod.m_addUi.closeAddPopup();
 			detachBarButton(mod.m_editBtn, onEditButtonClick);
+			detachBarButton(mod.m_backBtn, onBackClick);
+			detachBarButton(mod.m_pagePrev, onPagePrev);
+			detachBarButton(mod.m_pageNext, onPageNext);
+			if (mod.m_pageLabel && mod.m_pageLabel.parent)
+			{
+				mod.m_pageLabel.parent.removeChild(mod.m_pageLabel);
+			};
 			detachBarButton(mod.m_bgBtn, onBgButtonClick);
 			detachBarButton(mod.m_spaceBtn, onSpaceButtonClick);
 			detachBarButton(mod.m_sortBtn, onSortButtonClick);
@@ -266,6 +290,10 @@ package
 			detachBarButton(mod.m_confirmBtn, onConfirmClick);
 			detachBarButton(mod.m_removeAllBtn, onRemoveAllClick);
 			mod.m_editBtn = null;
+			mod.m_backBtn = null;
+			mod.m_pagePrev = null;
+			mod.m_pageNext = null;
+			mod.m_pageLabel = null;
 			mod.m_bgBtn = null;
 			mod.m_spaceBtn = null;
 			mod.m_sortBtn = null;
@@ -492,7 +520,77 @@ package
 
 		internal function updateEditButtonLabel():void
 		{
-			EditBar.setLabel(mod.m_editBtn, mod.m_editing ? "Done" : "Edit Stages");
+			layoutBottomButtons();
+		}
+
+		private function onBackClick(e:MouseEvent):void
+		{
+			var menu:*;
+			e.stopPropagation();
+			mod.m_returnHub = true;
+			menu = mod.m_cachedSss;
+			if (menu && menu["removeSelf"] is Function)
+			{
+				menu["removeSelf"]();
+			};
+		}
+
+		private function onPagePrev(e:MouseEvent):void
+		{
+			e.stopPropagation();
+			if (!mod.m_editing)
+			{
+				mod.m_book.stepLivePage(-1);
+			};
+		}
+
+		private function onPageNext(e:MouseEvent):void
+		{
+			e.stopPropagation();
+			if (!mod.m_editing)
+			{
+				mod.m_book.stepLivePage(1);
+			};
+		}
+
+		private function pageLabel():TextField
+		{
+			var tf:TextField;
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 16, 0xFFFFFF, true);
+			tf.autoSize = TextFieldAutoSize.LEFT;
+			tf.mouseEnabled = false;
+			tf.text = "PAGE 1";
+			return (tf);
+		}
+
+		private function layoutPageArrows(y:Number):void
+		{
+			var size:Object;
+			var show:Boolean;
+			var cx:Number;
+			show = !mod.m_editing;
+			size = mod.m_layout.gameSize();
+			cx = size.w * 0.5;
+			if (mod.m_pagePrev)
+			{
+				mod.m_pagePrev.x = cx - 110;
+				mod.m_pagePrev.y = y;
+				mod.m_pagePrev.visible = show;
+			};
+			if (mod.m_pageLabel)
+			{
+				mod.m_pageLabel.text = "PAGE " + (mod.m_livePage + 1);
+				mod.m_pageLabel.x = cx - mod.m_pageLabel.width * 0.5;
+				mod.m_pageLabel.y = y + 4;
+				mod.m_pageLabel.visible = show;
+			};
+			if (mod.m_pageNext)
+			{
+				mod.m_pageNext.x = cx + 74;
+				mod.m_pageNext.y = y;
+				mod.m_pageNext.visible = show;
+			};
 		}
 
 		private function onRestoreClick(e:MouseEvent):void

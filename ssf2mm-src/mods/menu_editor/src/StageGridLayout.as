@@ -631,8 +631,11 @@ package
 				raiseDisplay(mod.m_addPopup);
 			};
 			raiseDisplay(mod.m_sxpClip);
-			raiseDisplay(mod.m_xpBtn);
 			raiseDisplay(mod.m_bgBtn);
+			raiseDisplay(mod.m_backBtn);
+			raiseDisplay(mod.m_pagePrev);
+			raiseDisplay(mod.m_pageLabel);
+			raiseDisplay(mod.m_pageNext);
 			raiseDisplay(mod.m_uploadBtn);
 			raiseDisplay(mod.m_editBtn);
 			raiseHand();
@@ -891,7 +894,7 @@ package
 			{
 				return (true);
 			};
-			if (child == mod.m_sxpWrap || child == mod.m_sxpClip || child == mod.m_xpBtn || child == mod.m_addPopup || child == mod.m_editBtn || child == mod.m_bgBtn || child == mod.m_sortBtn || child == mod.m_removeBtn || child == mod.m_restoreBtn || child == mod.m_addBtn || child == mod.m_pageBtn || child == mod.m_confirmBtn || child == mod.m_removeAllBtn || child == mod.m_uploadBtn || child == mod.m_spaceBtn)
+			if (child == mod.m_sxpWrap || child == mod.m_sxpClip || child == mod.m_addPopup || child == mod.m_editBtn || child == mod.m_backBtn || child == mod.m_pagePrev || child == mod.m_pageNext || child == mod.m_pageLabel || child == mod.m_bgBtn || child == mod.m_sortBtn || child == mod.m_removeBtn || child == mod.m_restoreBtn || child == mod.m_addBtn || child == mod.m_pageBtn || child == mod.m_confirmBtn || child == mod.m_removeAllBtn || child == mod.m_uploadBtn || child == mod.m_spaceBtn)
 			{
 				return (true);
 			};
@@ -916,7 +919,7 @@ package
 			while (i < sub.numChildren)
 			{
 				child = sub.getChildAt(i);
-				if (child == mod.m_sxpWrap || child == mod.m_sxpClip || child == mod.m_xpBtn || child == mod.m_addPopup || child == mod.m_editBtn || child == mod.m_bgBtn || child == mod.m_sortBtn || child == mod.m_removeBtn || child == mod.m_restoreBtn || child == mod.m_addBtn || child == mod.m_pageBtn || child == mod.m_confirmBtn || child == mod.m_removeAllBtn)
+				if (child == mod.m_sxpWrap || child == mod.m_sxpClip || child == mod.m_addPopup || child == mod.m_editBtn || child == mod.m_backBtn || child == mod.m_pagePrev || child == mod.m_pageNext || child == mod.m_pageLabel || child == mod.m_bgBtn || child == mod.m_sortBtn || child == mod.m_removeBtn || child == mod.m_restoreBtn || child == mod.m_addBtn || child == mod.m_pageBtn || child == mod.m_confirmBtn || child == mod.m_removeAllBtn)
 				{
 					i++;
 					continue;

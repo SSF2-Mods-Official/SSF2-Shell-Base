@@ -313,6 +313,23 @@ package
 			cycleLivePage();
 		}
 
+		internal function stepLivePage(delta:int):void
+		{
+			var n:int;
+			n = pageCount();
+			if (n < 1)
+			{
+				return;
+			};
+			mod.m_livePage = (mod.m_livePage + delta) % n;
+			if (mod.m_livePage < 0)
+			{
+				mod.m_livePage = mod.m_livePage + n;
+			};
+			mod.log("page -> P" + (mod.m_livePage + 1) + " n=" + GridRows.flatten(pageRows(mod.m_livePage)).length);
+			mod.m_bar.layoutBottomButtons();
+		}
+
 		internal function cycleLivePage():void
 		{
 			var n:int;

@@ -6,6 +6,7 @@ package
 	import flash.display.Stage;
 	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
+	import flash.text.TextField;
 	import flash.filesystem.File;
 	import flash.utils.getQualifiedClassName;
 
@@ -41,6 +42,10 @@ package
 		internal var m_returnHub:Boolean;
 		internal var m_mode:int;
 		internal var m_editBtn:Sprite;
+		internal var m_backBtn:Sprite;
+		internal var m_pagePrev:Sprite;
+		internal var m_pageNext:Sprite;
+		internal var m_pageLabel:TextField;
 		internal var m_bgBtn:Sprite;
 		internal var m_uploadBtn:Sprite;
 		internal var m_spaceBtn:Sprite;
@@ -316,6 +321,16 @@ package
 				m_handClip = null;
 				if (backToHub && m_host)
 				{
+					try
+					{
+						if (EngineRefs.MenuController && EngineRefs.MenuController["optionsMenu"])
+						{
+							EngineRefs.MenuController["optionsMenu"]["show"]();
+						};
+					}
+					catch (optErr:*)
+					{
+					};
 					m_host.emit("mod_menu.open", {});
 				};
 			};
