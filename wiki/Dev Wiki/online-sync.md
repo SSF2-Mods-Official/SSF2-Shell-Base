@@ -105,13 +105,13 @@ Different expansion costume sets would shift stock counts between players. That 
 
 ## Files
 
-- `ssf2mm-src/mods/_shared/MusicOverrideCodec.as`, fixture `_shared/fixture/MusicOverrideCodecFixture`
+- `ssf2mm-src/mods/_shared/MusicOverrideCodec.as`
 - `ssf2mm-src/mods/music_player/src/MusicModMatchMusic.as`
 - `ssf2mm-src/mods/camera_background/src/CameraBackgroundMod.as`
 - `ssf2mm-src/mods/palette_maker/src/com/sbxmod/paletteMaker/CostumeNetIndex.as`, fixture `palette_maker/fixture/CostumeNetIndexFixture`
 - `ssf2mm-src/mods/palette_maker/src/com/sbxmod/paletteMaker/PaletteMakerUtils.as`, `ColorVaultSync.as`, `ssf2mm-src/mods/palette_maker/src/PaletteMakerMod.as`
 
-Run a fixture with `run-music-override-fixture.ps1` (in `_shared/fixture`) or `run-costume-net-fixture.ps1` (in `palette_maker/fixture`).
+Run a fixture with `run-costume-net-fixture.ps1` in `palette_maker/fixture`.
 
 ## Check
 
