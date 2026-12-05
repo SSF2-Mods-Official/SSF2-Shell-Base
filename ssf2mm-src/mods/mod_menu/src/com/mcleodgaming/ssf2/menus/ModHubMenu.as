@@ -7,7 +7,9 @@ package com.mcleodgaming.ssf2.menus
 
 	import flash.display.MovieClip;
 	import flash.events.Event;
+	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
+	import flash.ui.Keyboard;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
@@ -27,6 +29,10 @@ package com.mcleodgaming.ssf2.menus
 		private var m_list:MovieClip;
 		private var m_mask:MovieClip;
 		private var m_bar:MovieClip;
+		private var m_group:MovieClip;
+		private var m_nudgeX:Number;
+		private var m_nudgeY:Number;
+		private var m_drag:Boolean;
 		private var m_upOk:Boolean;
 		private var m_downOk:Boolean;
 		private var m_leftOk:Boolean;
@@ -41,6 +47,8 @@ package com.mcleodgaming.ssf2.menus
 			var child:MovieClip;
 			super();
 			m_host = host;
+			m_nudgeX = 0;
+			m_nudgeY = 0;
 			m_page = "hub";
 			m_subMenu = ResourceManager.getLibraryMC("menu_options");
 			m_backgroundID = "space";
@@ -80,6 +88,7 @@ package com.mcleodgaming.ssf2.menus
 			m_subMenu.bg_top.home_btn.addEventListener(MouseEvent.CLICK, onHome);
 			Main.Root.stage.addEventListener(Event.ENTER_FRAME, manageMenuMappings);
 			Main.Root.stage.addEventListener(MouseEvent.MOUSE_WHEEL, onWheel);
+			Main.Root.stage.addEventListener(KeyboardEvent.KEY_DOWN, onNudgeKey);
 			logOptionsGone();
 		}
 
@@ -191,6 +200,9 @@ package com.mcleodgaming.ssf2.menus
 			m_subMenu.bg_top.home_btn.removeEventListener(MouseEvent.CLICK, onHome);
 			Main.Root.stage.removeEventListener(Event.ENTER_FRAME, manageMenuMappings);
 			Main.Root.stage.removeEventListener(MouseEvent.MOUSE_WHEEL, onWheel);
+			Main.Root.stage.removeEventListener(KeyboardEvent.KEY_DOWN, onNudgeKey);
+			Main.Root.stage.removeEventListener(MouseEvent.MOUSE_MOVE, onBarMove);
+			Main.Root.stage.removeEventListener(MouseEvent.MOUSE_UP, onBarUp);
 		}
 
 		private function buildHub():void
@@ -223,10 +235,15 @@ package com.mcleodgaming.ssf2.menus
 				{
 					HubRows.bindClick(clip, back == onBack ? i : -1, presses[i]);
 				};
+				if (!m_group)
+				{
+					m_group = new MovieClip();
+					m_subMenu.addChild(m_group);
+				};
 				if (!m_list)
 				{
 					m_list = new MovieClip();
-					m_subMenu.addChild(m_list);
+					m_group.addChild(m_list);
 				};
 				m_list.addChild(clip);
 				i++;
@@ -279,15 +296,114 @@ package com.mcleodgaming.ssf2.menus
 			m_mask.graphics.beginFill(0x000000, 1);
 			m_mask.graphics.drawRect(-210, origin, 400, view * 40);
 			m_mask.graphics.endFill();
-			m_subMenu.addChild(m_mask);
+			m_group.addChild(m_mask);
 			m_list.mask = m_mask;
 			m_bar = new MovieClip();
-			m_bar.x = 196;
+			m_bar.x = 192;
 			m_bar.y = origin;
-			m_bar.graphics.beginFill(0x222222, 1);
-			m_bar.graphics.drawRect(0, 0, 10, view * 40);
-			m_bar.graphics.endFill();
-			m_subMenu.addChild(m_bar);
+			m_bar.buttonMode = true;
+			m_bar.addEventListener(MouseEvent.MOUSE_DOWN, onBarDown);
+			m_group.addChild(m_bar);
+			placeGroup();
+		}
+
+		private function placeGroup():void
+		{
+			if (!m_group || m_page != "mods")
+			{
+				return;
+			};
+			m_group.x = m_nudgeX;
+			m_group.y = m_nudgeY;
+		}
+
+		private function onNudgeKey(e:KeyboardEvent):void
+		{
+			if (m_page != "mods")
+			{
+				return;
+			};
+			if (e.keyCode == Keyboard.LEFT)
+			{
+				m_nudgeX = m_nudgeX - 1;
+			}
+			else if (e.keyCode == Keyboard.RIGHT)
+			{
+				m_nudgeX = m_nudgeX + 1;
+			}
+			else if (e.keyCode == Keyboard.UP)
+			{
+				m_nudgeY = m_nudgeY - 1;
+			}
+			else if (e.keyCode == Keyboard.DOWN)
+			{
+				m_nudgeY = m_nudgeY + 1;
+			}
+			else
+			{
+				return;
+			};
+			placeGroup();
+			EngineRefs.gameLog("[mod_menu] mods x=" + m_nudgeX + " y=" + m_nudgeY);
+		}
+
+		private function onBarDown(e:MouseEvent):void
+		{
+			m_drag = true;
+			Main.Root.stage.addEventListener(MouseEvent.MOUSE_MOVE, onBarMove);
+			Main.Root.stage.addEventListener(MouseEvent.MOUSE_UP, onBarUp);
+			onBarMove(e);
+		}
+
+		private function onBarUp(e:MouseEvent):void
+		{
+			m_drag = false;
+			Main.Root.stage.removeEventListener(MouseEvent.MOUSE_MOVE, onBarMove);
+			Main.Root.stage.removeEventListener(MouseEvent.MOUSE_UP, onBarUp);
+		}
+
+		private function onBarMove(e:MouseEvent):void
+		{
+			var view:int;
+			var track:Number;
+			var box:Object;
+			var travel:Number;
+			var top:int;
+			var index:int;
+			var t:Number;
+			if (!m_drag || !m_bar || !m_nodes || !m_pad)
+			{
+				return;
+			};
+			view = 6;
+			track = view * 40;
+			box = HubRows.thumbBox(m_nodes.length, 0, view, track);
+			travel = track - Number(box.h);
+			t = 0;
+			if (travel > 0)
+			{
+				t = (m_bar.mouseY - Number(box.h) * 0.5) / travel;
+			};
+			if (t < 0)
+			{
+				t = 0;
+			};
+			if (t > 1)
+			{
+				t = 1;
+			};
+			top = int(t * (m_nodes.length - view) + 0.5);
+			index = top + view - 1;
+			if (index < 0)
+			{
+				index = 0;
+			};
+			if (index >= m_nodes.length)
+			{
+				index = m_nodes.length - 1;
+			};
+			m_pad.currentNode = m_nodes[index];
+			followPad();
 		}
 
 		private function followPad():void
@@ -338,10 +454,10 @@ package com.mcleodgaming.ssf2.menus
 			box = HubRows.thumbBox(m_nodes.length, index, view, view * 40);
 			m_bar.graphics.clear();
 			m_bar.graphics.beginFill(0x222222, 1);
-			m_bar.graphics.drawRect(0, 0, 10, view * 40);
+			m_bar.graphics.drawRect(0, 0, 20, view * 40);
 			m_bar.graphics.endFill();
 			m_bar.graphics.beginFill(0xFFCC00, 1);
-			m_bar.graphics.drawRect(1, Number(box.y), 8, Number(box.h));
+			m_bar.graphics.drawRect(2, Number(box.y), 16, Number(box.h));
 			m_bar.graphics.endFill();
 		}
 
@@ -571,6 +687,8 @@ package com.mcleodgaming.ssf2.menus
 			EngineRefs.gameLog("[mod_menu] screen=mods via=hub-row n=" + labels.length);
 			m_page = "mods";
 			buildRows(labels, presses, onHub);
+			placeGroup();
+			EngineRefs.gameLog("[mod_menu] mods x=" + m_nudgeX + " y=" + m_nudgeY);
 		}
 
 		private function toggleMod(id:String):Function
@@ -591,6 +709,11 @@ package com.mcleodgaming.ssf2.menus
 			SoundQueue.instance.playSoundEffect("menu_back");
 			m_page = "hub";
 			buildHub();
+			if (m_group)
+			{
+				m_group.x = 0;
+				m_group.y = 0;
+			};
 			EngineRefs.gameLog("[mod_menu] screen=hub via=header-back");
 		}
 
