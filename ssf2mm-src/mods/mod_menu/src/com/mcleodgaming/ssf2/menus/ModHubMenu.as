@@ -22,6 +22,7 @@ package com.mcleodgaming.ssf2.menus
 	{
 		private var m_host:*;
 		private var m_nodes:Array;
+		private var m_page:String;
 
 		public function ModHubMenu(host:*)
 		{
@@ -30,6 +31,7 @@ package com.mcleodgaming.ssf2.menus
 			var child:MovieClip;
 			super();
 			m_host = host;
+			m_page = "hub";
 			m_subMenu = ResourceManager.getLibraryMC("menu_options");
 			m_backgroundID = "space";
 			m_container.addChild(m_subMenu);
@@ -105,6 +107,10 @@ package com.mcleodgaming.ssf2.menus
 				node = new MenuMapperNode(clip);
 				m_nodes.push(node);
 				paintRow(clip, false);
+				if (presses[i] != null)
+				{
+					HubRows.bindClick(clip, back == onBack ? i : -1, presses[i]);
+				};
 				m_subMenu.addChild(clip);
 				i++;
 			};
@@ -217,12 +223,24 @@ package com.mcleodgaming.ssf2.menus
 			var i:int;
 			var info:*;
 			SoundQueue.instance.playSoundEffect("menu_select");
+			EngineRefs.gameLog("[mod_menu] screen=mods via=hub-row");
+			showModList();
+		}
+
+		private function showModList():void
+		{
+			var MH:*;
+			var list:Array;
+			var labels:Array;
+			var presses:Array;
+			var i:int;
+			var info:*;
 			MH = EngineRefs.ModHost;
 			list = (MH && MH["getModList"] is Function) ? (MH["getModList"]() as Array) : [];
 			labels = [];
 			presses = [];
 			i = 0;
-			while (list && i < list.length && labels.length < 8)
+			while (list && i < list.length)
 			{
 				info = list[i];
 				i++;
@@ -235,8 +253,8 @@ package com.mcleodgaming.ssf2.menus
 			};
 			labels.push("Back");
 			presses.push(onHub);
+			m_page = "mods";
 			buildRows(labels, presses, onHub);
-			EngineRefs.gameLog("[mod_menu] screen=mods via=menu-mapper n=" + (labels.length - 1));
 		}
 
 		private function toggleMod(id:String):Function
@@ -248,19 +266,21 @@ package com.mcleodgaming.ssf2.menus
 				{
 					MH["setModEnabled"](id, !MH["isModEnabled"](id));
 				};
-				onMods(null);
+				showModList();
 			};
 		}
 
 		private function onHub(e:MouseEvent = null):void
 		{
 			SoundQueue.instance.playSoundEffect("menu_back");
+			m_page = "hub";
 			buildHub();
-			EngineRefs.gameLog("[mod_menu] screen=hub via=menu-mapper");
+			EngineRefs.gameLog("[mod_menu] screen=hub via=header-back");
 		}
 
 		private function onStage(e:MouseEvent = null):void
 		{
+			EngineRefs.gameLog("[mod_menu] screen=stage via=hub-row");
 			leaveForTool();
 			if (m_host)
 			{
@@ -270,6 +290,7 @@ package com.mcleodgaming.ssf2.menus
 
 		private function onCss(e:MouseEvent = null):void
 		{
+			EngineRefs.gameLog("[mod_menu] screen=css via=hub-row");
 			leaveForTool();
 			if (m_host)
 			{
@@ -279,6 +300,7 @@ package com.mcleodgaming.ssf2.menus
 
 		private function onBackground(e:MouseEvent = null):void
 		{
+			EngineRefs.gameLog("[mod_menu] screen=background via=hub-row");
 			leaveForTool();
 			if (m_host)
 			{
@@ -294,6 +316,11 @@ package com.mcleodgaming.ssf2.menus
 
 		private function onBack(e:MouseEvent = null):void
 		{
+			if (m_page == "mods")
+			{
+				onHub(null);
+				return;
+			};
 			SoundQueue.instance.playSoundEffect("menu_back");
 			removeSelf();
 			MenuController.optionsMenu.show();

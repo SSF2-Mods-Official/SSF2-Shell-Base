@@ -112,7 +112,7 @@ package
 
 		private function onOpenRequest(e:*):void
 		{
-			showHub();
+			openHub();
 		}
 
 		private function ensureOptionsButton(menu:*):void
@@ -309,13 +309,28 @@ package
 
 		private function onOptionsClick(e:MouseEvent):void
 		{
+			openHub();
+		}
+
+		private function openHub():void
+		{
 			var MC:*;
 			var options:*;
 			MC = EngineRefs.MenuController;
 			options = MC ? MC["optionsMenu"] : null;
 			if (options && options["removeSelf"] is Function)
 			{
-				options["removeSelf"]();
+				try
+				{
+					if (!(options["isOnscreen"] is Function) || options["isOnscreen"]())
+					{
+						options["removeSelf"]();
+					};
+				}
+				catch (err:*)
+				{
+					options["removeSelf"]();
+				};
 			};
 			if (!m_hub)
 			{
