@@ -55,7 +55,7 @@ package
 			mod.m_pagePrev = makeMiniButton("<", ARROW_W, onPagePrev);
 			mod.m_pageNext = makeMiniButton(">", ARROW_W, onPageNext);
 			mod.m_pageLabel = pageLabel();
-			mod.m_bgBtn = makeBarButton("SET STAGE PAGE BG", onBgButtonClick, 136);
+			mod.m_bgBtn = makeBarButton("SET STAGE BG", onBgButtonClick, 108);
 			mod.m_spaceBtn = makeBarButton("SPACE BG", onSpaceButtonClick);
 			try
 			{
@@ -156,7 +156,7 @@ package
 		internal function layoutBottomButtons():void
 		{
 			var y:Number;
-			y = mod.m_layout.gameSize().h * 0.5 - 36;
+			y = mod.m_layout.gameSize().h * 0.5 - 22;
 			if (mod.m_editBtn)
 			{
 				mod.m_editBtn.visible = false;
@@ -167,24 +167,24 @@ package
 				mod.m_backBtn.y = y;
 				mod.m_backBtn.visible = mod.m_editing;
 			};
-			layoutPageArrows(y);
 			if (mod.m_bgBtn)
 			{
 				mod.m_bgBtn.x = LEFT_X;
-				mod.m_bgBtn.y = y - BAR_H - 8;
+				mod.m_bgBtn.y = y;
 				mod.m_bgBtn.visible = !mod.m_editing;
 				mod.m_bgBtn.alpha = 1;
-				EditBar.setLabel(mod.m_bgBtn, mod.m_bgPicking ? "CANCEL BG" : "SET STAGE PAGE BG");
+				EditBar.setLabel(mod.m_bgBtn, mod.m_bgPicking ? "CANCEL BG" : "SET STAGE BG");
 				paint(mod.m_bgBtn, false);
 			};
 			if (mod.m_spaceBtn)
 			{
-				mod.m_spaceBtn.x = LEFT_X + 136 + 8;
-				mod.m_spaceBtn.y = y - BAR_H - 8;
+				mod.m_spaceBtn.x = LEFT_X + 108 + 8;
+				mod.m_spaceBtn.y = y;
 				mod.m_spaceBtn.visible = !mod.m_editing && mod.m_bgPicking;
 				mod.m_spaceBtn.alpha = 1;
 				paint(mod.m_spaceBtn, false);
 			};
+			layoutPageArrows(y);
 			if (mod.m_sortBtn)
 			{
 				mod.m_sortBtn.x = bottomSlotX(2);
@@ -605,11 +605,26 @@ package
 		{
 			var tf:TextField;
 			tf = new TextField();
-			tf.defaultTextFormat = new TextFormat("_sans", 16, 0xB0B0B0, true);
+			tf.defaultTextFormat = new TextFormat("_sans", 16, 0xFFFFFF, true);
 			tf.autoSize = TextFieldAutoSize.LEFT;
 			tf.mouseEnabled = false;
 			tf.text = "PAGE 1";
 			return (tf);
+		}
+
+		private function pageRowX():Number
+		{
+			var x:Number;
+			x = LEFT_X;
+			if (mod.m_bgBtn && mod.m_bgBtn.visible)
+			{
+				x = mod.m_bgBtn.x + 108 + 8;
+			};
+			if (mod.m_spaceBtn && mod.m_spaceBtn.visible)
+			{
+				x = mod.m_spaceBtn.x + BAR_W + 8;
+			};
+			return (x);
 		}
 
 		private function layoutPageArrows(y:Number):void
@@ -618,7 +633,7 @@ package
 			show = !mod.m_editing;
 			if (mod.m_pagePrev)
 			{
-				mod.m_pagePrev.x = LEFT_X;
+				mod.m_pagePrev.x = pageRowX();
 				mod.m_pagePrev.y = y;
 				mod.m_pagePrev.visible = show;
 				paint(mod.m_pagePrev, false);
@@ -626,7 +641,8 @@ package
 			if (mod.m_pageLabel)
 			{
 				mod.m_pageLabel.text = "PAGE " + (mod.m_livePage + 1);
-				mod.m_pageLabel.x = LEFT_X + ARROW_W + 8;
+				mod.m_pageLabel.x = pageRowX() + ARROW_W + 8;
+				mod.m_pageLabel.textColor = 0xFFFFFF;
 				mod.m_pageLabel.y = y + 2;
 				mod.m_pageLabel.visible = show;
 			};
