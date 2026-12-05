@@ -1,7 +1,5 @@
 package
 {
-	import flash.display.Bitmap;
-	import flash.display.BitmapData;
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
 	import flash.display.MovieClip;
@@ -617,9 +615,7 @@ package
 				catch (hitErr:*)
 				{
 				};
-				child.addEventListener(MouseEvent.CLICK, onMenuBgClick);
-				child.addEventListener(MouseEvent.ROLL_OVER, onMenuBgOver);
-				child.addEventListener(MouseEvent.ROLL_OUT, onMenuBgOut);
+				child.addEventListener(MouseEvent.CLICK, onMenuBgClick, true);
 			};
 			StageBackgroundIcons.decorate(child, id);
 			StageAssetSlot.decorate(child, id);
@@ -769,146 +765,6 @@ package
 			};
 		}
 
-		private function onMenuBgOver(e:MouseEvent):void
-		{
-			var id:String;
-			var clip:*;
-			var menu:*;
-			var sample:*;
-			var preview:*;
-			var maps:Object;
-			var name:String;
-			var SQ:*;
-			clip = e.currentTarget;
-			id = "";
-			try
-			{
-				id = String(clip.stageID || clip.name || "");
-			}
-			catch (err:*)
-			{
-				id = "";
-			};
-			if (!id)
-			{
-				return;
-			};
-			try
-			{
-				SQ = EngineRefs.ssf2("audio.SoundQueue");
-				if (SQ && SQ.instance)
-				{
-					SQ.instance.playSoundEffect("menu_hover");
-				};
-			}
-			catch (sndErr:*)
-			{
-			};
-			menu = mod.m_cachedSss;
-			try
-			{
-				sample = menu.SubMenu.stage_sample;
-				preview = sample.previewer.getChildByName("mc");
-				if (preview)
-				{
-					preview.gotoAndStop(id);
-				};
-				name = id;
-				maps = EngineRefs.ResourceManager.getResourceByID("mappings").getProp("metadata");
-				if (maps && maps.stage && maps.stage[id] && maps.stage[id].name)
-				{
-					name = String(maps.stage[id].name);
-				};
-				sample.stage_txt.text = name;
-				if (preview.getChildByName("menuBgHover"))
-				{
-					preview.getChildByName("menuBgHover").visible = false;
-				};
-				mod.log("menu bg hover id=" + id + " name=" + name);
-			}
-			catch (prevErr:*)
-			{
-				showIconPreview(clip as DisplayObject, id);
-				mod.log("menu bg hover id=" + id + " via=icon " + prevErr);
-			};
-			try
-			{
-				if (clip is MovieClip && (clip as MovieClip).totalFrames > 1)
-				{
-					(clip as MovieClip).gotoAndStop(2);
-				};
-			}
-			catch (frameErr:*)
-			{
-			};
-		}
-
-		private function showIconPreview(clip:DisplayObject, id:String):void
-		{
-			var menu:*;
-			var preview:*;
-			var shot:Bitmap;
-			var data:BitmapData;
-			if (!clip)
-			{
-				return;
-			};
-			menu = mod.m_cachedSss;
-			try
-			{
-				preview = menu.SubMenu.stage_sample.previewer;
-				shot = preview.getChildByName("menuBgHover") as Bitmap;
-				data = new BitmapData(Math.max(1, clip.width), Math.max(1, clip.height), true, 0);
-				data.draw(clip);
-				if (!shot)
-				{
-					shot = new Bitmap(data);
-					shot.name = "menuBgHover";
-					preview.addChild(shot);
-				}
-				else
-				{
-					shot.bitmapData = data;
-				};
-				shot.visible = true;
-				menu.SubMenu.stage_sample.stage_txt.text = id;
-			}
-			catch (err:*)
-			{
-			};
-		}
-
-		private function onMenuBgOut(e:MouseEvent):void
-		{
-			var clip:MovieClip;
-			clip = e.currentTarget as MovieClip;
-			if (!clip)
-			{
-				return;
-			};
-			try
-			{
-				if (clip.totalFrames > 1)
-				{
-					clip.gotoAndStop(1);
-				};
-			}
-			catch (frameErr:*)
-			{
-			};
-			try
-			{
-				var preview:* = mod.m_cachedSss.SubMenu.stage_sample.previewer;
-				if (preview.getChildByName("menuBgHover"))
-				{
-					preview.getChildByName("menuBgHover").visible = false;
-				};
-			}
-			catch (prevErr:*)
-			{
-			};
-		}
-
 		private function onMenuBgClick(e:MouseEvent):void
 		{
 			var id:String;
@@ -927,7 +783,7 @@ package
 			{
 				return;
 			};
-			e.stopPropagation();
+			e.stopImmediatePropagation();
 			mod.m_host.emit("menu_background.stage", {"stageId": id});
 		}
 
@@ -947,15 +803,11 @@ package
 			{
 				return;
 			};
-			if (mod.m_menuBg)
-			{
-				return;
-			};
 			try
 			{
 				SB = EngineRefs.ssf2("controllers.StageButton") as Class;
 				game = mod.m_extra.resolveStageGame();
-				if (!SB || !game)
+				if (!SB)
 				{
 					return;
 				};
