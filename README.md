@@ -1,6 +1,8 @@
 # SSF2 Shell Base
 
-SSF2 Shell Base turns your own copy of **Super Smash Flash 2 Beta 1.4.0.1** into a playable SSF2 Shell, written to `Build/`.
+This repo does not ship an SSF2 build. It stores patches that `build` applies to an official **Super Smash Flash 2 Beta 1.4.0.1** install. The output folder is local and is not the product.
+
+`engine_for` picks the patch tree from the official `SSF2.swf` hash. When `patches/vanilla/<sha>/base.json` exists, that tree is used. Otherwise `patches/engine2` is used when the hash matches `patches/engine2/base.json`.
 
 It is built for 1.4.0.1. The build does not stop when a vanilla file hash differs. A newer SSF2 release still needs the patches moved first, with `port` (see [Porting to a new SSF2 version](#porting-to-a-new-ssf2-version)).
 
@@ -47,7 +49,7 @@ With no arguments, `build.ps1` uses:
 - the default vanilla install path, `C:\Program Files (x86)\Super Smash Flash 2 Beta`;
 - Next2Flash in a folder next to this repo.
 
-The build takes about 40 seconds. When it finishes, run `Build\Super Smash Flash 2 Beta.exe`.
+The build takes about 40 seconds. It writes a local folder from the official install plus the patch tree `engine_for` picked. A 32-bit win32 build removes `Super Smash Flash 2 Beta.exe` from that folder and copies `SSF2.exe` from the official install when the folder does not already have one. Start the exe in that folder. This repo does not ship it.
 
 ## Options
 
@@ -78,7 +80,7 @@ Intermediate files go to `work/build/`, which is gitignored. The Next2Flash outp
 | `Adobe AIR/` | The vanilla install's runtime (64-bit AIR 32.0.0.89), which `SSF2.exe` and the ANEs are built for |
 | `SSF2.swf` | `shell/`: the shell bootstrap, which loads `engine1.swf` and then `engine2.swf` |
 | `data/engine/engine1.swf` | `shell/`: the libraries and a few vanilla symbols |
-| `data/engine/engine2.swf` | Built from vanilla `SSF2.swf` plus `patches/engine2/` |
+| `data/engine/engine2.swf` | Built from vanilla `SSF2.swf` plus the tree `engine_for` picks: `patches/vanilla/<sha>` when that `base.json` exists, otherwise `patches/engine2` |
 | `data/misc/mappings.json`, `data/misc/mappings.ssf` | Built from vanilla `DAT51.ssf` plus `patches/mappings/patch.json` |
 | `data/{character,stage,menu,misc,modes,sound}/*.ssf` | Vanilla `data/DATn.ssf`, renamed |
 | `data/ssf2mm/*` (debug, expansions, manager_bridge, menu_background, menu_editor, mod_menu, music_player, palette_maker, rumble) | `shell/`: built-in mods. ModHost loads them at boot. |

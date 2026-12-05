@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -38,8 +39,13 @@ def retarget(eng_root: Path, vanilla: Path, n2f_path: Path) -> None:
 
 
 def main() -> None:
-    vanilla = Path(r"C:\Program Files (x86)\Super Smash Flash 2 Beta")
-    n2f = Path(r"c:\Users\glwex\Documents\GitHub\Next2Flash")
+    vanilla_env = os.environ.get("SSF2_VANILLA")
+    n2f_env = os.environ.get("SSF2_NEXT2FLASH")
+    if not vanilla_env or not n2f_env:
+        print("skip: set SSF2_VANILLA and SSF2_NEXT2FLASH")
+        return
+    vanilla = Path(vanilla_env)
+    n2f = Path(n2f_env)
     vsha = sb.sha256_bytes((vanilla / "SSF2.swf").read_bytes())
     eng = sb.engine_for(vsha)
     retarget(eng, vanilla, n2f)

@@ -5,12 +5,9 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
-if (-not $AirSdk -or -not (Test-Path $AirSdk)) {
-    $AirSdk = "C:\Users\glwex\Documents\GitHub\Next2Flash\toolchain\aflex_lite"
-}
-if (-not $RuntimeRoot) {
-    $RuntimeRoot = "C:\Users\glwex\Documents\GitHub\SSF2 Shell Base\Build"
-}
+if (-not $AirSdk) { Write-Host "skip: SSF2_AIR_SDK unset"; exit 0 }
+if (-not $RuntimeRoot) { $RuntimeRoot = $env:SSF2_SHELL_BUILD }
+if (-not $RuntimeRoot) { Write-Host "skip: SSF2_SHELL_BUILD unset"; exit 0 }
 $mxmlc = Join-Path $AirSdk "bin\mxmlc.bat"
 $adl = Join-Path $AirSdk "bin\adl.exe"
 $airCfg = Join-Path $AirSdk "frameworks\air-config.xml"

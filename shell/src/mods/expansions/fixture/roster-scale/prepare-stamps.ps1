@@ -3,9 +3,10 @@
 param(
     [int]$N = 1000,
     [int]$Size = 42,
-    [string]$CharacterRoot = "C:\Users\glwex\Documents\GitHub\SSF2 Shell Base\Build\expansions\character"
+    [string]$CharacterRoot = $env:SSF2_CHARACTER_ROOT
 )
 $ErrorActionPreference = "Stop"
+if (-not $CharacterRoot) { Write-Host "skip: SSF2_CHARACTER_ROOT unset"; exit 0 }
 $here = $PSScriptRoot
 $out = Join-Path $here "stamps"
 Add-Type -AssemblyName System.Drawing
