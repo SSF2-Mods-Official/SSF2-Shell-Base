@@ -1,5 +1,7 @@
 package
 {
+	import flash.display.Bitmap;
+	import flash.display.BitmapData;
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
 	import flash.display.MovieClip;
@@ -607,8 +609,17 @@ package
 			if (mod.m_menuBg && !m_pickBound[id])
 			{
 				m_pickBound[id] = true;
+				try
+				{
+					child["mouseChildren"] = false;
+					child["buttonMode"] = true;
+				}
+				catch (hitErr:*)
+				{
+				};
 				child.addEventListener(MouseEvent.CLICK, onMenuBgClick);
 				child.addEventListener(MouseEvent.ROLL_OVER, onMenuBgOver);
+				child.addEventListener(MouseEvent.ROLL_OUT, onMenuBgOut);
 			};
 			StageBackgroundIcons.decorate(child, id);
 			StageAssetSlot.decorate(child, id);
@@ -809,6 +820,89 @@ package
 					name = String(maps.stage[id].name);
 				};
 				sample.stage_txt.text = name;
+				if (preview.getChildByName("menuBgHover"))
+				{
+					preview.getChildByName("menuBgHover").visible = false;
+				};
+				mod.log("menu bg hover id=" + id + " name=" + name);
+			}
+			catch (prevErr:*)
+			{
+				showIconPreview(clip as DisplayObject, id);
+				mod.log("menu bg hover id=" + id + " via=icon " + prevErr);
+			};
+			try
+			{
+				if (clip is MovieClip && (clip as MovieClip).totalFrames > 1)
+				{
+					(clip as MovieClip).gotoAndStop(2);
+				};
+			}
+			catch (frameErr:*)
+			{
+			};
+		}
+
+		private function showIconPreview(clip:DisplayObject, id:String):void
+		{
+			var menu:*;
+			var preview:*;
+			var shot:Bitmap;
+			var data:BitmapData;
+			if (!clip)
+			{
+				return;
+			};
+			menu = mod.m_cachedSss;
+			try
+			{
+				preview = menu.SubMenu.stage_sample.previewer;
+				shot = preview.getChildByName("menuBgHover") as Bitmap;
+				data = new BitmapData(Math.max(1, clip.width), Math.max(1, clip.height), true, 0);
+				data.draw(clip);
+				if (!shot)
+				{
+					shot = new Bitmap(data);
+					shot.name = "menuBgHover";
+					preview.addChild(shot);
+				}
+				else
+				{
+					shot.bitmapData = data;
+				};
+				shot.visible = true;
+				menu.SubMenu.stage_sample.stage_txt.text = id;
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		private function onMenuBgOut(e:MouseEvent):void
+		{
+			var clip:MovieClip;
+			clip = e.currentTarget as MovieClip;
+			if (!clip)
+			{
+				return;
+			};
+			try
+			{
+				if (clip.totalFrames > 1)
+				{
+					clip.gotoAndStop(1);
+				};
+			}
+			catch (frameErr:*)
+			{
+			};
+			try
+			{
+				var preview:* = mod.m_cachedSss.SubMenu.stage_sample.previewer;
+				if (preview.getChildByName("menuBgHover"))
+				{
+					preview.getChildByName("menuBgHover").visible = false;
+				};
 			}
 			catch (prevErr:*)
 			{
