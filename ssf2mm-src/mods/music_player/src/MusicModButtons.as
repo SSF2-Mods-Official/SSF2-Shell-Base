@@ -153,7 +153,7 @@ package
 			size = gameSize();
 			m_sssBtn = makeJukeboxButton(94, 22, 12, 2, 0);
 			m_sssBtn.x = size.w * 0.5 - Number(m_box[m_sssBtn].w) - 18;
-			m_sssBtn.y = size.h * 0.5 - 36;
+			m_sssBtn.y = size.h * 0.5 - 34;
 			m_sssBtn.addEventListener(MouseEvent.CLICK, onSssJukeboxClick);
 			m_sssBtn.addEventListener(MouseEvent.MOUSE_OVER, onSssJukeboxOver);
 			m_sssBtn.addEventListener(MouseEvent.MOUSE_OUT, onSssJukeboxOut);
