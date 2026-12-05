@@ -21,6 +21,8 @@ package
 		private var m_button:Sprite;
 		private var m_panel:Sprite;
 		private var m_screen:String;
+		private var m_optionsBox:*;
+		private var m_hidden:Array;
 
 		public function ModMenuMod()
 		{
@@ -74,6 +76,10 @@ package
 			if (MC && menu == MC["optionsMenu"])
 			{
 				ensureOptionsButton(menu);
+			}
+			else
+			{
+				closePanel();
 			};
 		}
 
@@ -95,6 +101,7 @@ package
 			{
 				return;
 			};
+			m_optionsBox = parent;
 			anchor = findOptionsAnchor(parent);
 			if (anchor && anchor.parent && hasAddChild(anchor.parent))
 			{
@@ -276,7 +283,7 @@ package
 			showHub();
 		}
 
-		private function showHub():void
+		private function showHub(e:MouseEvent = null):void
 		{
 			m_screen = "hub";
 			openPanel("Mod Menu");
@@ -284,9 +291,17 @@ package
 			addRow("Edit stage select screen", openStageEdit);
 			addRow("Edit character select screen", openCssEdit);
 			addRow("Change menu background", openBackground);
+			addRow("Back", showOptions);
 		}
 
-		private function showMods():void
+		private function showOptions(e:MouseEvent = null):void
+		{
+			m_screen = "options";
+			closePanel();
+			EngineRefs.gameLog("[mod_menu] screen=options via=options-replaced");
+		}
+
+		private function showMods(e:MouseEvent = null):void
 		{
 			var MH:*;
 			var list:Array;
@@ -327,7 +342,7 @@ package
 			row.alpha = on ? 1 : 0.4;
 		}
 
-		private function openStageEdit():void
+		private function openStageEdit(e:MouseEvent = null):void
 		{
 			closePanel();
 			if (m_host)
@@ -336,7 +351,7 @@ package
 			};
 		}
 
-		private function openCssEdit():void
+		private function openCssEdit(e:MouseEvent = null):void
 		{
 			closePanel();
 			if (m_host)
@@ -345,7 +360,7 @@ package
 			};
 		}
 
-		private function openBackground():void
+		private function openBackground(e:MouseEvent = null):void
 		{
 			closePanel();
 			if (m_host)
@@ -379,6 +394,7 @@ package
 			heading.height = 32;
 			m_panel.addChild(heading);
 			st.addChild(m_panel);
+			hideOptions();
 		}
 
 		private function addRow(label:String, click:Function):Sprite
@@ -443,8 +459,67 @@ package
 			};
 		}
 
+		private function hideOptions():void
+		{
+			var i:int;
+			var n:int;
+			var child:*;
+			restoreOptions();
+			if (!m_optionsBox)
+			{
+				EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-replaced hidden=0");
+				return;
+			};
+			m_hidden = [];
+			try
+			{
+				n = int(m_optionsBox.numChildren);
+			}
+			catch (err:*)
+			{
+				n = 0;
+			};
+			i = 0;
+			while (i < n)
+			{
+				child = m_optionsBox.getChildAt(i);
+				if (child && child.visible)
+				{
+					child.visible = false;
+					m_hidden.push(child);
+				};
+				i++;
+			};
+			EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-replaced hidden=" + m_hidden.length);
+		}
+
+		private function restoreOptions():void
+		{
+			var i:int;
+			var child:*;
+			if (!m_hidden)
+			{
+				return;
+			};
+			i = 0;
+			while (i < m_hidden.length)
+			{
+				child = m_hidden[i];
+				try
+				{
+					child.visible = true;
+				}
+				catch (err:*)
+				{
+				};
+				i++;
+			};
+			m_hidden = null;
+		}
+
 		private function closePanel():void
 		{
+			restoreOptions();
 			if (m_panel && m_panel.parent)
 			{
 				m_panel.parent.removeChild(m_panel);

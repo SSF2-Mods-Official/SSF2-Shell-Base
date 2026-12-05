@@ -5,22 +5,34 @@
 | Mod | `mod_menu` |
 | Opens from | Options, beside Sound, Quality, and Controls |
 
-The Options button opens four choices. Each choice returns to that list.
+The Options button opens four choices on their own screen. Each choice returns to that list.
 
 ## Contents
 
 1. [How it works](#how-it-works)
-2. [References](#references)
+2. [Fixed](#fixed)
+3. [References](#references)
 
 ## How it works
 
 | Function | What it does | Log line |
 | --- | --- | --- |
-| `ensureOptionsButton` | On `MENU_SHOW` for `optionsMenu`, adds a Mod Menu button next to the Sound, Quality, or Controls clip. | `[mod_menu] boot — Options button` |
-| `showMods` | Lists `ModHost.getModList`, skips essential mods, and toggles `setModEnabled`. Off rows are dim and prefixed Off. | `[ModHost] setModEnabled` |
-| `openStageEdit` | Emits `stage_editor.open` with `hub: true`. Stage select opens in edit mode. The Edit/Done button stays hidden. Back hides the menu and emits `mod_menu.open`. | |
-| `openCssEdit` | Emits `css_editor.open` with `hub: true`. The Edit label is hidden. Done exits edit and emits `mod_menu.open`. | |
-| `openBackground` | Emits `menu_background.hubPick`. A stage click previews. Confirm saves the stage. Cancel restores. Default clears the stage. Upload copies an image or video and saves `menu_background_file`. | |
+| `ensureOptionsButton` | On `MENU_SHOW` for `optionsMenu`, adds the button to the first Options clip that has `addChild`, at `x=-306`, `y=93`. | `[mod_menu] options button box=<name>` |
+| `showHub` | Hides every visible child of that Options clip, then shows the four rows and Back. Leaving Options restores those children. | `[mod_menu] screen=hub via=options-replaced hidden=<n>` |
+| `showMods` | Takes the click `MouseEvent`. Lists `ModHost.getModList`, skips essential mods, and toggles `setModEnabled`. Off rows are dim and prefixed Off. | `[ModHost] setModEnabled` |
+| `openStageEdit` | Takes the click `MouseEvent`. Emits `stage_editor.open` with `hub: true`. Options is removed, then `stageSelectMenu.show` runs. Back's character-select slot is the Options menu, so `backCharSelect_CLICK` does not call `show` on null. Hide emits `mod_menu.open`. | `[stage_editor] Stage Select shown` |
+| `openCssEdit` | Takes the click `MouseEvent`. Emits `css_editor.open` with `hub: true`. The Edit label is hidden. Done exits edit and emits `mod_menu.open`. | |
+| `openBackground` | Takes the click `MouseEvent`. Emits `menu_background.hubPick`. A stage click previews. Confirm saves the stage. Cancel restores. Default clears the stage. Upload copies an image or video and saves `menu_background_file`. | |
+
+## Fixed
+
+### Stage select argument count
+
+Opening stage select threw `ArgumentError #1063` on `openStageEdit` (expected 0, got 1). `openStageEdit`, `openCssEdit`, `openBackground`, `showMods`, and `showHub` take the click `MouseEvent`.
+
+### Options buttons under the hub
+
+The hub was a panel on top of Sound, Quality, Controls, and the rest. `hideOptions` sets those Options children `visible=false` while the hub is up. The line is `[mod_menu] screen=hub via=options-replaced hidden=<n>`.
 
 ## References
 
