@@ -2,6 +2,6 @@
   {
     "at": "2026-12-05T04:15:00-08:00",
     "author": "Wex",
-    "note": "Recorded the expansions load: bytes finish, INIT never fires."
+    "note": "expansions.swf was missing SymbolClass and ShowFrame. Adding them lets the fixture reach step=init."
   }
 ]

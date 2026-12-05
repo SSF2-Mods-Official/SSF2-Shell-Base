@@ -34,6 +34,8 @@ Cold boot on 2026-12-05: `step=call api=loadBytes n=149591`, `step=progress load
 
 Cold boot. The expansions lines are `step=call`, then `step=init`, `step=complete`, `step=onBoot`, `step=onBoot-done`, then `[ModHost] SWF ready expansions` and `[ModHost] boot mods ready`. A hang repeats `step=wait ticks=` and stops on the last step above.
 
+`expansions.swf` was missing the SymbolClass tag and the ShowFrame tag, so the player stored every byte and never started frame 1. `ExpansionsLoadFixture` loads `engine1.swf`, then engine2's classes, then that SWF. The original file stays on `step=wait`. The file with those two tags logs `expansions step=init` and the result ends `OK`.
+
 ## References
 
 1. [Expansion asset boot](expansion-asset-boot.md) — what the expansions mod does after it is loaded.
