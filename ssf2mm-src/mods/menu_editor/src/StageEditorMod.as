@@ -590,15 +590,11 @@ package
 				{
 					menu = MC ? MC["vsStageMenu"] : null;
 				};
-				if (MC && MC["disposeAllMenus"] is Function)
-				{
-					MC["disposeAllMenus"]();
-				};
 				if (menu && menu["show"] is Function)
 				{
 					menu["show"]();
 				};
-				log("opened stageSelectMenu");
+				log(m_returnHub ? "screen=stage via=hub-row" : "opened stageSelectMenu");
 			}
 			catch (err:*)
 			{

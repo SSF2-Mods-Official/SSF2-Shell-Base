@@ -482,7 +482,7 @@ package
 				hideEnginePager(menu);
 				if (mod.m_returnHub)
 				{
-					hideHubChrome(menu, icons);
+					mod.log("hub chrome keep");
 				};
 				mod.m_sxpUi.showSxp(menu, mod.m_sxpUi.resolveSxpClip(menu), pos, size, maxCols);
 			}

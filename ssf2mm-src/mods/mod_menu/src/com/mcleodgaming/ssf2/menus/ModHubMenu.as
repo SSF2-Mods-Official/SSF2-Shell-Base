@@ -38,17 +38,15 @@ package com.mcleodgaming.ssf2.menus
 			m_subMenu.x = Main.Width / 2;
 			m_subMenu.y = Main.Height / 2;
 			n = m_subMenu.numChildren;
-			i = 0;
-			while (i < n)
+			i = n - 1;
+			while (i >= 0)
 			{
 				child = m_subMenu.getChildAt(i) as MovieClip;
 				if (child && isStockButton(child.name))
 				{
-					child.visible = false;
-					child.mouseEnabled = false;
-					child.mouseChildren = false;
+					m_subMenu.removeChild(child);
 				};
-				i++;
+				i--;
 			};
 			buildHub();
 		}
@@ -223,7 +221,6 @@ package com.mcleodgaming.ssf2.menus
 			var i:int;
 			var info:*;
 			SoundQueue.instance.playSoundEffect("menu_select");
-			EngineRefs.gameLog("[mod_menu] screen=mods via=hub-row");
 			showModList();
 		}
 
@@ -236,7 +233,20 @@ package com.mcleodgaming.ssf2.menus
 			var i:int;
 			var info:*;
 			MH = EngineRefs.ModHost;
-			list = (MH && MH["getModList"] is Function) ? (MH["getModList"]() as Array) : [];
+			list = [];
+			try
+			{
+				if (MH)
+				{
+					list = MH.getModList();
+				};
+			}
+			catch (listErr:*)
+			{
+				list = [];
+				EngineRefs.gameLog("[mod_menu] mods getModList fail " + listErr);
+			};
+			list = HubRows.toggleIds(list);
 			labels = [];
 			presses = [];
 			i = 0;
@@ -244,13 +254,10 @@ package com.mcleodgaming.ssf2.menus
 			{
 				info = list[i];
 				i++;
-				if (!info || info.essential)
-				{
-					continue;
-				};
-				labels.push((MH["isModEnabled"](info.id) ? "On  " : "Off  ") + String(info.name || info.id));
+				labels.push((MH.isModEnabled(info.id) ? "On  " : "Off  ") + String(info.name || info.id));
 				presses.push(toggleMod(String(info.id)));
 			};
+			EngineRefs.gameLog("[mod_menu] screen=mods via=hub-row n=" + labels.length);
 			labels.push("Back");
 			presses.push(onHub);
 			m_page = "mods";

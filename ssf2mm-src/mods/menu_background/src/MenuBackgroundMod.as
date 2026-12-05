@@ -124,10 +124,17 @@ package
 			host.addEventListener("menu_background.hubPick", onHubPick);
 			armStage();
 			registerMenu();
-			/* Expansion stages may not be discovered yet — retry until known or Title paints. */
-			setTimeout(preloadMenuBackgroundStage, 0);
-			setTimeout(preloadMenuBackgroundStage, 500);
-			setTimeout(preloadMenuBackgroundStage, 1500);
+			/* A resource load while another mod's loadBytes is in flight never finishes that mod. */
+			try
+			{
+				if (EngineRefs.ModHost && EngineRefs.ModHost.whenBootModsReady is Function)
+				{
+					EngineRefs.ModHost.whenBootModsReady(preloadMenuBackgroundStage);
+				};
+			}
+			catch (preloadErr:*)
+			{
+			};
 		}
 
 		public function onBootEnd():void
@@ -1727,10 +1734,16 @@ package
 				if (menu && menu["show"] is Function)
 				{
 					menu["show"]();
+					EngineRefs.gameLog("[menu_background] screen=stage via=hub-row");
+				}
+				else
+				{
+					EngineRefs.gameLog("[menu_background] screen=stage via=hub-row fail=no-menu");
 				};
 			}
 			catch (err:*)
 			{
+				EngineRefs.gameLog("[menu_background] screen=stage via=hub-row fail=" + err);
 			};
 			showPickBar();
 		}

@@ -50,6 +50,18 @@ package
 			{
 				ok = false;
 			};
+			if (HubRows.toggleIds([{id: "camera_background", essential: true}]).length != 1)
+			{
+				ok = false;
+			};
+			if (HubRows.toggleIds([{id: "mod_menu"}]).length != 0)
+			{
+				ok = false;
+			};
+			if (HubRows.toggleIds(null).length != 0)
+			{
+				ok = false;
+			};
 			write(ok ? "OK" : "FAIL");
 		}
 

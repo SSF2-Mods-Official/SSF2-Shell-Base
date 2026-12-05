@@ -853,7 +853,7 @@ package
 			var menu:*;
 			var names:Array;
 			var i:int;
-			names = ["characterSelectMenu", "versusCharacterSelectMenu", "vsCharacterSelectMenu"];
+			names = ["vsMenu", "characterSelectMenu", "versusCharacterSelectMenu", "vsCharacterSelectMenu"];
 			try
 			{
 				MC = EngineRefs.MenuController;
@@ -865,6 +865,7 @@ package
 					if (menu && menu["show"] is Function)
 					{
 						menu["show"]();
+						cssLog("screen=css via=hub-row menu=" + names[i - 1]);
 						return;
 					};
 				};

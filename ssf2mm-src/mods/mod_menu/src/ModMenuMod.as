@@ -318,18 +318,27 @@ package
 			var options:*;
 			MC = EngineRefs.MenuController;
 			options = MC ? MC["optionsMenu"] : null;
-			if (options && options["removeSelf"] is Function)
+			if (options)
 			{
 				try
 				{
-					if (!(options["isOnscreen"] is Function) || options["isOnscreen"]())
+					if (options["killEvents"] is Function)
+					{
+						options["killEvents"]();
+					};
+				}
+				catch (killErr:*)
+				{
+				};
+				try
+				{
+					if (options["removeSelf"] is Function)
 					{
 						options["removeSelf"]();
 					};
 				}
 				catch (err:*)
 				{
-					options["removeSelf"]();
 				};
 			};
 			if (!m_hub)

@@ -25,6 +25,39 @@ package
 			return String(rows[index]);
 		}
 
+		public static function toggleIds(list:Array):Array
+		{
+			var out:Array;
+			var i:int;
+			var info:*;
+			var id:String;
+			out = [];
+			if (!list)
+			{
+				return out;
+			};
+			i = 0;
+			while (i < list.length)
+			{
+				info = list[i];
+				id = "";
+				try
+				{
+					id = info ? String(info.id || info.name || "") : "";
+				}
+				catch (err:*)
+				{
+					id = "";
+				};
+				if (id && id != "mod_menu")
+				{
+					out.push(info);
+				};
+				i++;
+			};
+			return out;
+		}
+
 		public static function bindClick(target:EventDispatcher, index:int, handler:Function):String
 		{
 			if (!target || handler == null)
