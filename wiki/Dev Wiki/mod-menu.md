@@ -18,7 +18,7 @@ The Options button opens four choices in the Options screen. The header and foot
 | Function | What it does | Log line |
 | --- | --- | --- |
 | `ensureOptionsButton` | On `MENU_SHOW` for `optionsMenu`, adds the button to the first Options clip that has `addChild`, at `x=-306`, `y=93`. | `[mod_menu] options button box=<name>` |
-| `showHub` | Hides the Options button column and draws the rows there. The Options header, footer, and space background stay. There is no Mod Menu title. Leaving Options restores the column. | `[mod_menu] screen=hub via=options-chrome hidden=<n>` |
+| `showHub` | Hides every child of the Options `SubMenu` and draws the rows in that list. Each row is centered on the stock button point (`x - 194`, `y - 17`). The Options header, footer, and space background stay. Leaving Options restores the list. | `[mod_menu] screen=hub via=options-screen hidden=<n> x=<n> y=<n>` |
 | `showMods` | Takes the click `MouseEvent`. Lists `ModHost.getModList`, skips essential mods, and toggles `setModEnabled`. Off rows are dim and prefixed Off. | `[ModHost] setModEnabled` |
 | `openStageEdit` | Takes the click `MouseEvent`. Emits `stage_editor.open` with `hub: true`. Options is removed, then `stageSelectMenu.show` runs. Back's character-select slot is the Options menu, so `backCharSelect_CLICK` does not call `show` on null. Hide emits `mod_menu.open`. | `[stage_editor] Stage Select shown` |
 | `openCssEdit` | Takes the click `MouseEvent`. Emits `css_editor.open` with `hub: true`. The Edit label is hidden. Done exits edit and emits `mod_menu.open`. | |

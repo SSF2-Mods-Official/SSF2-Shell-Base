@@ -24,6 +24,9 @@ package
 		private var m_optionsBox:*;
 		private var m_list:*;
 		private var m_anchor:*;
+		private var m_rowX:Number;
+		private var m_rowY:Number;
+		private var m_rowStep:Number;
 		private var m_hidden:Array;
 
 		public function ModMenuMod()
@@ -379,9 +382,9 @@ package
 			closePanel();
 			m_panel = new Sprite();
 			m_panel.mouseEnabled = false;
-			if (m_list && hasAddChild(m_list))
+			if (m_optionsBox && hasAddChild(m_optionsBox))
 			{
-				m_list.addChild(m_panel);
+				m_optionsBox.addChild(m_panel);
 			}
 			else
 			{
@@ -403,14 +406,10 @@ package
 			var x:int;
 			y = 48;
 			x = 16;
-			if (m_anchor)
+			if (m_panel && m_rowStep > 0)
 			{
-				x = int(m_anchor.x);
-				y = int(m_anchor.y);
-			};
-			if (m_panel)
-			{
-				y = y + m_panel.numChildren * 40;
+				x = int(m_rowX - 194);
+				y = int(m_rowY - 17 + m_panel.numChildren * m_rowStep);
 			};
 			btn = makeButton(label, 388, 34, click);
 			btn.x = x;
@@ -465,21 +464,39 @@ package
 			};
 		}
 
+		private function columnChild(node:*):*
+		{
+			var guard:int;
+			guard = 0;
+			while (node && node.parent && node.parent != m_optionsBox && guard < 8)
+			{
+				node = node.parent;
+				guard++;
+			};
+			return node;
+		}
+
 		private function hideOptions():void
 		{
 			var box:*;
 			var i:int;
 			var n:int;
 			var child:*;
-			var ax:Number;
+			var slot:*;
+			var prevY:Number;
+			var dy:Number;
 			restoreOptions();
-			box = m_list ? m_list : m_optionsBox;
-			if (!box || !m_anchor)
+			box = m_optionsBox;
+			if (!box)
 			{
-				EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-chrome hidden=0");
+				EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-screen hidden=0");
 				return;
 			};
-			ax = Number(m_anchor.x);
+			slot = columnChild(m_anchor);
+			m_rowX = slot ? Number(slot.x) : 0;
+			m_rowY = slot ? Number(slot.y) : 0;
+			m_rowStep = 40;
+			prevY = m_rowY;
 			m_hidden = [];
 			try
 			{
@@ -493,19 +510,25 @@ package
 			while (i < n)
 			{
 				child = box.getChildAt(i);
-				if (child && child != m_panel && child.visible && (child == m_button || Math.abs(Number(child.x) - ax) < 80))
+				if (child && child != m_panel && child.visible)
 				{
+					dy = Math.abs(Number(child.y) - prevY);
+					if (dy >= 20 && dy < m_rowStep)
+					{
+						m_rowStep = dy;
+					};
+					if (Number(child.y) < m_rowY)
+					{
+						m_rowY = Number(child.y);
+						m_rowX = Number(child.x);
+					};
 					child.visible = false;
 					m_hidden.push(child);
 				};
+				prevY = child ? Number(child.y) : prevY;
 				i++;
 			};
-			if (m_button && m_button.visible)
-			{
-				m_button.visible = false;
-				m_hidden.push(m_button);
-			};
-			EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-chrome hidden=" + m_hidden.length);
+			EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-screen hidden=" + m_hidden.length + " x=" + int(m_rowX) + " y=" + int(m_rowY));
 		}
 
 		private function restoreOptions():void
