@@ -5,6 +5,7 @@ package
 	import flash.display.MovieClip;
 	import flash.display.Stage;
 	import flash.events.Event;
+	import flash.events.MouseEvent;
 	import flash.geom.Point;
 	import flash.text.TextField;
 	import flash.utils.getQualifiedClassName;
@@ -20,6 +21,7 @@ package
 		private var mod:StageEditorMod;
 		private var m_stageBtns:Object;
 		private var m_spawnedIds:Object;
+		private var m_pickBound:Object;
 		private var m_compactOn:Boolean;
 		private var m_frameOn:Boolean;
 		private var m_hubChromeLogged:Boolean;
@@ -29,6 +31,7 @@ package
 			mod = owner;
 			m_stageBtns = {};
 			m_spawnedIds = {};
+			m_pickBound = {};
 			m_compactOn = false;
 		}
 
@@ -601,6 +604,11 @@ package
 			{
 				bindStageButton(menu, child, id);
 			};
+			if (mod.m_menuBg && !m_pickBound[id])
+			{
+				m_pickBound[id] = true;
+				child.addEventListener(MouseEvent.CLICK, onMenuBgClick);
+			};
 			StageBackgroundIcons.decorate(child, id);
 			StageAssetSlot.decorate(child, id);
 		}
@@ -747,6 +755,28 @@ package
 			catch (err:*)
 			{
 			};
+		}
+
+		private function onMenuBgClick(e:MouseEvent):void
+		{
+			var id:String;
+			var clip:*;
+			clip = e.currentTarget;
+			id = "";
+			try
+			{
+				id = String(clip.stageID || clip.name || "");
+			}
+			catch (err:*)
+			{
+				id = "";
+			};
+			if (!id || !mod.m_host)
+			{
+				return;
+			};
+			e.stopPropagation();
+			mod.m_host.emit("menu_background.stage", {"stageId": id});
 		}
 
 		private function bindStageButton(menu:*, child:DisplayObject, id:String):void

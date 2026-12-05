@@ -10,6 +10,7 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
+	import flash.media.SoundTransform;
 	import flash.media.Video;
 	import flash.net.FileFilter;
 	import flash.net.NetConnection;
@@ -137,6 +138,7 @@ package
 			host.addEventListener("menu_background.hubPick", onHubPick);
 			host.addEventListener("menu_background.upload", onPickUpload);
 			host.addEventListener("menu_background.useDefault", onPickDefault);
+			host.addEventListener("menu_background.stage", onStageEvent);
 			armStage();
 			registerMenu();
 			/* A resource load while another mod's loadBytes is in flight never finishes that mod. */
@@ -958,7 +960,7 @@ package
 			paintId = paintIdFor(menu);
 			if (!paintId || paintId == "default" || !container)
 			{
-				defaultMenuBg(id, container);
+				defaultMenuBg(id || "space", container);
 				return;
 			};
 			m_pendingMenu = menu;
@@ -1503,6 +1505,17 @@ package
 			{
 				return;
 			};
+			stopMedia();
+			try
+			{
+				while (container.numChildren > 0)
+				{
+					container.removeChildAt(0);
+				};
+			}
+			catch (clearErr:*)
+			{
+			};
 			try
 			{
 				RM = EngineRefs.ResourceManager;
@@ -1510,6 +1523,10 @@ package
 				if (clip)
 				{
 					container.addChild(clip);
+				}
+				else
+				{
+					EngineRefs.gameLog("[menu_background] space fail id=" + id);
 				};
 			}
 			catch (err:*)
@@ -1804,7 +1821,25 @@ package
 				};
 			};
 			EngineRefs.gameLog("[menu_background] pick id=" + (m_stageId ? m_stageId : "default") + " persist=1");
+			if (!m_stageId)
+			{
+				reapplyLiveMenus();
+				return;
+			};
 			setTimeout(paintStageSelect, 1);
+		}
+
+		private function onStageEvent(e:*):void
+		{
+			var data:Object;
+			var id:String;
+			data = e && e.data ? e.data : null;
+			id = data && data.stageId ? String(data.stageId) : "";
+			if (!id)
+			{
+				return;
+			};
+			saveMenuStage(id);
 		}
 
 		private function dropUploadedFile():void
@@ -2064,6 +2099,7 @@ package
 				m_netConn = new NetConnection();
 				m_netConn.connect(null);
 				m_net = new NetStream(m_netConn);
+				m_net.soundTransform = new SoundTransform(0);
 				m_net.client = {"onMetaData": function (info:Object):void { }, "onCuePoint": function (info:Object):void { }};
 				m_net.addEventListener(NetStatusEvent.NET_STATUS, onNetLoop);
 				video.attachNetStream(m_net);
