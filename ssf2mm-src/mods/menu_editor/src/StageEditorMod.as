@@ -567,7 +567,6 @@ package
 		{
 			var MC:*;
 			var menu:*;
-			var css:*;
 			try
 			{
 				MC = EngineRefs.MenuController;
@@ -583,11 +582,6 @@ package
 				if (menu && menu["show"] is Function)
 				{
 					menu["show"]();
-				};
-				css = MC ? MC["vsMenu"] : null;
-				if (MC && css && !MC["CurrentCharacterSelectMenu"])
-				{
-					MC["CurrentCharacterSelectMenu"] = css;
 				};
 				log("opened stageSelectMenu");
 			}

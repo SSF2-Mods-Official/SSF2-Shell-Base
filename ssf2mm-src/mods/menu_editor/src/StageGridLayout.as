@@ -22,6 +22,7 @@ package
 		private var m_spawnedIds:Object;
 		private var m_compactOn:Boolean;
 		private var m_frameOn:Boolean;
+		private var m_hubChromeLogged:Boolean;
 
 		public function StageGridLayout(owner:StageEditorMod)
 		{
@@ -479,6 +480,10 @@ package
 			try
 			{
 				hideEnginePager(menu);
+				if (mod.m_returnHub)
+				{
+					hideHubChrome(menu, icons);
+				};
 				mod.m_sxpUi.showSxp(menu, mod.m_sxpUi.resolveSxpClip(menu), pos, size, maxCols);
 			}
 			catch (sxpErr:*)
@@ -790,6 +795,107 @@ package
 			catch (err:*)
 			{
 			};
+		}
+
+		/** Hub open: stock menu chrome (Back included) goes away. Stage buttons and the previewer stay. */
+		private function hideHubChrome(menu:*, icons:DisplayObjectContainer):void
+		{
+			var sub:DisplayObjectContainer;
+			var hidden:Array;
+			sub = resolveSubMenu(menu) as DisplayObjectContainer;
+			if (!sub)
+			{
+				return;
+			};
+			hidden = [];
+			hideHubNode(sub, icons, hidden);
+			if (!m_hubChromeLogged)
+			{
+				m_hubChromeLogged = true;
+				mod.log("hub chrome hide n=" + hidden.length + " names=" + hidden.join(","));
+			};
+		}
+
+		private function hideHubNode(box:DisplayObjectContainer, icons:DisplayObjectContainer, hidden:Array):void
+		{
+			var i:int;
+			var child:DisplayObject;
+			var sample:DisplayObjectContainer;
+			if (!box)
+			{
+				return;
+			};
+			i = 0;
+			while (i < box.numChildren)
+			{
+				child = box.getChildAt(i);
+				if (keepHubChild(child, icons))
+				{
+					if (child.name == "stage_sample")
+					{
+						sample = child as DisplayObjectContainer;
+						hideHubSample(sample, hidden);
+					};
+					i++;
+					continue;
+				};
+				hideClip(child);
+				try
+				{
+					child["mouseChildren"] = false;
+				}
+				catch (mouseErr:*)
+				{
+				};
+				if (hidden.length < 24)
+				{
+					hidden.push(child.name ? child.name : ("child" + i));
+				};
+				i++;
+			};
+		}
+
+		private function hideHubSample(sample:DisplayObjectContainer, hidden:Array):void
+		{
+			var i:int;
+			var child:DisplayObject;
+			if (!sample)
+			{
+				return;
+			};
+			i = 0;
+			while (i < sample.numChildren)
+			{
+				child = sample.getChildAt(i);
+				if (child.name == "previewer")
+				{
+					i++;
+					continue;
+				};
+				hideClip(child);
+				if (hidden.length < 24)
+				{
+					hidden.push("stage_sample." + (child.name ? child.name : ("child" + i)));
+				};
+				i++;
+			};
+		}
+
+		private function keepHubChild(child:DisplayObject, icons:DisplayObjectContainer):Boolean
+		{
+			if (!child)
+			{
+				return (true);
+			};
+			if (child == icons || child.name == "stage_sample" || child.name == "previewer")
+			{
+				return (true);
+			};
+			if (child == mod.m_sxpWrap || child == mod.m_sxpClip || child == mod.m_xpBtn || child == mod.m_addPopup || child == mod.m_editBtn || child == mod.m_bgBtn || child == mod.m_sortBtn || child == mod.m_removeBtn || child == mod.m_restoreBtn || child == mod.m_addBtn || child == mod.m_pageBtn || child == mod.m_confirmBtn || child == mod.m_removeAllBtn || child == mod.m_uploadBtn || child == mod.m_spaceBtn)
+			{
+				return (true);
+			};
+			return (false);
 		}
 
 		private function hideEnginePager(menu:*):void
