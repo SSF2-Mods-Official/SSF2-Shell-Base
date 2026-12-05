@@ -143,6 +143,15 @@ package
 			return (cols > stockCols || rows > stockRows);
 		}
 
+		private function versusCell(saved:Number, fitted:Number):Number
+		{
+			if (saved > 0 && saved < fitted)
+			{
+				return saved;
+			};
+			return fitted;
+		}
+
 		private function fittedCell(cols:int, rows:int, centerX:Number, boundsX:Number, boundsRight:Number, artTop:Number, hudY:Number, hudOk:Boolean):Number
 		{
 			var cell:Number;
@@ -345,6 +354,13 @@ package
 				boundsRight = boundsX + availW;
 			};
 			cell = fittedCell(maxCols, nRows, centerX, boundsX, boundsRight, artTop, hudY, hudOk);
+			try
+			{
+				cell = versusCell(Number(mappings.character_select_screen.icon_size.width), cell);
+			}
+			catch (sizeErr:*)
+			{
+			};
 			originY = artTop + cell * 0.5;
 			if (int(originY) != int(mod.m_originY))
 			{

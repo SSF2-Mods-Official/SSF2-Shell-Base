@@ -23,6 +23,15 @@ package com.mcleodgaming.ssf2.menus
 		private var m_host:*;
 		private var m_nodes:Array;
 		private var m_page:String;
+		private var m_pad:MenuMapper;
+		private var m_list:MovieClip;
+		private var m_mask:MovieClip;
+		private var m_upOk:Boolean;
+		private var m_downOk:Boolean;
+		private var m_leftOk:Boolean;
+		private var m_rightOk:Boolean;
+		private var m_aOk:Boolean;
+		private var m_bOk:Boolean;
 
 		public function ModHubMenu(host:*)
 		{
@@ -69,7 +78,109 @@ package com.mcleodgaming.ssf2.menus
 			m_subMenu.bg_top.back_btn.addEventListener(MouseEvent.CLICK, onBack);
 			m_subMenu.bg_top.home_btn.addEventListener(MouseEvent.CLICK, onHome);
 			Main.Root.stage.addEventListener(Event.ENTER_FRAME, manageMenuMappings);
-			setMenuMappingFocus();
+			Main.Root.stage.addEventListener(MouseEvent.MOUSE_WHEEL, onWheel);
+			logOptionsGone();
+		}
+
+		override public function manageMenuMappings(e:Event):void
+		{
+			var SD:*;
+			var list:*;
+			var c:*;
+			var i:int;
+			var moved:Boolean;
+			if (!m_pad)
+			{
+				return;
+			};
+			SD = EngineRefs.SaveData;
+			list = SD ? SD["Controllers"] : null;
+			if (!list)
+			{
+				return;
+			};
+			moved = false;
+			i = 0;
+			while (i < list.length)
+			{
+				c = list[i];
+				i++;
+				if (!c || !(c["IsDown"] is Function))
+				{
+					continue;
+				};
+				if (Boolean(c["IsDown"](c["_DOWN"])))
+				{
+					moved = true;
+					if (m_downOk)
+					{
+						m_downOk = false;
+						m_pad.down();
+						followPad();
+						logPad("down");
+					};
+				};
+				if (Boolean(c["IsDown"](c["_UP"])))
+				{
+					moved = true;
+					if (m_upOk)
+					{
+						m_upOk = false;
+						m_pad.up();
+						followPad();
+						logPad("up");
+					};
+				};
+				if (Boolean(c["IsDown"](c["_LEFT"])))
+				{
+					moved = true;
+					if (m_leftOk)
+					{
+						m_leftOk = false;
+						m_pad.left();
+						logPad("left");
+					};
+				};
+				if (Boolean(c["IsDown"](c["_RIGHT"])))
+				{
+					moved = true;
+					if (m_rightOk)
+					{
+						m_rightOk = false;
+						m_pad.right();
+						logPad("right");
+					};
+				};
+				if (Boolean(c["IsDown"](c["_BUTTON2"])))
+				{
+					moved = true;
+					if (m_aOk)
+					{
+						m_aOk = false;
+						m_pad.press();
+						logPad("press");
+					};
+				};
+				if (Boolean(c["IsDown"](c["_BUTTON1"])))
+				{
+					moved = true;
+					if (m_bOk)
+					{
+						m_bOk = false;
+						m_pad.back();
+						logPad("back");
+					};
+				};
+			};
+			if (!moved)
+			{
+				m_upOk = true;
+				m_downOk = true;
+				m_leftOk = true;
+				m_rightOk = true;
+				m_aOk = true;
+				m_bOk = true;
+			};
 		}
 
 		override public function killEvents():void
@@ -78,6 +189,7 @@ package com.mcleodgaming.ssf2.menus
 			m_subMenu.bg_top.back_btn.removeEventListener(MouseEvent.CLICK, onBack);
 			m_subMenu.bg_top.home_btn.removeEventListener(MouseEvent.CLICK, onHome);
 			Main.Root.stage.removeEventListener(Event.ENTER_FRAME, manageMenuMappings);
+			Main.Root.stage.removeEventListener(MouseEvent.MOUSE_WHEEL, onWheel);
 		}
 
 		private function buildHub():void
@@ -96,6 +208,7 @@ package com.mcleodgaming.ssf2.menus
 			var node:MenuMapperNode;
 			var step:Number;
 			clearRows();
+			m_list = null;
 			m_nodes = [];
 			step = 40;
 			i = 0;
@@ -109,7 +222,12 @@ package com.mcleodgaming.ssf2.menus
 				{
 					HubRows.bindClick(clip, back == onBack ? i : -1, presses[i]);
 				};
-				m_subMenu.addChild(clip);
+				if (!m_list)
+				{
+					m_list = new MovieClip();
+					m_subMenu.addChild(m_list);
+				};
+				m_list.addChild(clip);
 				i++;
 			};
 			i = 0;
@@ -118,8 +236,133 @@ package com.mcleodgaming.ssf2.menus
 				m_nodes[i].updateNodes(i > 0 ? [m_nodes[i - 1]] : null, i < m_nodes.length - 1 ? [m_nodes[i + 1]] : null, i > 0 ? [m_nodes[i - 1]] : null, i < m_nodes.length - 1 ? [m_nodes[i + 1]] : null, onHover, null, presses[i], back);
 				i++;
 			};
-			m_menuMapper = new MenuMapper(m_nodes[0]);
-			m_menuMapper.init();
+			m_pad = new MenuMapper(m_nodes[0]);
+			m_pad.init();
+			m_upOk = true;
+			m_downOk = true;
+			m_leftOk = true;
+			m_rightOk = true;
+			m_aOk = true;
+			m_bOk = true;
+			fitList();
+			followPad();
+		}
+
+		private function fitList():void
+		{
+			var view:int;
+			view = 7;
+			if (!m_list)
+			{
+				return;
+			};
+			if (m_mask && m_mask.parent)
+			{
+				m_mask.parent.removeChild(m_mask);
+			};
+			m_mask = null;
+			m_list.mask = null;
+			m_list.y = 0;
+			if (!m_nodes || m_nodes.length <= view)
+			{
+				return;
+			};
+			m_mask = new MovieClip();
+			m_mask.graphics.beginFill(0x000000, 1);
+			m_mask.graphics.drawRect(-210, -80, 420, view * 40);
+			m_mask.graphics.endFill();
+			m_subMenu.addChild(m_mask);
+			m_list.mask = m_mask;
+		}
+
+		private function followPad():void
+		{
+			var i:int;
+			var clip:MovieClip;
+			if (!m_list || !m_pad || !m_pad.currentNode || !m_nodes)
+			{
+				return;
+			};
+			clip = m_pad.currentNode.clip;
+			i = 0;
+			while (i < m_nodes.length && m_nodes[i].clip != clip)
+			{
+				i++;
+			};
+			m_list.y = HubRows.listY(m_nodes.length, i, 7, 40);
+		}
+
+		private function onWheel(e:MouseEvent):void
+		{
+			var i:int;
+			if (!m_pad || !m_nodes || m_nodes.length <= 7)
+			{
+				return;
+			};
+			i = 0;
+			while (i < m_nodes.length && m_pad.currentNode && m_nodes[i].clip != m_pad.currentNode.clip)
+			{
+				i++;
+			};
+			if (e.delta < 0 && i < m_nodes.length - 1)
+			{
+				m_pad.down();
+			};
+			if (e.delta > 0 && i > 0)
+			{
+				m_pad.up();
+			};
+			followPad();
+		}
+
+		private function logPad(dir:String):void
+		{
+			var clip:MovieClip;
+			var tf:TextField;
+			var label:String;
+			var i:int;
+			label = "";
+			clip = m_pad && m_pad.currentNode ? m_pad.currentNode.clip : null;
+			tf = clip && clip.numChildren > 0 ? (clip.getChildAt(0) as TextField) : null;
+			if (tf)
+			{
+				label = tf.text;
+			};
+			i = 0;
+			while (m_nodes && i < m_nodes.length && m_nodes[i].clip != clip)
+			{
+				i++;
+			};
+			EngineRefs.gameLog("[mod_menu] pad dir=" + dir + " node=" + i + " label=" + label);
+		}
+
+		private function logOptionsGone():void
+		{
+			var MC:*;
+			var options:*;
+			var on:int;
+			on = 0;
+			try
+			{
+				MC = EngineRefs.MenuController;
+				options = MC ? MC["optionsMenu"] : null;
+				if (options && options["isOnscreen"] is Function && options["isOnscreen"]())
+				{
+					on = 1;
+					if (options["killEvents"] is Function)
+					{
+						options["killEvents"]();
+					};
+					if (options["removeSelf"] is Function)
+					{
+						options["removeSelf"]();
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			EngineRefs.gameLog("[mod_menu] pad=hub options=" + on);
 		}
 
 		private function clearRows():void
@@ -139,6 +382,16 @@ package com.mcleodgaming.ssf2.menus
 				i++;
 			};
 			m_nodes = null;
+			if (m_list && m_list.parent)
+			{
+				m_list.parent.removeChild(m_list);
+			};
+			m_list = null;
+			if (m_mask && m_mask.parent)
+			{
+				m_mask.parent.removeChild(m_mask);
+			};
+			m_mask = null;
 		}
 
 		private function makeRow(label:String, index:int, step:Number):MovieClip
@@ -307,11 +560,33 @@ package com.mcleodgaming.ssf2.menus
 
 		private function onBackground(e:MouseEvent = null):void
 		{
+			var MC:*;
+			var menu:*;
+			var on:Boolean;
 			EngineRefs.gameLog("[mod_menu] screen=background via=hub-row");
-			leaveForTool();
+			SoundQueue.instance.playSoundEffect("menu_select");
+			on = false;
 			if (m_host)
 			{
 				m_host.emit("menu_background.hubPick", {});
+			};
+			try
+			{
+				MC = EngineRefs.MenuController;
+				menu = MC ? MC["stageSelectMenu"] : null;
+				on = menu && menu["isOnscreen"] is Function && menu["isOnscreen"]();
+			}
+			catch (err:*)
+			{
+				on = false;
+			};
+			if (on)
+			{
+				removeSelf();
+			}
+			else
+			{
+				EngineRefs.gameLog("[mod_menu] screen=background fail=no-show");
 			};
 		}
 

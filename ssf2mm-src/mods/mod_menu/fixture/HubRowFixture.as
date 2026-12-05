@@ -62,6 +62,22 @@ package
 			{
 				ok = false;
 			};
+			if (HubRows.listY(3, 0, 7, 40) != 0)
+			{
+				ok = false;
+			};
+			if (HubRows.listY(10, 9, 7, 40) == 0)
+			{
+				ok = false;
+			};
+			if (HubRows.versusCell(23, 42) != 23)
+			{
+				ok = false;
+			};
+			if (HubRows.versusCell(42, 42) != 42)
+			{
+				ok = false;
+			};
 			write(ok ? "OK" : "FAIL");
 		}
 

@@ -252,6 +252,32 @@ package
 				mod.m_confirmBtn.alpha = mod.m_book.hasRemoveSelection() ? 1 : 0.4;
 			};
 			syncJukeboxVisible();
+			scaleHubBack();
+		}
+
+		private function scaleHubBack():void
+		{
+			var sub:DisplayObjectContainer;
+			var back:DisplayObject;
+			if (!mod.m_returnHub)
+			{
+				return;
+			};
+			sub = mod.m_layout.resolveSubMenu(mod.m_cachedSss) as DisplayObjectContainer;
+			back = null;
+			try
+			{
+				back = sub["bg_top"]["back_btn"];
+			}
+			catch (err:*)
+			{
+				back = null;
+			};
+			if (back && back.scaleX < 1.4)
+			{
+				back.scaleX = 1.5;
+				back.scaleY = 1.5;
+			};
 		}
 
 		private function syncJukeboxVisible():void
@@ -270,7 +296,7 @@ package
 				child = sub.getChildAt(i);
 				if (isJukeboxButton(child))
 				{
-					child.visible = !mod.m_editing;
+					child.visible = !(mod.m_editing || mod.m_returnHub);
 					try
 					{
 						child["mouseEnabled"] = !mod.m_editing;
@@ -304,7 +330,7 @@ package
 			{
 				ch = host.getChildAt(i);
 				tf = ch as TextField;
-				if (tf && tf.text == "My Jukebox")
+				if (tf && String(tf.text).toUpperCase() == "MY JUKEBOX")
 				{
 					return (true);
 				};

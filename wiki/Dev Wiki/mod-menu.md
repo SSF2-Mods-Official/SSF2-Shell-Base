@@ -18,7 +18,7 @@ The Options button opens four choices in the Options screen. The header and foot
 | Function | What it does | Log line |
 | --- | --- | --- |
 | `ensureOptionsButton` | On `MENU_SHOW` for `optionsMenu`, adds the button to the first Options clip that has `addChild`, at `x=-306`, `y=93`. | `[mod_menu] options button box=<name>` |
-| `ModHubMenu` | Closes Options, then owns the gamepad mapper. `HubRows.toggleIds` lists every discovered mod except `mod_menu`. Stage edit keeps the stage-select chrome. CSS opens `vsMenu`. Menu background opens stage select. Header Back on mods returns to the hub. | `[mod_menu] screen=mods via=hub-row n=<n>` |
+| `ModHubMenu` | Owns the pad on `m_pad`, not Options. `HubRows.listY` scrolls the mods list. Stage edit hides My Jukebox and scales header Back by 1.5. CSS uses `versusCell` from the versus icon size. Menu background waits until Back is released before cancel. | `[mod_menu] pad dir=<dir> node=<i> label=<text>` |
 | `showMods` | Takes the click `MouseEvent`. Lists `ModHost.getModList`, skips essential mods, and toggles `setModEnabled`. Off rows are dim and prefixed Off. | `[ModHost] setModEnabled` |
 | `openStageEdit` | Takes the click `MouseEvent`. Emits `stage_editor.open` with `hub: true`. Options is removed, then `stageSelectMenu.show` runs. Back's character-select slot is the Options menu, so `backCharSelect_CLICK` does not call `show` on null. Hide emits `mod_menu.open`. | `[stage_editor] Stage Select shown` |
 | `openCssEdit` | Takes the click `MouseEvent`. Emits `css_editor.open` with `hub: true`. The Edit label is hidden. Done exits edit and emits `mod_menu.open`. | |

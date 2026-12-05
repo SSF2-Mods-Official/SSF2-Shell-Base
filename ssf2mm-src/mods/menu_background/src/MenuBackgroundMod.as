@@ -58,6 +58,7 @@ package
 		private var m_awaitingPick:Boolean;
 		/** Options hub pick: click previews, Confirm writes the stage or file. */
 		private var m_hubPick:Boolean;
+		private var m_backUp:Boolean;
 		private var m_filePath:String;
 		private var m_pickBar:Sprite;
 		/** Last unknown backdrop id already written to the log. */
@@ -910,7 +911,11 @@ package
 					{
 						continue;
 					};
-					if (Boolean(c["IsDown"](c["_BUTTON1"]))
+					if (!Boolean(c["IsDown"](c["_BUTTON1"])))
+					{
+						m_backUp = true;
+					};
+					if (m_backUp && Boolean(c["IsDown"](c["_BUTTON1"]))
 						&& !Boolean(c["IsDown"](c["_BUTTON2"]))
 						&& !Boolean(c["IsDown"](c["_GRAB"]))
 						&& !Boolean(c["IsDown"](c["_SHIELD"])))
@@ -1726,6 +1731,7 @@ package
 			var menu:*;
 			m_hubPick = true;
 			m_awaitingPick = true;
+			m_backUp = false;
 			m_previewId = m_stageId;
 			try
 			{

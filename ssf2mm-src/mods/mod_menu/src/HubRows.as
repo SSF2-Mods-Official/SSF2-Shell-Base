@@ -25,6 +25,40 @@ package
 			return String(rows[index]);
 		}
 
+		public static function listY(count:int, index:int, view:int, step:Number):Number
+		{
+			var top:Number;
+			var max:Number;
+			if (count <= view || view < 1 || step <= 0)
+			{
+				return 0;
+			};
+			top = 0;
+			if (index >= view)
+			{
+				top = (index - view + 1) * step;
+			};
+			max = (count - view) * step;
+			if (top > max)
+			{
+				top = max;
+			};
+			if (top < 0)
+			{
+				top = 0;
+			};
+			return -top;
+		}
+
+		public static function versusCell(saved:Number, fitted:Number):Number
+		{
+			if (saved > 0 && saved < fitted)
+			{
+				return saved;
+			};
+			return fitted;
+		}
+
 		public static function toggleIds(list:Array):Array
 		{
 			var out:Array;
