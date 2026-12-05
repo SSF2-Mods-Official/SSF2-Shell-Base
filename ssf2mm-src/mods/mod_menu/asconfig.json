@@ -1,12 +1,22 @@
 {
   "compilerOptions": {
     "source-path": ["src", ".."],
+    "load-externs": [
+      "../../engine/engine2-link-report.xml",
+      "../../engine/engine1-link-report.xml"
+    ],
+    "external-library-path": [
+      "../../engine/engine1-code.swc",
+      "../../engine/SSF2.swc",
+      "extern/menu-extern.swc"
+    ],
     "output": "../../../shell/data/ssf2mm/mod_menu.swf",
     "target-player": "32.0",
     "swf-version": 44,
     "optimize": true,
     "debug": false,
-    "warnings": true
+    "warnings": false,
+    "strict": false
   },
   "mainClass": "ModMenuMod",
   "config": "air"

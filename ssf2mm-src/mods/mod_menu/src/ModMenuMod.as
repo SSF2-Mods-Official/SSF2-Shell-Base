@@ -4,12 +4,15 @@ package
 	import flash.display.DisplayObjectContainer;
 	import flash.display.Sprite;
 	import flash.utils.describeType;
+	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
+	import flash.ui.Keyboard;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
 
 	import _shared.EngineRefs;
+	import com.mcleodgaming.ssf2.menus.ModHubMenu;
 
 	/**
 	 * Options-menu hub. A button sits with Sound, Quality, and Controls.
@@ -21,11 +24,13 @@ package
 		private var m_button:Sprite;
 		private var m_panel:Sprite;
 		private var m_screen:String;
+		private var m_hub:ModHubMenu;
 		private var m_optionsMenu:*;
 		private var m_optionsBox:*;
 		private var m_backBtn:*;
 		private var m_title:TextField;
-		private var m_titleText:String;
+		private var m_titleSize:int;
+		private var m_keys:Boolean;
 		private var m_hand:*;
 		private var m_handLists:Array;
 		private var m_list:*;
@@ -89,11 +94,14 @@ package
 				m_optionsMenu = menu;
 				ensureOptionsButton(menu);
 			}
-			else if ((m_screen == "hub" || m_screen == "mods") && MC && menu == MC["groupMenu"])
+			else if (m_screen == "hub" || m_screen == "mods")
 			{
-				m_screen = "options";
+				m_screen = "";
 				closePanel();
-				MC["optionsMenu"]["show"]();
+				if (MC && MC["optionsMenu"])
+				{
+					MC["optionsMenu"]["show"]();
+				};
 				EngineRefs.gameLog("[mod_menu] screen=options via=header-back");
 			}
 			else
@@ -301,7 +309,19 @@ package
 
 		private function onOptionsClick(e:MouseEvent):void
 		{
-			showHub();
+			var MC:*;
+			var options:*;
+			MC = EngineRefs.MenuController;
+			options = MC ? MC["optionsMenu"] : null;
+			if (options && options["removeSelf"] is Function)
+			{
+				options["removeSelf"]();
+			};
+			if (!m_hub)
+			{
+				m_hub = new ModHubMenu(m_host);
+			};
+			m_hub.show();
 		}
 
 		private function showHub(e:MouseEvent = null):void
@@ -614,17 +634,78 @@ package
 			{
 				return true;
 			};
+			return false;
+		}
+
+		private function hideBranch(node:*):void
+		{
+			var i:int;
+			var n:int;
+			var child:*;
+			var name:String;
+			if (!node || node == m_panel)
+			{
+				return;
+			};
+			name = "";
 			try
 			{
-				if (Number(child.width) > 500)
-				{
-					return true;
-				};
+				name = String(node.name).toLowerCase();
 			}
-			catch (sizeErr:*)
+			catch (err:*)
 			{
+				name = "";
 			};
-			return false;
+			if (name == "back_btn" || name == "home_btn" || name.indexOf("bg") >= 0)
+			{
+				try
+				{
+					n = int(node.numChildren);
+				}
+				catch (nestErr:*)
+				{
+					n = 0;
+				};
+				i = 0;
+				while (i < n)
+				{
+					hideBranch(node.getChildAt(i));
+					i++;
+				};
+				return;
+			};
+			if (node != m_optionsBox && node.parent == m_optionsBox || (name.indexOf("btn") >= 0))
+			{
+				if (node.visible)
+				{
+					node.visible = false;
+					try
+					{
+						node.mouseEnabled = false;
+						node.mouseChildren = false;
+					}
+					catch (mouseErr:*)
+					{
+					};
+					m_hidden.push(node);
+				};
+				return;
+			};
+			try
+			{
+				n = int(node.numChildren);
+			}
+			catch (deepErr:*)
+			{
+				return;
+			};
+			i = 0;
+			while (i < n)
+			{
+				child = node.getChildAt(i);
+				hideBranch(child);
+				i++;
+			};
 		}
 
 		private function armChrome():void
