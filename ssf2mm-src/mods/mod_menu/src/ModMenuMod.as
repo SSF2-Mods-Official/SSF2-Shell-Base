@@ -22,6 +22,8 @@ package
 		private var m_panel:Sprite;
 		private var m_screen:String;
 		private var m_optionsBox:*;
+		private var m_list:*;
+		private var m_anchor:*;
 		private var m_hidden:Array;
 
 		public function ModMenuMod()
@@ -107,6 +109,8 @@ package
 			{
 				parent = anchor.parent;
 			};
+			m_list = parent;
+			m_anchor = anchor;
 			m_button = makeButton("Mod Menu", 140, 36, onOptionsClick);
 			m_button.x = -306;
 			m_button.y = 93;
@@ -371,29 +375,24 @@ package
 
 		private function openPanel(title:String):void
 		{
-			var st:*;
-			var heading:TextField;
+			var host:*;
 			closePanel();
-			st = m_host ? m_host.stage : null;
-			if (!st)
-			{
-				return;
-			};
 			m_panel = new Sprite();
-			m_panel.graphics.beginFill(0x12121A, 0.94);
-			m_panel.graphics.drawRect(0, 0, 420, 440);
-			m_panel.graphics.endFill();
-			m_panel.x = 216;
-			m_panel.y = 20;
-			heading = new TextField();
-			heading.defaultTextFormat = new TextFormat("Arial", 20, 0xFFFFFF, true);
-			heading.text = title;
-			heading.x = 16;
-			heading.y = 8;
-			heading.width = 380;
-			heading.height = 32;
-			m_panel.addChild(heading);
-			st.addChild(m_panel);
+			m_panel.mouseEnabled = false;
+			if (m_list && hasAddChild(m_list))
+			{
+				m_list.addChild(m_panel);
+			}
+			else
+			{
+				host = m_host ? m_host.stage : null;
+				if (!host)
+				{
+					m_panel = null;
+					return;
+				};
+				host.addChild(m_panel);
+			};
 			hideOptions();
 		}
 
@@ -401,13 +400,20 @@ package
 		{
 			var btn:Sprite;
 			var y:int;
+			var x:int;
 			y = 48;
+			x = 16;
+			if (m_anchor)
+			{
+				x = int(m_anchor.x);
+				y = int(m_anchor.y);
+			};
 			if (m_panel)
 			{
-				y = 48 + (m_panel.numChildren - 1) * 40;
+				y = y + m_panel.numChildren * 40;
 			};
 			btn = makeButton(label, 388, 34, click);
-			btn.x = 16;
+			btn.x = x;
 			btn.y = y;
 			if (m_panel)
 			{
@@ -461,19 +467,23 @@ package
 
 		private function hideOptions():void
 		{
+			var box:*;
 			var i:int;
 			var n:int;
 			var child:*;
+			var ax:Number;
 			restoreOptions();
-			if (!m_optionsBox)
+			box = m_list ? m_list : m_optionsBox;
+			if (!box || !m_anchor)
 			{
-				EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-replaced hidden=0");
+				EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-chrome hidden=0");
 				return;
 			};
+			ax = Number(m_anchor.x);
 			m_hidden = [];
 			try
 			{
-				n = int(m_optionsBox.numChildren);
+				n = int(box.numChildren);
 			}
 			catch (err:*)
 			{
@@ -482,15 +492,20 @@ package
 			i = 0;
 			while (i < n)
 			{
-				child = m_optionsBox.getChildAt(i);
-				if (child && child.visible)
+				child = box.getChildAt(i);
+				if (child && child != m_panel && child.visible && (child == m_button || Math.abs(Number(child.x) - ax) < 80))
 				{
 					child.visible = false;
 					m_hidden.push(child);
 				};
 				i++;
 			};
-			EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-replaced hidden=" + m_hidden.length);
+			if (m_button && m_button.visible)
+			{
+				m_button.visible = false;
+				m_hidden.push(m_button);
+			};
+			EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-chrome hidden=" + m_hidden.length);
 		}
 
 		private function restoreOptions():void

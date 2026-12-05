@@ -5,7 +5,7 @@
 | Mod | `mod_menu` |
 | Opens from | Options, beside Sound, Quality, and Controls |
 
-The Options button opens four choices on their own screen. Each choice returns to that list.
+The Options button opens four choices in the Options screen. The header and footer stay. Each choice returns to that list.
 
 ## Contents
 
@@ -18,7 +18,7 @@ The Options button opens four choices on their own screen. Each choice returns t
 | Function | What it does | Log line |
 | --- | --- | --- |
 | `ensureOptionsButton` | On `MENU_SHOW` for `optionsMenu`, adds the button to the first Options clip that has `addChild`, at `x=-306`, `y=93`. | `[mod_menu] options button box=<name>` |
-| `showHub` | Hides every visible child of that Options clip, then shows the four rows and Back. Leaving Options restores those children. | `[mod_menu] screen=hub via=options-replaced hidden=<n>` |
+| `showHub` | Hides the Options button column and draws the rows there. The Options header, footer, and space background stay. There is no Mod Menu title. Leaving Options restores the column. | `[mod_menu] screen=hub via=options-chrome hidden=<n>` |
 | `showMods` | Takes the click `MouseEvent`. Lists `ModHost.getModList`, skips essential mods, and toggles `setModEnabled`. Off rows are dim and prefixed Off. | `[ModHost] setModEnabled` |
 | `openStageEdit` | Takes the click `MouseEvent`. Emits `stage_editor.open` with `hub: true`. Options is removed, then `stageSelectMenu.show` runs. Back's character-select slot is the Options menu, so `backCharSelect_CLICK` does not call `show` on null. Hide emits `mod_menu.open`. | `[stage_editor] Stage Select shown` |
 | `openCssEdit` | Takes the click `MouseEvent`. Emits `css_editor.open` with `hub: true`. The Edit label is hidden. Done exits edit and emits `mod_menu.open`. | |
@@ -32,7 +32,7 @@ Opening stage select threw `ArgumentError #1063` on `openStageEdit` (expected 0,
 
 ### Options buttons under the hub
 
-The hub was a panel on top of Sound, Quality, Controls, and the rest. `hideOptions` sets those Options children `visible=false` while the hub is up. The line is `[mod_menu] screen=hub via=options-replaced hidden=<n>`.
+The hub was a dark panel on top of Options. `hideOptions` hides only the button column (`via=options-chrome`). The Options header and footer stay visible.
 
 ## References
 
