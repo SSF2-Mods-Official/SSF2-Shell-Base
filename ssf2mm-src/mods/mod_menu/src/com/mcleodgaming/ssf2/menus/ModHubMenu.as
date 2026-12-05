@@ -7,12 +7,10 @@ package com.mcleodgaming.ssf2.menus
 
 	import flash.display.MovieClip;
 	import flash.events.Event;
-	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
-	import flash.ui.Keyboard;
 
 	import _shared.EngineRefs;
 
@@ -24,8 +22,6 @@ package com.mcleodgaming.ssf2.menus
 	{
 		private var m_host:*;
 		private var m_nodes:Array;
-		private var m_title:TextField;
-		private var m_titleSize:int;
 
 		public function ModHubMenu(host:*)
 		{
@@ -34,7 +30,6 @@ package com.mcleodgaming.ssf2.menus
 			var child:MovieClip;
 			super();
 			m_host = host;
-			m_titleSize = 28;
 			m_subMenu = ResourceManager.getLibraryMC("menu_options");
 			m_backgroundID = "space";
 			m_container.addChild(m_subMenu);
@@ -53,15 +48,6 @@ package com.mcleodgaming.ssf2.menus
 				};
 				i++;
 			};
-			m_title = new TextField();
-			m_title.defaultTextFormat = new TextFormat("Arial", m_titleSize, 0x000000, true);
-			m_title.autoSize = TextFieldAutoSize.LEFT;
-			m_title.selectable = false;
-			m_title.mouseEnabled = false;
-			m_title.text = "MOD MENU";
-			m_title.x = -180;
-			m_title.y = -190;
-			m_subMenu.addChild(m_title);
 			buildHub();
 		}
 
@@ -83,8 +69,6 @@ package com.mcleodgaming.ssf2.menus
 			m_subMenu.bg_top.back_btn.addEventListener(MouseEvent.CLICK, onBack);
 			m_subMenu.bg_top.home_btn.addEventListener(MouseEvent.CLICK, onHome);
 			Main.Root.stage.addEventListener(Event.ENTER_FRAME, manageMenuMappings);
-			Main.Root.stage.addEventListener(KeyboardEvent.KEY_DOWN, onTitleKey);
-			Main.Root.stage.addEventListener(MouseEvent.MOUSE_WHEEL, onTitleWheel);
 			setMenuMappingFocus();
 		}
 
@@ -94,8 +78,6 @@ package com.mcleodgaming.ssf2.menus
 			m_subMenu.bg_top.back_btn.removeEventListener(MouseEvent.CLICK, onBack);
 			m_subMenu.bg_top.home_btn.removeEventListener(MouseEvent.CLICK, onHome);
 			Main.Root.stage.removeEventListener(Event.ENTER_FRAME, manageMenuMappings);
-			Main.Root.stage.removeEventListener(KeyboardEvent.KEY_DOWN, onTitleKey);
-			Main.Root.stage.removeEventListener(MouseEvent.MOUSE_WHEEL, onTitleWheel);
 		}
 
 		private function buildHub():void
@@ -115,21 +97,14 @@ package com.mcleodgaming.ssf2.menus
 			var step:Number;
 			clearRows();
 			m_nodes = [];
-			step = 36;
-			if (m_subMenu.quality_btn && m_subMenu.sounds_btn)
-			{
-				step = m_subMenu.quality_btn.y - m_subMenu.sounds_btn.y;
-				if (step < 20)
-				{
-					step = 36;
-				};
-			};
+			step = 40;
 			i = 0;
 			while (i < labels.length)
 			{
-				clip = cloneButton(String(labels[i]), i, step);
+				clip = makeRow(String(labels[i]), i, step);
 				node = new MenuMapperNode(clip);
 				m_nodes.push(node);
+				paintRow(clip, false);
 				m_subMenu.addChild(clip);
 				i++;
 			};
@@ -162,36 +137,60 @@ package com.mcleodgaming.ssf2.menus
 			m_nodes = null;
 		}
 
-		private function cloneButton(label:String, index:int, step:Number):MovieClip
+		private function makeRow(label:String, index:int, step:Number):MovieClip
 		{
-			var src:MovieClip;
-			var Btn:Class;
 			var clip:MovieClip;
-			src = m_subMenu.sounds_btn;
-			Btn = src.constructor as Class;
-			clip = new Btn();
+			var tf:TextField;
+			clip = new MovieClip();
 			clip.x = -199;
 			clip.y = -80 + index * step;
-			clip.visible = true;
-			clip.mouseEnabled = true;
-			clip.mouseChildren = true;
-			writeLabel(clip, label);
+			clip.buttonMode = true;
+			clip.mouseChildren = false;
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 15, 0xB0B0B0, true);
+			tf.autoSize = TextFieldAutoSize.LEFT;
+			tf.mouseEnabled = false;
+			tf.text = label.toUpperCase();
+			tf.x = int((388 - tf.width) * 0.5);
+			tf.y = int((34 - tf.height) * 0.5);
+			clip.addChild(tf);
+			clip.addEventListener(MouseEvent.MOUSE_OVER, function (e:MouseEvent):void
+			{
+				paintRow(clip, true);
+			});
+			clip.addEventListener(MouseEvent.MOUSE_OUT, function (e:MouseEvent):void
+			{
+				paintRow(clip, false);
+			});
 			return clip;
 		}
 
-		private function writeLabel(clip:MovieClip, label:String):void
+		private function paintRow(clip:MovieClip, hot:Boolean):void
 		{
-			var i:int;
 			var tf:TextField;
-			i = 0;
-			while (i < clip.numChildren)
+			var i:int;
+			if (!m_nodes)
 			{
-				tf = clip.getChildAt(i) as TextField;
-				if (tf)
-				{
-					tf.text = label.toUpperCase();
-				};
+				return;
+			};
+			i = 0;
+			while (i < m_nodes.length && m_nodes[i].clip != clip)
+			{
 				i++;
+			};
+			if (i >= m_nodes.length)
+			{
+				return;
+			};
+			clip.graphics.clear();
+			clip.graphics.beginFill(hot ? 0xFFCC00 : 0x000000, 1);
+			clip.graphics.lineStyle(1, 0x000000, 1);
+			clip.graphics.drawRoundRect(0, 0, 388, 34, 8);
+			clip.graphics.endFill();
+			tf = clip.numChildren > 0 ? (clip.getChildAt(0) as TextField) : null;
+			if (tf)
+			{
+				tf.textColor = hot ? 0x000000 : 0xB0B0B0;
 			};
 		}
 
@@ -312,55 +311,6 @@ package com.mcleodgaming.ssf2.menus
 		private function onHover(e:MouseEvent = null):void
 		{
 			SoundQueue.instance.playSoundEffect("menu_hover");
-		}
-
-		private function onTitleKey(e:KeyboardEvent):void
-		{
-			if (!m_title)
-			{
-				return;
-			};
-			if (e.keyCode == Keyboard.LEFT)
-			{
-				m_title.x = m_title.x - 1;
-			}
-			else if (e.keyCode == Keyboard.RIGHT)
-			{
-				m_title.x = m_title.x + 1;
-			}
-			else if (e.keyCode == Keyboard.UP)
-			{
-				m_title.y = m_title.y - 1;
-			}
-			else if (e.keyCode == Keyboard.DOWN)
-			{
-				m_title.y = m_title.y + 1;
-			}
-			else
-			{
-				return;
-			};
-			EngineRefs.gameLog("[mod_menu] title x=" + int(m_title.x) + " y=" + int(m_title.y) + " size=" + m_titleSize);
-		}
-
-		private function onTitleWheel(e:MouseEvent):void
-		{
-			if (!m_title)
-			{
-				return;
-			};
-			m_titleSize = m_titleSize + (e.delta > 0 ? 1 : -1);
-			if (m_titleSize < 8)
-			{
-				m_titleSize = 8;
-			};
-			if (m_titleSize > 72)
-			{
-				m_titleSize = 72;
-			};
-			m_title.defaultTextFormat = new TextFormat("Arial", m_titleSize, 0x000000, true);
-			m_title.text = "MOD MENU";
-			EngineRefs.gameLog("[mod_menu] title x=" + int(m_title.x) + " y=" + int(m_title.y) + " size=" + m_titleSize);
 		}
 	}
 }
