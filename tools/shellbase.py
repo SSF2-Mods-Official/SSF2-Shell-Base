@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SHARED = ROOT / "patches" / "shared"
 OVERRIDES = ROOT / "patches" / "overrides"
-BUILDS = ROOT / "patches" / "builds"
+ADDED = ROOT / "patches" / "added"
 BASES = ROOT / "patches" / "bases"
 EXTERNS = ROOT / "patches" / "externs"
 # sha -> the one override folder checked before shared.
@@ -1432,8 +1432,8 @@ def cmd_capture(a):
             rel = f.name[:-len(".as.patch")].replace(".", "/") + ".as"
             notes[rel] = read_notes(read_utf8(f))
     patches = reset_dir(SHARED)
-    BUILDS.mkdir(parents=True, exist_ok=True)
-    for old in BUILDS.glob("*.as"):
+    ADDED.mkdir(parents=True, exist_ok=True)
+    for old in ADDED.glob("*.as"):
         old.unlink()
     removed = sorted(r for r in base if r not in target)
     n_patch = n_added = n_sections = n_todo = 0
@@ -1452,7 +1452,7 @@ def cmd_capture(a):
                             todo.append("%s :: %s" % (rel, prev[3:].rstrip()))
                     prev = line
         else:
-            write_text(BUILDS / rel.replace("/", "."), text)
+            write_text(ADDED / rel.replace("/", "."), text)
             n_added += 1
     if (shell_assets / EMBED_ASSETS[MANIFEST_ASSET]).read_bytes() != manifest_bin(vanilla):
         raise SystemExit("shell manifest embed differs from the vanilla manifest; run rebaseline first")
@@ -1492,7 +1492,7 @@ def cmd_capture(a):
     for rel, text in target.items():
         pp = patches / (rel + ".patch")
         if rel not in base:
-            got = read_utf8(BUILDS / rel.replace("/", "."))
+            got = read_utf8(ADDED / rel.replace("/", "."))
         elif pp.exists():
             got = apply_patch(base[rel], read_utf8(pp), rel)
         else:
@@ -1601,8 +1601,8 @@ def added_rel(name):
 def read_added():
     """The one added list, installer-32 sources, used for every build."""
     tree = {}
-    if BUILDS.is_dir():
-        for f in sorted(BUILDS.glob("*.as")):
+    if ADDED.is_dir():
+        for f in sorted(ADDED.glob("*.as")):
             tree[added_rel(f.name)] = read_utf8(f)
     return tree
 
@@ -1887,7 +1887,7 @@ def cmd_port(a):
     log("port tree classes=%d -> %s (report %s)" % (len(tree), changed, out / "report.md"))
     if a.variant:
         sha = sha256_bytes((new / "SSF2.swf").read_bytes())
-        save_variant(BUILDS / sha[:12], new_base, tree, notes, sha, n2f.commit() or "release", set(meta["crlf"]))
+        save_variant(ROOT / "work" / "variant" / sha[:12], new_base, tree, notes, sha, n2f.commit() or "release", set(meta["crlf"]))
 
 
 def cmd_verify(a):
