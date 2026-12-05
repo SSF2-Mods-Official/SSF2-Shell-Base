@@ -625,6 +625,25 @@ class VanillaHashTests(unittest.TestCase):
             self.assertEqual((engine / "engine2.swf").read_bytes(), b"new-engine")
             self.assertTrue(root.is_dir())
 
+    def test_replace_ssf2mm_keeps_sibling_files(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "data" / "engine").mkdir(parents=True)
+            (root / "data" / "engine" / "engine2.swf").write_bytes(b"engine")
+            old = root / "data" / "ssf2mm"
+            old.mkdir()
+            (old / "stale.txt").write_text("gone", encoding="utf-8")
+            (root / "keep-me.txt").write_text("stay", encoding="utf-8")
+            src = root / "src-ssf2mm"
+            src.mkdir()
+            (src / "index.json").write_text("{}", encoding="utf-8")
+            sb.replace_ssf2mm(root, src)
+            self.assertEqual((root / "keep-me.txt").read_text(encoding="utf-8"), "stay")
+            self.assertEqual((root / "data" / "engine" / "engine2.swf").read_bytes(), b"engine")
+            self.assertFalse((old / "stale.txt").exists())
+            self.assertEqual((root / "data" / "ssf2mm" / "index.json").read_text(encoding="utf-8"), "{}")
+
     def test_engine_command_requires_out(self):
         with self.assertRaises(SystemExit):
             sb.cmd_engine(argparse.Namespace(out=None, vanilla="x", n2f="y"))

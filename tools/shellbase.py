@@ -1600,6 +1600,23 @@ def patch_file(eng_root, rel):
     return None
 
 
+def replace_ssf2mm(out, src=None):
+    """Delete data/ssf2mm in an existing output folder and copy shell/data/ssf2mm. Does not clear the rest."""
+    out = Path(out).resolve()
+    src = Path(src) if src else (SHELL / "data" / "ssf2mm")
+    if not out.is_dir():
+        raise SystemExit("lite output folder does not exist: %s" % out)
+    if not (out / "data").is_dir():
+        raise SystemExit("lite output has no data/: %s" % out)
+    if not src.is_dir():
+        raise SystemExit("ssf2mm source missing: %s" % src)
+    dest = out / "data" / "ssf2mm"
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(src, dest)
+    return dest
+
+
 def replace_engine2(out, built):
     """Copy one engine2.swf into an existing output folder. Does not clear it."""
     out = Path(out).resolve()
@@ -1681,6 +1698,15 @@ def cmd_engine(a):
     if not getattr(a, "out", None):
         raise SystemExit("engine requires --out. It does not write Build/")
     cmd_build(a, engine_only=True)
+
+
+def cmd_lite(a):
+    """Compile engine2.swf onto an existing folder and replace only data/ssf2mm."""
+    if not getattr(a, "out", None):
+        raise SystemExit("lite requires --out. It does not clear the output folder")
+    cmd_engine(a)
+    dest = replace_ssf2mm(a.out)
+    log("ssf2mm replaced -> %s" % dest)
 
 
 def cmd_build(a, engine_only=False):
@@ -1979,6 +2005,10 @@ def main(argv=None):
     e.add_argument("--vanilla", required=True, help="SSF2 Beta 1.4.0.1 install folder")
     e.add_argument("--n2f", required=True, help="Next2Flash folder")
     e.add_argument("--out", required=True, help="existing output folder; only data/engine/engine2.swf is replaced")
+    lite = sub.add_parser("lite")
+    lite.add_argument("--vanilla", required=True, help="SSF2 Beta 1.4.0.1 install folder")
+    lite.add_argument("--n2f", required=True, help="Next2Flash folder")
+    lite.add_argument("--out", required=True, help="existing output folder; replaces engine2.swf and data/ssf2mm only")
     b = sub.add_parser("build")
     b.add_argument("--vanilla", required=True, help="SSF2 Beta 1.4.0.1 install folder")
     b.add_argument("--n2f", required=True, help="Next2Flash folder")
@@ -2012,7 +2042,7 @@ def main(argv=None):
     t.add_argument("--variant", action="store_true",
                    help="write patches/vanilla/<sha> for this SSF2.swf without touching patches/engine2")
     a = p.parse_args(argv)
-    {"build": cmd_build, "engine": cmd_engine, "capture": cmd_capture, "rebaseline": cmd_rebaseline,
+    {"build": cmd_build, "engine": cmd_engine, "lite": cmd_lite, "capture": cmd_capture, "rebaseline": cmd_rebaseline,
      "verify": cmd_verify, "pack": cmd_pack, "port": cmd_port}[a.cmd](a)
 
 

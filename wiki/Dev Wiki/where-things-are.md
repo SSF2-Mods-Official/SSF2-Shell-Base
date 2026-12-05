@@ -21,7 +21,7 @@ group: Build
 | Wiki | `runtime/shell-dev/docs` |
 | Related | Wiki |
 
-Make Mods → **Modding Tools** decompiles a SWF and compiles a folder or a mod. Linkage names in a played character SWF are listed with JPEXS FFDec. Palette Maker has `ssf2mm-src/mods/palette_maker/rebuild.bat` for a double-click compile. An engine change is a patch under `SSF2 Shell Base/patches/engine2`. `tools/shellbase.py build` writes `Build/data/engine/engine2.swf`. Mod source is `SSF2 Shell Base/ssf2mm-src/mods`. `tools/build-mod.ps1` compiles it.
+Make Mods → **Modding Tools** decompiles a SWF and compiles a folder or a mod. Linkage names in a played character SWF are listed with JPEXS FFDec. Palette Maker has `ssf2mm-src/mods/palette_maker/rebuild.bat` for a double-click compile. An engine change is a patch under `SSF2 Shell Base/patches/engine2`. `tools/shellbase.py build` writes `Build/data/engine/engine2.swf`. Mod source is `SSF2 Shell Base/ssf2mm-src/mods`. `tools/build-mod.ps1` compiles it. `build-lite.ps1` compiles engine2 into an existing folder and replaces only `data/ssf2mm`.
 
 ## Contents
 
