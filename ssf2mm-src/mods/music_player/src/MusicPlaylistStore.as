@@ -3,8 +3,8 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
-	import ssf2mm.shared.EngineRefs;
-	import ssf2mm.shared.UserStateFile;
+	import ssf2mm.EngineRefs;
+	import ssf2mm.UserStateFile;
 
 	/** Per-stage playlists, custom playlists, song frequencies — JSON on disk + saveExt mirror. */
 	public class MusicPlaylistStore

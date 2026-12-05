@@ -1,7 +1,7 @@
 package
 {
    import com.mcleodgaming.ssf2.audio.PitchShiftSound;
-   import ssf2mm.shared.EngineRefs;
+   import ssf2mm.EngineRefs;
 
    public class PitchShiftBridge
    {

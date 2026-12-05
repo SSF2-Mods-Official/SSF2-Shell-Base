@@ -1,6 +1,6 @@
 package
 {
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 	import flash.display.Sprite;
 	import flash.filters.DropShadowFilter;
 	import flash.filters.GlowFilter;

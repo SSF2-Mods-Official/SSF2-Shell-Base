@@ -7,7 +7,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.utils.getTimer;
 	import flash.utils.setTimeout;
 	import com.mcleodgaming.ssf2.*;
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * O(1) roster index from expansions/state/roster-index.json (MM bake).

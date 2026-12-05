@@ -2,7 +2,7 @@ package com.mcleodgaming.ssf2.util
 {
 	import flash.display.*;
 	import flash.geom.*;
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * select.png bust recolor: exact-RGB palette map + costume AdjustColor bake.

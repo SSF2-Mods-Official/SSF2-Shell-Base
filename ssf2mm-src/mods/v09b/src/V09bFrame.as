@@ -4,7 +4,7 @@ package
 	import flash.utils.CompressionAlgorithm;
 	import flash.utils.Endian;
 
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * A 0.9b stage assigns cameraParameters in a frame script.

@@ -1,6 +1,6 @@
 package
 {
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * Keyboard / controller binding blobs: stock defaults, live snapshots, gamepad slot I/O.

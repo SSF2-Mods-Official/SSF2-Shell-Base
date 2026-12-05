@@ -3,7 +3,7 @@ package
 	import com.mcleodgaming.ssf2.api.SSF2API;
 	import flash.display.MovieClip;
 
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * Class handed to a 0.9b file's initAPI (FMC's SSF2API9B role). Stubs that

@@ -83,7 +83,7 @@ These names are read by the engine, by other mods, or by the Mod Manager. A clea
 
 `ssf2mm-src/mods/_shared` is on every mod's `source-path` (`"source-path": ["src", "../_shared"]`). Only the classes a mod imports are compiled into its `mod.swf`. `ModHost.loadModSwf` loads each mod into its own child `ApplicationDomain`, so every mod has a private copy of a shared class and its statics; two mods never share one cache or one timer.
 
-| Class (`ssf2mm.shared`) | What it does |
+| Class (`ssf2mm`) | What it does |
 | --- | --- |
 | `EngineRefs` | `cls(name)` looks up an engine class by name, caches it, and returns null instead of throwing. `ssf2(rel)` adds the `com.mcleodgaming.ssf2.` prefix. `gameLog(line)` writes one `game.log` line through `ModHost.appendGameLog`. |
 | `JsonFile` | `read`, `write`, `readText`, `writeText`, `writeBytes`, `parse`. A missing or broken file reads as null; a write creates the parent folder. Nothing throws. |

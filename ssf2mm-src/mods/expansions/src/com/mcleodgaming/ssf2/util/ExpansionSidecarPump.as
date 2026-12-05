@@ -7,7 +7,7 @@ package com.mcleodgaming.ssf2.util
    import flash.filesystem.FileStream;
    import flash.utils.getTimer;
    import flash.utils.setTimeout;
-   import ssf2mm.shared.EngineRefs;
+   import ssf2mm.EngineRefs;
 
    /**
     * Caps sync expansion sidecar FileStream work to one job per ENTER_FRAME so boot

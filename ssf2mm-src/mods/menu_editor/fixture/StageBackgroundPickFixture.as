@@ -8,8 +8,8 @@ package
 	import flash.filesystem.FileStream;
 	import flash.utils.ByteArray;
 
-	import ssf2mm.shared.StageBackgroundGif;
-	import ssf2mm.shared.StageBackgroundPick;
+	import ssf2mm.StageBackgroundGif;
+	import ssf2mm.StageBackgroundPick;
 
 	/** StageBackgroundPick.resolve and a 1x1 red GIF frame. */
 	public class StageBackgroundPickFixture extends Sprite

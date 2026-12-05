@@ -1,8 +1,8 @@
-package ssf2mm.shared
+package ssf2mm
 {
 	import flash.filesystem.File;
 
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/** Packs under expansions/stage_assets. Each folder is pngs for one source stage. */
 	public class StageAssetCatalog

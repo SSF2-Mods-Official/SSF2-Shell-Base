@@ -82,7 +82,7 @@ A merged entry calls `onBoot`, `onBootStart` and `onBootEnd` on each part in ord
 
 ## Runtime state
 
-`ShellWorkspaceService.StateDirectory` is `expansions/state`. It holds the files the manager and the running game pass to each other: `boot.json`, `launch.json`, `cmd.json`, `catalog.json`, `pointer.json`, `cursor.json`, `stage.json`, `now-playing.json`, `alert.json`, `last_error.txt`, `air_trace.txt`, and `game.log`. The game side is `Ssf2StreamMod.bridgeDir`, the folder that contains that log. `data/ssf2mm/state` is not read or written. The player's own data lives in `expansions/user` (`ShellWorkspaceService.UserStateDirectory`, game side `ssf2mm.shared.UserStateFile`): `controller_profiles.json`, `playlists.json`, `menu-music.json` and `songcache.json`. `index.json` and `live.json` stay in `data/ssf2mm`; they are the content pack registry (see [Content packs](#content-packs)).
+`ShellWorkspaceService.StateDirectory` is `expansions/state`. It holds the files the manager and the running game pass to each other: `boot.json`, `launch.json`, `cmd.json`, `catalog.json`, `pointer.json`, `cursor.json`, `stage.json`, `now-playing.json`, `alert.json`, `last_error.txt`, `air_trace.txt`, and `game.log`. The game side is `Ssf2StreamMod.bridgeDir`, the folder that contains that log. `data/ssf2mm/state` is not read or written. The player's own data lives in `expansions/user` (`ShellWorkspaceService.UserStateDirectory`, game side `ssf2mm.UserStateFile`): `controller_profiles.json`, `playlists.json`, `menu-music.json` and `songcache.json`. `index.json` and `live.json` stay in `data/ssf2mm`; they are the content pack registry (see [Content packs](#content-packs)).
 
 ## Content packs
 

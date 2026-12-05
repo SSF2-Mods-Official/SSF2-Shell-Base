@@ -5,8 +5,8 @@ package
 	import flash.events.Event;
 	import flash.filesystem.File;
 	import flash.utils.ByteArray;
-	import ssf2mm.shared.JsonFile;
-	import ssf2mm.shared.ZipReader;
+	import ssf2mm.JsonFile;
+	import ssf2mm.ZipReader;
 
 	/**
 	 * JsonFile round trips, rejects broken JSON and skips a BOM. ZipReader lists a stored and a

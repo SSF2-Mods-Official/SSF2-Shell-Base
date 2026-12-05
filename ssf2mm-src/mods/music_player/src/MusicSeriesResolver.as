@@ -6,7 +6,7 @@ package
 	import flash.display.Sprite;
 	import flash.filters.GlowFilter;
 	import flash.geom.ColorTransform;
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * Series identity: exact stage-id map first, then tight name hints, then

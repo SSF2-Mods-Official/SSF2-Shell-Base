@@ -1,4 +1,4 @@
-package ssf2mm.shared
+package ssf2mm
 {
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;

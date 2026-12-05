@@ -1,7 +1,7 @@
 package com.sbxmod.paletteMaker
 {
 	import flash.display.Graphics;
-	import ssf2mm.shared.LucideIcons;
+	import ssf2mm.LucideIcons;
 
 	/** Palette Maker tool ids mapped to the shared Lucide icons. */
 	public class LucideIconRenderer

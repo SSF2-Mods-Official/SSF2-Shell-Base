@@ -1,4 +1,4 @@
-package ssf2mm.shared
+package ssf2mm
 {
 	/**
 	 * LevelData.musicOverride is the only host-chosen string vanilla sends to every online player,

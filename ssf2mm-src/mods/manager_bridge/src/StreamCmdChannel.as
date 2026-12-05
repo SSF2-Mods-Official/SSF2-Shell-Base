@@ -5,8 +5,8 @@ package
 	import flash.filesystem.FileStream;
 	import flash.utils.Timer;
 
-	import ssf2mm.shared.EngineRefs;
-	import ssf2mm.shared.JsonFile;
+	import ssf2mm.EngineRefs;
+	import ssf2mm.JsonFile;
 
 	/**
 	 * cmd.json channel from the Mod Manager: watch, apply, soft teardown, ack.

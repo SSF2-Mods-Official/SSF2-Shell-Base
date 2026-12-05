@@ -7,9 +7,9 @@ package
 	import flash.filesystem.FileStream;
 	import flash.utils.Timer;
 
-	import ssf2mm.shared.EngineRefs;
-	import ssf2mm.shared.JsonFile;
-	import ssf2mm.shared.UserStateFile;
+	import ssf2mm.EngineRefs;
+	import ssf2mm.JsonFile;
+	import ssf2mm.UserStateFile;
 
 	/**
 	 * Music: now-playing.json, menu-music.json, menu playlist patch, forced match

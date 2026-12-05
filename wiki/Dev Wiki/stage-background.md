@@ -60,8 +60,8 @@ Hovering the slot draws `stagepreview.png` centered in the stage preview, the sa
 | `src/Services/StageBackgroundStore.cs` | Writes the pack |
 | `SSF2 Shell/src/mods/menu_editor/src/StageBackgroundIcons.as` | Stage-select slot from the pack |
 | `src/Views/MakeModsWindow.xaml` | Create a stage background |
-| `ssf2mm-src/mods/_shared/ssf2mm/shared/StageBackgroundPick.as` | `resolve` |
-| `ssf2mm-src/mods/_shared/ssf2mm/shared/StageBackgroundCatalog.as` | Read and write packs |
+| `ssf2mm-src/mods/_shared/ssf2mm/StageBackgroundPick.as` | `resolve` |
+| `ssf2mm-src/mods/_shared/ssf2mm/StageBackgroundCatalog.as` | Read and write packs |
 | `SSF2 Shell/src/mods/menu_editor/src/StageBackgroundPlayer.as` | png, gif, and mp4 behind the match |
 | `SSF2 Shell/src/mods/menu_editor/src/StageEditBar.as` | Upload Stage BG |
 

@@ -1,4 +1,4 @@
-package ssf2mm.shared
+package ssf2mm
 {
 	import flash.display.BitmapData;
 	import flash.utils.ByteArray;

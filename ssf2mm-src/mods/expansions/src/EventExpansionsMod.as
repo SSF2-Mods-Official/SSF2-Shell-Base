@@ -6,7 +6,7 @@ package
 	import flash.display.Sprite;
 	import flash.system.ApplicationDomain;
 	import flash.utils.getQualifiedClassName;
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * Boot mod: scan expansions/events, merge into event_mode.eventList, wire EventMenu + series.

@@ -7,8 +7,8 @@ package
 	import flash.utils.getQualifiedClassName;
 	import flash.utils.setTimeout;
 
-	import ssf2mm.shared.EngineRefs;
-	import ssf2mm.shared.JsonFile;
+	import ssf2mm.EngineRefs;
+	import ssf2mm.JsonFile;
 
 	/**
 	 * Use a stage's camera backgrounds as the menu backdrop.

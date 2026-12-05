@@ -9,7 +9,7 @@ package
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
 	import flash.utils.getQualifiedClassName;
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * Jukebox entry buttons on Options > Sounds and Stage Select (plus the SSS hand cursor save/restore).

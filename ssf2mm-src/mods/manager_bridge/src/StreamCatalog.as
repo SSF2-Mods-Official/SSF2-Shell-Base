@@ -3,8 +3,8 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileStream;
 
-	import ssf2mm.shared.EngineRefs;
-	import ssf2mm.shared.JsonFile;
+	import ssf2mm.EngineRefs;
+	import ssf2mm.JsonFile;
 
 	/**
 	 * catalog.json: menus, modes, stages, items and music for the Mod Manager.

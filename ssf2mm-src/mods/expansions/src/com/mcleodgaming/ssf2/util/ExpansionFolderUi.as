@@ -16,7 +16,7 @@ package com.mcleodgaming.ssf2.util
    import flash.utils.ByteArray;
    import flash.utils.getTimer;
    import flash.utils.setTimeout;
-   import ssf2mm.shared.EngineRefs;
+   import ssf2mm.EngineRefs;
 
    /**
     * Folder PNG fallbacks for pack UI. Select/event prefer assets.swf (DefineText).

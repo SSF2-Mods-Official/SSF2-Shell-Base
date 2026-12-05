@@ -10,7 +10,7 @@ package
 	import flash.utils.getTimer;
 	import flash.utils.setTimeout;
 
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * Visual Character Select grid editor. Persist rows via saveExt; apply in-memory mappings.

@@ -14,8 +14,8 @@ package
 	import flash.net.URLRequest;
 	import flash.utils.ByteArray;
 
-	import ssf2mm.shared.EngineRefs;
-	import ssf2mm.shared.StageAssetCatalog;
+	import ssf2mm.EngineRefs;
+	import ssf2mm.StageAssetCatalog;
 
 	/** Stage-select slot for a stage asset swap, and the load of the patched stage buffer. */
 	public class StageAssetSlot

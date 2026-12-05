@@ -4,7 +4,7 @@ package
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.filesystem.File;
-	import ssf2mm.shared.JsonFile;
+	import ssf2mm.JsonFile;
 
 	/**
 	 * ProfileStore: nothing on disk reads as empty lists; the old pack profiles.json migrates into

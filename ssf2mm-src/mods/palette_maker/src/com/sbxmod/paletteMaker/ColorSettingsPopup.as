@@ -1,6 +1,6 @@
 package com.sbxmod.paletteMaker
 {
-	import ssf2mm.shared.HsvWheel;
+	import ssf2mm.HsvWheel;
 	import flash.display.Bitmap;
 	import flash.display.BitmapData;
 	import flash.display.Sprite;

@@ -11,7 +11,7 @@ package com.mcleodgaming.ssf2.util
    import flash.media.*;
    import flash.system.*;
    import flash.utils.ByteArray;
-   import ssf2mm.shared.EngineRefs;
+   import ssf2mm.EngineRefs;
 
    /** Public facade: the static API lives in the Expansion*Resources / ExpansionCharacterPacks / ExpansionCssSidecars classes. */
    public class ExpansionResources

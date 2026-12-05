@@ -14,7 +14,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.media.SoundTransform;
 	import flash.utils.ByteArray;
 	import flash.utils.getTimer;
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * First boot: expansion stages missing stagepreview.png boot a silent 4P

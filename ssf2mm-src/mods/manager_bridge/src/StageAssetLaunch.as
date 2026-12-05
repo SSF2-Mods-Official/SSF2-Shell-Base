@@ -9,8 +9,8 @@ package
 	import flash.filesystem.FileStream;
 	import flash.utils.ByteArray;
 
-	import ssf2mm.shared.EngineRefs;
-	import ssf2mm.shared.StageAssetCatalog;
+	import ssf2mm.EngineRefs;
+	import ssf2mm.StageAssetCatalog;
 
 	/**
 	 * Direct CSS match does not fire STAGE_SELECT. Hold the queue until the

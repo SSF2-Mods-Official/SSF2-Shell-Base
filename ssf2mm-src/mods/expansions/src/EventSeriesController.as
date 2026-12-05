@@ -1,7 +1,7 @@
 package
 {
 	import flash.utils.getQualifiedClassName;
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * Series chaining: on win advance straight to the next event, skipping the Event Menu;

@@ -10,7 +10,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.utils.setTimeout;
 	import com.mcleodgaming.ssf2.*;
 	import com.mcleodgaming.ssf2.controllers.MenuController;
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * First CSS pick after roster-scale index register: arm PA (charselect.png)

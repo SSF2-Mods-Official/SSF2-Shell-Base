@@ -4,7 +4,7 @@ package
 	import flash.events.UncaughtErrorEvent;
 	import flash.desktop.NativeApplication;
 
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * Arms UNCAUGHT_ERROR on the app, stage, main root and resource LoaderInfos.

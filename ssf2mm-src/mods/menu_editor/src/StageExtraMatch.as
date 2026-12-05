@@ -9,7 +9,7 @@ package
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
 
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * Load extra stage: the picker overlay of extra stages with files, and starting a match on

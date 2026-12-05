@@ -11,8 +11,8 @@ package com.mcleodgaming.ssf2.util
 	import flash.text.TextFormat;
 	import flash.text.TextFieldAutoSize;
 	import flash.utils.getTimer;
-	import ssf2mm.shared.EngineRefs;
-	import ssf2mm.shared.JsonFile;
+	import ssf2mm.EngineRefs;
+	import ssf2mm.JsonFile;
 
 	/**
 	 * Quiet post-install job from expansions/state/extract.json:

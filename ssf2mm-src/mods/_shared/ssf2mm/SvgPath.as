@@ -1,4 +1,4 @@
-package ssf2mm.shared
+package ssf2mm
 {
 	import flash.display.Graphics;
 	import flash.geom.Matrix;

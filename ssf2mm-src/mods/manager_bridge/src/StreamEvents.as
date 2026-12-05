@@ -2,7 +2,7 @@ package
 {
 	import flash.events.MouseEvent;
 
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * Event mode launches: event list, event button click, character override.

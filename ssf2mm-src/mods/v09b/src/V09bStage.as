@@ -4,7 +4,7 @@ package
 	import flash.media.Sound;
 	import flash.system.ApplicationDomain;
 
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * A 0.9b timeline stores the camera on the document.

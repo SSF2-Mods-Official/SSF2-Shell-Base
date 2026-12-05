@@ -6,7 +6,7 @@ package
 	import flash.media.SoundTransform;
 	import flash.utils.getTimer;
 	import flash.utils.setTimeout;
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * My Jukebox: Options > Sounds entry, Stage Select button/GRAB deep-link, F3 hotkey, live SoundQueue sync.

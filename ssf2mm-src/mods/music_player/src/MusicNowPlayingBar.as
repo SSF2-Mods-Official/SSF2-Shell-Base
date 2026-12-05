@@ -7,8 +7,8 @@ package
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
-	import ssf2mm.shared.LucideIcons;
-	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.LucideIcons;
+	import ssf2mm.EngineRefs;
 
 	/**
 	 * YouTube-style now-playing strip. Expanded mode is a fullscreen CD showcase
