@@ -31,12 +31,12 @@ SHARED = ROOT / "patches" / "shared"
 OVERRIDES = ROOT / "patches" / "overrides"
 BUILDS = ROOT / "patches" / "builds"
 EXTERNS = ROOT / "patches" / "externs"
-# sha -> build folder, then override folders checked before shared.
+# sha -> the one override folder checked before shared.
 SHA_BUILD = {
-    "9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4": ("installer-64", ("installer-64", "installer")),
-    "0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc": ("installer-32", ("installer-32", "installer")),
-    "ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5": ("portable-32", ("portable",)),
-    "d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea": ("portable-64", ("portable",)),
+    "9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4": "installer-64",
+    "0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc": "installer-32",
+    "ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5": "portable-32",
+    "d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea": "portable-64",
 }
 INSTALLER64 = BUILDS / "installer-64"
 MAPPINGS = ROOT / "patches" / "mappings"
@@ -1565,20 +1565,12 @@ def patch_name(rel):
     return rel.replace("/", ".") + ".patch"
 
 
-def override_groups(build_name):
-    for _sha, (folder, groups) in SHA_BUILD.items():
-        if folder == build_name:
-            return groups
-    return ()
-
-
 def patch_file(eng_root, rel):
-    """Override group for this build, then the shared patch."""
+    """That build's override folder, then the shared patch."""
     name = patch_name(rel)
-    for group in override_groups(Path(eng_root).name):
-        local = OVERRIDES / group / name
-        if local.is_file():
-            return local
+    local = OVERRIDES / Path(eng_root).name / name
+    if local.is_file():
+        return local
     shared = SHARED / name
     if shared.is_file():
         return shared
@@ -1603,7 +1595,7 @@ def engine_for(sha):
     hit = SHA_BUILD.get(sha)
     if hit is None:
         raise SystemExit("SSF2.swf sha256 %s is not a known 1.4.0.1 build" % sha)
-    return BUILDS / hit[0]
+    return BUILDS / hit
 
 
 def save_variant(dest, base, tree, notes, sha, n2f_commit, crlf):

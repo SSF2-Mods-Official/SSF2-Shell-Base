@@ -2,16 +2,16 @@
 
 This repo does not ship an SSF2 build. It stores patches that `build` applies to an official **Super Smash Flash 2 Beta 1.4.0.1** install. The output folder is local and is not the product.
 
-`engine_for` picks a build from the official `SSF2.swf` hash. Patch files are flat names, `com.mcleodgaming.ssf2.util.Resource.as.patch`. `patches/shared` holds the 64 files that match in every build. `patches/overrides` holds the rest. The loader checks that build's override folders, then shared.
+`engine_for` picks a build from the official `SSF2.swf` hash. Patch files are flat names, `com.mcleodgaming.ssf2.util.Resource.as.patch`. `patches/shared` holds the 64 files that match in every build. `patches/overrides` has one folder per build. The loader checks that folder, then shared.
 
-| `SSF2.swf` sha | Build folder | Override folders |
+| `SSF2.swf` sha | Build | Override folder |
 |---|---|---|
-| `9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4` | `patches/builds/installer-64` | `overrides/installer-64`, then `overrides/installer` |
-| `0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc` | `patches/builds/installer-32` | `overrides/installer-32`, then `overrides/installer` |
-| `ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5` | `patches/builds/portable-32` | `overrides/portable` |
-| `d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea` | `patches/builds/portable-64` | `overrides/portable` |
+| `9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4` | 64-bit installer | `patches/overrides/installer-64` |
+| `0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc` | 32-bit installer | `patches/overrides/installer-32` |
+| `ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5` | 32-bit portable | `patches/overrides/portable-32` |
+| `d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea` | 64-bit portable | `patches/overrides/portable-64` |
 
-`overrides/installer-64` and `overrides/installer-32` each have the five classes that differ by installer: `Main`, `SSF2API`, `Character`, `InteractiveSprite`, `CharacterSelectMenu`. `overrides/portable` has those five as the portable copies, plus `GameController`, `MenuController`, `ItemGenerator`, `Stats`, `Item`, and `HudMenu`. `overrides/installer` has those six as the installer copies. Each `patches/builds/<name>` folder holds that build's `base.json` and added classes. `patches/externs` is the compiler externs.
+Each override folder has the 11 classes that are not shared: `Main`, `SSF2API`, `Character`, `InteractiveSprite`, `CharacterSelectMenu`, `GameController`, `MenuController`, `ItemGenerator`, `Stats`, `Item`, and `HudMenu`. `patches/builds/<name>` holds that build's `base.json` and added classes. `patches/externs` is the compiler externs.
 
 `python tools/shellbase.py engine --vanilla <install> --n2f <Next2Flash> --out <existing folder>` replaces only `data/engine/engine2.swf` in that folder. `--out` is required. It does not clear the folder.
 
