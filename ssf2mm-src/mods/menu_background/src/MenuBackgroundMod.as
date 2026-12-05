@@ -1891,7 +1891,7 @@ package
 			finishHubPick();
 		}
 
-		private function onPickDefault(e:MouseEvent = null):void
+		private function onPickDefault(e:* = null):void
 		{
 			saveMenuStage(null);
 		}
@@ -1964,6 +1964,8 @@ package
 			if (lower.indexOf(".mp4") >= 0 || lower.indexOf(".flv") >= 0)
 			{
 				video = new Video(853, 480);
+				video.x = -426;
+				video.y = -240;
 				nc = new NetConnection();
 				nc.connect(null);
 				ns = new NetStream(nc);
@@ -1978,8 +1980,11 @@ package
 				var bmp:Bitmap = loader.content as Bitmap;
 				if (bmp)
 				{
+					bmp.smoothing = true;
 					bmp.width = 853;
 					bmp.height = 480;
+					bmp.x = -426;
+					bmp.y = -240;
 				};
 			});
 			loader.load(new URLRequest(file.url));

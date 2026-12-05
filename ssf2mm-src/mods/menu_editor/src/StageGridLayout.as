@@ -480,10 +480,6 @@ package
 			try
 			{
 				hideEnginePager(menu);
-				if (mod.m_returnHub)
-				{
-					mod.log("hub chrome keep");
-				};
 				mod.m_sxpUi.showSxp(menu, mod.m_sxpUi.resolveSxpClip(menu), pos, size, maxCols);
 			}
 			catch (sxpErr:*)
