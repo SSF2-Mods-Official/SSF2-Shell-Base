@@ -1,6 +1,7 @@
 package
 {
 	import flash.display.DisplayObject;
+	import flash.display.DisplayObjectContainer;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.display.Stage;
@@ -39,6 +40,8 @@ package
 		internal var m_editing:Boolean;
 		/** Opened from the Options mod menu. Back returns there; the Edit/Done button stays hidden. */
 		internal var m_returnHub:Boolean;
+		private var m_hubBackBtn:*;
+		private var m_hubBackStage:Stage;
 		internal var m_mode:int;
 		internal var m_editBtn:Sprite;
 		internal var m_bgBtn:Sprite;
@@ -261,6 +264,7 @@ package
 				if (name && name.indexOf("StageSelectMenu") >= 0)
 				{
 					m_cachedSss = menu;
+					hookHubBack(menu);
 					if (!m_matchGame)
 					{
 						m_matchGame = m_extra.readCssGame();
@@ -314,6 +318,7 @@ package
 				m_sxpClip = null;
 				m_sxpWrap = null;
 				m_handClip = null;
+				unhookHubBack();
 				if (backToHub && m_host)
 				{
 					m_host.emit("mod_menu.open", {});
@@ -563,21 +568,202 @@ package
 			return (parts.join(","));
 		}
 
+		/** Stock Back is backCharSelect_CLICK. It uses CurrentCharacterSelectMenu, which is empty from the mod menu. */
+		private function hookHubBack(menu:*):void
+		{
+			var sub:*;
+			var btn:DisplayObject;
+			var st:Stage;
+			if (!m_returnHub)
+			{
+				return;
+			};
+			btn = null;
+			try
+			{
+				btn = menu ? (menu["backCharSelect"] as DisplayObject) : null;
+			}
+			catch (err:*)
+			{
+				btn = null;
+			};
+			if (!btn)
+			{
+				sub = m_layout.resolveSubMenu(menu);
+				try
+				{
+					btn = sub ? (sub["backCharSelect"] as DisplayObject) : null;
+				}
+				catch (subErr:*)
+				{
+					btn = null;
+				};
+				if (!btn)
+				{
+					btn = findNamed(sub as DisplayObject, "backCharSelect");
+				};
+			};
+			if (!btn)
+			{
+				btn = findNamed(menu as DisplayObject, "backCharSelect");
+			};
+			if (btn && btn != m_hubBackBtn)
+			{
+				if (m_hubBackBtn)
+				{
+					try
+					{
+						m_hubBackBtn.removeEventListener(MouseEvent.CLICK, onHubBackClick, true);
+					}
+					catch (swapErr:*)
+					{
+					};
+				};
+				m_hubBackBtn = btn;
+				btn.addEventListener(MouseEvent.CLICK, onHubBackClick, true, 100);
+				log("hub back hooked");
+			};
+			st = stageEditStage();
+			if (st && st != m_hubBackStage)
+			{
+				m_hubBackStage = st;
+				st.addEventListener(MouseEvent.CLICK, onHubBackClick, true, 100);
+			};
+		}
+
+		private function findNamed(root:DisplayObject, inst:String):DisplayObject
+		{
+			var box:DisplayObjectContainer;
+			var i:int;
+			var found:DisplayObject;
+			if (!root)
+			{
+				return (null);
+			};
+			if (root.name == inst)
+			{
+				return (root);
+			};
+			box = root as DisplayObjectContainer;
+			if (!box)
+			{
+				return (null);
+			};
+			i = 0;
+			while (i < box.numChildren)
+			{
+				found = findNamed(box.getChildAt(i), inst);
+				if (found)
+				{
+					return (found);
+				};
+				i++;
+			};
+			return (null);
+		}
+
+		private function unhookHubBack():void
+		{
+			if (m_hubBackBtn)
+			{
+				try
+				{
+					m_hubBackBtn.removeEventListener(MouseEvent.CLICK, onHubBackClick, true);
+				}
+				catch (err:*)
+				{
+				};
+				m_hubBackBtn = null;
+			};
+			if (m_hubBackStage)
+			{
+				try
+				{
+					m_hubBackStage.removeEventListener(MouseEvent.CLICK, onHubBackClick, true);
+				}
+				catch (stErr:*)
+				{
+				};
+				m_hubBackStage = null;
+			};
+		}
+
+		private function clickIsBack(e:MouseEvent):Boolean
+		{
+			var node:DisplayObject;
+			var i:int;
+			if (m_hubBackBtn && (e.target == m_hubBackBtn || (e.target is DisplayObject && m_hubBackBtn.contains(e.target as DisplayObject))))
+			{
+				return (true);
+			};
+			node = e.target as DisplayObject;
+			i = 0;
+			while (node && i < 12)
+			{
+				if (node.name == "backCharSelect")
+				{
+					return (true);
+				};
+				node = node.parent;
+				i++;
+			};
+			return (false);
+		}
+
+		private function onHubBackClick(e:MouseEvent):void
+		{
+			var MC:*;
+			var options:*;
+			var menu:*;
+			if (!m_returnHub || !clickIsBack(e))
+			{
+				return;
+			};
+			e.stopImmediatePropagation();
+			m_returnHub = false;
+			unhookHubBack();
+			menu = m_cachedSss;
+			if (menu && menu["removeSelf"] is Function)
+			{
+				menu["removeSelf"]();
+			};
+			MC = EngineRefs.MenuController;
+			options = MC ? MC["optionsMenu"] : null;
+			if (options && options["show"] is Function)
+			{
+				options["show"]();
+			};
+			if (m_host)
+			{
+				m_host.emit("mod_menu.open", {});
+			};
+			log("hub back to mod menu");
+		}
+
 		private function showStageSelect():void
 		{
 			var MC:*;
 			var menu:*;
+			var options:*;
 			try
 			{
 				MC = EngineRefs.MenuController;
 				menu = MC ? MC["stageSelectMenu"] : null;
+				options = MC ? MC["optionsMenu"] : null;
+				if (options && options["removeSelf"] is Function)
+				{
+					options["removeSelf"]();
+				};
 				if (menu && menu["show"] is Function)
 				{
 					menu["show"]();
+					hookHubBack(menu);
+					log("opened stageSelectMenu");
 				};
 			}
 			catch (err:*)
 			{
+				log("fail step=showStageSelect err=" + err);
 			};
 		}
 
