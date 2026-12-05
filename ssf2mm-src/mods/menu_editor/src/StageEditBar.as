@@ -1,12 +1,8 @@
 package
 {
-	import flash.desktop.Clipboard;
-	import flash.desktop.ClipboardFormats;
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
 	import flash.display.Sprite;
-	import flash.display.Stage;
-	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
 	import flash.filters.GlowFilter;
 	import flash.utils.Dictionary;
@@ -36,7 +32,7 @@ package
 		private var m_box:Dictionary;
 		private var m_nudgeX:Number;
 		private var m_nudgeY:Number;
-		private var m_nudgeStage:Stage;
+		private var m_sure:Sprite;
 
 		public function StageEditBar(owner:StageEditorMod)
 		{
@@ -55,7 +51,7 @@ package
 			{
 				return;
 			};
-			mod.m_pageBtn = makeBarButton("NEW PAGE", onPageButtonClick);
+			mod.m_pageBtn = makeBarButton("NEXT PAGE", onPageButtonClick);
 			mod.m_addBtn = makeBarButton("ADD", onAddButtonClick);
 			mod.m_restoreBtn = makeBarButton("RESTORE", onRestoreClick);
 			mod.m_sortBtn = makeBarButton("SORT", onSortButtonClick);
@@ -94,7 +90,6 @@ package
 				return;
 			};
 			layoutBottomButtons();
-			hookNudgeKeys();
 			mod.m_layout.hookSssHandClip(mod.m_pageBtn);
 			mod.m_layout.hookSssHandClip(mod.m_addBtn);
 			mod.m_layout.hookSssHandClip(mod.m_restoreBtn);
@@ -186,8 +181,8 @@ package
 			};
 			if (mod.m_backBtn)
 			{
-				mod.m_backBtn.x = bottomSlotX(1);
-				mod.m_backBtn.y = y;
+				mod.m_backBtn.x = -mod.m_layout.gameSize().w * 0.5 + 12;
+				mod.m_backBtn.y = -mod.m_layout.gameSize().h * 0.5 + 12;
 				mod.m_backBtn.visible = mod.m_editing;
 			};
 			if (mod.m_bgBtn)
@@ -340,72 +335,9 @@ package
 			};
 		}
 
-		private function hookNudgeKeys():void
-		{
-			var st:Stage;
-			st = mod.m_host ? (mod.m_host.stage as Stage) : null;
-			if (!st || st == m_nudgeStage)
-			{
-				return;
-			};
-			m_nudgeStage = st;
-			st.addEventListener(KeyboardEvent.KEY_DOWN, onNudgeKey, true, 200);
-		}
-
-		private function unhookNudgeKeys():void
-		{
-			if (!m_nudgeStage)
-			{
-				return;
-			};
-			m_nudgeStage.removeEventListener(KeyboardEvent.KEY_DOWN, onNudgeKey, true);
-			m_nudgeStage = null;
-		}
-
-		private function onNudgeKey(e:KeyboardEvent):void
-		{
-			var step:int;
-			var line:String;
-			if (!e || mod.m_editing)
-			{
-				return;
-			};
-			if (e.keyCode != 37 && e.keyCode != 38 && e.keyCode != 39 && e.keyCode != 40)
-			{
-				return;
-			};
-			e.stopImmediatePropagation();
-			step = e.shiftKey ? 10 : 1;
-			if (e.keyCode == 37)
-			{
-				m_nudgeX = m_nudgeX - step;
-			}
-			else if (e.keyCode == 39)
-			{
-				m_nudgeX = m_nudgeX + step;
-			}
-			else if (e.keyCode == 38)
-			{
-				m_nudgeY = m_nudgeY - step;
-			}
-			else
-			{
-				m_nudgeY = m_nudgeY + step;
-			};
-			layoutBottomButtons();
-			line = "setStageBg x=" + int(mod.m_bgBtn ? mod.m_bgBtn.x : 0) + " y=" + int(mod.m_bgBtn ? mod.m_bgBtn.y : 0) + " nudgeX=" + m_nudgeX + " nudgeY=" + m_nudgeY;
-			try
-			{
-				Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, line);
-			}
-			catch (clipErr:*)
-			{
-			};
-			mod.log(line);
-		}
-
 		internal function detachEditButton():void
 		{
+			closeSure();
 			mod.m_addUi.closeAddPopup();
 			detachBarButton(mod.m_editBtn, onEditButtonClick);
 			detachBarButton(mod.m_backBtn, onBackClick);
@@ -424,7 +356,6 @@ package
 			detachBarButton(mod.m_pageBtn, onPageButtonClick);
 			detachBarButton(mod.m_confirmBtn, onConfirmClick);
 			detachBarButton(mod.m_removeAllBtn, onRemoveAllClick);
-			unhookNudgeKeys();
 			mod.m_editBtn = null;
 			mod.m_backBtn = null;
 			mod.m_pagePrev = null;
@@ -545,6 +476,7 @@ package
 
 		internal function onBarButtonOut(e:MouseEvent):void
 		{
+			paint(e.currentTarget as Sprite, false);
 			layoutBottomButtons();
 			mod.m_addUi.syncAddPageControls();
 		}
@@ -582,7 +514,12 @@ package
 		private function onPageButtonClick(e:MouseEvent):void
 		{
 			e.stopPropagation();
-			mod.m_book.addNewPage();
+			if (!mod.m_editing)
+			{
+				return;
+			};
+			mod.m_book.stepLivePage(1);
+			mod.m_editPage = mod.m_livePage;
 		}
 
 		private function onConfirmClick(e:MouseEvent):void
@@ -792,7 +729,74 @@ package
 		private function onRestoreClick(e:MouseEvent):void
 		{
 			e.stopPropagation();
+			if (!mod.m_editing)
+			{
+				return;
+			};
+			openSure();
+		}
+
+		private function openSure():void
+		{
+			var parent:DisplayObjectContainer;
+			var yes:Sprite;
+			var no:Sprite;
+			var tf:TextField;
+			if (m_sure)
+			{
+				return;
+			};
+			parent = mod.m_restoreBtn ? (mod.m_restoreBtn.parent as DisplayObjectContainer) : null;
+			if (!parent)
+			{
+				return;
+			};
+			m_sure = new Sprite();
+			m_sure.graphics.beginFill(0x000000, 1);
+			m_sure.graphics.lineStyle(1, 0x000000, 1);
+			m_sure.graphics.drawRoundRect(0, 0, 280, 36, 6, 6);
+			m_sure.graphics.endFill();
+			m_sure.x = mod.m_restoreBtn.x - 150;
+			m_sure.y = mod.m_restoreBtn.y - 44;
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("_sans", 12, 0xB0B0B0, true);
+			tf.autoSize = TextFieldAutoSize.LEFT;
+			tf.mouseEnabled = false;
+			tf.text = "ARE YOU SURE?";
+			tf.x = 8;
+			tf.y = 8;
+			m_sure.addChild(tf);
+			yes = makeMiniButton("YES", 52, onSureYes);
+			no = makeMiniButton("NO", 52, onSureNo);
+			yes.x = 150;
+			yes.y = 6;
+			no.x = 210;
+			no.y = 6;
+			m_sure.addChild(yes);
+			m_sure.addChild(no);
+			parent.addChild(m_sure);
+		}
+
+		private function closeSure():void
+		{
+			if (m_sure && m_sure.parent)
+			{
+				m_sure.parent.removeChild(m_sure);
+			};
+			m_sure = null;
+		}
+
+		private function onSureYes(e:MouseEvent):void
+		{
+			e.stopPropagation();
+			closeSure();
 			mod.m_store.onRestore();
+		}
+
+		private function onSureNo(e:MouseEvent):void
+		{
+			e.stopPropagation();
+			closeSure();
 		}
 	}
 }

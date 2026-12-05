@@ -138,27 +138,15 @@ package
 			};
 			if (sxp)
 			{
-				unwrapSxp(host, sxp);
-				mod.m_sxpClip = sxp;
-				sxp.visible = true;
-				sxp.alpha = 1;
-				sxp.mouseEnabled = true;
+				sxp.visible = false;
+				sxp.mouseEnabled = false;
 				sxp.mouseChildren = false;
-				sxp.x = SXP_X;
-				sxp.y = sxpTopY(host);
-				host.addChild(sxp);
-				if (mod.m_xpBtn)
-				{
-					mod.m_xpBtn.visible = false;
-				};
-				mod.m_layout.hookSssHandClip(sxp);
-				if (!m_sxpHooked)
-				{
-					hookSxp(sxp);
-				};
-				hookSxpInput();
-				return;
 			};
+			if (mod.m_xpBtn)
+			{
+				mod.m_xpBtn.visible = false;
+			};
+			return;
 			if (mod.m_xpBtn)
 			{
 				mod.m_xpBtn.visible = false;

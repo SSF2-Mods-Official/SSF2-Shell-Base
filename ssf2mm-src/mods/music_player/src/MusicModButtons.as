@@ -146,18 +146,10 @@ package
 
 		private function onSssJukeboxOver(e:MouseEvent):void
 		{
-			if (m_sssBtn)
-			{
-				m_sssBtn.alpha = 0.85;
-			};
 		}
 
 		private function onSssJukeboxOut(e:MouseEvent):void
 		{
-			if (m_sssBtn)
-			{
-				m_sssBtn.alpha = 1;
-			};
 		}
 
 		private function hookSssHandButton():void
@@ -286,21 +278,50 @@ package
 			var btn:Sprite;
 			var tf:TextField;
 			btn = new Sprite();
-			btn.graphics.beginFill(0xE8A020, 1);
-			btn.graphics.drawRoundRect(0, 0, 118, 28, 6, 6);
-			btn.graphics.endFill();
+			paintJuke(btn, false);
 			tf = new TextField();
 			tf.autoSize = TextFieldAutoSize.LEFT;
 			tf.selectable = false;
 			tf.mouseEnabled = false;
-			tf.defaultTextFormat = new TextFormat("_sans", 12, 0x111118, true);
-			tf.text = "My Jukebox";
-			tf.x = 14;
-			tf.y = 5;
+			tf.defaultTextFormat = new TextFormat("_sans", 12, 0xB0B0B0, true);
+			tf.text = "MY JUKEBOX";
+			tf.x = int((118 - tf.width) * 0.5);
+			tf.y = int((28 - tf.height) * 0.5);
 			btn.addChild(tf);
 			btn.buttonMode = true;
 			btn.useHandCursor = true;
+			btn.addEventListener(MouseEvent.MOUSE_OVER, onJukeOver);
+			btn.addEventListener(MouseEvent.MOUSE_OUT, onJukeOut);
 			return (btn);
+		}
+
+		private function paintJuke(btn:Sprite, hot:Boolean):void
+		{
+			var tf:TextField;
+			btn.graphics.clear();
+			btn.graphics.beginFill(hot ? 0xFFCC00 : 0x000000, 1);
+			btn.graphics.lineStyle(1, 0x000000, 1);
+			btn.graphics.drawRoundRect(0, 0, 118, 28, 6, 6);
+			btn.graphics.endFill();
+			tf = btn.getChildByName("label") as TextField;
+			if (!tf && btn.numChildren > 0)
+			{
+				tf = btn.getChildAt(0) as TextField;
+			};
+			if (tf)
+			{
+				tf.textColor = hot ? 0x000000 : 0xB0B0B0;
+			};
+		}
+
+		private function onJukeOver(e:MouseEvent):void
+		{
+			paintJuke(e.currentTarget as Sprite, true);
+		}
+
+		private function onJukeOut(e:MouseEvent):void
+		{
+			paintJuke(e.currentTarget as Sprite, false);
 		}
 
 		private function resolveSubMenu(menu:*):*

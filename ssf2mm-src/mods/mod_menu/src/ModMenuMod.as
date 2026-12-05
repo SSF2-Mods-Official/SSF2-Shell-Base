@@ -316,21 +316,42 @@ package
 			var btn:Sprite;
 			var tf:TextField;
 			btn = new Sprite();
-			btn.graphics.beginFill(0x3A3A48);
-			btn.graphics.drawRoundRect(0, 0, w, h, 8);
-			btn.graphics.endFill();
+			paintModButton(btn, false, w, h);
 			tf = new TextField();
-			tf.defaultTextFormat = new TextFormat("Arial", 15, 0xFFFFFF, true);
+			tf.defaultTextFormat = new TextFormat("Arial", 15, 0xB0B0B0, true);
 			tf.autoSize = TextFieldAutoSize.LEFT;
-			tf.text = label;
-			tf.x = 10;
-			tf.y = 6;
 			tf.mouseEnabled = false;
+			tf.text = label.toUpperCase();
+			tf.x = int((w - tf.width) * 0.5);
+			tf.y = int((h - tf.height) * 0.5);
 			btn.addChild(tf);
 			btn.buttonMode = true;
 			btn.mouseChildren = false;
 			btn.addEventListener(MouseEvent.CLICK, click);
+			btn.addEventListener(MouseEvent.MOUSE_OVER, function (e:MouseEvent):void
+			{
+				paintModButton(btn, true, w, h);
+			});
+			btn.addEventListener(MouseEvent.MOUSE_OUT, function (e:MouseEvent):void
+			{
+				paintModButton(btn, false, w, h);
+			});
 			return btn;
+		}
+
+		private function paintModButton(btn:Sprite, hot:Boolean, w:Number, h:Number):void
+		{
+			var tf:TextField;
+			btn.graphics.clear();
+			btn.graphics.beginFill(hot ? 0xFFCC00 : 0x000000, 1);
+			btn.graphics.lineStyle(1, 0x000000, 1);
+			btn.graphics.drawRoundRect(0, 0, w, h, 8);
+			btn.graphics.endFill();
+			tf = btn.numChildren > 0 ? (btn.getChildAt(0) as TextField) : null;
+			if (tf)
+			{
+				tf.textColor = hot ? 0x000000 : 0xB0B0B0;
+			};
 		}
 
 		private function closePanel():void

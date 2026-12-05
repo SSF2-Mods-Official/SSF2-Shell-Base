@@ -832,7 +832,7 @@ package
 			while (i < box.numChildren)
 			{
 				child = box.getChildAt(i);
-				if (keepHubChild(child, icons))
+				if (keepHubChild(child, icons) || (mod.m_editing && child.width > 400 && child.height > 200))
 				{
 					if (child.name == "stage_sample")
 					{
@@ -890,7 +890,7 @@ package
 			{
 				return (true);
 			};
-			if (child == icons || child.name == "stage_sample" || child.name == "previewer")
+			if (child == icons || child.name == "stage_sample" || child.name == "previewer" || isMenuBackground(child))
 			{
 				return (true);
 			};
@@ -899,6 +899,17 @@ package
 				return (true);
 			};
 			return (false);
+		}
+
+		private function isMenuBackground(child:DisplayObject):Boolean
+		{
+			var name:String;
+			if (!child)
+			{
+				return (false);
+			};
+			name = String(child.name || "").toLowerCase();
+			return (name == "bg" || name == "background" || name == "menu_bg" || name == "bg_top" || name.indexOf("menubg") >= 0);
 		}
 
 		private function hideEnginePager(menu:*):void
