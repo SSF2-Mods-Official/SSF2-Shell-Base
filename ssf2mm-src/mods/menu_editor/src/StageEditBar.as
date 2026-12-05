@@ -1,8 +1,12 @@
 package
 {
+	import flash.desktop.Clipboard;
+	import flash.desktop.ClipboardFormats;
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
 	import flash.display.Sprite;
+	import flash.display.Stage;
+	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
 	import flash.filters.GlowFilter;
 	import flash.utils.Dictionary;
@@ -30,11 +34,16 @@ package
 
 		private var mod:StageEditorMod;
 		private var m_box:Dictionary;
+		private var m_nudgeX:Number;
+		private var m_nudgeY:Number;
+		private var m_nudgeStage:Stage;
 
 		public function StageEditBar(owner:StageEditorMod)
 		{
 			mod = owner;
 			m_box = new Dictionary(true);
+			m_nudgeX = 0;
+			m_nudgeY = 0;
 		}
 
 		internal function attachEditButton(menu:*):void
@@ -85,6 +94,7 @@ package
 				return;
 			};
 			layoutBottomButtons();
+			hookNudgeKeys();
 			mod.m_layout.hookSssHandClip(mod.m_pageBtn);
 			mod.m_layout.hookSssHandClip(mod.m_addBtn);
 			mod.m_layout.hookSssHandClip(mod.m_restoreBtn);
@@ -167,7 +177,9 @@ package
 		internal function layoutBottomButtons():void
 		{
 			var y:Number;
+			var clusterY:Number;
 			y = mod.m_layout.gameSize().h * 0.5 - 36;
+			clusterY = y + m_nudgeY;
 			if (mod.m_editBtn)
 			{
 				mod.m_editBtn.visible = false;
@@ -181,7 +193,7 @@ package
 			if (mod.m_bgBtn)
 			{
 				mod.m_bgBtn.x = leftClusterX();
-				mod.m_bgBtn.y = y;
+				mod.m_bgBtn.y = clusterY;
 				mod.m_bgBtn.visible = !mod.m_editing;
 				mod.m_bgBtn.alpha = 1;
 				EditBar.setLabel(mod.m_bgBtn, mod.m_bgPicking ? "CANCEL BG" : "SET STAGE BG");
@@ -190,12 +202,12 @@ package
 			if (mod.m_spaceBtn)
 			{
 				mod.m_spaceBtn.x = leftClusterX() + 108 + 8;
-				mod.m_spaceBtn.y = y;
+				mod.m_spaceBtn.y = clusterY;
 				mod.m_spaceBtn.visible = !mod.m_editing && mod.m_bgPicking;
 				mod.m_spaceBtn.alpha = 1;
 				paint(mod.m_spaceBtn, false);
 			};
-			layoutPageArrows(y);
+			layoutPageArrows(clusterY);
 			if (mod.m_sortBtn)
 			{
 				mod.m_sortBtn.x = bottomSlotX(2);
@@ -328,6 +340,70 @@ package
 			};
 		}
 
+		private function hookNudgeKeys():void
+		{
+			var st:Stage;
+			st = mod.m_host ? (mod.m_host.stage as Stage) : null;
+			if (!st || st == m_nudgeStage)
+			{
+				return;
+			};
+			m_nudgeStage = st;
+			st.addEventListener(KeyboardEvent.KEY_DOWN, onNudgeKey, true, 200);
+		}
+
+		private function unhookNudgeKeys():void
+		{
+			if (!m_nudgeStage)
+			{
+				return;
+			};
+			m_nudgeStage.removeEventListener(KeyboardEvent.KEY_DOWN, onNudgeKey, true);
+			m_nudgeStage = null;
+		}
+
+		private function onNudgeKey(e:KeyboardEvent):void
+		{
+			var step:int;
+			var line:String;
+			if (!e || mod.m_editing)
+			{
+				return;
+			};
+			if (e.keyCode != 37 && e.keyCode != 38 && e.keyCode != 39 && e.keyCode != 40)
+			{
+				return;
+			};
+			e.stopImmediatePropagation();
+			step = e.shiftKey ? 10 : 1;
+			if (e.keyCode == 37)
+			{
+				m_nudgeX = m_nudgeX - step;
+			}
+			else if (e.keyCode == 39)
+			{
+				m_nudgeX = m_nudgeX + step;
+			}
+			else if (e.keyCode == 38)
+			{
+				m_nudgeY = m_nudgeY - step;
+			}
+			else
+			{
+				m_nudgeY = m_nudgeY + step;
+			};
+			layoutBottomButtons();
+			line = "setStageBg x=" + int(mod.m_bgBtn ? mod.m_bgBtn.x : 0) + " y=" + int(mod.m_bgBtn ? mod.m_bgBtn.y : 0) + " nudgeX=" + m_nudgeX + " nudgeY=" + m_nudgeY;
+			try
+			{
+				Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, line);
+			}
+			catch (clipErr:*)
+			{
+			};
+			mod.log(line);
+		}
+
 		internal function detachEditButton():void
 		{
 			mod.m_addUi.closeAddPopup();
@@ -348,6 +424,7 @@ package
 			detachBarButton(mod.m_pageBtn, onPageButtonClick);
 			detachBarButton(mod.m_confirmBtn, onConfirmClick);
 			detachBarButton(mod.m_removeAllBtn, onRemoveAllClick);
+			unhookNudgeKeys();
 			mod.m_editBtn = null;
 			mod.m_backBtn = null;
 			mod.m_pagePrev = null;
@@ -645,7 +722,7 @@ package
 			{
 				x = LEFT_X;
 			};
-			return (x);
+			return (x + m_nudgeX);
 		}
 
 		private function pageRowX():Number
