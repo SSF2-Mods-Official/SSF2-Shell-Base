@@ -8,8 +8,10 @@ package com.mcleodgaming.ssf2.modhost
    import flash.display.*;
    import flash.events.*;
    import flash.filesystem.*;
+   import flash.net.URLRequest;
    import flash.system.*;
    import flash.utils.ByteArray;
+   import flash.utils.Timer;
    import flash.utils.getDefinitionByName;
    import flash.utils.getQualifiedClassName;
 
@@ -60,6 +62,19 @@ package com.mcleodgaming.ssf2.modhost
       private static var m_bootReadyCallbacks:Array = null;
       
       private static var m_loaders:Object = {};
+      
+      /** loadBytes does not keep the buffer. Dropping it stalls that mod forever. */
+      private static var m_loadBytes:Object = {};
+      
+      private static var m_modSwfQueue:Array = [];
+      
+      private static var m_modSwfActive:Boolean = false;
+      
+      private static var m_swfWatch:Timer = null;
+      
+      private static var m_swfWatchId:String = "";
+      
+      private static var m_swfWatchTicks:int = 0;
       
       private static var m_domains:Array = [];
       
@@ -2432,6 +2447,9 @@ package com.mcleodgaming.ssf2.modhost
             }
          }
          m_loaders = {};
+         m_loadBytes = {};
+         m_modSwfQueue = [];
+         m_modSwfActive = false;
          m_domains = [];
          for(id in m_mods)
          {
@@ -2450,7 +2468,80 @@ package com.mcleodgaming.ssf2.modhost
          }
       }
       
+      private static function armSwfWatch(id:String) : void
+      {
+         m_swfWatchId = id;
+         m_swfWatchTicks = 0;
+         if(m_swfWatch == null)
+         {
+            m_swfWatch = new Timer(1000);
+            m_swfWatch.addEventListener(TimerEvent.TIMER,onSwfWatch);
+         }
+         m_swfWatch.reset();
+         m_swfWatch.start();
+      }
+      
+      private static function onSwfWatch(param1:TimerEvent) : void
+      {
+         var loader:Loader = null;
+         var loaded:int = -1;
+         var total:int = -1;
+         ++m_swfWatchTicks;
+         loader = m_loaders[m_swfWatchId] as Loader;
+         if(Boolean(loader) && Boolean(loader.contentLoaderInfo))
+         {
+            loaded = loader.contentLoaderInfo.bytesLoaded;
+            total = loader.contentLoaderInfo.bytesTotal;
+         }
+         GameLog.write("[ModHost] swf " + m_swfWatchId + " step=wait ticks=" + m_swfWatchTicks + " loaded=" + loaded + " total=" + total + " pending=" + m_pendingSwfLoads);
+         if(m_swfWatchTicks >= 8)
+         {
+            m_swfWatch.stop();
+         }
+      }
+      
+      private static function stopSwfWatch() : void
+      {
+         if(Boolean(m_swfWatch))
+         {
+            m_swfWatch.stop();
+         }
+      }
+      
       private static function loadModSwf(param1:ModInfo, param2:Boolean) : void
+      {
+         if(m_modSwfQueue == null)
+         {
+            m_modSwfQueue = [];
+         }
+         m_modSwfQueue.push({
+            "info":param1,
+            "boot":param2
+         });
+         ++m_pendingSwfLoads;
+         pumpModSwfQueue();
+      }
+      
+      private static function pumpModSwfQueue() : void
+      {
+         var job:Object = null;
+         if(m_modSwfActive || !m_modSwfQueue || m_modSwfQueue.length == 0)
+         {
+            return;
+         }
+         m_modSwfActive = true;
+         job = m_modSwfQueue.shift();
+         loadOneModSwf(job.info as ModInfo,Boolean(job.boot));
+      }
+      
+      private static function modSwfFinished() : void
+      {
+         stopSwfWatch();
+         m_modSwfActive = false;
+         pumpModSwfQueue();
+      }
+      
+      private static function loadOneModSwf(param1:ModInfo, param2:Boolean) : void
       {
          var info:ModInfo = null;
          var bootAfter:Boolean = false;
@@ -2475,13 +2566,35 @@ package com.mcleodgaming.ssf2.modhost
          {
          }
          GameLog.write("[ModHost] loading " + info.id + " MenuDefined=" + parentDomain.hasDefinition("com.mcleodgaming.ssf2.menus.Menu") + " via loadBytes");
-         ++m_pendingSwfLoads;
          m_loaders[info.id] = loader;
+         loader.contentLoaderInfo.addEventListener(Event.INIT,function(param1:Event):void
+         {
+            GameLog.write("[ModHost] swf " + info.id + " step=init");
+         });
+         loader.contentLoaderInfo.addEventListener(ProgressEvent.PROGRESS,function(param1:ProgressEvent):void
+         {
+            if(info.id == "expansions")
+            {
+               GameLog.write("[ModHost] swf expansions step=progress loaded=" + param1.bytesLoaded + " total=" + param1.bytesTotal);
+            }
+         });
+         try
+         {
+            loader.uncaughtErrorEvents.addEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR,function(param1:UncaughtErrorEvent):void
+            {
+               GameLog.write("[ModHost] swf " + info.id + " step=uncaught " + param1.error);
+            });
+         }
+         catch(watchErr:*)
+         {
+         }
          loader.contentLoaderInfo.addEventListener(Event.COMPLETE,function(param1:Event):void
          {
             var e:Event = param1;
             var entry:* = undefined;
             var li:LoaderInfo = e.target as LoaderInfo;
+            GameLog.write("[ModHost] swf " + info.id + " step=complete");
+            delete m_loadBytes[info.id];
             finishOneModSwf();
             try
             {
@@ -2495,7 +2608,9 @@ package com.mcleodgaming.ssf2.modhost
                   info.runtimeClass = entry as Class;
                   if(bootAfter)
                   {
+                     GameLog.write("[ModHost] swf " + info.id + " step=bootInstance");
                      bootInstance(info);
+                     GameLog.write("[ModHost] swf " + info.id + " step=bootInstance-done");
                   }
                }
                else if(Boolean(li.content) && "onBoot" in li.content)
@@ -2503,7 +2618,9 @@ package com.mcleodgaming.ssf2.modhost
                   if(bootAfter)
                   {
                      m_bootInstances[info.id] = li.content;
+                     GameLog.write("[ModHost] swf " + info.id + " step=onBoot");
                      tryCall(li.content,"onBoot",[ModHost]);
+                     GameLog.write("[ModHost] swf " + info.id + " step=onBoot-done");
                   }
                }
                else
@@ -2517,18 +2634,23 @@ package com.mcleodgaming.ssf2.modhost
                GameLog.write("[ModHost] SWF init " + info.id + ": " + err.message);
             }
             maybeFireBootModsReady();
+            modSwfFinished();
          });
          loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR,function(param1:IOErrorEvent):void
          {
+            delete m_loadBytes[info.id];
             finishOneModSwf();
             GameLog.write("[ModHost] SWF load failed " + info.id + ": " + param1.text);
             maybeFireBootModsReady();
+            modSwfFinished();
          });
          loader.contentLoaderInfo.addEventListener(SecurityErrorEvent.SECURITY_ERROR,function(param1:SecurityErrorEvent):void
          {
+            delete m_loadBytes[info.id];
             finishOneModSwf();
             GameLog.write("[ModHost] SWF security " + info.id + ": " + param1.text);
             maybeFireBootModsReady();
+            modSwfFinished();
          });
          try
          {
@@ -2538,6 +2660,7 @@ package com.mcleodgaming.ssf2.modhost
                finishOneModSwf();
                GameLog.write("[ModHost] missing mod.swf " + info.swfPath);
                maybeFireBootModsReady();
+               modSwfFinished();
                return;
             }
             stream = new FileStream();
@@ -2550,8 +2673,15 @@ package com.mcleodgaming.ssf2.modhost
                finishOneModSwf();
                GameLog.write("[ModHost] refused " + info.id + " unsafe swf");
                maybeFireBootModsReady();
+               modSwfFinished();
                return;
             }
+            m_loadBytes[info.id] = bytes;
+            if(info.id == "expansions")
+            {
+               armSwfWatch(info.id);
+            }
+            GameLog.write("[ModHost] swf " + info.id + " step=call api=loadBytes n=" + bytes.length);
             loader.loadBytes(bytes,ctx);
          }
          catch(err:Error)
@@ -2559,6 +2689,7 @@ package com.mcleodgaming.ssf2.modhost
             finishOneModSwf();
             GameLog.write("[ModHost] loadModSwf " + info.id + ": " + err.message + "\n" + err.getStackTrace());
             maybeFireBootModsReady();
+            modSwfFinished();
          }
       }
       

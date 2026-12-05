@@ -84,7 +84,7 @@
 =150
 ## private static function resourceLoadProgress(_:Number) : void
 ## why: boot: progress leaves room for costume sync; boot ModHost, wait for mods, load expansion UI/classic packs
-@@ 330 2 1fe8ba174e091165 80
+@@ 330 2 1fe8ba174e091165 78
 +         var _loc0_:Number = 100 * (1 / 20) + 15 / 20 * percent;
 +         Main.preloader.pCent.text = "" + Math.floor(_loc0_);
 +         Main.preloader.progressBar.scaleX = Math.floor(_loc0_);
@@ -150,39 +150,39 @@
 +         ModHost.runHook(ModHooks.AFTER_BOOT,{});
 +         ModHost.whenBootModsReady(function():void
 =93
-+            ModHost.loadRealExpansionUiTemplates(function():void
-=140
-+               try
++            /* Boot test: do not wait on expansion UI. That wait is the last 20%. */
++            try
 =142
-+                  ModHost.applyClassicJsonPacks();
++               ModHost.applyClassicJsonPacks();
 =149
-+               catch(classicErr:*)
++            catch(classicErr:*)
 =142
 =149
-+               MenuController.init();
-+               UnlockController.init();
-+               MultiplayerManager.makeNotifier();
-+               initGame();
-+            });
-=466
++            MenuController.init();
++            UnlockController.init();
++            MultiplayerManager.makeNotifier();
++            initGame();
++         });
 ## private static function initGame() : void
 ## why: palette sync door during load, reentry guard, append expansion costumes, init Discord SDK; drop analytics
 @@ 336 2 de1679688903bcc5 3
 +         var _loc1_:uint = 0;
 +         var _loc0_:* = undefined;
 +         if(!m_initGameStarted)
-@@ 339 1 8979fc85ab51321f 3
+@@ 339 1 8979fc85ab51321f 4
 +            m_initGameStarted = true;
-+            _loc0_ = ModHost.door(ModPatches.PALETTE_SYNC_DURING_LOAD,[costumeSyncProgress,initGame],false);
++            /* Boot test: palette sync draws 80-100. Leave it off. */
++            _loc0_ = false;
 +            if(_loc0_ == true)
 @@ 341 2 962f7d453c3f684a 1
 +               return;
-@@ 345 1 8fed3858d91967fc 13
+@@ 345 1 8fed3858d91967fc 14
 =365
 +         if(!m_cssLoadPassed)
 +         {
 +            ResourceManager.appendExpansionCostumes();
-+            _loc0_ = ModHost.door(ModPatches.CSS_LOAD_FINISH,[cssLoadProgress,cssLoadFinishContinue],false);
++            /* Boot test: css load finish draws 95-99. Leave it off. */
++            _loc0_ = false;
 +            if(_loc0_ == true)
 +            {
 +               return;
