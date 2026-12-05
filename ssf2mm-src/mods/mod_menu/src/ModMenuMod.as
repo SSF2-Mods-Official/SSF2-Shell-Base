@@ -140,6 +140,7 @@ package
 			};
 			m_nudgeStage = st;
 			st.addEventListener(KeyboardEvent.KEY_DOWN, onNudge, true, 200);
+			EngineRefs.gameLog("[mod_menu] nudge on x=" + int(m_button.x) + " y=" + int(m_button.y));
 		}
 
 		private function onNudge(e:KeyboardEvent):void
@@ -180,7 +181,7 @@ package
 			catch (clipErr:*)
 			{
 			};
-			trace("[mod_menu] " + line);
+			EngineRefs.gameLog("[mod_menu] " + line);
 		}
 
 		private function optionsBox(menu:*):*
@@ -197,7 +198,7 @@ package
 				sub = readProp(menu, String(names[i]));
 				if (hasAddChild(sub))
 				{
-					trace("[mod_menu] options button box=" + names[i]);
+					EngineRefs.gameLog("[mod_menu] options button box=" + names[i]);
 					return sub;
 				};
 				i++;
@@ -217,7 +218,7 @@ package
 					sub = readProp(menu, String(node.@name));
 					if (sub != menu && hasAddChild(sub))
 					{
-						trace("[mod_menu] options button box=" + node.@name);
+						EngineRefs.gameLog("[mod_menu] options button box=" + node.@name);
 						return sub;
 					};
 				};
@@ -226,12 +227,12 @@ package
 					sub = readProp(menu, String(node.@name));
 					if (hasAddChild(sub))
 					{
-						trace("[mod_menu] options button box=" + node.@name);
+						EngineRefs.gameLog("[mod_menu] options button box=" + node.@name);
 						return sub;
 					};
 				};
 			};
-			trace("[mod_menu] options button missing");
+			EngineRefs.gameLog("[mod_menu] options button missing");
 			return null;
 		}
 
