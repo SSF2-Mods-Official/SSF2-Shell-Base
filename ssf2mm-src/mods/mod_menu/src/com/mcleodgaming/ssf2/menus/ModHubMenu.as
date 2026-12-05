@@ -7,9 +7,7 @@ package com.mcleodgaming.ssf2.menus
 
 	import flash.display.MovieClip;
 	import flash.events.Event;
-	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
-	import flash.ui.Keyboard;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
@@ -30,8 +28,6 @@ package com.mcleodgaming.ssf2.menus
 		private var m_mask:MovieClip;
 		private var m_bar:MovieClip;
 		private var m_group:MovieClip;
-		private var m_nudgeX:Number;
-		private var m_nudgeY:Number;
 		private var m_drag:Boolean;
 		private var m_upOk:Boolean;
 		private var m_downOk:Boolean;
@@ -47,8 +43,6 @@ package com.mcleodgaming.ssf2.menus
 			var child:MovieClip;
 			super();
 			m_host = host;
-			m_nudgeX = 0;
-			m_nudgeY = 0;
 			m_page = "hub";
 			m_subMenu = ResourceManager.getLibraryMC("menu_options");
 			m_backgroundID = "space";
@@ -88,7 +82,6 @@ package com.mcleodgaming.ssf2.menus
 			m_subMenu.bg_top.home_btn.addEventListener(MouseEvent.CLICK, onHome);
 			Main.Root.stage.addEventListener(Event.ENTER_FRAME, manageMenuMappings);
 			Main.Root.stage.addEventListener(MouseEvent.MOUSE_WHEEL, onWheel);
-			Main.Root.stage.addEventListener(KeyboardEvent.KEY_DOWN, onNudgeKey);
 			logOptionsGone();
 		}
 
@@ -200,7 +193,6 @@ package com.mcleodgaming.ssf2.menus
 			m_subMenu.bg_top.home_btn.removeEventListener(MouseEvent.CLICK, onHome);
 			Main.Root.stage.removeEventListener(Event.ENTER_FRAME, manageMenuMappings);
 			Main.Root.stage.removeEventListener(MouseEvent.MOUSE_WHEEL, onWheel);
-			Main.Root.stage.removeEventListener(KeyboardEvent.KEY_DOWN, onNudgeKey);
 			Main.Root.stage.removeEventListener(MouseEvent.MOUSE_MOVE, onBarMove);
 			Main.Root.stage.removeEventListener(MouseEvent.MOUSE_UP, onBarUp);
 		}
@@ -313,38 +305,8 @@ package com.mcleodgaming.ssf2.menus
 			{
 				return;
 			};
-			m_group.x = m_nudgeX;
-			m_group.y = m_nudgeY;
-		}
-
-		private function onNudgeKey(e:KeyboardEvent):void
-		{
-			if (m_page != "mods")
-			{
-				return;
-			};
-			if (e.keyCode == Keyboard.LEFT)
-			{
-				m_nudgeX = m_nudgeX - 1;
-			}
-			else if (e.keyCode == Keyboard.RIGHT)
-			{
-				m_nudgeX = m_nudgeX + 1;
-			}
-			else if (e.keyCode == Keyboard.UP)
-			{
-				m_nudgeY = m_nudgeY - 1;
-			}
-			else if (e.keyCode == Keyboard.DOWN)
-			{
-				m_nudgeY = m_nudgeY + 1;
-			}
-			else
-			{
-				return;
-			};
-			placeGroup();
-			EngineRefs.gameLog("[mod_menu] mods x=" + m_nudgeX + " y=" + m_nudgeY);
+			m_group.x = 0;
+			m_group.y = 34;
 		}
 
 		private function onBarDown(e:MouseEvent):void
@@ -688,7 +650,7 @@ package com.mcleodgaming.ssf2.menus
 			m_page = "mods";
 			buildRows(labels, presses, onHub);
 			placeGroup();
-			EngineRefs.gameLog("[mod_menu] mods x=" + m_nudgeX + " y=" + m_nudgeY);
+			EngineRefs.gameLog("[mod_menu] mods x=0 y=34");
 		}
 
 		private function toggleMod(id:String):Function
