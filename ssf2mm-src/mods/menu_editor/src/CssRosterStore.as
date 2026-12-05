@@ -1,5 +1,6 @@
 package
 {
+	import flash.utils.ByteArray;
 	import flash.utils.getTimer;
 
 	/**
@@ -12,6 +13,8 @@ package
 		private static const SAVE_KEY_OLD:String = "css_editor.rows";
 		private static const SAVE_PAGES:String = "css_editor_pages";
 		private static const SAVE_SEEN:String = "css_editor_seen_expansions";
+		[Embed(source="../og_character_select.json", mimeType="application/octet-stream")]
+		private static const OgScreenBytes:Class;
 
 		private var mod:CssEditorMod;
 		private var m_defaultIcon:Object;
@@ -678,8 +681,17 @@ package
 
 		private function loadOgScreen():Object
 		{
+			var bytes:ByteArray;
 			var data:Object;
-			data = EditorEngine.appJson("data/ssf2mm/menu_editor/og_character_select.json");
+			try
+			{
+				bytes = new OgScreenBytes() as ByteArray;
+				data = JSON.parse(bytes.readUTFBytes(bytes.length));
+			}
+			catch (err:*)
+			{
+				data = null;
+			};
 			return (data && data.rows ? data : null);
 		}
 	}

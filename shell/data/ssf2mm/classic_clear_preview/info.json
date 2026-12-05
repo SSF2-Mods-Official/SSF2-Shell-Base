@@ -1,8 +1,0 @@
-{
-  "name": "Classic Clear Preview",
-  "creator": "SSF2 Mod Manager",
-  "type": "Mod",
-  "description": "JUMP on CSS: edit Classic map / All-Star / results / select-mask placement. Saves info.json portraits; select re-bakes select.png.",
-  "enabled": true,
-  "settings": []
-}

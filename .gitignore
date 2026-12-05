@@ -1,5 +1,6 @@
 Build/
 ssf2-swfs/
+shell/data/ssf2mm/*-app.xml
 work/
 __pycache__/
 *.pyc

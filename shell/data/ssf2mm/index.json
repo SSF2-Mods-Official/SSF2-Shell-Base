@@ -43,7 +43,16 @@
       "lifetime": "boot",
       "entryClass": "CssSpritePreviewMod",
       "enabledByDefault": false,
-      "swf": "css_sprite_preview.swf"
+      "swf": "css_sprite_preview.swf",
+      "enabled": false,
+      "settings": [
+        {
+          "id": "clickDrag",
+          "label": "Click and drag sprites",
+          "type": "bool",
+          "value": "false"
+        }
+      ]
     },
     {
       "id": "debug",

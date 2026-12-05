@@ -47,7 +47,7 @@ package
 		private var m_selectMenu:*;
 		/** Manage Mods: click-and-drag / blastzone throw. Default on. */
 		private var m_clickDrag:Boolean = true;
-		private static const INFO_REL:String = "data/ssf2mm/css_sprite_preview/info.json";
+		private static const INFO_REL:String = "data/ssf2mm/index.json";
 		private var m_lastInfoStamp:String = "";
 		private var m_pollAccum:int = 0;
 		/** Resource id in-flight per port — sweep must not unload these mid-load. */
@@ -234,24 +234,45 @@ package
 			registerMenu();
 		}
 
-		/** info.json enabled:false → pack stays loaded but does nothing until F1 toggle. */
-		private function loadFeatureFromInfo():void
+		/** index.json Mods enabled:false → pack stays loaded but does nothing until F1 toggle. */
+		private function cssModRecord():Object
 		{
 			var file:File;
 			var stream:FileStream;
 			var data:Object;
+			var mods:Array;
+			var i:int;
+			var row:Object;
+			file = File.applicationDirectory.resolvePath(INFO_REL);
+			if (!file || !file.exists)
+			{
+				return (null);
+			};
+			stream = new FileStream();
+			stream.open(file, FileMode.READ);
+			data = JSON.parse(stream.readUTFBytes(stream.bytesAvailable));
+			stream.close();
+			mods = data && data["Mods"] is Array ? data["Mods"] as Array : null;
+			i = 0;
+			while (mods && i < mods.length)
+			{
+				row = mods[i];
+				i++;
+				if (row && String(row["id"] || "") == "css_sprite_preview")
+				{
+					return (row);
+				};
+			};
+			return (null);
+		}
+
+		private function loadFeatureFromInfo():void
+		{
+			var data:Object;
 			m_featureOn = true;
 			try
 			{
-				file = File.applicationDirectory.resolvePath(INFO_REL);
-				if (!file || !file.exists)
-				{
-					return;
-				};
-				stream = new FileStream();
-				stream.open(file, FileMode.READ);
-				data = JSON.parse(stream.readUTFBytes(stream.bytesAvailable));
-				stream.close();
+				data = cssModRecord();
 				if (data && data["enabled"] === false)
 				{
 					m_featureOn = false;
@@ -259,23 +280,11 @@ package
 			}
 			catch (err:*)
 			{
-				try
-				{
-					if (stream)
-					{
-						stream.close();
-					};
-				}
-				catch (closeErr:*)
-				{
-				};
 			};
 		}
 
 		private function loadClickDragSetting():void
 		{
-			var file:File;
-			var stream:FileStream;
 			var data:Object;
 			var settings:Array;
 			var i:int;
@@ -286,17 +295,13 @@ package
 			next = true;
 			try
 			{
-				file = File.applicationDirectory.resolvePath(INFO_REL);
-				if (!file || !file.exists)
+				data = cssModRecord();
+				if (!data)
 				{
 					applyClickDrag(next);
 					return;
 				};
-				stream = new FileStream();
-				stream.open(file, FileMode.READ);
-				data = JSON.parse(stream.readUTFBytes(stream.bytesAvailable));
-				stream.close();
-				settings = data && data["settings"] is Array ? data["settings"] as Array : null;
+				settings = data["settings"] is Array ? data["settings"] as Array : null;
 				i = 0;
 				while (settings && i < settings.length)
 				{
@@ -314,16 +319,6 @@ package
 			}
 			catch (err:*)
 			{
-				try
-				{
-					if (stream)
-					{
-						stream.close();
-					};
-				}
-				catch (closeErr:*)
-				{
-				};
 			};
 			applyClickDrag(next);
 		}
