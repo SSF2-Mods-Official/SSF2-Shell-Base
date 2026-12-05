@@ -83,14 +83,14 @@ package
 
 		private function ensureOptionsButton(menu:*):void
 		{
-			var anchor:DisplayObject;
-			var parent:DisplayObjectContainer;
+			var anchor:*;
+			var parent:*;
 			if (m_button && m_button.parent)
 			{
 				return;
 			};
 			anchor = findOptionsAnchor(menu);
-			parent = anchor ? (anchor.parent as DisplayObjectContainer) : (menu as DisplayObjectContainer);
+			parent = anchor ? anchor.parent : menu;
 			if (!parent)
 			{
 				return;
@@ -109,13 +109,13 @@ package
 			parent.addChild(m_button);
 		}
 
-		private function findOptionsAnchor(root:DisplayObject):DisplayObject
+		private function findOptionsAnchor(root:*):*
 		{
-			var best:DisplayObject;
+			var best:*;
 			var bestX:Number;
 			best = null;
 			bestX = -1;
-			visit(root, 0, function (d:DisplayObject):void
+			visit(root, 0, function (d:*):void
 			{
 				var label:String;
 				label = labelOf(d);
@@ -131,48 +131,54 @@ package
 			return best;
 		}
 
-		private function visit(node:DisplayObject, depth:int, fn:Function):void
+		private function visit(node:*, depth:int, fn:Function):void
 		{
-			var box:DisplayObjectContainer;
 			var i:int;
+			var n:int;
 			if (!node || depth > 6)
 			{
 				return;
 			};
 			fn(node);
-			box = node as DisplayObjectContainer;
-			if (!box)
+			try
+			{
+				n = int(node.numChildren);
+			}
+			catch (err:*)
 			{
 				return;
 			};
 			i = 0;
-			while (i < box.numChildren)
+			while (i < n)
 			{
-				visit(box.getChildAt(i), depth + 1, fn);
+				visit(node.getChildAt(i), depth + 1, fn);
 				i++;
 			};
 		}
 
-		private function labelOf(d:DisplayObject):String
+		private function labelOf(d:*):String
 		{
 			var tf:TextField;
 			var i:int;
-			var box:DisplayObjectContainer;
+			var n:int;
 			var text:String;
 			tf = d as TextField;
 			if (tf && tf.text)
 			{
 				return tf.text.toLowerCase();
 			};
-			box = d as DisplayObjectContainer;
-			if (!box)
+			try
+			{
+				n = int(d.numChildren);
+			}
+			catch (err:*)
 			{
 				return "";
 			};
 			i = 0;
-			while (i < box.numChildren && i < 8)
+			while (i < n && i < 8)
 			{
-				text = labelOf(box.getChildAt(i));
+				text = labelOf(d.getChildAt(i));
 				if (text == "sound" || text == "quality" || text == "controls")
 				{
 					return text;
