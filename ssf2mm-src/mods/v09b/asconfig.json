@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "source-path": ["src", "../_shared/src"],
+    "source-path": ["src", "../_shared"],
     "load-externs": [
       "../../engine/engine2-link-report.xml",
       "../../engine/engine1-link-report.xml"

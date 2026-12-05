@@ -13,7 +13,7 @@ group: Mods
 | --- |
 | Engine | `patches/shared` or the hash override: `net/MultiplayerManager.as`, `mgn/net/MGNClient.as`, `controllers/GameSettings.as` |
 | Mods | `music_player`, `camera_background`, `palette_maker` |
-| Shared code | `_shared/src/ssf2mm/shared/MusicOverrideCodec.as` |
+| Shared code | `_shared/ssf2mm/shared/MusicOverrideCodec.as` |
 | New fields sent | None in match or player settings. Probe: one top-level `ssf2mm` key in room data. |
 | Related | [Built-in mods](built-in-mods.md), [Music player](music-player.md), [Costume recolor](costume-recolor.md) |
 
@@ -105,7 +105,7 @@ Different expansion costume sets would shift stock counts between players. That 
 
 ## Files
 
-- `ssf2mm-src/mods/_shared/src/ssf2mm/shared/MusicOverrideCodec.as`, fixture `_shared/fixture/MusicOverrideCodecFixture`
+- `ssf2mm-src/mods/_shared/ssf2mm/shared/MusicOverrideCodec.as`, fixture `_shared/fixture/MusicOverrideCodecFixture`
 - `ssf2mm-src/mods/music_player/src/MusicModMatchMusic.as`
 - `ssf2mm-src/mods/camera_background/src/CameraBackgroundMod.as`
 - `ssf2mm-src/mods/palette_maker/src/com/sbxmod/paletteMaker/CostumeNetIndex.as`, fixture `palette_maker/fixture/CostumeNetIndexFixture`

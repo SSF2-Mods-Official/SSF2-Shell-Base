@@ -56,7 +56,7 @@ A bitmap in the stage file has no linkage name. The image tag starts with a char
 | `src/Views/MakeModsWindow.xaml` | Stage asset swap |
 | `SSF2 Shell/src/mods/menu_editor/src/StageAssetSwap.as` | Replaces the bitmap tags in the buffer |
 | `SSF2 Shell/src/mods/menu_editor/src/StageAssetSlot.as` | Loads the buffer for the slot |
-| `SSF2 Shell/src/mods/_shared/src/ssf2mm/shared/StageAssetCatalog.as` | Reads the pack |
+| `ssf2mm-src/mods/_shared/ssf2mm/shared/StageAssetCatalog.as` | Reads the pack |
 
 ## Check
 

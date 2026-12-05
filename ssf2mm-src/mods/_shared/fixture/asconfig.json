@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "source-path": [".", "../src"],
+    "source-path": [".", ".."],
     "output": "HsvWheelFixture.swf",
     "target-player": "32.0",
     "swf-version": 44,

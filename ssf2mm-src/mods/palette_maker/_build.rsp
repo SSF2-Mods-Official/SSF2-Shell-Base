@@ -1,6 +1,6 @@
 -load-config+=air-config.xml
 -source-path+=src
--source-path+=../_shared/src
+-source-path+=../_shared
 -load-externs+=../../engine/engine2-link-report.xml
 -load-externs+=../../engine/engine1-link-report.xml
 -external-library-path+=../../engine/engine1-code.swc

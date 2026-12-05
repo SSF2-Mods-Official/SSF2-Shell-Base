@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "source-path": [".", "../src", "../../_shared/src"],
+    "source-path": [".", "../src", "../../_shared"],
     "output": "ColorGroupPersistFixture.swf",
     "target-player": "32.0",
     "swf-version": 44,
