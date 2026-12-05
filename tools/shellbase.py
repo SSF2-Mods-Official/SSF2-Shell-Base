@@ -31,7 +31,7 @@ SHARED = ROOT / "patches" / "shared"
 OVERRIDES = ROOT / "patches" / "overrides"
 ADDED = ROOT / "patches" / "added"
 BASES = ROOT / "patches" / "bases"
-EXTERNS = ROOT / "patches" / "externs"
+EXTERNS = ROOT / "ssf2mm-src" / "engine" / "resources"
 # sha -> the one override folder checked before shared.
 SHA_BUILD = {
     "9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4": "installer-64",
@@ -1440,7 +1440,7 @@ def cmd_capture(a):
     shell_assets = shell / "expansions" / "decompiled" / "engine2" / "_assets"
     externs = shell / "expansions" / "decompiled" / "engine2" / "externs"
 
-    reset_dir(EXTERNS)
+    EXTERNS.mkdir(parents=True, exist_ok=True)
     for name in ("engine1.swc", "link-report.xml"):
         shutil.copyfile(externs / name, EXTERNS / name)
 

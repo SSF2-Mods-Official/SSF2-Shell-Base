@@ -64,7 +64,7 @@ One mod: `tools/build-mod.ps1 <id>` compiles `ssf2mm-src/mods/<id>` with that fo
 | Coding folder | `runtime/shell-dev` (`asconfig.json`). Visual Studio Code runs SSF2 Stream from `.vscode/extensions/ssf2-shell.ssf2-stream-0.8.21`. That copy's `resolveDevFolder` looks beside `SSF2 Shell` at `runtime/shell-dev`. |
 | Super Debug | `launchSsf2Debug` passes `resolveAneExtdir`, the junction with no space. ADL drops `-extdir` when the path contains a space, and `titleMenu` then throws Error #3500 on `updateActivity`. The debug session opens the SSF2 Game output. |
 
-`ssf2mm-src/engine/resources` holds `engine1-code.swc` and the link reports a mod compile uses. Do not ship that SWC with the game.
+`ssf2mm-src/engine/resources` is the one compiler library. A mod compile uses `engine1-code.swc`, `SSF2.swc`, and the two link reports. The engine2 compile uses `engine1.swc` and `link-report.xml` from that same folder, plus `airglobal.swc`. Do not ship those SWCs with the game.
 
 ## Essential packs
 
