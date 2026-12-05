@@ -89,11 +89,15 @@ package
 			{
 				return;
 			};
-			anchor = findOptionsAnchor(menu);
-			parent = anchor ? anchor.parent : menu;
+			parent = optionsBox(menu);
 			if (!parent)
 			{
 				return;
+			};
+			anchor = findOptionsAnchor(parent);
+			if (anchor && anchor.parent)
+			{
+				parent = anchor.parent;
 			};
 			m_button = makeButton("Mod Menu", 140, 36, onOptionsClick);
 			if (anchor)
@@ -106,7 +110,28 @@ package
 				m_button.x = 520;
 				m_button.y = 180;
 			};
-			parent.addChild(m_button);
+			try
+			{
+				parent.addChild(m_button);
+			}
+			catch (addErr:*)
+			{
+				m_button = null;
+			};
+		}
+
+		private function optionsBox(menu:*):*
+		{
+			var sub:*;
+			try
+			{
+				sub = menu["SubMenu"] || menu["m_subMenu"] || menu["subMenu"];
+			}
+			catch (err:*)
+			{
+				sub = null;
+			};
+			return sub;
 		}
 
 		private function findOptionsAnchor(root:*):*
