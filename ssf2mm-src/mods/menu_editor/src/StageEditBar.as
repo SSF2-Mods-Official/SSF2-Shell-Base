@@ -4,6 +4,7 @@ package
 	import flash.display.DisplayObjectContainer;
 	import flash.display.Sprite;
 	import flash.events.MouseEvent;
+	import flash.utils.Dictionary;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
@@ -25,10 +26,12 @@ package
 		private static const HOVER_TEXT:uint = 0x000000;
 
 		private var mod:StageEditorMod;
+		private var m_box:Dictionary;
 
 		public function StageEditBar(owner:StageEditorMod)
 		{
 			mod = owner;
+			m_box = new Dictionary(true);
 		}
 
 		internal function attachEditButton(menu:*):void
@@ -117,11 +120,10 @@ package
 			};
 			if (!isNaN(boxW))
 			{
-				btn["boxW"] = boxW;
-				btn["boxH"] = boxH;
+				m_box[btn] = {"w": boxW, "h": boxH};
 			};
-			w = Number(btn["boxW"]);
-			h = Number(btn["boxH"]);
+			w = m_box[btn] ? Number(m_box[btn].w) : BAR_W;
+			h = m_box[btn] ? Number(m_box[btn].h) : BAR_H;
 			color = hot ? HOVER_TEXT : TEXT;
 			btn.graphics.clear();
 			btn.graphics.beginFill(hot ? HOVER_FILL : FILL, 1);
