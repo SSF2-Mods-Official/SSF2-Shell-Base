@@ -68,13 +68,13 @@ package _shared
 		/** Lucide icons use a 24x24 viewBox. */
 		private static const VIEW:Number = 24;
 
-		public static function draw(g:Graphics, svgClass:Class, boxSize:Number, color:uint = 0xFFFFFF, pad:Number = 4):void
+		public static function draw(g:Graphics, svgClass:Class, boxSize:Number, color:uint = 0xFFFFFF, pad:Number = 4, stroke:Number = 0):void
 		{
-			drawEmbeddedSvg(g, svgClass, boxSize, color, pad);
+			drawEmbeddedSvg(g, svgClass, boxSize, color, pad, stroke);
 		}
 
 		/** Clears g and strokes the icon into a boxSize square, pad pixels in from each edge. */
-		public static function drawEmbeddedSvg(g:Graphics, svgClass:Class, boxSize:Number, color:uint = 0xFFFFFF, pad:Number = 2):void
+		public static function drawEmbeddedSvg(g:Graphics, svgClass:Class, boxSize:Number, color:uint = 0xFFFFFF, pad:Number = 2, stroke:Number = 0):void
 		{
 			var xml:XML;
 			var bytes:ByteArray;
@@ -102,7 +102,7 @@ package _shared
 			scale = (boxSize - pad * 2) / VIEW;
 			m = new Matrix(scale, 0, 0, scale, pad, pad);
 			g.clear();
-			g.lineStyle(Math.max(1, 2 * scale), color, 1, false, "normal", "round", "round");
+			g.lineStyle(stroke > 0 ? stroke : Math.max(1, 2 * scale), color, 1, false, "normal", "round", "round");
 			for each (node in xml..*::path)
 			{
 				SvgPath.draw(g, String(node.@d), m);

@@ -42,8 +42,8 @@ package
 		{
 			mod = owner;
 			m_box = new Dictionary(true);
-			m_nudgeX = 0;
-			m_nudgeY = 0;
+			m_nudgeX = -292;
+			m_nudgeY = 2;
 		}
 
 		internal function attachEditButton(menu:*):void
@@ -755,7 +755,7 @@ package
 				btn.addChild(icon);
 			};
 			box = 16;
-			LucideIcons.draw(icon.graphics, LucideIcons.ARROW_LEFT, box, color, 0);
+			LucideIcons.draw(icon.graphics, LucideIcons.ARROW_LEFT, box, color, 0, 3);
 			icon.scaleX = right ? -1 : 1;
 			icon.x = right ? (ARROW_W + box) * 0.5 : (ARROW_W - box) * 0.5;
 			icon.y = (BAR_H - box) * 0.5;
