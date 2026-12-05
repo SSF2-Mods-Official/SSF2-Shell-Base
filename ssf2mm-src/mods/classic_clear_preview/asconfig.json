@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "source-path": ["src"],
-    "output": "../../../shell/data/ssf2mm/classic_clear_preview/mod.swf",
+    "output": "../../../shell/data/ssf2mm/classic_clear_preview.swf",
     "target-player": "32.0",
     "swf-version": 44,
     "optimize": true,

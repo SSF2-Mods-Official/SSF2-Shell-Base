@@ -1,5 +1,5 @@
 # Compile built-in mods from ssf2mm-src/mods. Engine edits are patches, then shellbase.py build.
-# A mod's asconfig.json writes shell/data/ssf2mm/<id>/mod.swf. This also copies that swf into Build.
+# A mod's asconfig.json writes shell/data/ssf2mm/<id>.swf. This also copies that swf into Build.
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Only = @())
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -64,9 +64,9 @@ foreach ($dir in $dirs) {
 	$swf = if ([System.IO.Path]::IsPathRooted($rel)) { $rel } else { Join-Path $dir.FullName $rel }
 	$swf = [System.IO.Path]::GetFullPath($swf)
 	if (-not (Test-Path -LiteralPath $swf)) { throw "missing $swf" }
-	$destDir = Join-Path $root "Build\data\ssf2mm\$($dir.Name)"
-	if (Test-Path -LiteralPath $destDir) {
-		Copy-Item -LiteralPath $swf -Destination (Join-Path $destDir "mod.swf") -Force
+	$destRoot = Join-Path $root "Build\data\ssf2mm"
+	if (Test-Path -LiteralPath $destRoot) {
+		Copy-Item -LiteralPath $swf -Destination (Join-Path $destRoot "$($dir.Name).swf") -Force
 	}
 	Write-Host "[build-mod] OK $($dir.Name) -> $swf"
 	# Project rule: fixtures run on every build (red fails the build).

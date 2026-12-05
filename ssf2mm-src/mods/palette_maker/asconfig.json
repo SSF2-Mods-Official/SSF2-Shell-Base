@@ -11,7 +11,7 @@
     ],
     "library-path": ["DiscordANE.ane", "RumbleANE.ane", "NativeJoystick.ane"],
     "keep-all-type-selectors": true,
-    "output": "../../../shell/data/ssf2mm/palette_maker/mod.swf",
+    "output": "../../../shell/data/ssf2mm/palette_maker.swf",
     "target-player": "32.0",
     "swf-version": 44,
     "optimize": true,

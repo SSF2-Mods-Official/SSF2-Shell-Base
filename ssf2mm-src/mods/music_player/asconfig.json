@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "source-path": ["src", "../_shared/src"],
-    "output": "../../../shell/data/ssf2mm/music_player/mod.swf",
+    "output": "../../../shell/data/ssf2mm/music_player.swf",
     "target-player": "32.0",
     "swf-version": 44,
     "optimize": true,

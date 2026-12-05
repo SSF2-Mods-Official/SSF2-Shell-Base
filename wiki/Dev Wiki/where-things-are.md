@@ -14,7 +14,7 @@ group: Build
 | Engine edits | `SSF2 Shell Base/patches/engine2`, then `shellbase.py build` |
 | Engine output | `SSF2 Shell Base/Build/data/engine/engine2.swf` |
 | Built-in pack source | `SSF2 Shell Base/ssf2mm-src/mods/<pack id>` |
-| Built-in pack output | `SSF2 Shell Base/shell/data/ssf2mm/<pack id>/mod.swf`, copied to `Build` |
+| Built-in pack output | `SSF2 Shell Base/shell/data/ssf2mm/<pack id>.swf`, copied to `Build` |
 | Optional mod source | `SSF2 Shell Base/Build/expansions/mods` |
 | Runtime state | `SSF2 Shell Base/Build/expansions/state` |
 | Player data | `SSF2 Shell Base/Build/expansions/user` |
@@ -37,7 +37,7 @@ Make Mods → **Modding Tools** decompiles a SWF and compiles a folder or a mod.
 
 An engine edit is a file under `patches/engine2`. From `SSF2 Shell Base`, `python tools/shellbase.py build --vanilla <install> --n2f <Next2Flash>` writes `Build/data/engine/engine2.swf`. The class list stays the one in `patches/engine2/base.json`. Player updates always rebuild from vanilla; see [Shell rebuild](shell-rebuild.md).
 
-One mod: `tools/build-mod.ps1 <id>` compiles `ssf2mm-src/mods/<id>` with that folder's `asconfig.json`. Palette Maker: double-click `ssf2mm-src/mods/palette_maker/rebuild.bat`, or run `tools/build-mod.ps1 palette_maker`. The swf lands in `shell/data/ssf2mm/<id>/mod.swf` and is copied to `Build/data/ssf2mm/<id>/mod.swf`. If `Next2Flash/toolchain/aflex_lite` has no AIR descriptor template, `build-mod.ps1` writes a minimal one under `templates/air`. The compile reads `ssf2mm-src/engine/resources`. A game that is already open keeps the old swf until a full quit.
+One mod: `tools/build-mod.ps1 <id>` compiles `ssf2mm-src/mods/<id>` with that folder's `asconfig.json`. Palette Maker: double-click `ssf2mm-src/mods/palette_maker/rebuild.bat`, or run `tools/build-mod.ps1 palette_maker`. The swf lands in `shell/data/ssf2mm/<id>.swf` and is copied to `Build/data/ssf2mm/<id>.swf`. If `Next2Flash/toolchain/aflex_lite` has no AIR descriptor template, `build-mod.ps1` writes a minimal one under `templates/air`. The compile reads `ssf2mm-src/engine/resources`. A game that is already open keeps the old swf until a full quit.
 
 ## How it works
 

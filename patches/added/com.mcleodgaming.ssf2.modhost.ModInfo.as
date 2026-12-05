@@ -129,5 +129,63 @@ package com.mcleodgaming.ssf2.modhost
          }
          return info;
       }
+      
+      public static function fromRecord(data:Object, dir:File, relativeBase:String, essential:Boolean) : ModInfo
+      {
+         var info:ModInfo = null;
+         var swf:File = null;
+         var i:int = 0;
+         var rawRes:Array = null;
+         var item:Object = null;
+         var copy:Object = null;
+         if(!data || !dir)
+         {
+            return null;
+         }
+         info = new ModInfo();
+         info.folderPath = dir.nativePath;
+         info.folderName = "";
+         info.relativeBase = Boolean(relativeBase) && relativeBase.length > 0 ? relativeBase : "data/ssf2mm";
+         info.essential = essential;
+         info.id = String(data.id || "");
+         if(info.id.length == 0)
+         {
+            return null;
+         }
+         info.name = String(data.name || info.id);
+         info.description = String(data.description || "");
+         info.version = String(data.version || "1.0.0");
+         info.lifetime = String(data.lifetime || "boot");
+         info.entryClass = Boolean(data.entryClass) ? String(data.entryClass) : null;
+         info.enabledByDefault = essential ? true : data.enabledByDefault !== false;
+         swf = dir.resolvePath(String(data.swf || (info.id + ".swf")));
+         if(swf.exists)
+         {
+            info.swfPath = swf.nativePath;
+         }
+         info.resources = [];
+         if(data.resources is Array)
+         {
+            rawRes = data.resources as Array;
+            i = 0;
+            while(i < rawRes.length)
+            {
+               item = rawRes[i];
+               if(!(!item || !item.id || !item.file))
+               {
+                  copy = {
+                     "id":String(item.id),
+                     "file":String(item.file),
+                     "type":(Boolean(item.type) ? String(item.type) : "menu"),
+                     "guid":(Boolean(item.guid) ? String(item.guid) : ""),
+                     "softFail":item.softFail !== false
+                  };
+                  info.resources.push(copy);
+               }
+               i++;
+            }
+         }
+         return info;
+      }
    }
 }

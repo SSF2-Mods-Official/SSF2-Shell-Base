@@ -1,1 +1,177 @@
-{"CharacterSlotCount":32,"StageSlotCount":64,"CharacterSlots":{},"StageSlots":{},"Packs":[]}
+{
+  "CharacterSlotCount": 32,
+  "StageSlotCount": 64,
+  "CharacterSlots": {},
+  "StageSlots": {},
+  "Packs": [],
+  "Mods": [
+    {
+      "id": "camera_background",
+      "name": "Camera Background",
+      "description": "Stage Select Shield picks another stage's camera backgrounds for the match. Shield again or Special clears.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "CameraBackgroundMod",
+      "enabledByDefault": true,
+      "swf": "camera_background.swf"
+    },
+    {
+      "id": "classic_clear_preview",
+      "name": "Classic Clear Preview",
+      "description": "JUMP on CSS: edit Classic map / All-Star / results / select-mask placement. Saves info.json portraits; select re-bakes select.png.",
+      "version": "2.0.0",
+      "lifetime": "boot",
+      "entryClass": "ClassicClearPreviewMod",
+      "enabledByDefault": true,
+      "swf": "classic_clear_preview.swf"
+    },
+    {
+      "id": "controller_profiles",
+      "name": "Controller Profiles + Nametags",
+      "description": "Nametag list on the character select edit button, and a Profiles dropdown on Controls. Each name keeps its own keyboard and controller bindings, including tap jump, auto-dash, and d-tap dash.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "ControllerProfilesMod",
+      "enabledByDefault": true,
+      "swf": "controller_profiles.swf"
+    },
+    {
+      "id": "css_sprite_preview",
+      "name": "CSS Sprite Preview",
+      "description": "CSS player boxes show the fighter sprite. Hold TAUNT for playground. Use Classic Clear Preview (JUMP2) for congrats / asset positioning. Off by default.",
+      "version": "1.2.0",
+      "lifetime": "boot",
+      "entryClass": "CssSpritePreviewMod",
+      "enabledByDefault": false,
+      "swf": "css_sprite_preview.swf"
+    },
+    {
+      "id": "debug",
+      "name": "Debug Tools",
+      "description": "Full debug console and the hitbox test menu (debug_hitbox.menu).",
+      "version": "2.0.0",
+      "lifetime": "boot",
+      "entryClass": "DebugMod",
+      "enabledByDefault": true,
+      "swf": "debug.swf"
+    },
+    {
+      "id": "expansions",
+      "name": "Expansions",
+      "description": "Drop-in characters (expansions/character), real CSS slots from assets.swf, and drop-in events (expansions/events).",
+      "version": "2.0.0",
+      "lifetime": "boot",
+      "entryClass": "ExpansionsMod",
+      "enabledByDefault": true,
+      "swf": "expansions.swf"
+    },
+    {
+      "id": "manager_bridge",
+      "name": "Manager Bridge",
+      "description": "Link to SSF2 Mod Manager and the SSF2 Stream extension: launch.json deep links, instant match, and the game.log bridge.",
+      "version": "2.0.0",
+      "lifetime": "boot",
+      "entryClass": "ManagerBridgeMod",
+      "enabledByDefault": true,
+      "swf": "manager_bridge.swf"
+    },
+    {
+      "id": "menu_background",
+      "name": "Menu Background",
+      "description": "Use a stage camera background as the menu backdrop. Stage Select TAUNT+SHIELD picks a stage.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "MenuBackgroundMod",
+      "enabledByDefault": false,
+      "settings": [
+        {
+          "id": "stageId",
+          "label": "Stage",
+          "type": "dropdown",
+          "value": "battlefield2",
+          "optionsSource": "stages"
+        }
+      ],
+      "swf": "menu_background.swf"
+    },
+    {
+      "id": "menu_editor",
+      "name": "Menu Editor",
+      "description": "F1 Edit Character Select and F1 Edit Stages. Drag icons to rearrange. SXP cycles Stage Select pages.",
+      "version": "2.0.0",
+      "lifetime": "boot",
+      "entryClass": "MenuEditorMod",
+      "enabledByDefault": true,
+      "swf": "menu_editor.swf"
+    },
+    {
+      "id": "mod_menu",
+      "name": "Mod Menu",
+      "description": "Press F1 for a shortcut menu. Other packs can register entries.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "ModMenuMod",
+      "enabledByDefault": true,
+      "swf": "mod_menu.swf"
+    },
+    {
+      "id": "music_player",
+      "name": "Music Player",
+      "description": "PS3-style track browser: stage previews, playlists, per-song frequency and visualizers. Stage Select Grab opens it on the hovered stage.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "MusicPlayerMod",
+      "enabledByDefault": true,
+      "swf": "music_player.swf"
+    },
+    {
+      "id": "palette_maker",
+      "name": "Palette Maker",
+      "description": "Costume editor, Color Vault, and manage-costumes tools.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "PaletteMakerMod",
+      "enabledByDefault": true,
+      "resources": [
+        {
+          "id": "vcontent",
+          "file": "menu_palette_maker.swf",
+          "type": "menu",
+          "guid": "67fbc775-2290-45d4-bb43-d02b5d48705f",
+          "softFail": true
+        }
+      ],
+      "swf": "palette_maker.swf"
+    },
+    {
+      "id": "replay_browser",
+      "name": "Vault Replays",
+      "description": "Vault Replays opens a folder browser with previews (PSB-style) instead of a single-file picker.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "ReplayBrowserMod",
+      "enabledByDefault": true,
+      "swf": "replay_browser.swf"
+    },
+    {
+      "id": "rumble",
+      "name": "Controller Rumble",
+      "description": "Menu and match rumble. The engine only emits a RUMBLE hook.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "RumbleMod",
+      "enabledByDefault": true,
+      "swf": "rumble.swf"
+    },
+    {
+      "id": "v09b",
+      "name": "0.9b characters and stages",
+      "description": "Loads a Super Smash Flash 2 0.9b character or stage SWF in Beta.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "V09bMod",
+      "enabledByDefault": true,
+      "swf": "v09b.swf"
+    }
+  ]
+}

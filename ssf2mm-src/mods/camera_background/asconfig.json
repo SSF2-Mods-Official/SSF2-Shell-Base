@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "source-path": ["src", "../_shared/src", "../menu_background/src"],
-    "output": "../../../shell/data/ssf2mm/camera_background/mod.swf",
+    "output": "../../../shell/data/ssf2mm/camera_background.swf",
     "target-player": "32.0",
     "swf-version": 44,
     "optimize": true,

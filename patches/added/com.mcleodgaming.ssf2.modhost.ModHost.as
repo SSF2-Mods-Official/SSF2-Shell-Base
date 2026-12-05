@@ -1955,6 +1955,7 @@ package com.mcleodgaming.ssf2.modhost
          m_mods = {};
          m_modOrder = [];
          discoverModsIn("data/ssf2mm",true);
+         discoverFlatMods("data/ssf2mm",true);
          discoverModsIn("expansions/mods",false);
          m_modOrder.sort(Array.CASEINSENSITIVE);
       }
@@ -2015,6 +2016,54 @@ package com.mcleodgaming.ssf2.modhost
          catch(err:Error)
          {
             GameLog.write("[ModHost] discoverModsIn " + relativeBase + ": " + err.message);
+         }
+      }
+      
+      private static function discoverFlatMods(param1:String, param2:Boolean) : void
+      {
+         var dir:File = null;
+         var indexFile:File = null;
+         var stream:FileStream = null;
+         var data:Object = null;
+         var mods:Array = null;
+         var i:int = 0;
+         var row:Object = null;
+         var info:ModInfo = null;
+         dir = File.applicationDirectory.resolvePath(param1);
+         indexFile = dir.resolvePath("index.json");
+         if(!indexFile.exists)
+         {
+            return;
+         }
+         try
+         {
+            stream = new FileStream();
+            stream.open(indexFile,FileMode.READ);
+            data = JSON.parse(stream.readUTFBytes(stream.bytesAvailable));
+            stream.close();
+         }
+         catch(err:Error)
+         {
+            GameLog.write("[ModHost] index.json " + err.message);
+            return;
+         }
+         if(!(data.Mods is Array))
+         {
+            return;
+         }
+         mods = data.Mods as Array;
+         i = 0;
+         while(i < mods.length)
+         {
+            row = mods[i];
+            info = ModInfo.fromRecord(row,dir,param1,param2);
+            if(Boolean(info) && !m_mods[info.id])
+            {
+               m_mods[info.id] = info;
+               m_modOrder.push(info.id);
+               GameLog.write("[ModHost] found " + (param2 ? "essential" : "mod") + " " + info.id + " swf=" + info.swfPath);
+            }
+            i++;
          }
       }
       
@@ -2186,9 +2235,9 @@ package com.mcleodgaming.ssf2.modhost
          _loc9_ = Boolean(param2.guid) ? String(param2.guid) : "";
          _loc4_ = new Resource(String(param2.id),_loc5_,_loc5_,_loc9_,_loc8_);
          _loc4_.SoftFail = param2.softFail !== false;
-         if(_loc5_.indexOf("..") >= 0)
+         if(!param1.folderName || param1.folderName.length == 0 || _loc5_.indexOf("..") >= 0)
          {
-            _loc10_ = (Boolean(param1.relativeBase) ? param1.relativeBase : "data/ssf2mm") + "/" + _loc7_.name;
+            _loc10_ = (Boolean(param1.relativeBase) ? param1.relativeBase : "data/ssf2mm") + "/" + (_loc5_.indexOf("..") >= 0 ? _loc7_.name : _loc5_);
          }
          else
          {

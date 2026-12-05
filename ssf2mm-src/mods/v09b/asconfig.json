@@ -9,7 +9,7 @@
       "../../engine/resources/engine1-code.swc",
       "../../engine/resources/SSF2.swc"
     ],
-    "output": "../../../shell/data/ssf2mm/v09b/mod.swf",
+    "output": "../../../shell/data/ssf2mm/v09b.swf",
     "target-player": "32.0",
     "swf-version": 44,
     "optimize": true,

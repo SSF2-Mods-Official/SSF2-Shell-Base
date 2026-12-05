@@ -12,7 +12,7 @@ group: Build
 | Built-in mods |
 | --- |
 | Source | `GitHub/SSF2 Shell Base/ssf2mm-src/mods/<id>` (source of truth) |
-| Output | `shell/data/ssf2mm/<id>/mod.swf` and `Build/data/ssf2mm/<id>/mod.swf` |
+| Output | `shell/data/ssf2mm/<id>.swf` and `Build/data/ssf2mm/<id>.swf`. Fields live in `shell/data/ssf2mm/index.json` under `Mods`. |
 | Build | `work/mods_sync.ps1` or `tools/build-mod.ps1` in Shell Base |
 | Shared code | `ssf2mm-src/mods/_shared` (skipped by `build_mods.ps1`, on each mod's `source-path`) |
 | Related | Shell Base, [Launcher and shell](launcher-shell.md), [Costume recolor](costume-recolor.md) |

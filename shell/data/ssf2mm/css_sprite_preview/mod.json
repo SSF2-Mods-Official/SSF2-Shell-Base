@@ -1,9 +1,0 @@
-{
-	"id": "css_sprite_preview",
-	"name": "CSS Sprite Preview",
-	"description": "CSS player boxes show the fighter sprite. Hold TAUNT for playground. Use Classic Clear Preview (JUMP2) for congrats / asset positioning. Off by default.",
-	"version": "1.2.0",
-	"lifetime": "boot",
-	"entryClass": "CssSpritePreviewMod",
-	"enabledByDefault": false
-}

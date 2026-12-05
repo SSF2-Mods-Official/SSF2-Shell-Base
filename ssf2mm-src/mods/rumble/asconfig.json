@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "source-path": ["src", "../_shared/src"],
-    "output": "../../../shell/data/ssf2mm/rumble/mod.swf",
+    "output": "../../../shell/data/ssf2mm/rumble.swf",
     "target-player": "32.0",
     "swf-version": 44,
     "optimize": true,
