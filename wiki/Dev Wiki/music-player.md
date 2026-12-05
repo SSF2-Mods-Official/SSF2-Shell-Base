@@ -12,7 +12,7 @@ group: Match
 | Music player |
 | --- |
 | Mod id | `music_player` |
-| Source | `shell/src/mods/music_player/src` in SSF2 Shell Base |
+| Source | `ssf2mm-src/mods/music_player/src` in SSF2 Shell Base |
 | Entry | `MusicPlayerMod` (coordinator) and `MusicPlayerUi` (jukebox view) |
 | Patches | `playMusic`, plus the five pitch-shift calls through `PitchShiftBridge` |
 | Log | `[music_player] ...` through `trace` (game log) |

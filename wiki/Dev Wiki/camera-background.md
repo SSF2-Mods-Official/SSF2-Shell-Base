@@ -48,9 +48,9 @@ On Stage Select, hover a stage and press **SHIELD** (not with Taunt). The menu b
 
 | What | Path |
 | --- | --- |
-| Shield lock / overlay | `SSF2 Shell Base/shell/src/mods/camera_background/src/CameraBackgroundMod.as` |
-| Menu paint | `SSF2 Shell Base/shell/src/mods/menu_background/src/MenuBackgroundMod.as` |
-| Song claim | `SSF2 Shell Base/shell/src/mods/music_player/src/MusicModMatchMusic.as` |
+| Shield lock / overlay | `SSF2 Shell Base/ssf2mm-src/mods/camera_background/src/CameraBackgroundMod.as` |
+| Menu paint | `SSF2 Shell Base/ssf2mm-src/mods/menu_background/src/MenuBackgroundMod.as` |
+| Song claim | `SSF2 Shell Base/ssf2mm-src/mods/music_player/src/MusicModMatchMusic.as` |
 
 ## Check
 

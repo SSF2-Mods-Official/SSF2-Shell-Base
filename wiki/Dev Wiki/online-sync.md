@@ -105,11 +105,11 @@ Different expansion costume sets would shift stock counts between players. That 
 
 ## Files
 
-- `shell/src/mods/_shared/src/ssf2mm/shared/MusicOverrideCodec.as`, fixture `_shared/fixture/MusicOverrideCodecFixture`
-- `shell/src/mods/music_player/src/MusicModMatchMusic.as`
-- `shell/src/mods/camera_background/src/CameraBackgroundMod.as`
-- `shell/src/mods/palette_maker/src/com/sbxmod/paletteMaker/CostumeNetIndex.as`, fixture `palette_maker/fixture/CostumeNetIndexFixture`
-- `shell/src/mods/palette_maker/src/com/sbxmod/paletteMaker/PaletteMakerUtils.as`, `ColorVaultSync.as`, `shell/src/mods/palette_maker/src/PaletteMakerMod.as`
+- `ssf2mm-src/mods/_shared/src/ssf2mm/shared/MusicOverrideCodec.as`, fixture `_shared/fixture/MusicOverrideCodecFixture`
+- `ssf2mm-src/mods/music_player/src/MusicModMatchMusic.as`
+- `ssf2mm-src/mods/camera_background/src/CameraBackgroundMod.as`
+- `ssf2mm-src/mods/palette_maker/src/com/sbxmod/paletteMaker/CostumeNetIndex.as`, fixture `palette_maker/fixture/CostumeNetIndexFixture`
+- `ssf2mm-src/mods/palette_maker/src/com/sbxmod/paletteMaker/PaletteMakerUtils.as`, `ColorVaultSync.as`, `ssf2mm-src/mods/palette_maker/src/PaletteMakerMod.as`
 
 Run a fixture with `run-music-override-fixture.ps1` (in `_shared/fixture`) or `run-costume-net-fixture.ps1` (in `palette_maker/fixture`).
 

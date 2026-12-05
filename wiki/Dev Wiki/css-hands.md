@@ -43,7 +43,7 @@ Symptom: With a large CSS save (`icon_size` ~23), player hands (especially P2–
 
 | What | Path |
 | --- | --- |
-| Hands | `SSF2 Shell Base/shell/src/mods/menu_editor/src/CssHands.as` |
+| Hands | `SSF2 Shell Base/ssf2mm-src/mods/menu_editor/src/CssHands.as` |
 | Fit + call | `CssGridLayout.as` `layoutLiveCss` |
 
 ## References

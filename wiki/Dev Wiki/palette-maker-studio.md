@@ -131,9 +131,9 @@ Export is one form: one portrait, that form's unique sprites, and one palette ro
 | Home stages | `SSF2 Shell/src/mods/palette_maker/src/com/sbxmod/paletteMaker/StudioHomeStages.as` |
 | Jukebox | `SSF2 Shell/src/mods/music_player/src/MusicPlayerMod.as` |
 | Boot | `SSF2 Shell/src/mods/palette_maker/src/PaletteMakerMod.as` |
-| Rebuild bat | `SSF2 Shell Base/shell/src/mods/palette_maker/rebuild.bat` |
-| Persist helper | `SSF2 Shell Base/shell/src/mods/palette_maker/src/com/sbxmod/paletteMaker/ColorGroupPersist.as` |
-| Persist fixture | `SSF2 Shell Base/shell/src/mods/palette_maker/fixture/run-color-group-persist-fixture.ps1` |
+| Rebuild bat | `SSF2 Shell Base/ssf2mm-src/mods/palette_maker/rebuild.bat` |
+| Persist helper | `SSF2 Shell Base/ssf2mm-src/mods/palette_maker/src/com/sbxmod/paletteMaker/ColorGroupPersist.as` |
+| Persist fixture | `SSF2 Shell Base/ssf2mm-src/mods/palette_maker/fixture/run-color-group-persist-fixture.ps1` |
 
 ## Rebuild
 
@@ -141,9 +141,9 @@ Double-click `rebuild.bat` in the palette_maker source folder, or run `tools/bui
 
 ## Check
 
-`powershell -NoProfile -ExecutionPolicy Bypass -File shell\src\mods\palette_maker\fixture\run-color-group-persist-fixture.ps1` from Shell Base prints `fixture OK`.
+`powershell -NoProfile -ExecutionPolicy Bypass -File ssf2mm-src\mods\palette_maker\fixture\run-color-group-persist-fixture.ps1` from Shell Base prints `fixture OK`.
 
-`powershell -NoProfile -ExecutionPolicy Bypass -File shell\src\mods\palette_maker\fixture\run-studio-costume-switch-fixture.ps1` from Shell Base prints `fixture OK`.
+`powershell -NoProfile -ExecutionPolicy Bypass -File ssf2mm-src\mods\palette_maker\fixture\run-studio-costume-switch-fixture.ps1` from Shell Base prints `fixture OK`.
 
 ## Fixed
 

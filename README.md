@@ -85,8 +85,9 @@ Intermediate files go to `work/build/`, which is gitignored. The Next2Flash outp
 
 | Path | Source |
 |---|---|
-| `Super Smash Flash 2 Beta.exe`, `META-INF/AIR/application.xml`, `mimetype`, `icons/` | `shell/` |
-| `META-INF/AIR/extensions/` (native joystick x64, Discord, rumble) | `shell/` |
+| Launcher exe | The vanilla folder. The overlay does not replace it. |
+| `META-INF/AIR/application.xml` | `shell/META-INF/AIR/application-32.xml` or `application-64.xml`, picked from the vanilla AIR dll (`0x14C` or `0x8664`). The filename is the vanilla exe name. No icon entry. |
+| `META-INF/AIR/extensions/` | Joystick comes from the vanilla install. Discord and rumble come from `shell/`. |
 | `discord_game_sdk.dll` | `shell/` |
 | `Adobe AIR/` | The vanilla install's runtime (64-bit AIR 32.0.0.89), which `SSF2.exe` and the ANEs are built for |
 | `SSF2.swf` | `shell/`: the shell bootstrap, which loads `engine1.swf` and then `engine2.swf` |
@@ -160,7 +161,8 @@ There is one file per class, `patches/shared/com.mcleodgaming.ssf2.util.Resource
 | `patches/bases/<name>/base.json` | The vanilla hash, the Next2Flash commit, per-class base and target hashes, the include order and the CRLF list |
 | `patches/shared/`, `patches/overrides/`, `patches/added/`, `patches/externs/` | engine inputs, described above |
 | `patches/mappings/base.json`, `patches/mappings/patch.json` | The vanilla mappings DAT with its inner md5, and the merge patch. `music` is skipped. |
-| `shell/` | Files copied into `Build/` as they are: the booter, built-in mods (`data/ssf2mm`). The booter source and the engine fixtures live under `tools/`, so they are not shipped. Mod source is `shell/src/mods`, and the compiler libraries are `shell/src/engine`. `tools/build-mod.ps1` compiles a mod and copies `mod.swf` into `Build/data/ssf2mm`. `src` is not copied into `Build`. |
+| `shell/` | Files copied into the output folder: the booter and the built mods (`data/ssf2mm`). The overlay does not include a launcher exe, icons, or `mimetype`. |
+| `ssf2mm-src/` | Mod source (`ssf2mm-src/mods`) and the compiler libraries (`ssf2mm-src/engine`). `tools/build-mod.ps1` compiles a mod into `shell/data/ssf2mm` and copies `mod.swf` into `Build/data/ssf2mm` when that folder exists. This tree is not copied into the game. |
 | `ASSET_PATHS` in `shellbase.py` | The large `shell/` files that rarely change: `install/VC_redist.x64.exe` and `data/video/how_to_play.flv`. `pack` puts them in their own `.ssfpatch` and leaves them out of the core one. |
 
 The `.gitattributes` file turns off line-ending conversion. Patches and added classes are checked by hash, so they have to stay byte-exact.
@@ -174,7 +176,7 @@ python tools/shellbase.py build --vanilla <install> --n2f <Next2Flash>
 python -m unittest discover -s tools\tests
 ```
 
-A mod change is `shell/src/mods`, then `tools/build-mod.ps1 <id>`.
+A mod change is `ssf2mm-src/mods`, then `tools/build-mod.ps1 <id>`.
 
 `capture` and `rebaseline` import an already-decompiled tree into `patches/engine2/`. They are for bringing an old tree in, not for the next engine edit. `verify --shell` compares `Build/` to that same kind of tree.
 

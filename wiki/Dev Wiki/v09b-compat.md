@@ -11,7 +11,7 @@ group: Build
 
 | 0.9b characters and stages |
 | --- |
-| Mod | `v09b` in `SSF2 Shell Base/shell/src/mods/v09b` |
+| Mod | `v09b` in `SSF2 Shell Base/ssf2mm-src/mods/v09b` |
 | Entry | `V09bMod` |
 | Lifetime | boot, on by default |
 | Characters | `ResourceManager` asks `v09b.characters` when an expansion has no `characters` array |
@@ -124,19 +124,19 @@ Engine V9B gameplay prefers ModHost hooks over `Character.as` forks. `AFTER_CHAR
 
 | File | Role |
 | --- | --- |
-| `shell/src/mods/v09b/src/V09bMod.as` | Registers `v09b.*` doors plus `AFTER_CHARACTER_SPAWN` / `BEFORE_HEALTHBOX_PAINT` hooks; calls `V09bSsf2EventInject.install` |
-| `shell/src/mods/v09b/src/V09bSsf2EventInject.as` | Embeds `assets/ssf2event_stub.swf` and injects into engine domain |
-| `shell/src/mods/v09b/stub/` | Sources for the stub SWF (`SSF2Event`, `SSF2API`, `InteractiveSprite` default-package) |
+| `ssf2mm-src/mods/v09b/src/V09bMod.as` | Registers `v09b.*` doors plus `AFTER_CHARACTER_SPAWN` / `BEFORE_HEALTHBOX_PAINT` hooks; calls `V09bSsf2EventInject.install` |
+| `ssf2mm-src/mods/v09b/src/V09bSsf2EventInject.as` | Embeds `assets/ssf2event_stub.swf` and injects into engine domain |
+| `ssf2mm-src/mods/v09b/stub/` | Sources for the stub SWF (`SSF2Event`, `SSF2API`, `InteractiveSprite` default-package) |
 | `src/Services/SwfNineBSsf2Event.cs` | Merges stub DoABC2 into the fighter SWF with lazy flag cleared |
 | `src/Services/SwfBitmapSmoothing.cs` | Rewrites smoothed bitmap fills in expansion SWFs |
-| `shell/src/mods/v09b/src/V09bLoad.as` | Character list and stage `getProp` |
-| `shell/src/mods/v09b/src/V09bStats.as` | Stat record |
-| `shell/src/mods/v09b/src/V09bApi.as` | `initAPI` class |
-| `shell/src/mods/v09b/src/V09bActor.as` | Ext Proxy + 0.9b aliases |
-| `shell/src/mods/v09b/src/V09bHooks.as` | Spawn + health-box hooks |
-| `shell/src/mods/v09b/src/V09bClank.as` | Clank damage |
-| `shell/src/mods/v09b/src/V09bStage.as` | Camera record and embedded song |
-| `shell/src/mods/v09b/src/V09bFrame.as` | Reads the frame-script assignment from the stage file |
+| `ssf2mm-src/mods/v09b/src/V09bLoad.as` | Character list and stage `getProp` |
+| `ssf2mm-src/mods/v09b/src/V09bStats.as` | Stat record |
+| `ssf2mm-src/mods/v09b/src/V09bApi.as` | `initAPI` class |
+| `ssf2mm-src/mods/v09b/src/V09bActor.as` | Ext Proxy + 0.9b aliases |
+| `ssf2mm-src/mods/v09b/src/V09bHooks.as` | Spawn + health-box hooks |
+| `ssf2mm-src/mods/v09b/src/V09bClank.as` | Clank damage |
+| `ssf2mm-src/mods/v09b/src/V09bStage.as` | Camera record and embedded song |
+| `ssf2mm-src/mods/v09b/src/V09bFrame.as` | Reads the frame-script assignment from the stage file |
 | `shell/data/ssf2mm/v09b/mod.json` | Mod listing |
 | `patches/engine2` and each `patches/vanilla/<sha>` | `ResourceManager.as`, `Character.as`, `CharacterData.as`, `Projectile.as` |
 | `expansions/.../ExpansionStageResources.as` | `prepareStage` and `nineBStageClip` |
@@ -144,7 +144,7 @@ Engine V9B gameplay prefers ModHost hooks over `Character.as` forks. `AFTER_CHAR
 
 ## Rebuild
 
-From `SSF2 Shell Base`: compile the stub first (`python …/n2f.py asconfig --project shell/src/mods/v09b/stub/asconfig.json`), then `tools/build-mod.ps1 v09b` and `tools/build-mod.ps1 expansions`. The engine patches apply on the next `python tools/shellbase.py build`. The played `engine2.swf` stays the previous build until that command runs. `v09b/fixture/run-fixture.ps1` checks the stat, clank, and camera functions without the engine.
+From `SSF2 Shell Base`: compile the stub first (`python …/n2f.py asconfig --project ssf2mm-src/mods/v09b/stub/asconfig.json`), then `tools/build-mod.ps1 v09b` and `tools/build-mod.ps1 expansions`. The engine patches apply on the next `python tools/shellbase.py build`. The played `engine2.swf` stays the previous build until that command runs. `v09b/fixture/run-fixture.ps1` checks the stat, clank, and camera functions without the engine.
 
 ## Check
 

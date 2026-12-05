@@ -12,7 +12,7 @@ group: Characters
 | CSS sprite preview |
 | --- |
 | Pack | `data/ssf2mm/css_sprite_preview` (essential — needs File / loadBytes) |
-| Source | `SSF2 Shell Base/shell/src/mods/css_sprite_preview` |
+| Source | `SSF2 Shell Base/ssf2mm-src/mods/css_sprite_preview` |
 | Entry | `CssSpritePreviewMod` |
 | Default | **Disabled** (`info.json` `enabled: false`). Boot logs `disabled via=info`; F1 Display can turn it back on |
 | Related | [Classic clear preview](classic-clear-preview.md), [Expansion character folder](expansion-character-folder.md), [Where things are](where-things-are.md) |

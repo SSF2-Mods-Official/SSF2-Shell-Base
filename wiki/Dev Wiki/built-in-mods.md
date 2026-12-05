@@ -11,13 +11,13 @@ group: Build
 
 | Built-in mods |
 | --- |
-| Source | `GitHub/SSF2 Shell Base/shell/src/mods/<id>` (source of truth) |
+| Source | `GitHub/SSF2 Shell Base/ssf2mm-src/mods/<id>` (source of truth) |
 | Output | `shell/data/ssf2mm/<id>/mod.swf` and `Build/data/ssf2mm/<id>/mod.swf` |
 | Build | `work/mods_sync.ps1` or `tools/build-mod.ps1` in Shell Base |
-| Shared code | `shell/src/mods/_shared` (skipped by `build_mods.ps1`, on each mod's `source-path`) |
+| Shared code | `ssf2mm-src/mods/_shared` (skipped by `build_mods.ps1`, on each mod's `source-path`) |
 | Related | Shell Base, [Launcher and shell](launcher-shell.md), [Costume recolor](costume-recolor.md) |
 | Note | Edit only `SSF2 Shell Base`. The sibling `SSF2-Shell-Base` clone and retired `SSF2 Shell` tree are not sources of truth. |
-| Link report | `shell/src/engine/resources/engine2-link-report.xml` is required by expansions `asconfig` `-link-report`. Paths inside may be stale; do not delete the file. |
+| Link report | `ssf2mm-src/engine/resources/engine2-link-report.xml` is required by expansions `asconfig` `-link-report`. Paths inside may be stale; do not delete the file. |
 
 Every mod is one `mod.swf` that `ModHost` loads at boot and that the Mod Menu can disable and enable live.
 
@@ -35,7 +35,7 @@ Every mod is one `mod.swf` that `ModHost` loads at boot and that the Mod Menu ca
 
 ## How to use it
 
-Edit the mod under `SSF2 Shell Base/shell/src/mods/<id>`. Run `work/mods_sync.ps1` (or `tools/build-mod.ps1` for one id) in the Shell Base repo. It compiles each mod and copies `mod.swf` into `shell/data/ssf2mm` and `Build/data/ssf2mm`. Then boot the Shell, toggle the mod in the Mod Menu, and play a match.
+Edit the mod under `SSF2 Shell Base/ssf2mm-src/mods/<id>`. Run `work/mods_sync.ps1` (or `tools/build-mod.ps1` for one id) in the Shell Base repo. It compiles each mod and copies `mod.swf` into `shell/data/ssf2mm` and `Build/data/ssf2mm`. Then boot the Shell, toggle the mod in the Mod Menu, and play a match.
 
 ## How it works
 
@@ -81,7 +81,7 @@ These names are read by the engine, by other mods, or by the Mod Manager. A clea
 
 ## Shared code
 
-`shell/src/mods/_shared/src` is on every mod's `source-path` (`"source-path": ["src", "../_shared/src"]`). Only the classes a mod imports are compiled into its `mod.swf`. `ModHost.loadModSwf` loads each mod into its own child `ApplicationDomain`, so every mod has a private copy of a shared class and its statics; two mods never share one cache or one timer.
+`ssf2mm-src/mods/_shared/src` is on every mod's `source-path` (`"source-path": ["src", "../_shared/src"]`). Only the classes a mod imports are compiled into its `mod.swf`. `ModHost.loadModSwf` loads each mod into its own child `ApplicationDomain`, so every mod has a private copy of a shared class and its statics; two mods never share one cache or one timer.
 
 | Class (`ssf2mm.shared`) | What it does |
 | --- | --- |

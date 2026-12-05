@@ -40,10 +40,10 @@ Examples: rows `10 / 10 / 10` → `11 / 10 / 10`. Rows `10 / 10 / 12` → `11 / 
 
 | What | Path |
 | --- | --- |
-| Grid helper | `SSF2 Shell Base/shell/src/mods/menu_editor/src/GridRows.as` |
+| Grid helper | `SSF2 Shell Base/ssf2mm-src/mods/menu_editor/src/GridRows.as` |
 | Add UI | `CssAddPopup.as` |
 | Auto place | `CssRosterStore.as`, `CssPaging.as` |
-| Fixture | `SSF2 Shell Base/shell/src/mods/menu_editor/fixture` |
+| Fixture | `SSF2 Shell Base/ssf2mm-src/mods/menu_editor/fixture` |
 
 ## Fixed
 

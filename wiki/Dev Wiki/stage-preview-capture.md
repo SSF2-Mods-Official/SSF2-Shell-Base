@@ -50,7 +50,7 @@ After stage expansion discovery, an idle queue walks `getStageExpansions()`. Sto
 
 | What | Path |
 | --- | --- |
-| Capture queue | `SSF2 Shell Base/shell/src/mods/expansions/src/com/mcleodgaming/ssf2/util/ExpansionStagePreviewCapture.as` |
+| Capture queue | `SSF2 Shell Base/ssf2mm-src/mods/expansions/src/com/mcleodgaming/ssf2/util/ExpansionStagePreviewCapture.as` |
 | Discovery / SSS paint | `ExpansionStageResources.as` |
 | Match boot pattern | Attract demo (`AttractMode` / `AttractDemo`) |
 

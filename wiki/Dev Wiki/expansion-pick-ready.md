@@ -44,13 +44,13 @@ First CSS select of an index-registered expansion must show the player-box PA an
 | `ExpansionFolderUi.as` | charselect PNG |
 | `RealExpansionsMod.as` | CHIP_SELECT / CSS_SELECT_CHARACTER / CSS_CHANGE_COSTUME_INDEX |
 | `ExpansionCssPaPaint.as` | Folder PA + HUD name/series paint |
-| Fixture | `shell/src/mods/expansions/fixture/expansion-pick/` |
+| Fixture | `ssf2mm-src/mods/expansions/fixture/expansion-pick/` |
 
 ## Rebuild
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File "SSF2 Shell Base/tools/build-mod.ps1" expansions
-powershell -NoProfile -ExecutionPolicy Bypass -File "SSF2 Shell Base/shell/src/mods/expansions/fixture/expansion-pick/run-fixture.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "SSF2 Shell Base/ssf2mm-src/mods/expansions/fixture/expansion-pick/run-fixture.ps1"
 ```
 
 ## Check

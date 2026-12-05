@@ -3,11 +3,11 @@ ssf2-swfs/
 work/
 __pycache__/
 *.pyc
-shell/src/mods/**/fixture/*.swf
-shell/src/mods/**/fixture/adl-*.txt
-shell/src/mods/**/fixture/roster-scale/stamps/
+ssf2mm-src/mods/**/fixture/*.swf
+ssf2mm-src/mods/**/fixture/adl-*.txt
+ssf2mm-src/mods/**/fixture/roster-scale/stamps/
 v09b-adl-out.txt
 tools/fixtures/**/*.swf
 
-shell/src/mods/**/fixture/adl.*
+ssf2mm-src/mods/**/fixture/adl.*
 

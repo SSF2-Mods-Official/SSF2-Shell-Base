@@ -70,7 +70,7 @@ Symptom: Reaching Title hitch while `ensureResourcesLoaded … ids=<menuBg>` run
 
 | What | Path |
 | --- | --- |
-| `ensureAndPaint`, `trimKnownStageId` | `SSF2 Shell Base/shell/src/mods/menu_background/src/MenuBackgroundMod.as` |
+| `ensureAndPaint`, `trimKnownStageId` | `SSF2 Shell Base/ssf2mm-src/mods/menu_background/src/MenuBackgroundMod.as` |
 
 ## References
 

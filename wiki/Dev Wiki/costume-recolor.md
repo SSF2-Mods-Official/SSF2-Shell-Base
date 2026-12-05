@@ -114,7 +114,7 @@ That fill was applied once to `Documents/SSF2 Custom Colors/bowser.json`. The sa
 | --- | --- |
 | `getCostume` | `patches/shared/com/mcleodgaming/ssf2/util/ResourceManager.as.patch`, or that file under `patches/vanilla/<sha>` when the build overrides it |
 | `updateColorFilter`, `applyPalette`, `setPaletteSwap` | `patches/shared/com/mcleodgaming/ssf2/engine/InteractiveSprite.as.patch`, or the hash override |
-| `replacePaletteHelper` | `SSF2 Shell Base/shell/src/mods/palette_maker/src/com/mcleodgaming/ssf2/util/PaletteDeep.as` |
+| `replacePaletteHelper` | `SSF2 Shell Base/ssf2mm-src/mods/palette_maker/src/com/mcleodgaming/ssf2/util/PaletteDeep.as` |
 | Leftover pack | `SSF2 Shell/expansions/mods/leftover_base_recolor/` |
 | Merge | `LeftoverBase.mergeBlock` in that pack's `src/LeftoverBase.as` |
 | Fixture | `leftover_base_recolor/fixture` (`LeftoverBaseFixture`) |

@@ -12,7 +12,7 @@ group: Characters
 | Classic clear preview |
 | --- |
 | Pack | `data/ssf2mm/classic_clear_preview` |
-| Source | `SSF2 Shell Base/shell/src/mods/classic_clear_preview` |
+| Source | `SSF2 Shell Base/ssf2mm-src/mods/classic_clear_preview` |
 | Entry | `ClassicClearPreviewMod` |
 | Open / cycle | **JUMP2** only (`anyJump2Down`); JUMP1 stays free for costume alts |
 | Related | [Expansion character folder](expansion-character-folder.md), [Classic Mode XP](classic-mode-xp.md), [CSS select from head PA](css-select-from-head.md), [CSS sprite preview](css-sprite-preview.md) |

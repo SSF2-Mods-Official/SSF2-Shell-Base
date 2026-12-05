@@ -53,10 +53,10 @@ A character, stage, or song SWF stays decoded until `flushUnusedResources` unloa
 | `SSF2 Shell Base/patches/engine2/patches/com/mcleodgaming/ssf2/engine/Stats.as.patch` | Music add skips ids already pooled |
 | `SSF2 Shell Base/patches/engine2/added/com/mcleodgaming/ssf2/util/SwfRelease.as` | Load context and `release` |
 | `SSF2 Shell Base/patches/engine2/patches/com/mcleodgaming/ssf2/controllers/GameController.as.patch` | Flush when the match display is gone |
-| `SSF2 Shell Base/shell/src/mods/expansions/.../ExpansionCharacterPacks.as` | `registerLoadedResource` (CSS ensure → validate) |
+| `SSF2 Shell Base/ssf2mm-src/mods/expansions/.../ExpansionCharacterPacks.as` | `registerLoadedResource` (CSS ensure → validate) |
 | `Build/data/misc/mappings.json` | Plaintext music must not reuse mode ids |
 | Match load | Passes `flushUnused` |
-| `SSF2 Shell Base/shell/src/mods/palette_maker/src/com/sbxmod/paletteMaker/PaletteMakerMenu.as` | Rest-area match load passes `flushUnused` and keeps the queued studio character |
+| `SSF2 Shell Base/ssf2mm-src/mods/palette_maker/src/com/sbxmod/paletteMaker/PaletteMakerMenu.as` | Rest-area match load passes `flushUnused` and keeps the queued studio character |
 
 ## Check
 

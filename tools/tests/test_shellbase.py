@@ -452,6 +452,38 @@ class OverlayTests(unittest.TestCase):
             self.assertTrue((out / "data/ssf2mm/rumble/mod.swf").is_file())
             self.assertTrue((out / "data/src/keep.txt").is_file())
 
+    def test_descriptor_follows_the_vanilla_exe_and_drops_icons(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            vanilla = root / "vanilla"
+            air = vanilla / "Adobe AIR"
+            air.mkdir(parents=True)
+            dll = bytearray(0x80)
+            dll[0x3C:0x40] = (0x40).to_bytes(4, "little")
+            dll[0x40:0x44] = b"PE\0\0"
+            dll[0x44:0x46] = (0x14C).to_bytes(2, "little")
+            (air / "Adobe AIR.dll").write_bytes(dll)
+            (vanilla / "SSF2.exe").write_bytes(b"exe")
+            out = root / "out"
+            saved = sb.SHELL
+            sb.SHELL = root / "shell"
+            try:
+                desc = sb.SHELL / "META-INF" / "AIR"
+                desc.mkdir(parents=True)
+                (desc / "application-32.xml").write_text(
+                    "<application><filename>Other</filename><icon><image128x128>icons/SSF2128.png</image128x128></icon></application>\n",
+                    encoding="utf-8")
+                (desc / "application-64.xml").write_text(
+                    "<application><filename>Other</filename></application>\n", encoding="utf-8")
+                sb.apply_app_descriptor(out, vanilla)
+            finally:
+                sb.SHELL = saved
+            text = (out / "META-INF" / "AIR" / "application.xml").read_text(encoding="utf-8")
+            self.assertIn("<filename>SSF2</filename>", text)
+            self.assertNotIn("icon", text)
+            self.assertFalse((out / "META-INF" / "AIR" / "application-32.xml").exists())
+
 
 class ManifestTests(unittest.TestCase):
     def test_manifest_bin_strips_utils_d_layer(self):

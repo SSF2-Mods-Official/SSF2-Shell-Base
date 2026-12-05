@@ -43,8 +43,8 @@ Grab or taunt on the event list switches between the vanilla events and the expa
 
 | What | Path |
 | --- | --- |
-| `listToggleHelper` | `SSF2 Shell Base/shell/src/mods/expansions/src/com/mcleodgaming/ssf2/menus/ExpansionEventMenu.as` |
-| `ReplaySelectMenu.onListWheel` | `SSF2 Shell Base/shell/src/mods/replay_browser/src/com/mcleodgaming/ssf2/menus/ReplaySelectMenu.as` |
+| `listToggleHelper` | `SSF2 Shell Base/ssf2mm-src/mods/expansions/src/com/mcleodgaming/ssf2/menus/ExpansionEventMenu.as` |
+| `ReplaySelectMenu.onListWheel` | `SSF2 Shell Base/ssf2mm-src/mods/replay_browser/src/com/mcleodgaming/ssf2/menus/ReplaySelectMenu.as` |
 
 ## Check
 

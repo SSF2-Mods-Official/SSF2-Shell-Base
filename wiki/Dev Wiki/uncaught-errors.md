@@ -54,7 +54,7 @@ Symptom: a match on an imported expansion stage (for example WhiteCity as `final
 
 | What | Path |
 | --- | --- |
-| `handleUncaughtStorm` | `SSF2 Shell Base/shell/src/mods/manager_bridge/src/StreamCrash.as` |
+| `handleUncaughtStorm` | `SSF2 Shell Base/ssf2mm-src/mods/manager_bridge/src/StreamCrash.as` |
 | `updatePalettes` | `SSF2 Shell Base/patches/engine2/patches/com/mcleodgaming/ssf2/menus/MatchResultsMenu.as.patch` |
 | `advanceFrame` / `bypassTicker` | `SSF2 Shell Base/patches/engine2/patches/com/mcleodgaming/ssf2/util/Utils.as.patch` |
 

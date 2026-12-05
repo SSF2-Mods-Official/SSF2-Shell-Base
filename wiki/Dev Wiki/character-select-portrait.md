@@ -71,10 +71,10 @@ A tile click logs `[palette_maker] costume confirm idx=`. When `m_cssPick` is se
 | What | Path |
 | --- | --- |
 | Clear / changePic | `SSF2 Shell Base/patches/engine2/patches/com/mcleodgaming/ssf2/menus/CharacterSelectMenu.as.patch` |
-| Folder PNG slots | `SSF2 Shell Base/shell/src/mods/expansions/src/com/mcleodgaming/ssf2/util/ExpansionFolderUi.as` |
-| Charselect + slide | `SSF2 Shell Base/shell/src/mods/expansions/src/com/mcleodgaming/ssf2/util/ExpansionPortraitResources.as` |
-| Ensure putBd | `SSF2 Shell Base/shell/src/mods/expansions/src/com/mcleodgaming/ssf2/util/ExpansionSelectFromHead.as` |
-| Confirm | `SSF2 Shell Base/shell/src/mods/palette_maker/src/com/sbxmod/paletteMaker/CostumeSelectorDisplay.as` |
+| Folder PNG slots | `SSF2 Shell Base/ssf2mm-src/mods/expansions/src/com/mcleodgaming/ssf2/util/ExpansionFolderUi.as` |
+| Charselect + slide | `SSF2 Shell Base/ssf2mm-src/mods/expansions/src/com/mcleodgaming/ssf2/util/ExpansionPortraitResources.as` |
+| Ensure putBd | `SSF2 Shell Base/ssf2mm-src/mods/expansions/src/com/mcleodgaming/ssf2/util/ExpansionSelectFromHead.as` |
+| Confirm | `SSF2 Shell Base/ssf2mm-src/mods/palette_maker/src/com/sbxmod/paletteMaker/CostumeSelectorDisplay.as` |
 
 ## Rebuild
 

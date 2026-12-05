@@ -1,9 +1,9 @@
-# Compile built-in mods from shell/src/mods. Engine edits are patches/engine2, then shellbase.py build.
+# Compile built-in mods from ssf2mm-src/mods. Engine edits are patches, then shellbase.py build.
 # A mod's asconfig.json writes shell/data/ssf2mm/<id>/mod.swf. This also copies that swf into Build.
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Only = @())
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$mods = Join-Path $root "shell\src\mods"
+$mods = Join-Path $root "ssf2mm-src\mods"
 $n2f = Join-Path $root "..\Next2Flash\app\n2f.py"
 if (-not (Test-Path -LiteralPath $n2f)) {
 	$n2f = Join-Path $env:USERPROFILE "Documents\GitHub\Next2Flash\app\n2f.py"
@@ -46,7 +46,7 @@ $dirs = @(Get-ChildItem -LiteralPath $mods -Directory | Where-Object {
 if ($Only.Count -gt 0) {
 	$dirs = @($dirs | Where-Object { $Only -contains $_.Name })
 }
-if ($dirs.Count -eq 0) { throw "no mods to build under shell/src/mods" }
+if ($dirs.Count -eq 0) { throw "no mods to build under ssf2mm-src/mods" }
 
 foreach ($dir in $dirs) {
 	Write-Host "[build-mod] $($dir.Name)"

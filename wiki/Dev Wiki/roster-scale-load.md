@@ -43,7 +43,7 @@ Stamp-only Play stays Responding; CSS open uses the index so it does not sync-wa
 | `SSF2 Shell Base/.../ExpansionFolderUi.as` | Budgeted PNG warm |
 | `SSF2 Shell Base/.../RealExpansionsMod.as` | Index apply on menu show; PNG-only select resolve |
 | `SSF2 Shell Base/.../RosterScaleSave.as` / `CssEditorMod.as` | Defer sync icons; Add-from-index |
-| AIR fixture | `shell/src/mods/expansions/fixture/roster-scale/` |
+| AIR fixture | `ssf2mm-src/mods/expansions/fixture/roster-scale/` |
 
 ## Rebuild
 

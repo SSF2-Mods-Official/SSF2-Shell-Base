@@ -1131,34 +1131,7 @@ def copy_air(vanilla_root, out):
         log("AIR machine=0x%X" % pe_machine(dll))
 
 
-WIN32_APP = """<?xml version="1.0" encoding="utf-8" standalone="no" ?>
-<application xmlns="http://ns.adobe.com/air/application/29.0">
-  <id>com.mcleodgaming.ssf2</id>
-  <versionNumber>001.400.001</versionNumber>
-  <filename>Super Smash Flash 2 Beta</filename>
-  <description>Duke it out as your favorite Nintendo characters in this fan-made tribute to the Super Smash Bros. franchise.</description>
-  <name>Super Smash Flash 2 Beta</name>
-  <copyright>2025</copyright>
-  <initialWindow>
-    <content>SSF2.swf</content>
-    <systemChrome>standard</systemChrome>
-    <transparent>false</transparent>
-    <visible>true</visible>
-    <fullScreen>false</fullScreen>
-    <aspectRatio>landscape</aspectRatio>
-    <renderMode>auto</renderMode>
-    <maximizable>true</maximizable>
-    <minimizable>true</minimizable>
-    <resizable>true</resizable>
-  </initialWindow>
-  <icon>
-    <image128x128>icons/SSF2128.png</image128x128></icon>
-  <architecture>32</architecture>
-  <customUpdateUI>false</customUpdateUI>
-  <allowBrowserInvocation>false</allowBrowserInvocation>
-  <supportedProfiles>extendedDesktop</supportedProfiles>
-%s</application>
-"""
+JOYSTICK_EXT = "com.iam2bam.ane.nativejoystick"
 
 
 def win32_extension_xml(text):
@@ -1204,12 +1177,7 @@ def prepare_win32(out, vanilla):
             desc.write_bytes(win32_extension_xml(read_utf8(desc)).encode("utf-8"))
             kept.append(ext.name)
             log("win32 extension %s" % ext.name)
-    block = ""
-    if kept:
-        ids = "\n".join("    <extensionID>%s</extensionID>" % name for name in kept)
-        block = "  <extensions>\n%s\n  </extensions>\n" % ids
-    xml = WIN32_APP % block
-    (out / "META-INF" / "AIR" / "application.xml").write_bytes(xml.encode("utf-8"))
+    rewrite_extension_ids(out / "META-INF" / "AIR" / "application.xml", kept)
     capped = 0
     for swf in out.rglob("*.swf"):
         data = bytearray(swf.read_bytes())
@@ -1218,10 +1186,6 @@ def prepare_win32(out, vanilla):
             swf.write_bytes(data)
             capped += 1
     log("win32 descriptor extensions=%d swf capped=%d" % (len(kept), capped))
-    launcher = out / "Super Smash Flash 2 Beta.exe"
-    if launcher.is_file():
-        launcher.unlink()
-        log("win32 removed 64-bit launcher")
     sdk = (SHELL / "META-INF" / "AIR" / "extensions" / "com.jotard.ane.DiscordANE"
            / "META-INF" / "ANE" / "Windows-x86" / "discord_game_sdk.dll")
     if sdk.is_file():
@@ -1241,8 +1205,64 @@ def drop_win32_extensions(out):
             log("win64 removed 32-bit extension %s" % ext.name)
 
 
+def vanilla_launchers(vanilla):
+    """Game exes already in the vanilla folder. The uninstaller is not one of them."""
+    return sorted(p for p in Path(vanilla).glob("*.exe") if p.name.lower() != "unins000.exe")
+
+
+def rewrite_extension_ids(path, kept):
+    text = read_utf8(path)
+    block = ""
+    if kept:
+        ids = "\n".join("    <extensionID>%s</extensionID>" % name for name in kept)
+        block = "  <extensions>\n%s\n  </extensions>\n" % ids
+    if re.search(r"<extensions>.*?</extensions>\s*", text, re.S):
+        text = re.sub(r"\s*<extensions>.*?</extensions>", "\n" + block.rstrip(), text, count=1, flags=re.S)
+    elif block:
+        text = text.replace("</application>", block + "</application>")
+    path.write_bytes(text.encode("utf-8"))
+
+
+def apply_app_descriptor(out, vanilla):
+    """Pick the 32-bit or 64-bit descriptor from the AIR dll machine. Keep the vanilla exe name."""
+    machine = air_machine(vanilla)
+    name = "application-32.xml" if machine == 0x14C else "application-64.xml"
+    src = SHELL / "META-INF" / "AIR" / name
+    text = read_utf8(src)
+    text = re.sub(r"\s*<icon>.*?</icon>", "", text, count=1, flags=re.S)
+    launchers = vanilla_launchers(vanilla)
+    if launchers:
+        text = re.sub(
+            r"<filename>[^<]*</filename>",
+            "<filename>%s</filename>" % launchers[0].stem,
+            text,
+            count=1,
+        )
+    dest = out / "META-INF" / "AIR" / "application.xml"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(text.encode("utf-8"))
+    for extra in ("application-32.xml", "application-64.xml"):
+        picked = dest.parent / extra
+        if picked.is_file():
+            picked.unlink()
+    log("app descriptor %s machine=0x%X" % (name, machine))
+
+
+def copy_vanilla_joystick(vanilla, out):
+    """The joystick ANE ships with the official game. The repo does not store a second copy."""
+    src = vanilla / "META-INF" / "AIR" / "extensions" / JOYSTICK_EXT
+    if not src.is_dir():
+        log("vanilla joystick extension missing")
+        return
+    dest = out / "META-INF" / "AIR" / "extensions" / JOYSTICK_EXT
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(src, dest)
+    log("joystick extension copied from vanilla")
+
+
 def copy_overlay(out, src=SHELL, label="shell", skip=("src",)):
-    """Top-level folders in skip stay out of the build: shell/src is mod source, the game loads data/ssf2mm."""
+    """Top-level folders in skip stay out of the build. Mod source lives in ssf2mm-src, not here."""
     n = 0
     for f in sorted(src.rglob("*")):
         if f.is_file():
@@ -1748,10 +1768,11 @@ def cmd_build(a, engine_only=False):
         reset_out(out)
         copy_air(vanilla, out)
         copy_overlay(out)
-        exe = vanilla / "SSF2.exe"
-        if exe.is_file() and not (out / "SSF2.exe").is_file():
-            shutil.copyfile(exe, out / "SSF2.exe")
-            log("copied SSF2.exe from the vanilla folder")
+        copy_vanilla_joystick(vanilla, out)
+        apply_app_descriptor(out, vanilla)
+        for exe in vanilla_launchers(vanilla):
+            shutil.copyfile(exe, out / exe.name)
+            log("copied %s from the vanilla folder" % exe.name)
         for rel in ASSET_PATHS:
             if not (SHELL / rel).is_file():
                 log("asset missing shell/%s (not copied)" % rel)

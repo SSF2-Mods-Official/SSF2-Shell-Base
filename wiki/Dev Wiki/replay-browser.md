@@ -70,9 +70,9 @@ When a replay ends, the next screen is this menu. **Space BG** on the stage sele
 
 | What | Path |
 | --- | --- |
-| `ReplaySelectMenu` | `SSF2 Shell Base/shell/src/mods/replay_browser/src/com/mcleodgaming/ssf2/menus/ReplaySelectMenu.as` |
-| `ReplayFiles` | `SSF2 Shell Base/shell/src/mods/replay_browser/src/ssf2mm/replay/ReplayFiles.as` |
-| `ensureAndPaint` | `SSF2 Shell Base/shell/src/mods/menu_background/src/MenuBackgroundMod.as` |
+| `ReplaySelectMenu` | `SSF2 Shell Base/ssf2mm-src/mods/replay_browser/src/com/mcleodgaming/ssf2/menus/ReplaySelectMenu.as` |
+| `ReplayFiles` | `SSF2 Shell Base/ssf2mm-src/mods/replay_browser/src/ssf2mm/replay/ReplayFiles.as` |
+| `ensureAndPaint` | `SSF2 Shell Base/ssf2mm-src/mods/menu_background/src/MenuBackgroundMod.as` |
 
 
 ## References
