@@ -4,7 +4,9 @@ package
 	import flash.display.DisplayObjectContainer;
 	import flash.display.Sprite;
 	import flash.utils.describeType;
+	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
+	import flash.ui.Keyboard;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
@@ -21,7 +23,10 @@ package
 		private var m_button:Sprite;
 		private var m_panel:Sprite;
 		private var m_screen:String;
+		private var m_optionsMenu:*;
 		private var m_optionsBox:*;
+		private var m_backBtn:*;
+		private var m_keyOn:Boolean;
 		private var m_list:*;
 		private var m_anchor:*;
 		private var m_rowX:Number;
@@ -80,6 +85,7 @@ package
 			MC = EngineRefs.MenuController;
 			if (MC && menu == MC["optionsMenu"])
 			{
+				m_optionsMenu = menu;
 				ensureOptionsButton(menu);
 			}
 			else
@@ -298,14 +304,13 @@ package
 			addRow("Edit stage select screen", openStageEdit);
 			addRow("Edit character select screen", openCssEdit);
 			addRow("Change menu background", openBackground);
-			addRow("Back", showOptions);
 		}
 
 		private function showOptions(e:MouseEvent = null):void
 		{
 			m_screen = "options";
 			closePanel();
-			EngineRefs.gameLog("[mod_menu] screen=options via=options-replaced");
+			EngineRefs.gameLog("[mod_menu] screen=options via=header-back");
 		}
 
 		private function showMods(e:MouseEvent = null):void
@@ -397,6 +402,7 @@ package
 				host.addChild(m_panel);
 			};
 			hideOptions();
+			armChrome();
 		}
 
 		private function addRow(label:String, click:Function):Sprite
@@ -404,12 +410,11 @@ package
 			var btn:Sprite;
 			var y:int;
 			var x:int;
-			y = 48;
-			x = 16;
-			if (m_panel && m_rowStep > 0)
+			x = 0;
+			y = 0;
+			if (m_panel)
 			{
-				x = int(m_rowX - 194);
-				y = int(m_rowY - 17 + m_panel.numChildren * m_rowStep);
+				y = m_panel.numChildren * 40;
 			};
 			btn = makeButton(label, 388, 34, click);
 			btn.x = x;
@@ -464,27 +469,12 @@ package
 			};
 		}
 
-		private function columnChild(node:*):*
-		{
-			var guard:int;
-			guard = 0;
-			while (node && node.parent && node.parent != m_optionsBox && guard < 8)
-			{
-				node = node.parent;
-				guard++;
-			};
-			return node;
-		}
-
 		private function hideOptions():void
 		{
 			var box:*;
 			var i:int;
 			var n:int;
 			var child:*;
-			var slot:*;
-			var prevY:Number;
-			var dy:Number;
 			restoreOptions();
 			box = m_optionsBox;
 			if (!box)
@@ -492,11 +482,8 @@ package
 				EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-screen hidden=0");
 				return;
 			};
-			slot = columnChild(m_anchor);
-			m_rowX = slot ? Number(slot.x) : 0;
-			m_rowY = slot ? Number(slot.y) : 0;
-			m_rowStep = 40;
-			prevY = m_rowY;
+			m_rowX = -260;
+			m_rowY = -30;
 			m_hidden = [];
 			try
 			{
@@ -510,25 +497,121 @@ package
 			while (i < n)
 			{
 				child = box.getChildAt(i);
-				if (child && child != m_panel && child.visible)
+				if (child && child != m_panel && child.visible && !isChrome(child))
 				{
-					dy = Math.abs(Number(child.y) - prevY);
-					if (dy >= 20 && dy < m_rowStep)
+					if (m_hidden.length == 0)
 					{
-						m_rowStep = dy;
-					};
-					if (Number(child.y) < m_rowY)
-					{
-						m_rowY = Number(child.y);
 						m_rowX = Number(child.x);
+						m_rowY = Number(child.y);
 					};
 					child.visible = false;
 					m_hidden.push(child);
 				};
-				prevY = child ? Number(child.y) : prevY;
 				i++;
 			};
-			EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=options-screen hidden=" + m_hidden.length + " x=" + int(m_rowX) + " y=" + int(m_rowY));
+			if (m_panel)
+			{
+				m_panel.x = m_rowX;
+				m_panel.y = m_rowY;
+			};
+			EngineRefs.gameLog("[mod_menu] screen=" + m_screen + " via=vault-chrome hidden=" + m_hidden.length + " group=" + int(m_rowX) + "," + int(m_rowY));
+		}
+
+		private function isChrome(child:*):Boolean
+		{
+			var name:String;
+			name = "";
+			try
+			{
+				name = String(child.name).toLowerCase();
+			}
+			catch (err:*)
+			{
+				name = "";
+			};
+			if (name.indexOf("bg") >= 0 || name.indexOf("back") >= 0 || name.indexOf("home") >= 0)
+			{
+				return true;
+			};
+			try
+			{
+				if (Number(child.width) > 500)
+				{
+					return true;
+				};
+			}
+			catch (sizeErr:*)
+			{
+			};
+			return false;
+		}
+
+		private function armChrome():void
+		{
+			var top:*;
+			var back:*;
+			var st:*;
+			top = readProp(m_optionsBox, "bg_top");
+			if (!top)
+			{
+				top = readProp(m_optionsMenu, "bg_top");
+			};
+			back = top ? readProp(top, "back_btn") : null;
+			if (back)
+			{
+				if (m_backBtn && m_backBtn != back)
+				{
+					m_backBtn.removeEventListener(MouseEvent.CLICK, onHeaderBack, true);
+				};
+				m_backBtn = back;
+				m_backBtn.addEventListener(MouseEvent.CLICK, onHeaderBack, true, 0, true);
+			};
+			st = m_host ? m_host.stage : null;
+			if (st && !m_keyOn)
+			{
+				st.addEventListener(KeyboardEvent.KEY_DOWN, onGroupKey);
+				m_keyOn = true;
+			};
+			EngineRefs.gameLog("[mod_menu] chrome back=" + (back ? 1 : 0) + " top=" + (top ? 1 : 0));
+		}
+
+		private function onHeaderBack(e:MouseEvent):void
+		{
+			if (m_screen != "hub" && m_screen != "mods")
+			{
+				return;
+			};
+			e.stopImmediatePropagation();
+			showOptions(null);
+		}
+
+		private function onGroupKey(e:KeyboardEvent):void
+		{
+			if (!m_panel || (m_screen != "hub" && m_screen != "mods"))
+			{
+				return;
+			};
+			if (e.keyCode == Keyboard.LEFT)
+			{
+				m_panel.x = m_panel.x - 1;
+			}
+			else if (e.keyCode == Keyboard.RIGHT)
+			{
+				m_panel.x = m_panel.x + 1;
+			}
+			else if (e.keyCode == Keyboard.UP)
+			{
+				m_panel.y = m_panel.y - 1;
+			}
+			else if (e.keyCode == Keyboard.DOWN)
+			{
+				m_panel.y = m_panel.y + 1;
+			}
+			else
+			{
+				return;
+			};
+			EngineRefs.gameLog("[mod_menu] group x=" + int(m_panel.x) + " y=" + int(m_panel.y));
 		}
 
 		private function restoreOptions():void
@@ -557,7 +640,17 @@ package
 
 		private function closePanel():void
 		{
+			var st:*;
 			restoreOptions();
+			if (m_keyOn && m_host)
+			{
+				st = m_host.stage;
+				if (st)
+				{
+					st.removeEventListener(KeyboardEvent.KEY_DOWN, onGroupKey);
+				};
+				m_keyOn = false;
+			};
 			if (m_panel && m_panel.parent)
 			{
 				m_panel.parent.removeChild(m_panel);

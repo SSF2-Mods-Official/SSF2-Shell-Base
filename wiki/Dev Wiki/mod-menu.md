@@ -18,7 +18,7 @@ The Options button opens four choices in the Options screen. The header and foot
 | Function | What it does | Log line |
 | --- | --- | --- |
 | `ensureOptionsButton` | On `MENU_SHOW` for `optionsMenu`, adds the button to the first Options clip that has `addChild`, at `x=-306`, `y=93`. | `[mod_menu] options button box=<name>` |
-| `showHub` | Hides every child of the Options `SubMenu` and draws the rows in that list. Each row is centered on the stock button point (`x - 194`, `y - 17`). The Options header, footer, and space background stay. Leaving Options restores the list. | `[mod_menu] screen=hub via=options-screen hidden=<n> x=<n> y=<n>` |
+| `showHub` | Same pattern as [Replay browser](replay-browser.md): keep `bg_top` and the space plate, hide the other Options buttons, and put the rows in one group on that spot. Header `back_btn` restores Options. Arrow keys nudge the group. | `[mod_menu] chrome back=1 top=1` |
 | `showMods` | Takes the click `MouseEvent`. Lists `ModHost.getModList`, skips essential mods, and toggles `setModEnabled`. Off rows are dim and prefixed Off. | `[ModHost] setModEnabled` |
 | `openStageEdit` | Takes the click `MouseEvent`. Emits `stage_editor.open` with `hub: true`. Options is removed, then `stageSelectMenu.show` runs. Back's character-select slot is the Options menu, so `backCharSelect_CLICK` does not call `show` on null. Hide emits `mod_menu.open`. | `[stage_editor] Stage Select shown` |
 | `openCssEdit` | Takes the click `MouseEvent`. Emits `css_editor.open` with `hub: true`. The Edit label is hidden. Done exits edit and emits `mod_menu.open`. | |
@@ -38,3 +38,4 @@ The hub was a dark panel on top of Options. `hideOptions` hides only the button 
 
 1. [Built-in mods](built-in-mods.md) — `mod_menu` is one of the shell mods.
 2. [Menu background](menu-background.md) — stage paint and the saved stage id.
+3. [Replay browser](replay-browser.md) — `ReplaySelectMenu` keeps `bg_top.back_btn` and hides the vault action buttons.
