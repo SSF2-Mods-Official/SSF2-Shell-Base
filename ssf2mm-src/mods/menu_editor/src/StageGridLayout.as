@@ -853,6 +853,10 @@ package
 			{
 				return;
 			};
+			if (mod.m_menuBg)
+			{
+				return;
+			};
 			try
 			{
 				SB = EngineRefs.ssf2("controllers.StageButton") as Class;

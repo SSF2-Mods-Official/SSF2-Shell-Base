@@ -22,6 +22,7 @@ package
 		private var m_extraOffset:int;
 		private var m_extraList:Array;
 		private var m_extraKeyFn:Function;
+		private var m_missLogged:Boolean;
 
 		public function StageExtraMatch(owner:StageEditorMod)
 		{
@@ -74,8 +75,9 @@ package
 			{
 				mod.m_matchGame = game;
 			}
-			else
+			else if (!m_missLogged)
 			{
+				m_missLogged = true;
 				mod.log("resolveStageGame failed css=" + readCssGame() + " cached=" + mod.m_matchGame);
 			};
 			return (game);
