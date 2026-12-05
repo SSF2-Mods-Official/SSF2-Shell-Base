@@ -14,7 +14,15 @@ package
 	 */
 	public class StageEditBar
 	{
-		private static const BTN_H:int = 28;
+		private static const BAR_W:int = 94;
+		private static const BAR_H:int = 22;
+		private static const ARROW_W:int = 29;
+		private static const LEFT_X:int = 12;
+		private static const FILL:uint = 0x000000;
+		private static const LINE:uint = 0x000000;
+		private static const TEXT:uint = 0xB0B0B0;
+		private static const HOVER_FILL:uint = 0xFFCC00;
+		private static const HOVER_TEXT:uint = 0x000000;
 
 		private var mod:StageEditorMod;
 
@@ -32,20 +40,20 @@ package
 			{
 				return;
 			};
-			mod.m_pageBtn = makeBarButton("New Page", onPageButtonClick);
-			mod.m_addBtn = makeBarButton("Add", onAddButtonClick);
-			mod.m_restoreBtn = makeBarButton("Restore", onRestoreClick);
-			mod.m_sortBtn = makeBarButton("Sort", onSortButtonClick);
-			mod.m_removeBtn = makeBarButton("Remove", onRemoveButtonClick);
-			mod.m_confirmBtn = makeBarButton("Confirm", onConfirmClick);
-			mod.m_removeAllBtn = makeBarButton("Remove All", onRemoveAllClick);
-			mod.m_editBtn = makeBarButton("Edit Stages", onEditButtonClick);
-			mod.m_backBtn = makeBarButton("Back", onBackClick);
-			mod.m_pagePrev = makeMiniButton("<", 36, onPagePrev);
-			mod.m_pageNext = makeMiniButton(">", 36, onPageNext);
+			mod.m_pageBtn = makeBarButton("NEW PAGE", onPageButtonClick);
+			mod.m_addBtn = makeBarButton("ADD", onAddButtonClick);
+			mod.m_restoreBtn = makeBarButton("RESTORE", onRestoreClick);
+			mod.m_sortBtn = makeBarButton("SORT", onSortButtonClick);
+			mod.m_removeBtn = makeBarButton("REMOVE", onRemoveButtonClick);
+			mod.m_confirmBtn = makeBarButton("CONFIRM", onConfirmClick);
+			mod.m_removeAllBtn = makeBarButton("REMOVE ALL", onRemoveAllClick);
+			mod.m_editBtn = makeBarButton("EDIT STAGES", onEditButtonClick);
+			mod.m_backBtn = makeBarButton("BACK", onBackClick);
+			mod.m_pagePrev = makeMiniButton("<", ARROW_W, onPagePrev);
+			mod.m_pageNext = makeMiniButton(">", ARROW_W, onPageNext);
 			mod.m_pageLabel = pageLabel();
-			mod.m_bgBtn = makeBarButton("Set Stage BG", onBgButtonClick);
-			mod.m_spaceBtn = makeBarButton("Space BG", onSpaceButtonClick);
+			mod.m_bgBtn = makeBarButton("SET STAGE PAGE BG", onBgButtonClick, 136);
+			mod.m_spaceBtn = makeBarButton("SPACE BG", onSpaceButtonClick);
 			try
 			{
 				sub.addChild(mod.m_pageBtn);
@@ -83,14 +91,50 @@ package
 			mod.m_layout.hookSssHandClip(mod.m_bgBtn);
 		}
 
-		internal function makeBarButton(label:String, click:Function):Sprite
+		internal function makeBarButton(label:String, click:Function, w:int = 0):Sprite
 		{
-			return (hoverable(EditBar.button(label, click, StageEditorMod.BTN_W, BTN_H, 0x3A3A48, 0xE8A020, 0.9, 1, 12, 5)));
+			if (w <= 0)
+			{
+				w = BAR_W;
+			};
+			return (hoverable(paint(EditBar.button(label, click, w, BAR_H, FILL, LINE, 1, 1, 12, 5), false, w, BAR_H)));
 		}
 
 		internal function makeMiniButton(label:String, w:int, click:Function):Sprite
 		{
-			return (hoverable(EditBar.button(label, click, w, BTN_H, 0x3A3A48, 0xE8A020, 0.9, 1, 14, 3)));
+			return (hoverable(paint(EditBar.button(label, click, w, BAR_H, FILL, LINE, 1, 1, 14, 3), false, w, BAR_H)));
+		}
+
+		private function paint(btn:Sprite, hot:Boolean, boxW:Number = NaN, boxH:Number = NaN):Sprite
+		{
+			var tf:TextField;
+			var w:Number;
+			var h:Number;
+			var color:uint;
+			if (!btn)
+			{
+				return (btn);
+			};
+			if (!isNaN(boxW))
+			{
+				btn["boxW"] = boxW;
+				btn["boxH"] = boxH;
+			};
+			w = Number(btn["boxW"]);
+			h = Number(btn["boxH"]);
+			color = hot ? HOVER_TEXT : TEXT;
+			btn.graphics.clear();
+			btn.graphics.beginFill(hot ? HOVER_FILL : FILL, 1);
+			btn.graphics.lineStyle(1, LINE, 1);
+			btn.graphics.drawRoundRect(0, 0, w, h, 6, 6);
+			btn.graphics.endFill();
+			tf = btn.getChildByName("label") as TextField;
+			if (tf)
+			{
+				tf.defaultTextFormat = new TextFormat("_sans", tf.defaultTextFormat.size, color, true);
+				tf.setTextFormat(tf.defaultTextFormat);
+			};
+			return (btn);
 		}
 
 		private function hoverable(btn:Sprite):Sprite
@@ -104,7 +148,7 @@ package
 		{
 			var size:Object;
 			size = mod.m_layout.gameSize();
-			return (size.w * 0.5 - 18 - (fromRight + 1) * StageEditorMod.BTN_W - fromRight * 8);
+			return (size.w * 0.5 - 18 - (fromRight + 1) * BAR_W - fromRight * 6);
 		}
 
 		internal function layoutBottomButtons():void
@@ -124,18 +168,20 @@ package
 			layoutPageArrows(y);
 			if (mod.m_bgBtn)
 			{
-				mod.m_bgBtn.x = bottomSlotX(2);
-				mod.m_bgBtn.y = y;
+				mod.m_bgBtn.x = LEFT_X;
+				mod.m_bgBtn.y = y - BAR_H - 8;
 				mod.m_bgBtn.visible = !mod.m_editing;
-				mod.m_bgBtn.alpha = mod.m_bgPicking ? 1 : 0.9;
-				EditBar.setLabel(mod.m_bgBtn, mod.m_bgPicking ? "Cancel BG" : "Set Stage BG");
+				mod.m_bgBtn.alpha = 1;
+				EditBar.setLabel(mod.m_bgBtn, mod.m_bgPicking ? "CANCEL BG" : "SET STAGE PAGE BG");
+				paint(mod.m_bgBtn, false);
 			};
 			if (mod.m_spaceBtn)
 			{
-				mod.m_spaceBtn.x = bottomSlotX(3);
-				mod.m_spaceBtn.y = y;
-				mod.m_spaceBtn.visible = !mod.m_editing;
-				mod.m_spaceBtn.alpha = 0.9;
+				mod.m_spaceBtn.x = LEFT_X + 136 + 8;
+				mod.m_spaceBtn.y = y - BAR_H - 8;
+				mod.m_spaceBtn.visible = !mod.m_editing && mod.m_bgPicking;
+				mod.m_spaceBtn.alpha = 1;
+				paint(mod.m_spaceBtn, false);
 			};
 			if (mod.m_sortBtn)
 			{
@@ -404,7 +450,7 @@ package
 			{
 				return;
 			};
-			btn.alpha = 0.85;
+			paint(btn, true);
 		}
 
 		internal function onBarButtonOut(e:MouseEvent):void
@@ -557,7 +603,7 @@ package
 		{
 			var tf:TextField;
 			tf = new TextField();
-			tf.defaultTextFormat = new TextFormat("Arial", 16, 0xFFFFFF, true);
+			tf.defaultTextFormat = new TextFormat("_sans", 16, 0xB0B0B0, true);
 			tf.autoSize = TextFieldAutoSize.LEFT;
 			tf.mouseEnabled = false;
 			tf.text = "PAGE 1";
@@ -566,30 +612,28 @@ package
 
 		private function layoutPageArrows(y:Number):void
 		{
-			var size:Object;
 			var show:Boolean;
-			var cx:Number;
 			show = !mod.m_editing;
-			size = mod.m_layout.gameSize();
-			cx = size.w * 0.5;
 			if (mod.m_pagePrev)
 			{
-				mod.m_pagePrev.x = cx - 110;
+				mod.m_pagePrev.x = LEFT_X;
 				mod.m_pagePrev.y = y;
 				mod.m_pagePrev.visible = show;
+				paint(mod.m_pagePrev, false);
 			};
 			if (mod.m_pageLabel)
 			{
 				mod.m_pageLabel.text = "PAGE " + (mod.m_livePage + 1);
-				mod.m_pageLabel.x = cx - mod.m_pageLabel.width * 0.5;
-				mod.m_pageLabel.y = y + 4;
+				mod.m_pageLabel.x = LEFT_X + ARROW_W + 8;
+				mod.m_pageLabel.y = y + 2;
 				mod.m_pageLabel.visible = show;
 			};
 			if (mod.m_pageNext)
 			{
-				mod.m_pageNext.x = cx + 74;
+				mod.m_pageNext.x = mod.m_pageLabel ? (mod.m_pageLabel.x + mod.m_pageLabel.width + 8) : (LEFT_X + 80);
 				mod.m_pageNext.y = y;
 				mod.m_pageNext.visible = show;
+				paint(mod.m_pageNext, false);
 			};
 		}
 
