@@ -58,7 +58,7 @@ Edit the mod under `SSF2 Shell Base/ssf2mm-src/mods/<id>`. Run `work/mods_sync.p
 | `manager_bridge` | `ManagerBridgeMod` | File protocol with the SSF2 Mod Manager (`Ssf2StreamMod`), attract mode, boot intros, crash reports. |
 | `menu_background` | `MenuBackgroundMod` | Live stage behind the menus. |
 | `menu_editor` | `MenuEditorMod` | Character Select editor (`CssEditorMod`) and Stage Select editor (`StageEditorMod`). |
-| `mod_menu` | `ModMenuMod` | F1 menu that lists mods and the entries other mods register. |
+| `mod_menu` | `ModMenuMod` | Options button that opens mods, stage edit, character-select edit, and menu background. |
 | `music_player` | `MusicPlayerMod` | Jukebox, menu and match music, visualizers, online song packs. See [Music player](music-player.md). |
 | `palette_maker` | `PaletteMakerMod` | Costume editor, color sheets, FX recolor in matches. |
 | `replay_browser` | `ReplayBrowserMod` | Vault > Replays opens `ReplaySelectMenu` (folder list with stage and character previews) through the `VAULT_REPLAY` hook. `sanitizeMatchSettingsForImport` strips unknown `MatchSettings` keys before `importSettings` and restores `backgroundStage`. |

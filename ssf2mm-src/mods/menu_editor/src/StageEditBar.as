@@ -493,6 +493,10 @@ package
 		internal function updateEditButtonLabel():void
 		{
 			EditBar.setLabel(mod.m_editBtn, mod.m_editing ? "Done" : "Edit Stages");
+			if (mod.m_returnHub && mod.m_editBtn)
+			{
+				mod.m_editBtn.visible = false;
+			};
 		}
 
 		private function onRestoreClick(e:MouseEvent):void

@@ -37,6 +37,8 @@ package
 		internal var m_extra:StageExtraMatch;
 		internal var m_host:*;
 		internal var m_editing:Boolean;
+		/** Opened from the Options mod menu. Back returns there; the Edit/Done button stays hidden. */
+		internal var m_returnHub:Boolean;
 		internal var m_mode:int;
 		internal var m_editBtn:Sprite;
 		internal var m_bgBtn:Sprite;
@@ -287,6 +289,7 @@ package
 		private function onMenuHide(ctx:Object):void
 		{
 			var menu:*;
+			var backToHub:Boolean;
 			if (!ctx)
 			{
 				return;
@@ -294,6 +297,8 @@ package
 			menu = ctx.menu;
 			if (menu && menu == m_cachedSss)
 			{
+				backToHub = m_returnHub;
+				m_returnHub = false;
 				exitLiveEdit(false);
 				m_bar.cancelBgPick();
 				m_bar.detachEditButton();
@@ -309,6 +314,10 @@ package
 				m_sxpClip = null;
 				m_sxpWrap = null;
 				m_handClip = null;
+				if (backToHub && m_host)
+				{
+					m_host.emit("mod_menu.open", {});
+				};
 			};
 		}
 
@@ -362,8 +371,15 @@ package
 
 		private function onStageEditOpen(e:*):void
 		{
+			var data:Object;
 			try
 			{
+				data = (e && e.data) ? e.data : null;
+				m_returnHub = Boolean(data && data.hub);
+				if (m_returnHub)
+				{
+					showStageSelect();
+				};
 				m_openWait.start(stageEditStage());
 			}
 			catch (stepErr:*)
@@ -545,6 +561,24 @@ package
 				i++;
 			};
 			return (parts.join(","));
+		}
+
+		private function showStageSelect():void
+		{
+			var MC:*;
+			var menu:*;
+			try
+			{
+				MC = EngineRefs.MenuController;
+				menu = MC ? MC["stageSelectMenu"] : null;
+				if (menu && menu["show"] is Function)
+				{
+					menu["show"]();
+				};
+			}
+			catch (err:*)
+			{
+			};
 		}
 
 		internal function isStageSelectOnscreen():Boolean

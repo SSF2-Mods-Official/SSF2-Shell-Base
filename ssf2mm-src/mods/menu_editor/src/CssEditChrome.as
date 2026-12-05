@@ -311,14 +311,14 @@ package
 			{
 				return;
 			};
-			EditBar.setLabel(mod.m_editBtn, mod.m_editing ? "Done" : "Edit");
+			EditBar.setLabel(mod.m_editBtn, "Done");
 			if (where == "submenu")
 			{
-				placeBar(mod.m_editBtn, EDIT_X, EDIT_Y, true, 1);
+				placeBar(mod.m_editBtn, EDIT_X, EDIT_Y, mod.m_editing, 1);
 			}
 			else
 			{
-				placeBar(mod.m_editBtn, left, bottom, true, 1);
+				placeBar(mod.m_editBtn, left, bottom, mod.m_editing, 1);
 			};
 			removing = mod.m_editing && mod.m_mode == CssEditorMod.MODE_REMOVE;
 			y = bottom;

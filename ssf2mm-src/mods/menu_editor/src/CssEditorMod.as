@@ -36,6 +36,8 @@ package
 		internal var m_addUi:CssAddPopup;
 		internal var m_host:*;
 		internal var m_editing:Boolean;
+		/** Opened from the Options mod menu. Done returns there. */
+		internal var m_returnHub:Boolean;
 		internal var m_mode:int;
 		internal var m_defaults:Array;
 		internal var m_defaultPos:Object;
@@ -820,8 +822,15 @@ package
 
 		private function onCssEditOpen(e:*):void
 		{
+			var data:Object;
 			try
 			{
+				data = (e && e.data) ? e.data : null;
+				m_returnHub = Boolean(data && data.hub);
+				if (m_returnHub)
+				{
+					showCharacterSelect();
+				};
 				m_openWait.start(cssEditStage());
 			}
 			catch (stepErr:*)
@@ -835,6 +844,33 @@ package
 			if (!m_editing)
 			{
 				enterLiveEdit();
+			};
+		}
+
+		private function showCharacterSelect():void
+		{
+			var MC:*;
+			var menu:*;
+			var names:Array;
+			var i:int;
+			names = ["characterSelectMenu", "versusCharacterSelectMenu", "vsCharacterSelectMenu"];
+			try
+			{
+				MC = EngineRefs.MenuController;
+				i = 0;
+				while (MC && i < names.length)
+				{
+					menu = MC[names[i]];
+					i++;
+					if (menu && menu["show"] is Function)
+					{
+						menu["show"]();
+						return;
+					};
+				};
+			}
+			catch (err:*)
+			{
 			};
 		}
 
@@ -1227,6 +1263,43 @@ package
 				st.removeEventListener(MouseEvent.MOUSE_UP, m_input.onEditMouseUp, true);
 			};
 			m_chrome.layoutBar();
+			if (m_returnHub)
+			{
+				m_returnHub = false;
+				returnToModMenu();
+			};
+		}
+
+		private function returnToModMenu():void
+		{
+			var MC:*;
+			var menu:*;
+			try
+			{
+				MC = EngineRefs.MenuController;
+				menu = MC ? MC["CurrentCharacterSelectMenu"] : null;
+				if (!menu)
+				{
+					menu = MC ? MC["characterSelectMenu"] : null;
+				};
+				if (menu && menu["removeSelf"] is Function)
+				{
+					menu["removeSelf"]();
+				};
+			}
+			catch (hideErr:*)
+			{
+			};
+			try
+			{
+				if (m_host)
+				{
+					m_host.emit("mod_menu.open", {});
+				};
+			}
+			catch (openErr:*)
+			{
+			};
 		}
 	}
 }

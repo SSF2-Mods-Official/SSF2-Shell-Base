@@ -1,9 +1,19 @@
 package
 {
+	import flash.display.Bitmap;
+	import flash.display.Loader;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.events.Event;
+	import flash.events.MouseEvent;
 	import flash.filesystem.File;
+	import flash.media.Video;
+	import flash.net.FileFilter;
+	import flash.net.NetConnection;
+	import flash.net.NetStream;
+	import flash.net.URLRequest;
+	import flash.text.TextField;
+	import flash.text.TextFormat;
 	import flash.utils.getQualifiedClassName;
 	import flash.utils.setTimeout;
 
@@ -22,6 +32,7 @@ package
 	{
 		private static const INFO_REL:String = "data/ssf2mm/index.json";
 		private static const SAVE_KEY:String = "menu_background_stage_id";
+		private static const SAVE_FILE_KEY:String = "menu_background_file";
 		/** index.json stamp the saved pick was made against; a newer index (Manager edit) wins. */
 		private static const SAVE_STAMP_KEY:String = "menu_background_info_stamp";
 		/** ResourceManager flush / STAGE_LIMIT must not drop this stage between menus. */
@@ -45,6 +56,10 @@ package
 		private var m_stub:MenuBgStageStub;
 		/** Mod Menu pick flow: Attack locks menu BG; B returns. */
 		private var m_awaitingPick:Boolean;
+		/** Options hub pick: click previews, Confirm writes the stage or file. */
+		private var m_hubPick:Boolean;
+		private var m_filePath:String;
+		private var m_pickBar:Sprite;
 		/** Last unknown backdrop id already written to the log. */
 		private var m_skipLogged:String;
 		/** One delayed paint after a stage file loads before its clips exist. */
@@ -65,6 +80,8 @@ package
 			m_matchSuspended = false;
 			m_stub = null;
 			m_awaitingPick = false;
+			m_hubPick = false;
+			m_filePath = null;
 			m_skipLogged = "";
 			m_preloadKicked = false;
 		}
@@ -104,6 +121,7 @@ package
 			host.addEventListener("mod_menu.ready", onMenuReady);
 			host.addEventListener("menu_background.preview", onPreviewEvent);
 			host.addEventListener("menu_background.clearPreview", onClearPreviewEvent);
+			host.addEventListener("menu_background.hubPick", onHubPick);
 			armStage();
 			registerMenu();
 			/* Expansion stages may not be discovered yet — retry until known or Title paints. */
@@ -645,7 +663,14 @@ package
 			};
 			if (container)
 			{
-				ensureAndPaint(paintId, container, "space");
+				if (m_filePath && !m_previewId)
+				{
+					paintFile(container);
+				}
+				else
+				{
+					ensureAndPaint(paintId, container, "space");
+				};
 			};
 		}
 
@@ -697,6 +722,15 @@ package
 			};
 			if (!stageId || stageId == "random")
 			{
+				return;
+			};
+			if (m_hubPick)
+			{
+				m_filePath = null;
+				m_previewId = stageId;
+				reapplyLiveMenus();
+				ctx.cancel = true;
+				ctx.consume = true;
 				return;
 			};
 			m_awaitingPick = false;
@@ -1669,6 +1703,216 @@ package
 				saveInfoStamp();
 			};
 			trace("[menu_background] loadSettings stage=" + m_stageId + " info=" + fromInfo + " saved=" + saved + " stampMatch=" + (savedStamp == m_lastInfoStamp));
+			try
+			{
+				m_filePath = m_host ? (m_host.saveExtGet(SAVE_FILE_KEY, null) as String) : null;
+			}
+			catch (fileErr:*)
+			{
+				m_filePath = null;
+			};
+		}
+
+		private function onHubPick(e:*):void
+		{
+			var MC:*;
+			var menu:*;
+			m_hubPick = true;
+			m_awaitingPick = true;
+			m_previewId = m_stageId;
+			try
+			{
+				MC = EngineRefs.MenuController;
+				menu = MC ? MC["stageSelectMenu"] : null;
+				if (menu && menu["show"] is Function)
+				{
+					menu["show"]();
+				};
+			}
+			catch (err:*)
+			{
+			};
+			showPickBar();
+		}
+
+		private function showPickBar():void
+		{
+			var st:*;
+			hidePickBar();
+			st = gameStage();
+			if (!st)
+			{
+				return;
+			};
+			m_pickBar = new Sprite();
+			addPickButton("Confirm", 80, onPickConfirm);
+			addPickButton("Cancel", 220, onPickCancel);
+			addPickButton("Default", 360, onPickDefault);
+			addPickButton("Upload", 500, onPickUpload);
+			m_pickBar.y = 430;
+			st.addChild(m_pickBar);
+		}
+
+		private function addPickButton(label:String, x:int, click:Function):void
+		{
+			var btn:Sprite;
+			var tf:TextField;
+			btn = new Sprite();
+			btn.graphics.beginFill(0x3A3A48);
+			btn.graphics.drawRoundRect(0, 0, 120, 28, 8);
+			btn.graphics.endFill();
+			tf = new TextField();
+			tf.defaultTextFormat = new TextFormat("Arial", 14, 0xFFFFFF, true);
+			tf.text = label;
+			tf.x = 8;
+			tf.y = 4;
+			tf.width = 104;
+			tf.height = 22;
+			tf.mouseEnabled = false;
+			btn.addChild(tf);
+			btn.x = x;
+			btn.buttonMode = true;
+			btn.addEventListener(MouseEvent.CLICK, click);
+			m_pickBar.addChild(btn);
+		}
+
+		private function hidePickBar():void
+		{
+			if (m_pickBar && m_pickBar.parent)
+			{
+				m_pickBar.parent.removeChild(m_pickBar);
+			};
+			m_pickBar = null;
+		}
+
+		private function finishHubPick():void
+		{
+			m_hubPick = false;
+			m_awaitingPick = false;
+			m_previewId = null;
+			hidePickBar();
+			leaveStageSelectToModMenu();
+		}
+
+		private function onPickConfirm(e:MouseEvent):void
+		{
+			if (m_previewId)
+			{
+				m_filePath = null;
+				if (m_host)
+				{
+					m_host.saveExtSet(SAVE_FILE_KEY, null);
+				};
+				setStageId(m_previewId, true);
+			};
+			finishHubPick();
+		}
+
+		private function onPickCancel(e:MouseEvent):void
+		{
+			m_previewId = null;
+			reapplyLiveMenus();
+			finishHubPick();
+		}
+
+		private function onPickDefault(e:MouseEvent):void
+		{
+			m_filePath = null;
+			m_previewId = null;
+			if (m_host)
+			{
+				m_host.saveExtSet(SAVE_FILE_KEY, null);
+			};
+			setStageId(null, true);
+			finishHubPick();
+		}
+
+		private function onPickUpload(e:MouseEvent):void
+		{
+			var picked:File;
+			picked = new File();
+			picked.addEventListener(Event.SELECT, function (ev:Event):void
+			{
+				var src:File = ev.target as File;
+				var dest:File;
+				if (!src)
+				{
+					return;
+				};
+				dest = File.applicationStorageDirectory.resolvePath("menu-bg/" + src.name);
+				try
+				{
+					dest.parent.createDirectory();
+					src.copyTo(dest, true);
+				}
+				catch (copyErr:*)
+				{
+					return;
+				};
+				m_filePath = dest.nativePath;
+				m_previewId = null;
+				m_stageId = null;
+				if (m_host)
+				{
+					m_host.saveExtSet(SAVE_FILE_KEY, m_filePath);
+					m_host.saveExtSet(SAVE_KEY, null);
+				};
+				reapplyLiveMenus();
+			});
+			picked.browseForOpen("Menu background", [new FileFilter("Image or video", "*.png;*.jpg;*.jpeg;*.gif;*.mp4;*.flv")]);
+		}
+
+		private function paintFile(container:*):void
+		{
+			var file:File;
+			var lower:String;
+			var loader:Loader;
+			var video:Video;
+			var nc:NetConnection;
+			var ns:NetStream;
+			if (!m_filePath)
+			{
+				return;
+			};
+			file = new File(m_filePath);
+			if (!file.exists)
+			{
+				return;
+			};
+			try
+			{
+				while (container.numChildren > 0)
+				{
+					container.removeChildAt(0);
+				};
+			}
+			catch (clearErr:*)
+			{
+			};
+			lower = m_filePath.toLowerCase();
+			if (lower.indexOf(".mp4") >= 0 || lower.indexOf(".flv") >= 0)
+			{
+				video = new Video(853, 480);
+				nc = new NetConnection();
+				nc.connect(null);
+				ns = new NetStream(nc);
+				video.attachNetStream(ns);
+				ns.play(file.url);
+				container.addChild(video);
+				return;
+			};
+			loader = new Loader();
+			loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function (ev:Event):void
+			{
+				var bmp:Bitmap = loader.content as Bitmap;
+				if (bmp)
+				{
+					bmp.width = 853;
+					bmp.height = 480;
+				};
+			});
+			loader.load(new URLRequest(file.url));
+			container.addChild(loader);
 		}
 
 		private function saveInfoStamp():void
