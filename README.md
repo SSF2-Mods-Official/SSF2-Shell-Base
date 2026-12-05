@@ -2,14 +2,16 @@
 
 This repo does not ship an SSF2 build. It stores patches that `build` applies to an official **Super Smash Flash 2 Beta 1.4.0.1** install. The output folder is local and is not the product.
 
-`engine_for` picks the patch tree from the official `SSF2.swf` hash. Shared `.as.patch` files live in `patches/shared`. A hash folder keeps only the patches whose bytes differ. `patches/engine2` is the 64-bit installer tree (its `base.json`, added classes, and any override patches).
+`engine_for` picks a build from the official `SSF2.swf` hash. Patch files are flat names, `com.mcleodgaming.ssf2.util.Resource.as.patch`. `patches/shared` holds the 64 files that match in every build. `patches/overrides` holds the rest. The loader checks that build's override folders, then shared.
 
-| Folder | `SSF2.swf` sha | Build |
+| `SSF2.swf` sha | Build folder | Override folders |
 |---|---|---|
-| `patches/engine2` | `9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4` | 64-bit installer |
-| `patches/vanilla/0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc` | `0f13237a…` | 32-bit installer |
-| `patches/vanilla/ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5` | `ebf175c8…` | 32-bit portable |
-| `patches/vanilla/d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea` | `d37bfe82…` | 64-bit portable |
+| `9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4` | `patches/builds/installer-64` | `overrides/installer-64`, then `overrides/installer` |
+| `0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc` | `patches/builds/installer-32` | `overrides/installer-32`, then `overrides/installer` |
+| `ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5` | `patches/builds/portable-32` | `overrides/portable` |
+| `d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea` | `patches/builds/portable-64` | `overrides/portable` |
+
+`overrides/installer-64` and `overrides/installer-32` each have the five classes that differ by installer: `Main`, `SSF2API`, `Character`, `InteractiveSprite`, `CharacterSelectMenu`. `overrides/portable` has those five as the portable copies, plus `GameController`, `MenuController`, `ItemGenerator`, `Stats`, `Item`, and `HudMenu`. `overrides/installer` has those six as the installer copies. Each `patches/builds/<name>` folder holds that build's `base.json` and added classes. `patches/externs` is the compiler externs.
 
 `python tools/shellbase.py engine --vanilla <install> --n2f <Next2Flash> --out <existing folder>` replaces only `data/engine/engine2.swf` in that folder. `--out` is required. It does not clear the folder.
 
@@ -89,7 +91,7 @@ Intermediate files go to `work/build/`, which is gitignored. The Next2Flash outp
 | `Adobe AIR/` | The vanilla install's runtime (64-bit AIR 32.0.0.89), which `SSF2.exe` and the ANEs are built for |
 | `SSF2.swf` | `shell/`: the shell bootstrap, which loads `engine1.swf` and then `engine2.swf` |
 | `data/engine/engine1.swf` | `shell/`: the libraries and a few vanilla symbols |
-| `data/engine/engine2.swf` | Built from vanilla `SSF2.swf` plus the tree `engine_for` picks: `patches/vanilla/<sha>` when that `base.json` exists, otherwise `patches/engine2` |
+| `data/engine/engine2.swf` | Built from vanilla `SSF2.swf` plus `patches/shared`, then the override folders for the sha `engine_for` picks |
 | `data/misc/mappings.json`, `data/misc/mappings.ssf` | Built from vanilla `DAT51.ssf` plus `patches/mappings/patch.json` |
 | `data/{character,stage,menu,misc,modes,sound}/*.ssf` | Vanilla `data/DATn.ssf`, renamed |
 | `data/ssf2mm/*` (debug, expansions, manager_bridge, menu_background, menu_editor, mod_menu, music_player, palette_maker, rumble) | `shell/`: built-in mods. ModHost loads them at boot. |
@@ -107,8 +109,8 @@ Some vanilla mappings point at DATs that 1.4.0.1 doesn't ship. Five songs and th
 |---|---|---|---|
 | Check | `cmd_build` | Requires `SSF2.swf` in the vanilla folder. It does not compare hashes. | `vanilla hash check skipped` |
 | Vanilla base | `vanilla_base`, `stage_text` | Decompiles vanilla `SSF2.swf` once. It fixes the decompiler's `.§name§` property syntax to `["name"]` and points the three `[Embed]` bins at `_assets/`. The 214 McLeodGaming classes that result are the patch base, and they compile as they are. The shell source uses the same text (see [rebaseline](#rebaseline)), so the patches carry real edits and not decompiler noise. | `vanilla base classes=214` |
-| Patch | `apply_patch` | Applies `patches/engine2/patches`, adds `patches/engine2/added`, and checks every class against the shell's sha256. A hash mismatch names the Next2Flash commit in use and the one in `base.json`. | `engine2 source classes=228 mismatched=0 extra=0` |
-| Compile | `N2f.compile` | Compiles the source with `patches/engine2/externs` (`engine1.swc`, `link-report.xml`, `airglobal.swc`). Settings: target 32.0, optimize, non-strict, mainClass `com.mcleodgaming.ssf2.Main`. Classes are included in the order stored in `base.json`. 200 files are written with CRLF, as captured. | `engine2.swf <n> bytes` |
+| Patch | `apply_patch` | Applies `patches/shared` and `patches/overrides`, adds `patches/builds/<name>/added`, and checks every class against that build's `base.json`. | `engine2 source classes=228 mismatched=0 extra=0` |
+| Compile | `N2f.compile` | Compiles the source with `patches/externs` (`engine1.swc`, `link-report.xml`, `airglobal.swc`). Settings: target 32.0, optimize, non-strict, mainClass `com.mcleodgaming.ssf2.Main`. Classes are included in the order stored in `base.json`. 200 files are written with CRLF, as captured. | `engine2.swf <n> bytes` |
 | Mappings | `decode_vanilla_mappings`, `merge_apply`, `encode_shell_mappings` | Decodes the vanilla blob (`Utils.d` with key `b7d60849-…`) and applies the merge patch. Writes `mappings.json`, and also re-encodes the result into `mappings.ssf` in the shell format (one extra Base64 layer). | `mappings characters=51 stages=113 music=189` |
 | Manifest | `manifest_bin` | Reads vanilla DefineBinaryData 514 and removes its `Utils.d` layer (key `cedbe0e0-…`). The plain Base64 JSON that is left becomes the shell's `ResourceManager_manifestJSON` embed. The other two embeds (word filter, country regions) are copied from vanilla unchanged. | |
 | Data | `data_layout`, `copy_data` | Copies each `data/<folder>/<file>` from vanilla `data/<file_pub>`. Entries come from the manifest (menu, misc, modes, audio) and from mappings (character, stage, music, extra). The engine skips the `.ssf` header ints, so vanilla bytes work as they are. | `data copied=<n> missing=<n>` |
@@ -124,7 +126,7 @@ Three details are needed to get there:
 
 ## Patch format
 
-There is one file per class, `patches/engine2/patches/<package path>/<Class>.as.patch`:
+There is one file per class, `patches/shared/com.mcleodgaming.ssf2.util.Resource.as.patch` (dots, not folders):
 
 ```
 # com/mcleodgaming/ssf2/util/Resource.as
@@ -140,7 +142,7 @@ There is one file per class, `patches/engine2/patches/<package path>/<Class>.as.
 - Hunks have no context lines. Deleted text is stored only as a hash, so a patch never contains a line that the shell drops. A line the shell keeps that is already in the base is `=<line number>`, not a second copy of that text.
 - Positions are exact, because the base is pinned by hash per class.
 - `apply_patch` stops on any hash mismatch. It never fuzzes.
-- `patches/engine2/added/` holds the 13 classes that exist only in the shell: ModHost, ModAPI, GameLog, SwfRelease, and the Discord and rumble ANE wrappers.
+- `patches/builds/<name>/added/` holds the classes that exist only in the shell: ModHost, ModAPI, GameLog, SwfRelease, and the Discord and rumble ANE wrappers.
 - No embedded data is stored. The manifest is generated from vanilla at build time, so the repo carries no SSF2 asset.
 - Patches carry only real edits. A method the shell doesn't change has vanilla's decompiled text in the shell source too (see [rebaseline](#rebaseline)). The 75 patches store kept vanilla lines as line numbers. The text they add is the shell's own edit.
 
@@ -155,8 +157,8 @@ There is one file per class, `patches/engine2/patches/<package path>/<Class>.as.
 | `tools/tests/test_music_list.py` | Fails when the music player's stock `list.json` names a song or stage that is not in the vanilla mappings. Pack songs belong in the pack's own list. Skipped when vanilla SSF2 is not installed. |
 | `tools/booter/` | Source of the booter (`shell/SSF2.swf`). Not copied into the game. |
 | `tools/fixtures/engine/` | Engine fixtures (`framegate`, `swfrelease`). They do not compile a decompiled tree. Engine edits are `patches/shared` or a hash override. |
-| `patches/engine2/base.json` | The vanilla hash, the Next2Flash commit, per-class base and target hashes, the include order and the CRLF list |
-| `patches/engine2/patches/`, `patches/engine2/added/`, `patches/engine2/externs/` | engine2 inputs, described above |
+| `patches/builds/<name>/base.json` | The vanilla hash, the Next2Flash commit, per-class base and target hashes, the include order and the CRLF list |
+| `patches/shared/`, `patches/overrides/`, `patches/builds/<name>/added/`, `patches/externs/` | engine inputs, described above |
 | `patches/mappings/base.json`, `patches/mappings/patch.json` | The vanilla mappings DAT with its inner md5, and the merge patch. `music` is skipped. |
 | `shell/` | Files copied into `Build/` as they are: the booter, built-in mods (`data/ssf2mm`). The booter source and the engine fixtures live under `tools/`, so they are not shipped. Mod source is `shell/src/mods`, and the compiler libraries are `shell/src/engine`. `tools/build-mod.ps1` compiles a mod and copies `mod.swf` into `Build/data/ssf2mm`. `src` is not copied into `Build`. |
 | `ASSET_PATHS` in `shellbase.py` | The large `shell/` files that rarely change: `install/VC_redist.x64.exe` and `data/video/how_to_play.flv`. `pack` puts them in their own `.ssfpatch` and leaves them out of the core one. |
@@ -165,7 +167,7 @@ The `.gitattributes` file turns off line-ending conversion. Patches and added cl
 
 ## Maintainers: updating the patches
 
-An engine change is an edit under `patches/engine2/`. Do not decompile `engine2.swf` into a second source tree and edit that. `build` applies the patches to a fresh vanilla decompile and writes `Build/data/engine/engine2.swf`.
+An engine change is an edit under `patches/shared` or `patches/overrides`. Do not decompile `engine2.swf` into a second source tree and edit that. `build` applies the patches to a fresh vanilla decompile and writes `Build/data/engine/engine2.swf`.
 
 ```
 python tools/shellbase.py build --vanilla <install> --n2f <Next2Flash>

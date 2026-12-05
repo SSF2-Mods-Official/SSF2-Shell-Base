@@ -141,8 +141,8 @@ class PackTests(unittest.TestCase):
         root = self.tmp / "repo"
         files = {
             "tools/shellbase.py": "print('builder')\n",
-            "patches/engine2/base.json": json.dumps({"vanilla_ssf2_sha256": "v" * 64, "next2flash_commit": "da21d6a1"}),
-            "patches/engine2/patches/a/X.as.patch": "# a/X.as\n## class header\n## why: hook\n@@ 1 0 da39a3ee5e6b4b0d 1\n+x\n",
+            "patches/builds/installer-64/base.json": json.dumps({"vanilla_ssf2_sha256": "v" * 64, "next2flash_commit": "da21d6a1"}),
+            "patches/shared/a.X.as.patch": "# a/X.as\n## class header\n## why: hook\n@@ 1 0 da39a3ee5e6b4b0d 1\n+x\n",
             "patches/mappings/patch.json": "{}",
             "shell/data/ssf2mm/mod_menu/mod.json": "{}",
             "shell/install/VC_redist.x64.exe": "exe",
@@ -151,13 +151,17 @@ class PackTests(unittest.TestCase):
         for rel, text in files.items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             (root / rel).write_text(text, encoding="utf-8")
-        self.saved = (sb.ROOT, sb.ENGINE2, sb.SHELL)
-        sb.ROOT, sb.ENGINE2, sb.SHELL = root, root / "patches" / "engine2", root / "shell"
+        self.saved = (sb.ROOT, sb.INSTALLER64, sb.SHARED, sb.OVERRIDES, sb.SHELL)
+        sb.ROOT = root
+        sb.INSTALLER64 = root / "patches" / "builds" / "installer-64"
+        sb.SHARED = root / "patches" / "shared"
+        sb.OVERRIDES = root / "patches" / "overrides"
+        sb.SHELL = root / "shell"
         self.root = root
 
     def tearDown(self):
         import shutil
-        sb.ROOT, sb.ENGINE2, sb.SHELL = self.saved
+        sb.ROOT, sb.INSTALLER64, sb.SHARED, sb.OVERRIDES, sb.SHELL = self.saved
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def pack(self):
@@ -177,7 +181,7 @@ class PackTests(unittest.TestCase):
         m = json.loads((out / "ssfpatch.json").read_text())
         self.assertEqual((m["kind"], m["version"], m["assets"], m["next2flash_commit"]), ("core", "1.2.3", aid, "da21d6a1"))
         self.assertEqual(json.loads((out / "ssfpatch-assets.json").read_text())["id"], aid)
-        for rel in ("tools/shellbase.py", "patches/engine2/patches/a/X.as.patch", "patches/mappings/patch.json",
+        for rel in ("tools/shellbase.py", "patches/shared/a.X.as.patch", "patches/mappings/patch.json",
                     "shell/data/ssf2mm/mod_menu/mod.json", "shell/install/VC_redist.x64.exe",
                     "shell/data/video/how_to_play.flv"):
             self.assertTrue((out / rel).is_file(), rel)
@@ -199,7 +203,7 @@ class PackTests(unittest.TestCase):
         self.assertNotEqual(sb.assets_id(self.root / "shell"), old.hexdigest()[:12])
 
     def test_refuses_todo_why(self):
-        p = self.root / "patches/engine2/patches/a/X.as.patch"
+        p = self.root / "patches/shared/a.X.as.patch"
         p.write_text(p.read_text().replace("## why: hook", "## why: TODO"))
         with self.assertRaises(SystemExit):
             self.pack()
@@ -475,13 +479,16 @@ class SwfTests(unittest.TestCase):
 class VanillaHashTests(unittest.TestCase):
     def test_engine_for_picks_the_patch_set(self):
         captured = "9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4"
-        self.assertEqual(sb.engine_for(captured), sb.ENGINE2)
-        for sha in (
-            "d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea",
-            "ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5",
-            "0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc",
-        ):
-            self.assertEqual(sb.engine_for(sha), sb.VANILLA / sha)
+        self.assertEqual(sb.engine_for(captured), sb.BUILDS / "installer-64")
+        self.assertEqual(
+            sb.engine_for("0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc"),
+            sb.BUILDS / "installer-32")
+        self.assertEqual(
+            sb.engine_for("ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5"),
+            sb.BUILDS / "portable-32")
+        self.assertEqual(
+            sb.engine_for("d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea"),
+            sb.BUILDS / "portable-64")
         with self.assertRaises(SystemExit):
             sb.engine_for("0" * 64)
 
@@ -541,25 +548,16 @@ class VanillaHashTests(unittest.TestCase):
             problems = sb.vanilla_problems(root, {"vanilla_ssf2_sha256": "0" * 64})
         self.assertEqual(problems, ["SSF2.swf", "data/DAT51.ssf"])
 
-    def test_patch_file_uses_shared_then_override(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            shared = root / "shared" / "com" / "A.as.patch"
-            shared.parent.mkdir(parents=True)
-            shared.write_text("shared", encoding="utf-8")
-            variant = root / "vanilla" / "sha"
-            (variant / "patches").mkdir(parents=True)
-            old = sb.SHARED
-            sb.SHARED = root / "shared"
-            try:
-                self.assertEqual(sb.patch_file(variant, "com/A.as").read_text(encoding="utf-8"), "shared")
-                override = variant / "patches" / "com" / "A.as.patch"
-                override.parent.mkdir(parents=True)
-                override.write_text("override", encoding="utf-8")
-                self.assertEqual(sb.patch_file(variant, "com/A.as").read_text(encoding="utf-8"), "override")
-            finally:
-                sb.SHARED = old
+    def test_patch_file_uses_group_then_shared(self):
+        main = sb.patch_file(sb.BUILDS / "installer-64", "com/mcleodgaming/ssf2/Main.as")
+        self.assertEqual(main.parent.name, "installer-64")
+        portable_main = sb.patch_file(sb.BUILDS / "portable-64", "com/mcleodgaming/ssf2/Main.as")
+        self.assertEqual(portable_main.parent.name, "portable")
+        game = sb.patch_file(sb.BUILDS / "installer-32", "com/mcleodgaming/ssf2/controllers/GameController.as")
+        self.assertEqual(game.parent.name, "installer")
+        resource = sb.patch_file(sb.BUILDS / "portable-32", "com/mcleodgaming/ssf2/util/Resource.as")
+        self.assertEqual(resource.parent, sb.SHARED)
+        self.assertEqual(resource.name, "com.mcleodgaming.ssf2.util.Resource.as.patch")
 
     def test_replace_engine2_keeps_sibling_files(self):
         import tempfile

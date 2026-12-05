@@ -47,15 +47,7 @@ def main() -> None:
     vanilla = Path(vanilla_env)
     n2f = Path(n2f_env)
     vsha = sb.sha256_bytes((vanilla / "SSF2.swf").read_bytes())
-    eng = sb.engine_for(vsha)
-    retarget(eng, vanilla, n2f)
-    # Keep engine2 installer pin in sync when it shares the same sha
-    eng2 = ROOT / "patches" / "engine2"
-    meta2 = json.loads((eng2 / "base.json").read_text(encoding="utf-8"))
-    if meta2.get("vanilla_ssf2_sha256") == vsha:
-        # Copy target from variant for files that exist in both trees after same apply would be hard;
-        # instead re-apply from engine2 patches/added.
-        retarget(eng2, vanilla, n2f)
+    retarget(sb.engine_for(vsha), vanilla, n2f)
 
 
 if __name__ == "__main__":

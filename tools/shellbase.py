@@ -27,9 +27,18 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ENGINE2 = ROOT / "patches" / "engine2"
-VANILLA = ROOT / "patches" / "vanilla"
 SHARED = ROOT / "patches" / "shared"
+OVERRIDES = ROOT / "patches" / "overrides"
+BUILDS = ROOT / "patches" / "builds"
+EXTERNS = ROOT / "patches" / "externs"
+# sha -> build folder, then override folders checked before shared.
+SHA_BUILD = {
+    "9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4": ("installer-64", ("installer-64", "installer")),
+    "0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc": ("installer-32", ("installer-32", "installer")),
+    "ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5": ("portable-32", ("portable",)),
+    "d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea": ("portable-64", ("portable",)),
+}
+INSTALLER64 = BUILDS / "installer-64"
 MAPPINGS = ROOT / "patches" / "mappings"
 SHELL = ROOT / "shell"
 # Large shell files shipped in their own release zip (shell-assets-<id>), so a new release does not resend them.
@@ -406,7 +415,7 @@ class N2f:
         return out
 
     def compile(self, src, classes, out_swf, project, target="32.0", swf_version=None):
-        externs = ENGINE2 / "externs"
+        externs = EXTERNS
         opts = {
             "source-path": [src.as_posix()],
             "includes": list(classes),
@@ -1410,17 +1419,19 @@ def cmd_capture(a):
     shell_assets = shell / "expansions" / "decompiled" / "engine2" / "_assets"
     externs = shell / "expansions" / "decompiled" / "engine2" / "externs"
 
-    reset_dir(ENGINE2 / "externs")
+    reset_dir(EXTERNS)
     for name in ("engine1.swc", "link-report.xml"):
-        shutil.copyfile(externs / name, ENGINE2 / "externs" / name)
+        shutil.copyfile(externs / name, EXTERNS / name)
 
     base, _ = vanilla_base(n2f, vanilla, work)
     target = read_tree(changed)
-    old = ENGINE2 / "patches"
-    notes = {f.relative_to(old).as_posix()[:-len(".patch")]: read_notes(read_utf8(f))
-             for f in old.rglob("*.patch")} if old.exists() else {}
-    patches = reset_dir(ENGINE2 / "patches")
-    added = reset_dir(ENGINE2 / "added")
+    notes = {}
+    for folder in [SHARED, *([p for p in OVERRIDES.iterdir() if p.is_dir()] if OVERRIDES.is_dir() else [])]:
+        for f in folder.glob("*.patch"):
+            rel = f.name[:-len(".as.patch")].replace(".", "/") + ".as"
+            notes[rel] = read_notes(read_utf8(f))
+    patches = reset_dir(SHARED)
+    added = reset_dir(INSTALLER64 / "added")
     removed = sorted(r for r in base if r not in target)
     n_patch = n_added = n_sections = n_todo = 0
     todo = []
@@ -1428,7 +1439,7 @@ def cmd_capture(a):
         if rel in base:
             if base[rel] != text:
                 patch = make_patch(base[rel], text, rel, notes.get(rel))
-                write_text(patches / (rel + ".patch"), patch)
+                write_text(patches / (rel.replace("/", ".") + ".patch"), patch)
                 n_patch += 1
                 for line in split_lines(patch):
                     if line.startswith("## why: "):
@@ -1442,8 +1453,8 @@ def cmd_capture(a):
             n_added += 1
     if (shell_assets / EMBED_ASSETS[MANIFEST_ASSET]).read_bytes() != manifest_bin(vanilla):
         raise SystemExit("shell manifest embed differs from the vanilla manifest; run rebaseline first")
-    if (ENGINE2 / "assets").exists():
-        shutil.rmtree(ENGINE2 / "assets")
+    if (INSTALLER64 / "assets").exists():
+        shutil.rmtree(INSTALLER64 / "assets")
 
     meta = {
         "vanilla_ssf2_sha256": sha256_bytes((vanilla / "SSF2.swf").read_bytes()),
@@ -1456,7 +1467,7 @@ def cmd_capture(a):
         "base": {r: sha256_text(t) for r, t in base.items()},
         "target": {r: sha256_text(t) for r, t in target.items()},
     }
-    (ENGINE2 / "base.json").write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n")
+    (INSTALLER64 / "base.json").write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n")
     log("engine2 patches=%d added=%d removed=%d same=%d" % (
         n_patch, n_added, len(removed), len(base) - n_patch - len(removed)))
     (work / "why-missing.txt").write_text("".join(t + "\n" for t in todo), encoding="utf-8")
@@ -1549,12 +1560,26 @@ def cmd_rebaseline(a):
         log("manifest embed replaced with vanilla bytes=%d" % len(data))
 
 
+def patch_name(rel):
+    """com/mcleodgaming/ssf2/util/Resource.as -> com.mcleodgaming.ssf2.util.Resource.as.patch"""
+    return rel.replace("/", ".") + ".patch"
+
+
+def override_groups(build_name):
+    for _sha, (folder, groups) in SHA_BUILD.items():
+        if folder == build_name:
+            return groups
+    return ()
+
+
 def patch_file(eng_root, rel):
-    """Per-hash override, then the shared patch every build uses."""
-    local = Path(eng_root) / "patches" / (rel + ".patch")
-    if local.is_file():
-        return local
-    shared = SHARED / (rel + ".patch")
+    """Override group for this build, then the shared patch."""
+    name = patch_name(rel)
+    for group in override_groups(Path(eng_root).name):
+        local = OVERRIDES / group / name
+        if local.is_file():
+            return local
+    shared = SHARED / name
     if shared.is_file():
         return shared
     return None
@@ -1574,14 +1599,11 @@ def replace_engine2(out, built):
 
 
 def engine_for(sha):
-    """Patch set for this SSF2.swf. The captured installer stays in patches/engine2."""
-    variant = VANILLA / sha
-    if (variant / "base.json").is_file():
-        return variant
-    meta = json.loads((ENGINE2 / "base.json").read_text(encoding="utf-8"))
-    if sha == meta["vanilla_ssf2_sha256"]:
-        return ENGINE2
-    raise SystemExit("SSF2.swf sha256 %s is not a known 1.4.0.1 build" % sha)
+    """Build folder for this SSF2.swf. Patches come from its override groups, then shared."""
+    hit = SHA_BUILD.get(sha)
+    if hit is None:
+        raise SystemExit("SSF2.swf sha256 %s is not a known 1.4.0.1 build" % sha)
+    return BUILDS / hit[0]
 
 
 def save_variant(dest, base, tree, notes, sha, n2f_commit, crlf):
@@ -1793,7 +1815,10 @@ def write_pack(path, manifest_name, manifest, files):
 def cmd_pack(a):
     """Write the release pair: shell-base-<version>.ssfpatch and shell-assets-<id>.ssfpatch.
     Unzipping both into one folder gives a tree that `build` runs from."""
-    todo = [str(f.relative_to(ENGINE2)) for f in sorted((ENGINE2 / "patches").rglob("*.patch"))
+    patch_files = list(SHARED.glob("*.patch"))
+    if OVERRIDES.is_dir():
+        patch_files += [f for folder in OVERRIDES.iterdir() if folder.is_dir() for f in folder.glob("*.patch")]
+    todo = [str(f.relative_to(ROOT / "patches")) for f in sorted(patch_files)
             if "## why: %s" % TODO_WHY in (l.rstrip() for l in read_utf8(f).splitlines())]
     if todo:
         raise SystemExit("patches still have '## why: %s' (%d files, e.g. %s); fill them before packing"
@@ -1802,7 +1827,7 @@ def cmd_pack(a):
     if missing:
         raise SystemExit("asset missing: shell/%s" % missing[0])
     out = Path(a.out).resolve() if a.out else ROOT / "work" / "dist"
-    meta = json.loads((ENGINE2 / "base.json").read_text(encoding="utf-8"))
+    meta = json.loads((INSTALLER64 / "base.json").read_text(encoding="utf-8"))
     aid = assets_id()
     stamp = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
     write_pack(out / ("shell-assets-%s.ssfpatch" % aid), "ssfpatch-assets.json",
@@ -1821,7 +1846,7 @@ def cmd_port(a):
     out = Path(a.out).resolve() if a.out else ROOT / "work" / "port"
     work = reset_dir(ROOT / "work" / "port-decompile")
     n2f = N2f(a.n2f, work)
-    meta = json.loads((ENGINE2 / "base.json").read_text(encoding="utf-8"))
+    meta = json.loads((INSTALLER64 / "base.json").read_text(encoding="utf-8"))
     vsha = sha256_bytes((old / "SSF2.swf").read_bytes())
     if vsha != meta["vanilla_ssf2_sha256"]:
         raise SystemExit("--old-vanilla SSF2.swf sha256 %s is not the version the patches were captured on (%s)"
@@ -1830,7 +1855,7 @@ def cmd_port(a):
     new_base, _ = vanilla_base(n2f, new, work / "new")
     shell, notes = {}, {}
     for rel, text in old_base.items():
-        p = patch_file(ENGINE2, rel)
+        p = patch_file(INSTALLER64, rel)
         if rel in meta["removed"]:
             continue
         if p is not None:
@@ -1839,8 +1864,8 @@ def cmd_port(a):
             notes[rel] = read_notes(patch)
         else:
             shell[rel] = text
-    for f in sorted((ENGINE2 / "added").rglob("*.as")):
-        shell[f.relative_to(ENGINE2 / "added").as_posix()] = read_utf8(f)
+    for f in sorted((INSTALLER64 / "added").rglob("*.as")):
+        shell[f.relative_to(INSTALLER64 / "added").as_posix()] = read_utf8(f)
     tree, stats, report = port_tree(old_base, shell, new_base, notes)
     for rel in meta["removed"]:
         tree.pop(rel, None)
@@ -1856,7 +1881,7 @@ def cmd_port(a):
     log("port tree classes=%d -> %s (report %s)" % (len(tree), changed, out / "report.md"))
     if a.variant:
         sha = sha256_bytes((new / "SSF2.swf").read_bytes())
-        save_variant(VANILLA / sha, new_base, tree, notes, sha, n2f.commit() or "release", set(meta["crlf"]))
+        save_variant(BUILDS / sha[:12], new_base, tree, notes, sha, n2f.commit() or "release", set(meta["crlf"]))
 
 
 def cmd_verify(a):
