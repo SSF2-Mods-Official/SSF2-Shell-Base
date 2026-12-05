@@ -50,7 +50,7 @@ package
 				return;
 			};
 			size = gameSize();
-			m_soundsBtn = makeJukeboxButton(140, 36, 15);
+			m_soundsBtn = makeJukeboxButton(140, 36, 15, 3, 0);
 			m_soundsBtn.x = -size.w * 0.5 + 18;
 			m_soundsBtn.y = size.h * 0.5 - 36;
 			m_soundsBtn.addEventListener(MouseEvent.CLICK, onSoundsJukeboxClick);
@@ -104,7 +104,7 @@ package
 			{
 				return;
 			};
-			m_optionsBtn = makeJukeboxButton(140, 36, 15);
+			m_optionsBtn = makeJukeboxButton(140, 36, 15, 3, -8);
 			m_optionsBtn.x = -306 + 140 + 8;
 			m_optionsBtn.y = 93;
 			m_optionsBtn.addEventListener(MouseEvent.CLICK, onSoundsJukeboxClick);
@@ -151,8 +151,8 @@ package
 				return;
 			};
 			size = gameSize();
-			m_sssBtn = makeJukeboxButton(94, 22, 12);
-			m_sssBtn.x = size.w * 0.5 - 94 - 18;
+			m_sssBtn = makeJukeboxButton(94, 22, 12, 2, 0);
+			m_sssBtn.x = size.w * 0.5 - Number(m_box[m_sssBtn].w) - 18;
 			m_sssBtn.y = size.h * 0.5 - 36;
 			m_sssBtn.addEventListener(MouseEvent.CLICK, onSssJukeboxClick);
 			m_sssBtn.addEventListener(MouseEvent.MOUSE_OVER, onSssJukeboxOver);
@@ -327,14 +327,13 @@ package
 			return (null);
 		}
 
-		private function makeJukeboxButton(w:int, h:int, fontSize:int):Sprite
+		private function makeJukeboxButton(w:int, h:int, fontSize:int, stroke:int, textDx:int):Sprite
 		{
 			var btn:Sprite;
 			var tf:TextField;
 			var iconBox:int;
 			btn = new Sprite();
-			m_box[btn] = {"w": w, "h": h};
-			paintJuke(btn, false);
+			m_box[btn] = {"w": w, "h": h, "stroke": stroke};
 			iconBox = h - 8;
 			tf = new TextField();
 			tf.name = "label";
@@ -343,9 +342,14 @@ package
 			tf.mouseEnabled = false;
 			tf.defaultTextFormat = new TextFormat("_sans", fontSize, 0xB0B0B0, true);
 			tf.text = "MY JUKEBOX";
-			tf.x = 6 + iconBox + 4;
+			tf.x = 6 + iconBox + 4 + textDx;
 			tf.y = int((h - tf.height) * 0.5);
 			btn.addChild(tf);
+			if (tf.x + tf.width + 8 > w)
+			{
+				m_box[btn].w = int(tf.x + tf.width + 8);
+			};
+			paintJuke(btn, false);
 			drawNotes(btn, 0xB0B0B0);
 			btn.buttonMode = true;
 			btn.useHandCursor = true;
@@ -389,7 +393,7 @@ package
 				icon.mouseEnabled = false;
 				btn.addChild(icon);
 			};
-			LucideIcons.draw(icon.graphics, LucideIcons.MUSIC, box, color, 0, 3);
+			LucideIcons.draw(icon.graphics, LucideIcons.MUSIC, box, color, 0, m_box[btn] ? Number(m_box[btn].stroke) : 3);
 			icon.x = 4;
 			icon.y = int((h - box) * 0.5);
 		}
