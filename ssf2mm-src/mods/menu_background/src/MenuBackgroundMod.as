@@ -301,6 +301,46 @@ package
 			return false;
 		}
 
+		/** Move the already-built stage clips onto this menu. */
+		private function reparentLiveClips(container:*):Boolean
+		{
+			var i:int;
+			var clip:MovieClip;
+			var moved:int;
+			if (!container || !m_liveClips || m_liveClips.length < 1)
+			{
+				return false;
+			};
+			i = 0;
+			moved = 0;
+			while (i < m_liveClips.length)
+			{
+				clip = m_liveClips[i] as MovieClip;
+				i++;
+				if (!clip)
+				{
+					return false;
+				};
+				try
+				{
+					if (clip.parent != container)
+					{
+						if (clip.parent)
+						{
+							clip.parent.removeChild(clip);
+						};
+						container.addChild(clip);
+					};
+					moved++;
+				}
+				catch (moveErr:*)
+				{
+					return false;
+				};
+			};
+			return moved > 0;
+		}
+
 		private function disposeLiveClips():void
 		{
 			m_paintedId = null;
@@ -935,9 +975,15 @@ package
 			// re-queuing the same stage dozens of times per session).
 			if (!mustLoad)
 			{
-				/* Same container already holds this stage — skip dispose/rebuild hitch. */
+				/* Same stage already on screen — move the clip, do not load or rebuild. */
 				if (m_paintedId == stageId && containerHasLiveClips(container))
 				{
+					return;
+				};
+				if (m_paintedId == stageId && reparentLiveClips(container))
+				{
+					m_pendingContainer = container;
+					EngineRefs.gameLog("[menu_background] reuse id=" + stageId);
 					return;
 				};
 				finishPaint(stageId, container, fallbackId, false);

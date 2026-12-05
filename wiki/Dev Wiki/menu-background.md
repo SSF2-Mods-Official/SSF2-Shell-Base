@@ -28,7 +28,7 @@ A stage's camera backgrounds are the art behind the menus. A stored id that is n
 
 | Function | What it does | Log line |
 | --- | --- | --- |
-| `ensureAndPaint` | `trimKnownStageId` drops trailing digits until the id is a resource (`battlefield22` becomes `battlefield2`) and keeps that id. An id that is still unknown is logged once, the save is cleared, and `menu_bg_space` is painted. A known id loads the stage file and paints again on the next frame when that file had to load. Skip rebuild when that id is already painted and still Loaded. | `[menu_background] stage id ` / `skip paint id=` |
+| `ensureAndPaint` | `trimKnownStageId` drops trailing digits until the id is a resource (`battlefield22` becomes `battlefield2`) and keeps that id. An id that is still unknown is logged once, the save is cleared, and `menu_bg_space` is painted. A known id that is already Loaded skips `ensureResourcesLoaded`. If that id is already painted, the live clips are moved onto the new menu. A known id that is not loaded yet loads the stage file and paints again on the next frame. | `[menu_background] reuse id=` / `[menu_background] stage id ` / `skip paint id=` |
 | `paintStageBackgrounds` | Beta: `camera.backgrounds` linkages. 0.9b: when that array is empty, `v09b.backgroundClips` from the stage MC (no stage stub — stub can #1010). | `[menu_background] stage id <id>` / `via=v09b n=` |
 | `pinMenuBackgroundStage` | Sets session flag `menuBackgroundPin` so flush / `unloadOldResources` (localhost `STAGE_LIMIT=1`) do not drop the menu BG SWF between matches. | — |
 | `preloadMenuBackgroundStage` | During Disclaimer/Intro (no paint yet), kicks `ensureResourcesLoaded` for the saved stage so Title does not wait on the SWF. | `[menu_background] preload id=` |
