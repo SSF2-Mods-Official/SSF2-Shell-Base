@@ -126,7 +126,7 @@ Each mod uses one log line per failed critical step, through the mod's own log: 
 
 - `expansions` — `ExpansionSelectBake` owns select-chip palette bake; `ExpansionSelectFromHead` keeps ensure / raster / stamp.
 - `palette_maker` — `PaletteMakerMenu*` partials (studio, groups, sprites, …) remain the split surface; main menu still coordinates hooks only.
-- `css_sprite_preview` stays essential + off-by-default; [CSS sprite preview](css-sprite-preview.md). `classic_clear_preview` stays a separate pack for map/folder soft preview (JUMP2).
+- `css_sprite_preview` is local only. It is gitignored and not listed in `shell/data/ssf2mm/index.json`. `classic_clear_preview` stays a separate pack for map/folder soft preview (JUMP2).
 
 ## References
 

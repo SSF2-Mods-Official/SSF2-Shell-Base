@@ -11,7 +11,7 @@ group: Characters
 
 | CSS sprite preview |
 | --- |
-| Pack | `data/ssf2mm/css_sprite_preview` (essential — needs File / loadBytes) |
+| Pack | Not in the shell. Source is gitignored under `ssf2mm-src/mods/css_sprite_preview`. |
 | Source | `SSF2 Shell Base/ssf2mm-src/mods/css_sprite_preview` |
 | Entry | `CssSpritePreviewMod` |
 | Default | **Disabled** (`info.json` `enabled: false`). Boot logs `disabled via=info`; F1 Display can turn it back on |

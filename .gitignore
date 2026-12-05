@@ -12,3 +12,7 @@ tools/fixtures/**/*.swf
 
 ssf2mm-src/mods/**/fixture/adl.*
 
+# Local CSS playground. Not shipped in the shell.
+ssf2mm-src/mods/css_sprite_preview/
+shell/data/ssf2mm/css_sprite_preview.swf
+
