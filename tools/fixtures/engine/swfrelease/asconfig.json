@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "source-path": [".", "../../../../work/build/engine2/src"],
+    "source-path": ["."],
     "output": "SwfReleaseFixture.swf",
     "target-player": "32.0",
     "swf-version": 44,

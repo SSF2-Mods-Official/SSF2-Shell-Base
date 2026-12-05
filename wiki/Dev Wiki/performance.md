@@ -11,7 +11,7 @@ group: Build
 
 | Performance |
 | --- |
-| Engine | `modhost/ModHost.as`, `engine/Character.as`, `engine/StageData.as`, `util/Vcam.as`, `engine/AI.as`, `platforms/Platform.as`, `enemies/Enemy.as`, `engine/HitBoxSprite.as` (decompiled `engine2/changed`) |
+| Engine | `patches/shared` or the hash override under `patches/vanilla/<sha>`: `modhost/ModHost.as`, `engine/Character.as`, `engine/StageData.as`, `util/Vcam.as`, `engine/AI.as`, `platforms/Platform.as`, `enemies/Enemy.as`, `engine/HitBoxSprite.as` |
 | Mods | `palette_maker`, `manager_bridge`, `controller_profiles` |
 | Frame budget | 60 fps, about 16 ms for the whole frame |
 | Related | [Built-in mods](built-in-mods.md) |

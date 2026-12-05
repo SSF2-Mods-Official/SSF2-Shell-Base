@@ -1,0 +1,2 @@
+64-bit installer
+sha 9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4

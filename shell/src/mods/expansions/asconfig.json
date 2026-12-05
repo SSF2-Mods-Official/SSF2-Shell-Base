@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "source-path": ["src", "../_shared/src", "../../../../../expansions/decompiled/engine2/scripts"],
+    "source-path": ["src", "../_shared/src"],
     "load-externs": [
       "../../engine/resources/engine2-link-report.xml",
       "../../engine/resources/engine1-link-report.xml"

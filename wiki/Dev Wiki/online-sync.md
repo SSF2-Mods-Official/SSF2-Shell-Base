@@ -11,7 +11,7 @@ group: Mods
 
 | Online sync |
 | --- |
-| Engine | `net/MultiplayerManager.as`, `mgn/net/MGNClient.as`, `controllers/GameSettings.as` (decompiled `engine2/changed`) |
+| Engine | `patches/shared` or the hash override: `net/MultiplayerManager.as`, `mgn/net/MGNClient.as`, `controllers/GameSettings.as` |
 | Mods | `music_player`, `camera_background`, `palette_maker` |
 | Shared code | `_shared/src/ssf2mm/shared/MusicOverrideCodec.as` |
 | New fields sent | None in match or player settings. Probe: one top-level `ssf2mm` key in room data. |

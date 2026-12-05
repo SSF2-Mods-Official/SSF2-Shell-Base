@@ -2,7 +2,16 @@
 
 This repo does not ship an SSF2 build. It stores patches that `build` applies to an official **Super Smash Flash 2 Beta 1.4.0.1** install. The output folder is local and is not the product.
 
-`engine_for` picks the patch tree from the official `SSF2.swf` hash. When `patches/vanilla/<sha>/base.json` exists, that tree is used. Otherwise `patches/engine2` is used when the hash matches `patches/engine2/base.json`.
+`engine_for` picks the patch tree from the official `SSF2.swf` hash. Shared `.as.patch` files live in `patches/shared`. A hash folder keeps only the patches whose bytes differ. `patches/engine2` is the 64-bit installer tree (its `base.json`, added classes, and any override patches).
+
+| Folder | `SSF2.swf` sha | Build |
+|---|---|---|
+| `patches/engine2` | `9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4` | 64-bit installer |
+| `patches/vanilla/0f13237a19bc6a7f63acb8e7371f3ce8420516292099c279061f4ad84f488fdc` | `0f13237a…` | 32-bit installer |
+| `patches/vanilla/ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5` | `ebf175c8…` | 32-bit portable |
+| `patches/vanilla/d37bfe824779757d135333e45e9ceeea9eece1ad055094ca18f7b13fb5fe8bea` | `d37bfe82…` | 64-bit portable |
+
+`python tools/shellbase.py engine --vanilla <install> --n2f <Next2Flash> --out <existing folder>` replaces only `data/engine/engine2.swf` in that folder. `--out` is required. It does not clear the folder.
 
 It is built for 1.4.0.1. The build does not stop when a vanilla file hash differs. A newer SSF2 release still needs the patches moved first, with `port` (see [Porting to a new SSF2 version](#porting-to-a-new-ssf2-version)).
 
@@ -35,7 +44,7 @@ All game content is read from the vanilla install at build time.
 | Windows 10/11 x64 | The shell runs on the 64-bit AIR captive runtime. |
 | Python 3.10+ | The build script uses the standard library only. |
 | Next2Flash | Supplies the decompiler (`app/n2f.py`) and the compiler (`toolchain/asconfigc`, `aflex_lite`, the bundled JRE). The patches were captured with Next2Flash `551ccc2f` (v0.2.0). |
-| SSF2 Beta 1.4.0.1 | An installed copy, and only that version. The build checks `SSF2.swf` against sha256 `9afefb865f540eba5c26549f47c6892cdfbb1802ac93aa55723462c469eaacf4`. The install also supplies the game data and the `Adobe AIR` runtime. |
+| SSF2 Beta 1.4.0.1 | An installed copy. `engine_for` picks the patch tree from `SSF2.swf`. The install also supplies the game data and the `Adobe AIR` runtime. |
 | About 1 GB free | `Build/` is about 910 MB. Most of it is the vanilla data, copied. |
 
 ## Quick start
@@ -145,7 +154,7 @@ There is one file per class, `patches/engine2/patches/<package path>/<Class>.as.
 | `tools/tests/test_mod_imports.py` | Fails when a mod file uses an engine class such as `GameLog` without importing it. Mods compile with `strict:false`, so the build does not catch this; the game throws a ReferenceError instead. |
 | `tools/tests/test_music_list.py` | Fails when the music player's stock `list.json` names a song or stage that is not in the vanilla mappings. Pack songs belong in the pack's own list. Skipped when vanilla SSF2 is not installed. |
 | `tools/booter/` | Source of the booter (`shell/SSF2.swf`). Not copied into the game. |
-| `tools/fixtures/engine/` | Engine fixtures (`framegate`, `swfrelease`). Each `run-fixture.ps1` compiles against `work/build/engine2/src` from the last `build`, and prints `fixture OK`. |
+| `tools/fixtures/engine/` | Engine fixtures (`framegate`, `swfrelease`). They do not compile a decompiled tree. Engine edits are `patches/shared` or a hash override. |
 | `patches/engine2/base.json` | The vanilla hash, the Next2Flash commit, per-class base and target hashes, the include order and the CRLF list |
 | `patches/engine2/patches/`, `patches/engine2/added/`, `patches/engine2/externs/` | engine2 inputs, described above |
 | `patches/mappings/base.json`, `patches/mappings/patch.json` | The vanilla mappings DAT with its inner md5, and the merge patch. `music` is skipped. |

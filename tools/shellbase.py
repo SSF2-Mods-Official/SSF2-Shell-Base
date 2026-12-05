@@ -29,6 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ENGINE2 = ROOT / "patches" / "engine2"
 VANILLA = ROOT / "patches" / "vanilla"
+SHARED = ROOT / "patches" / "shared"
 MAPPINGS = ROOT / "patches" / "mappings"
 SHELL = ROOT / "shell"
 # Large shell files shipped in their own release zip (shell-assets-<id>), so a new release does not resend them.
@@ -1548,6 +1549,30 @@ def cmd_rebaseline(a):
         log("manifest embed replaced with vanilla bytes=%d" % len(data))
 
 
+def patch_file(eng_root, rel):
+    """Per-hash override, then the shared patch every build uses."""
+    local = Path(eng_root) / "patches" / (rel + ".patch")
+    if local.is_file():
+        return local
+    shared = SHARED / (rel + ".patch")
+    if shared.is_file():
+        return shared
+    return None
+
+
+def replace_engine2(out, built):
+    """Copy one engine2.swf into an existing output folder. Does not clear it."""
+    out = Path(out).resolve()
+    if not out.is_dir():
+        raise SystemExit("engine output folder does not exist: %s" % out)
+    dest_dir = out / "data" / "engine"
+    if not dest_dir.is_dir():
+        raise SystemExit("engine output has no data/engine: %s" % out)
+    dest = dest_dir / "engine2.swf"
+    shutil.copyfile(built, dest)
+    return dest
+
+
 def engine_for(sha):
     """Patch set for this SSF2.swf. The captured installer stays in patches/engine2."""
     variant = VANILLA / sha
@@ -1600,9 +1625,23 @@ def save_variant(dest, base, tree, notes, sha, n2f_commit, crlf):
     log("variant sha=%s patches=%d added=%d -> %s" % (sha[:12], n_patch, n_added, dest))
 
 
-def cmd_build(a):
+def cmd_engine(a):
+    """Compile engine2.swf and copy it onto an existing output folder. Does not clear that folder."""
+    if not getattr(a, "out", None):
+        raise SystemExit("engine requires --out. It does not write Build/")
+    cmd_build(a, engine_only=True)
+
+
+def cmd_build(a, engine_only=False):
     vanilla = Path(a.vanilla).resolve()
-    out = Path(a.out).resolve() if a.out else ROOT / "Build"
+    if engine_only:
+        if not a.out:
+            raise SystemExit("engine requires --out. It does not write Build/")
+        out = Path(a.out).resolve()
+        if not out.is_dir():
+            raise SystemExit("engine output folder does not exist: %s" % out)
+    else:
+        out = Path(a.out).resolve() if a.out else ROOT / "Build"
     work = reset_dir(ROOT / "work" / "build")
     n2f = N2f(a.n2f, work)
 
@@ -1624,9 +1663,9 @@ def cmd_build(a):
     for rel, text in base.items():
         if rel in meta["removed"]:
             continue
-        p = eng_root / "patches" / (rel + ".patch")
+        p = patch_file(eng_root, rel)
         try:
-            tree[rel] = apply_patch(text, read_utf8(p), rel) if p.exists() else text
+            tree[rel] = apply_patch(text, read_utf8(p), rel) if p is not None else text
         except SystemExit as e:
             raise SystemExit(
                 "%s; patch base drifted (Next2Flash %s, pin %s). "
@@ -1669,6 +1708,11 @@ def cmd_build(a):
     log("player target=%s swf=%s" % (target, swf_version or "default"))
     n2f.compile(src, meta["includes"], built, work / "engine2.asconfig.json", target, swf_version)
     log("engine2.swf %d bytes" % built.stat().st_size)
+
+    if engine_only:
+        replace_engine2(out, built)
+        log("engine only -> %s" % (out / "data" / "engine" / "engine2.swf"))
+        return
 
     kept_expansions = stash_expansions(out)
     try:
@@ -1786,10 +1830,10 @@ def cmd_port(a):
     new_base, _ = vanilla_base(n2f, new, work / "new")
     shell, notes = {}, {}
     for rel, text in old_base.items():
-        p = ENGINE2 / "patches" / (rel + ".patch")
+        p = patch_file(ENGINE2, rel)
         if rel in meta["removed"]:
             continue
-        if p.exists():
+        if p is not None:
             patch = read_utf8(p)
             shell[rel] = apply_patch(text, patch, rel)
             notes[rel] = read_notes(patch)
@@ -1871,6 +1915,10 @@ def cmd_verify(a):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("engine")
+    e.add_argument("--vanilla", required=True, help="SSF2 Beta 1.4.0.1 install folder")
+    e.add_argument("--n2f", required=True, help="Next2Flash folder")
+    e.add_argument("--out", required=True, help="existing output folder; only data/engine/engine2.swf is replaced")
     b = sub.add_parser("build")
     b.add_argument("--vanilla", required=True, help="SSF2 Beta 1.4.0.1 install folder")
     b.add_argument("--n2f", required=True, help="Next2Flash folder")
@@ -1903,8 +1951,8 @@ def main(argv=None):
     t.add_argument("--variant", action="store_true",
                    help="write patches/vanilla/<sha> for this SSF2.swf without touching patches/engine2")
     a = p.parse_args(argv)
-    {"build": cmd_build, "capture": cmd_capture, "rebaseline": cmd_rebaseline, "verify": cmd_verify,
-     "pack": cmd_pack, "port": cmd_port}[a.cmd](a)
+    {"build": cmd_build, "engine": cmd_engine, "capture": cmd_capture, "rebaseline": cmd_rebaseline,
+     "verify": cmd_verify, "pack": cmd_pack, "port": cmd_port}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import argparse
 import base64
 import hashlib
 import json
@@ -539,6 +540,48 @@ class VanillaHashTests(unittest.TestCase):
             (root / "SSF2.swf").write_bytes(b"not-the-game")
             problems = sb.vanilla_problems(root, {"vanilla_ssf2_sha256": "0" * 64})
         self.assertEqual(problems, ["SSF2.swf", "data/DAT51.ssf"])
+
+    def test_patch_file_uses_shared_then_override(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shared = root / "shared" / "com" / "A.as.patch"
+            shared.parent.mkdir(parents=True)
+            shared.write_text("shared", encoding="utf-8")
+            variant = root / "vanilla" / "sha"
+            (variant / "patches").mkdir(parents=True)
+            old = sb.SHARED
+            sb.SHARED = root / "shared"
+            try:
+                self.assertEqual(sb.patch_file(variant, "com/A.as").read_text(encoding="utf-8"), "shared")
+                override = variant / "patches" / "com" / "A.as.patch"
+                override.parent.mkdir(parents=True)
+                override.write_text("override", encoding="utf-8")
+                self.assertEqual(sb.patch_file(variant, "com/A.as").read_text(encoding="utf-8"), "override")
+            finally:
+                sb.SHARED = old
+
+    def test_replace_engine2_keeps_sibling_files(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            engine = root / "data" / "engine"
+            engine.mkdir(parents=True)
+            (engine / "engine2.swf").write_bytes(b"old")
+            (root / "keep-me.txt").write_text("stay", encoding="utf-8")
+            (root / "data" / "misc").mkdir()
+            (root / "data" / "misc" / "mappings.json").write_text("{}", encoding="utf-8")
+            built = root / "new.swf"
+            built.write_bytes(b"new-engine")
+            sb.replace_engine2(root, built)
+            self.assertEqual((root / "keep-me.txt").read_text(encoding="utf-8"), "stay")
+            self.assertEqual((root / "data" / "misc" / "mappings.json").read_text(encoding="utf-8"), "{}")
+            self.assertEqual((engine / "engine2.swf").read_bytes(), b"new-engine")
+            self.assertTrue(root.is_dir())
+
+    def test_engine_command_requires_out(self):
+        with self.assertRaises(SystemExit):
+            sb.cmd_engine(argparse.Namespace(out=None, vanilla="x", n2f="y"))
 
 
 if __name__ == "__main__":

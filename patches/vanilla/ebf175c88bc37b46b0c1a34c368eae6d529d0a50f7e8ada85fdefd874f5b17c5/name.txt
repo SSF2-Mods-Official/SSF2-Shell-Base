@@ -1,0 +1,2 @@
+32-bit portable
+sha ebf175c88bc37b46b0c1a34c368eae6d529d0a50f7e8ada85fdefd874f5b17c5
