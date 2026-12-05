@@ -14,7 +14,7 @@ package
 		private var m_diskLoaded:Boolean;
 		private static const CACHE_NAME:String = "songcache.json";
 		/** Immutable stock stage→songs + track meta. Never written at runtime. */
-		private static const LIST_REL:String = "data/ssf2mm/music_player/list.json";
+		private static const LIST_REL:String = "data/ssf2mm/music-list.json";
 		private var m_stockSnapshot:Object;
 		private var m_diskSnapshot:Object;
 

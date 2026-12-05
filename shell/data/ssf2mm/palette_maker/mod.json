@@ -9,7 +9,7 @@
 	"resources": [
 		{
 			"id": "vcontent",
-			"file": "menu_palette_maker.swf",
+			"file": "../menu_palette_maker.swf",
 			"type": "menu",
 			"guid": "67fbc775-2290-45d4-bb43-d02b5d48705f",
 			"softFail": true

@@ -17,7 +17,7 @@ package com.mcleodgaming.ssf2.util
    {
       /** Shared fallback key — Chip CSS plays this when no pack announcer id. */
       public static const FALLBACK_SOUND_ID:String = "narrator_expansion";
-      public static const FALLBACK_REL:String = "data/ssf2mm/expansions/narrator_expansion.mp3";
+      public static const FALLBACK_REL:String = "data/ssf2mm/templates/narrator_expansion.mp3";
       private static const FALLBACK_STATS:String = "__expansion_fallback__";
       private static var m_announcerPlayLogged:Object = {};
 

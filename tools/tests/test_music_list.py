@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import shellbase as sb  # noqa: E402
 
-LIST = ROOT / "shell" / "data" / "ssf2mm" / "music_player" / "list.json"
+LIST = ROOT / "shell" / "data" / "ssf2mm" / "music-list.json"
 VANILLA = Path(os.environ.get("SSF2_VANILLA", r"C:\Program Files (x86)\Super Smash Flash 2 Beta"))
 
 

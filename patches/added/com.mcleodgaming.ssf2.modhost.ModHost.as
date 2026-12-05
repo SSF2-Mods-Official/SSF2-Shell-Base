@@ -2186,7 +2186,14 @@ package com.mcleodgaming.ssf2.modhost
          _loc9_ = Boolean(param2.guid) ? String(param2.guid) : "";
          _loc4_ = new Resource(String(param2.id),_loc5_,_loc5_,_loc9_,_loc8_);
          _loc4_.SoftFail = param2.softFail !== false;
-         _loc10_ = (Boolean(param1.relativeBase) ? param1.relativeBase : "expansions/mods") + "/" + param1.folderName + "/" + _loc5_;
+         if(_loc5_.indexOf("..") >= 0)
+         {
+            _loc10_ = (Boolean(param1.relativeBase) ? param1.relativeBase : "data/ssf2mm") + "/" + _loc7_.name;
+         }
+         else
+         {
+            _loc10_ = (Boolean(param1.relativeBase) ? param1.relativeBase : "expansions/mods") + "/" + param1.folderName + "/" + _loc5_;
+         }
          _loc4_.UrlOverride = _loc10_;
          ResourceManager.addResource(_loc4_);
          GameLog.write("[ModHost] registered pack resource " + _loc4_.ID + " → " + _loc10_);

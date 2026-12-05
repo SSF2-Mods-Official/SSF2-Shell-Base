@@ -857,7 +857,7 @@
   "com/mcleodgaming/ssf2/modes/TargetTestMode.as": "acf98825f6d08ee4b0e9f5489f30f0f096bd07409aa4ff6308e9069161578791",
   "com/mcleodgaming/ssf2/modhost/HookGate.as": "035c2cb8203c5b9b99645d18f968bc5b8f95f0c6342d8590469d30854854b22e",
   "com/mcleodgaming/ssf2/modhost/ModHooks.as": "120d4f389782e91c1585fa1b7d4224a8d2c7999b8ad98d5db21031454d0acc87",
-  "com/mcleodgaming/ssf2/modhost/ModHost.as": "f99e747e942f667560d03ddaf6a34d74b86255a9f6b892e38e339c59a1ec54c2",
+  "com/mcleodgaming/ssf2/modhost/ModHost.as": "40d69f366695dfac0cb46f6ef2b01645d8b4917e7ac33de81a66fda0d7edf415",
   "com/mcleodgaming/ssf2/modhost/ModHostEvent.as": "ef1f707ff1c70d7d1a83bd884e55aca5d7fb000db66c6701927991087ce51605",
   "com/mcleodgaming/ssf2/modhost/ModInfo.as": "8a5548f06abe59902cf527e948de8747694a2ac013a69da355c7e352a80e9020",
   "com/mcleodgaming/ssf2/modhost/ModPatches.as": "6a3e55decbb70c1bbda2cd79311cb2a296f237bc6c4be926ac451df924c7b671",

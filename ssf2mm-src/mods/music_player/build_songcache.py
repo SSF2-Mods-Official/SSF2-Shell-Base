@@ -19,7 +19,7 @@ ROOT = HERE.parents[3]
 STAGE_DIR = ROOT / "Build" / "data" / "stage"
 SOUND_DIR = ROOT / "Build" / "data" / "sound"
 CACHE_PATH = HERE / "songcache.json"
-LIST_PATH = HERE / "list.json"
+LIST_PATH = ROOT / "shell" / "data" / "ssf2mm" / "music-list.json"
 # Stages that must not appear in the stock jukebox list (mode / debug / locked).
 SKIP_STAGE_PREFIX = ("targettest", "locked", "test1", "test2", "test3", "test4")
 SKIP_STAGE_EXACT = {"xpstage", "random", "space"}
