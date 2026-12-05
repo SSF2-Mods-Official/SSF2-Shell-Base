@@ -12,7 +12,7 @@ package
 
 	/**
 	 * Use a stage's camera backgrounds as the menu backdrop.
-	 * Manage Mods dropdown + Save and Apply (polls the settings in mod.json live).
+	 * Manage Mods dropdown + Save and Apply (polls the stageId on index.json live).
 	 * Stage Select TAUNT+SHIELD picks the hovered stage (like Camera BG's Shield).
 	 *
 	 * PSB-style: live stage-library clips are tracked and disposed before a match
@@ -20,9 +20,9 @@ package
 	 */
 	public class MenuBackgroundMod extends Sprite
 	{
-		private static const INFO_REL:String = "data/ssf2mm/menu_background/mod.json";
+		private static const INFO_REL:String = "data/ssf2mm/index.json";
 		private static const SAVE_KEY:String = "menu_background_stage_id";
-		/** mod.json stamp the saved pick was made against; a newer mod.json (Manager edit) wins. */
+		/** index.json stamp the saved pick was made against; a newer index (Manager edit) wins. */
 		private static const SAVE_STAMP_KEY:String = "menu_background_info_stamp";
 		/** ResourceManager flush / STAGE_LIMIT must not drop this stage between menus. */
 		private static const PIN_FLAG:String = "menuBackgroundPin";
@@ -1640,6 +1640,25 @@ package
 			};
 		}
 
+		private function menuBackgroundRecord(index:Object):Object
+		{
+			var mods:Array;
+			var i:int;
+			var row:Object;
+			mods = index && index["Mods"] is Array ? index["Mods"] as Array : null;
+			i = 0;
+			while (mods && i < mods.length)
+			{
+				row = mods[i];
+				i++;
+				if (row && String(row["id"] || "") == "menu_background")
+				{
+					return (row);
+				};
+			};
+			return (null);
+		}
+
 		private function readInfoStageId():String
 		{
 			var file:File;
@@ -1657,7 +1676,7 @@ package
 				};
 				stamp = String(file.modificationDate ? file.modificationDate.getTime() : 0) + ":" + file.size;
 				m_lastInfoStamp = stamp;
-				data = JsonFile.read(file);
+				data = menuBackgroundRecord(JsonFile.read(file));
 				settings = data && data["settings"] is Array ? data["settings"] as Array : null;
 				i = 0;
 				while (settings && i < settings.length)
