@@ -638,11 +638,13 @@ class VanillaHashTests(unittest.TestCase):
             src = root / "src-ssf2mm"
             src.mkdir()
             (src / "index.json").write_text("{}", encoding="utf-8")
+            (src / "ModMenuMod-app.xml").write_text("<application/>", encoding="utf-8")
             sb.replace_ssf2mm(root, src)
             self.assertEqual((root / "keep-me.txt").read_text(encoding="utf-8"), "stay")
             self.assertEqual((root / "data" / "engine" / "engine2.swf").read_bytes(), b"engine")
             self.assertFalse((old / "stale.txt").exists())
             self.assertEqual((root / "data" / "ssf2mm" / "index.json").read_text(encoding="utf-8"), "{}")
+            self.assertFalse((root / "data" / "ssf2mm" / "ModMenuMod-app.xml").exists())
 
     def test_engine_command_requires_out(self):
         with self.assertRaises(SystemExit):

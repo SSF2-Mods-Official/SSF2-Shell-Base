@@ -1613,7 +1613,11 @@ def replace_ssf2mm(out, src=None):
     dest = out / "data" / "ssf2mm"
     if dest.exists():
         shutil.rmtree(dest)
-    shutil.copytree(src, dest)
+
+    def _skip_app_xml(path, names):
+        return [n for n in names if n.endswith("-app.xml")]
+
+    shutil.copytree(src, dest, ignore=_skip_app_xml)
     return dest
 
 

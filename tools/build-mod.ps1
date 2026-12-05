@@ -64,6 +64,12 @@ foreach ($dir in $dirs) {
 	$swf = if ([System.IO.Path]::IsPathRooted($rel)) { $rel } else { Join-Path $dir.FullName $rel }
 	$swf = [System.IO.Path]::GetFullPath($swf)
 	if (-not (Test-Path -LiteralPath $swf)) { throw "missing $swf" }
+	# AIR compile writes <MainClass>-app.xml beside the swf. The game does not load it.
+	$swfDir = Split-Path -Parent $swf
+	if ((Split-Path -Leaf $swfDir) -eq "ssf2mm") {
+		Get-ChildItem -LiteralPath $swfDir -Filter "*-app.xml" -File -ErrorAction SilentlyContinue |
+			ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
+	}
 	$destRoot = Join-Path $root "Build\data\ssf2mm"
 	if (Test-Path -LiteralPath $destRoot) {
 		Copy-Item -LiteralPath $swf -Destination (Join-Path $destRoot "$($dir.Name).swf") -Force
