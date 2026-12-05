@@ -14,8 +14,8 @@ package
 	import flash.system.LoaderContext;
 	import flash.utils.ByteArray;
 	import com.mcleodgaming.ssf2.util.GameLog;
-	import ssf2mm.JsonFile;
-	import ssf2mm.EngineRefs;
+	import _shared.JsonFile;
+	import _shared.EngineRefs;
 
 	/**
 	 * Scans expansions/events for event packs. A pack is a folder holding one or more .swf

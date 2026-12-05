@@ -1,6 +1,6 @@
 package
 {
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Nametag list operations: select, add, and persist the last-used profile per tag.

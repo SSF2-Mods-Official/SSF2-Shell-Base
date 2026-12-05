@@ -3,7 +3,7 @@ package
 	import flash.text.TextField;
 	import flash.text.TextFormat;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Which stages exist and what they are called: display names and tile labels, expansion

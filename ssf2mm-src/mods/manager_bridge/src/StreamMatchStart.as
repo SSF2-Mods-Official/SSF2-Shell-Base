@@ -3,7 +3,7 @@ package
 	import flash.display.MovieClip;
 	import flash.utils.getQualifiedClassName;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Match start from CSS (or fallback Game), live match patches and the

@@ -6,7 +6,7 @@ package
 	import flash.geom.Point;
 	import flash.geom.Rectangle;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Edit-mode input on Character Select: bar button clicks, mouse drag and drop of portraits,

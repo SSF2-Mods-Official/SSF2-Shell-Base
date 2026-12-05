@@ -4,8 +4,8 @@ package
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.filesystem.File;
-	import ssf2mm.JsonFile;
-	import ssf2mm.MusicOverrideCodec;
+	import _shared.JsonFile;
+	import _shared.MusicOverrideCodec;
 
 	/**
 	 * MusicOverrideCodec: plain tracks pass through, "track|bg=id" splits, and the music and

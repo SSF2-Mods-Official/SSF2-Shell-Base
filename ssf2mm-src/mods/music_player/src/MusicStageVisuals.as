@@ -8,7 +8,7 @@ package
 	import flash.display.Sprite;
 	import flash.geom.Matrix;
 	import flash.geom.Rectangle;
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/** Stage preview (stagePreviewer) and logo library lookups. */
 	public class MusicStageVisuals

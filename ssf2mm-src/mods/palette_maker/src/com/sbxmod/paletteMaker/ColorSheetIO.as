@@ -19,7 +19,7 @@ package com.sbxmod.paletteMaker
 	import flash.system.LoaderContext;
 	import flash.utils.ByteArray;
 
-	import ssf2mm.JsonFile;
+	import _shared.JsonFile;
 
 	/**
 	 * Color sheet PNG I/O (pixel-perfect).

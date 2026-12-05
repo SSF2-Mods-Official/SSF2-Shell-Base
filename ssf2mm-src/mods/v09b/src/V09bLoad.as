@@ -3,7 +3,7 @@ package
 	import flash.display.MovieClip;
 	import flash.system.ApplicationDomain;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Turns a loaded 0.9b SWF into the records and stage props the beta loader already reads.

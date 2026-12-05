@@ -1,4 +1,4 @@
-package ssf2mm
+package _shared
 {
 	import flash.events.Event;
 	import flash.events.IOErrorEvent;

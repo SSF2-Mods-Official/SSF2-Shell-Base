@@ -2,7 +2,7 @@ package
 {
 	import flash.display.Sprite;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	public class RumbleMod extends Sprite
 	{

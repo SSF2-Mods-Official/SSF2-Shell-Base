@@ -11,7 +11,7 @@ package com.mcleodgaming.ssf2.util
    import flash.media.*;
    import flash.system.*;
    import flash.utils.ByteArray;
-   import ssf2mm.EngineRefs;
+   import _shared.EngineRefs;
 
    /** Op table behind ExpansionResources.dispatch: one switch per resource area. */
    public class ExpansionResourceOps

@@ -7,8 +7,8 @@ package
 	import flash.filesystem.File;
 	import flash.utils.Timer;
 
-	import ssf2mm.EngineRefs;
-	import ssf2mm.VideoOverlay;
+	import _shared.EngineRefs;
+	import _shared.VideoOverlay;
 
 	/**
 	 * Video and logo segments: How to Play FLV, random intro watch, demo logo.

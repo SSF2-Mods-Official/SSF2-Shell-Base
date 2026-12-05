@@ -9,7 +9,7 @@ package
 	import flash.filesystem.File;
 	import flash.utils.getQualifiedClassName;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Visual Stage Select grid editor. Persist normal/past rows via saveExt.

@@ -150,7 +150,7 @@ package
 			};
 			try
 			{
-				ssf2mm.EngineRefs.gameLog(line);
+				_shared.EngineRefs.gameLog(line);
 			}
 			catch (_2:*)
 			{

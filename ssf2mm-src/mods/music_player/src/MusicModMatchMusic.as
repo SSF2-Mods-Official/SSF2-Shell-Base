@@ -4,8 +4,8 @@ package
 	import flash.utils.getQualifiedClassName;
 	import flash.utils.getTimer;
 	import flash.utils.setTimeout;
-	import ssf2mm.EngineRefs;
-	import ssf2mm.MusicOverrideCodec;
+	import _shared.EngineRefs;
+	import _shared.MusicOverrideCodec;
 
 	/**
 	 * Match-music selection: jukebox claim, stage playlist pick at MODE_START, replay stamp, match pause while the jukebox is open.

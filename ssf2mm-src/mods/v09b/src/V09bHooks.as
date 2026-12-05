@@ -1,6 +1,6 @@
 package
 {
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Hook handlers for 0.9b characters. Prefer these over Character.as V9B forks.

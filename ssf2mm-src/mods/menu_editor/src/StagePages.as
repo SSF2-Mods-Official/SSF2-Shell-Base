@@ -2,7 +2,7 @@ package
 {
 	import flash.utils.getTimer;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Stage Select pages in memory: the page grid, page count, remove/sort edits on a page,

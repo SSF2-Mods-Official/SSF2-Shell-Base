@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "source-path": [".", "../src", "../../_shared"],
+    "source-path": [".", "../src", "../.."],
     "output": "V09bFixture.swf",
     "target-player": "32.0",
     "swf-version": 44,

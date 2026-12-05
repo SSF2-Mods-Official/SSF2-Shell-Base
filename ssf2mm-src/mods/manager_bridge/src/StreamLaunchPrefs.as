@@ -11,8 +11,8 @@ package
 	import flash.geom.Rectangle;
 	import flash.utils.getTimer;
 
-	import ssf2mm.EngineRefs;
-	import ssf2mm.JsonFile;
+	import _shared.EngineRefs;
+	import _shared.JsonFile;
 
 	/**
 	 * launch.json / boot.json: sticky boot prefs, the Stream launch handshake,

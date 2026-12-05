@@ -7,8 +7,8 @@ package
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
-	import ssf2mm.LucideIcons;
-	import ssf2mm.EngineRefs;
+	import _shared.LucideIcons;
+	import _shared.EngineRefs;
 
 	/**
 	 * Ultimate-style Music hub: By Stage (My Music) / By Series / Playlists grids,

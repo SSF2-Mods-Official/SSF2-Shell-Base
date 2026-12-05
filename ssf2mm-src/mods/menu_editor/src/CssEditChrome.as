@@ -8,7 +8,7 @@ package
 	import flash.geom.Rectangle;
 	import flash.utils.Dictionary;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * The in-menu edit chrome: the Edit / Sort / Add / Remove / Restore / Confirm bar, where it

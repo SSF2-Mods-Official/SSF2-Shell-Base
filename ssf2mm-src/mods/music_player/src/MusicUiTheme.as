@@ -4,7 +4,7 @@ package
 	import flash.events.MouseEvent;
 	import flash.text.TextField;
 	import flash.text.TextFormat;
-	import ssf2mm.LucideIcons;
+	import _shared.LucideIcons;
 
 	/**
 	 * Theme colors menu, swatch picker, and chrome recolor.

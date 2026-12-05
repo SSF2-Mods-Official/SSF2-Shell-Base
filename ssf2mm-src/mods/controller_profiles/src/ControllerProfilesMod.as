@@ -1,6 +1,6 @@
 package
 {
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.events.KeyboardEvent;

@@ -6,7 +6,7 @@ package
 	import flash.utils.getQualifiedClassName;
 	import flash.utils.setTimeout;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Live CPU demo segment: stage and character picks, camera phases, fade,

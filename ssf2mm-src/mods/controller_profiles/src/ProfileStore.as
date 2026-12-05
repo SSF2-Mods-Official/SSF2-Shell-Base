@@ -1,7 +1,7 @@
 package
 {
 	import flash.filesystem.File;
-	import ssf2mm.JsonFile;
+	import _shared.JsonFile;
 
 	/**
 	 * Nametags and bindings live in expansions/user/controller_profiles.json (the Mod Manager's

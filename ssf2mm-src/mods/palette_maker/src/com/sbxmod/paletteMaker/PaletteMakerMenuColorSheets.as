@@ -1,6 +1,6 @@
 package com.sbxmod.paletteMaker
 {
-    import ssf2mm.HsvWheel;
+    import _shared.HsvWheel;
     import flash.events.MouseEvent;
     import flash.events.Event;
 	import flash.utils.getTimer;

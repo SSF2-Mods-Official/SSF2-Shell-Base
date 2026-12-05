@@ -2,7 +2,7 @@ package
 {
 	import flash.system.ApplicationDomain;
 	import flash.filesystem.File;
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Online tab: GameBanana pack browse, update check, and install.

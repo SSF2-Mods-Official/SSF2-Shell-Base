@@ -15,7 +15,7 @@ package com.mcleodgaming.ssf2.util
    import flash.system.*;
    import flash.utils.ByteArray;
    import flash.utils.setTimeout;
-   import ssf2mm.EngineRefs;
+   import _shared.EngineRefs;
 
    public class ExpansionPortraitResources
    {

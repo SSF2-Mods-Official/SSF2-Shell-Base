@@ -1,4 +1,4 @@
-package
+package _shared
 {
 	import flash.display.BitmapData;
 	import flash.utils.ByteArray;

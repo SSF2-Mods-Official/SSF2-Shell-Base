@@ -2,7 +2,7 @@ package
 {
 	import flash.events.Event;
 	import flash.events.KeyboardEvent;
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Pad/keyboard input: per-frame poll, hold-repeat, list/grid moves, key handler, input holdoff.

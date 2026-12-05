@@ -2,7 +2,7 @@ package
 {
 	import flash.display.MovieClip;
 	import flash.utils.getQualifiedClassName;
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Menu shell for My Jukebox. Stock menus stay in the display list but are

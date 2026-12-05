@@ -8,7 +8,7 @@ package
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 
-	import ssf2mm.HsvWheel;
+	import _shared.HsvWheel;
 
 	/** HsvWheel: primaries, grays, hue wrap, hex parse/format, point mapping, and the strip/square pixels. */
 	public class HsvWheelFixture extends Sprite

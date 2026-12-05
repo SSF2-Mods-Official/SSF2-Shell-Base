@@ -7,7 +7,7 @@ package
 	import flash.utils.flash_proxy;
 	import flash.utils.getDefinitionByName;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	use namespace flash_proxy;
 

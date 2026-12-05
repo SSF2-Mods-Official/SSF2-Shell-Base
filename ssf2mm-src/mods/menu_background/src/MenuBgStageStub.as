@@ -4,7 +4,7 @@ package
 	import flash.events.Event;
 	import flash.system.ApplicationDomain;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * PSB MenuStageStub — hosts a stage class (initialize/update) against menu camera BG clips

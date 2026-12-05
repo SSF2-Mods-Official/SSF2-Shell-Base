@@ -1,6 +1,6 @@
 package com.sbxmod.paletteMaker
 {
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Runtime bridge to SSF2 engine types so palette_maker compiles src-only

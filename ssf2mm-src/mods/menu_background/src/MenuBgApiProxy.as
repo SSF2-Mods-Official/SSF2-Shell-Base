@@ -4,7 +4,7 @@ package
 	import flash.utils.Proxy;
 	import flash.utils.flash_proxy;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	use namespace flash_proxy;
 

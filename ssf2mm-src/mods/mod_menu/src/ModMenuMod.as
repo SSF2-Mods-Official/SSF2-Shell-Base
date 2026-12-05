@@ -9,7 +9,7 @@ package
 	import flash.text.TextFormat;
 	import flash.text.TextFieldAutoSize;
 
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * F1 hub. Packs emit mod_menu.register / unregister.

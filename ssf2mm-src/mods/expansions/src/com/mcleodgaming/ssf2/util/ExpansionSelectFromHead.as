@@ -9,7 +9,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.system.*;
 	import flash.text.*;
 	import flash.utils.ByteArray;
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * First CSS capture: draw &lt;id&gt;_head PA into donor select.png blue plate.

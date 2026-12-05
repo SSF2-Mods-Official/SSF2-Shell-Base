@@ -14,7 +14,7 @@ package com.mcleodgaming.ssf2.util
    import flash.utils.ByteArray;
    import flash.utils.getTimer;
    import flash.utils.setTimeout;
-   import ssf2mm.EngineRefs;
+   import _shared.EngineRefs;
 
    public class ExpansionCssSidecars
    {

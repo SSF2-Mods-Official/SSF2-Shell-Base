@@ -11,7 +11,7 @@ package ssf2mm.replay
    import com.mcleodgaming.ssf2.util.GameLog;
    import com.mcleodgaming.ssf2.util.ResourceManager;
    import com.mcleodgaming.ssf2.util.Utils;
-   import ssf2mm.JsonFile;
+   import _shared.JsonFile;
    import flash.display.*;
    import flash.events.*;
    import flash.filesystem.*;

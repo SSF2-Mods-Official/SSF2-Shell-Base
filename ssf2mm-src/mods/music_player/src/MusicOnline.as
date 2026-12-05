@@ -1,6 +1,6 @@
 package
 {
-	import ssf2mm.GameBananaApi;
+	import _shared.GameBananaApi;
 
 	/**
 	 * Reads the SSF2 music pack category on GameBanana (apiv11) and installs a chosen

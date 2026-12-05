@@ -1,7 +1,7 @@
 package
 {
 	import flash.system.System;
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/** Lightweight memory snapshots for jukebox skip / browse leaks. */
 	public class MusicMem

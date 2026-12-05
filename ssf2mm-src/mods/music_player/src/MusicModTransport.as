@@ -3,7 +3,7 @@ package
 	import flash.media.Sound;
 	import flash.media.SoundChannel;
 	import flash.system.System;
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Playback queue and transport: play/prev/next, pause/seek, repeat/shuffle, SoundQueue sync.

@@ -1,6 +1,6 @@
 package
 {
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * A 0.9b getChar record uses the same cData / aData / pData / iData shape as a

@@ -8,7 +8,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.geom.Matrix;
 	import flash.geom.Rectangle;
 	import flash.utils.ByteArray;
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * PA portrait on a gradient sampled from the PA → classic.png / allstar.png.

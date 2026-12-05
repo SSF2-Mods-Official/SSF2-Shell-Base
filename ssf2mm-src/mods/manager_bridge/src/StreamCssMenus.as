@@ -1,6 +1,6 @@
 package
 {
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Menu and CSS helpers: resolve menus, open CSS, init GameObj, mode statics.

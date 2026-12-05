@@ -16,8 +16,8 @@ package
 	import flash.utils.getQualifiedClassName;
 	import flash.utils.setTimeout;
 
-	import ssf2mm.EngineRefs;
-	import ssf2mm.VideoOverlay;
+	import _shared.EngineRefs;
+	import _shared.VideoOverlay;
 
 	/**
 	 * Arcade-style attract on the title screen (external / home launches):

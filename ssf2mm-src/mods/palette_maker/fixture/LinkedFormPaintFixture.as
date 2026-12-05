@@ -14,7 +14,7 @@ package
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.filesystem.File;
-	import ssf2mm.JsonFile;
+	import _shared.JsonFile;
 
 	/**
 	 * Down special paints the active form first. Pixels that still hold the other form's

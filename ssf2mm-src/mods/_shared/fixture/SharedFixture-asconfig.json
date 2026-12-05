@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "source-path": [".", ".."],
+    "source-path": [".", "../.."],
     "output": "SharedFixture.swf",
     "target-player": "32.0",
     "swf-version": 44,

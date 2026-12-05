@@ -4,7 +4,7 @@ package
 	import flash.events.KeyboardEvent;
 	import flash.ui.Keyboard;
 	import flash.utils.getTimer;
-	import ssf2mm.EngineRefs;
+	import _shared.EngineRefs;
 
 	/**
 	 * Pad/keyboard entry points: F3 key hook, Taunt while paused, Taunt+Grab chord in menus.

@@ -12,8 +12,8 @@ package
 	import flash.utils.getQualifiedClassName;
 	import flash.utils.setTimeout;
 
-	import ssf2mm.EngineRefs;
-	import ssf2mm.JsonFile;
+	import _shared.EngineRefs;
+	import _shared.JsonFile;
 
 	/**
 	 * Uncaught error response: storm detection, crash replay, recovery or quit,
