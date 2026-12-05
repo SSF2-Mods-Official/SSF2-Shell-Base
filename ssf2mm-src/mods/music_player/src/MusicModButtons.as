@@ -8,8 +8,10 @@ package
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
+	import flash.utils.Dictionary;
 	import flash.utils.getQualifiedClassName;
 	import _shared.EngineRefs;
+	import _shared.LucideIcons;
 
 	/**
 	 * Jukebox entry buttons on Options > Sounds and Stage Select (plus the SSS hand cursor save/restore).
@@ -19,6 +21,8 @@ package
 		private var mod:MusicPlayerMod;
 		private var m_soundsBtn:Sprite;
 		private var m_sssBtn:Sprite;
+		private var m_optionsBtn:Sprite;
+		private var m_box:Dictionary;
 		private var m_sssHandX:Number;
 		private var m_sssHandY:Number;
 
@@ -27,6 +31,8 @@ package
 			mod = owner;
 			m_soundsBtn = null;
 			m_sssBtn = null;
+			m_optionsBtn = null;
+			m_box = new Dictionary(true);
 			m_sssHandX = 0;
 			m_sssHandY = 0;
 		}
@@ -44,7 +50,7 @@ package
 				return;
 			};
 			size = gameSize();
-			m_soundsBtn = makeJukeboxButton();
+			m_soundsBtn = makeJukeboxButton(140, 36, 15);
 			m_soundsBtn.x = -size.w * 0.5 + 18;
 			m_soundsBtn.y = size.h * 0.5 - 36;
 			m_soundsBtn.addEventListener(MouseEvent.CLICK, onSoundsJukeboxClick);
@@ -84,6 +90,54 @@ package
 			mod.openDeepLink(null, false, true);
 		}
 
+		/** Options, to the right of the Mod Menu button. */
+		internal function attachOptionsButton(menu:*):void
+		{
+			var sub:*;
+			detachOptionsButton();
+			sub = resolveSubMenu(menu);
+			if (!sub)
+			{
+				sub = firstAddChild(menu);
+			};
+			if (!sub)
+			{
+				return;
+			};
+			m_optionsBtn = makeJukeboxButton(140, 36, 15);
+			m_optionsBtn.x = -306 + 140 + 8;
+			m_optionsBtn.y = 93;
+			m_optionsBtn.addEventListener(MouseEvent.CLICK, onSoundsJukeboxClick);
+			try
+			{
+				sub.addChild(m_optionsBtn);
+			}
+			catch (addErr:*)
+			{
+				m_optionsBtn = null;
+			};
+		}
+
+		internal function detachOptionsButton():void
+		{
+			if (!m_optionsBtn)
+			{
+				return;
+			};
+			try
+			{
+				m_optionsBtn.removeEventListener(MouseEvent.CLICK, onSoundsJukeboxClick);
+				if (m_optionsBtn.parent)
+				{
+					m_optionsBtn.parent.removeChild(m_optionsBtn);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			m_optionsBtn = null;
+		}
+
 		/** Stage Select bottom-right — opens jukebox in match-pick mode (picked song plays in match). */
 		internal function attachSssButton(menu:*):void
 		{
@@ -97,8 +151,8 @@ package
 				return;
 			};
 			size = gameSize();
-			m_sssBtn = makeJukeboxButton();
-			m_sssBtn.x = size.w * 0.5 - 118 - 18;
+			m_sssBtn = makeJukeboxButton(94, 22, 12);
+			m_sssBtn.x = size.w * 0.5 - 94 - 18;
 			m_sssBtn.y = size.h * 0.5 - 36;
 			m_sssBtn.addEventListener(MouseEvent.CLICK, onSssJukeboxClick);
 			m_sssBtn.addEventListener(MouseEvent.MOUSE_OVER, onSssJukeboxOver);
@@ -273,21 +327,26 @@ package
 			return (null);
 		}
 
-		private function makeJukeboxButton():Sprite
+		private function makeJukeboxButton(w:int, h:int, fontSize:int):Sprite
 		{
 			var btn:Sprite;
 			var tf:TextField;
+			var iconBox:int;
 			btn = new Sprite();
+			m_box[btn] = {"w": w, "h": h};
 			paintJuke(btn, false);
+			iconBox = h - 8;
 			tf = new TextField();
+			tf.name = "label";
 			tf.autoSize = TextFieldAutoSize.LEFT;
 			tf.selectable = false;
 			tf.mouseEnabled = false;
-			tf.defaultTextFormat = new TextFormat("_sans", 12, 0xB0B0B0, true);
+			tf.defaultTextFormat = new TextFormat("_sans", fontSize, 0xB0B0B0, true);
 			tf.text = "MY JUKEBOX";
-			tf.x = int((118 - tf.width) * 0.5);
-			tf.y = int((28 - tf.height) * 0.5);
+			tf.x = 6 + iconBox + 4;
+			tf.y = int((h - tf.height) * 0.5);
 			btn.addChild(tf);
+			drawNotes(btn, 0xB0B0B0);
 			btn.buttonMode = true;
 			btn.useHandCursor = true;
 			btn.addEventListener(MouseEvent.MOUSE_OVER, onJukeOver);
@@ -298,20 +357,73 @@ package
 		private function paintJuke(btn:Sprite, hot:Boolean):void
 		{
 			var tf:TextField;
+			var w:Number;
+			var h:Number;
+			w = m_box[btn] ? Number(m_box[btn].w) : 140;
+			h = m_box[btn] ? Number(m_box[btn].h) : 36;
 			btn.graphics.clear();
 			btn.graphics.beginFill(hot ? 0xFFCC00 : 0x000000, 1);
 			btn.graphics.lineStyle(1, 0x000000, 1);
-			btn.graphics.drawRoundRect(0, 0, 118, 28, 6, 6);
+			btn.graphics.drawRoundRect(0, 0, w, h, 6, 6);
 			btn.graphics.endFill();
 			tf = btn.getChildByName("label") as TextField;
-			if (!tf && btn.numChildren > 0)
-			{
-				tf = btn.getChildAt(0) as TextField;
-			};
 			if (tf)
 			{
 				tf.textColor = hot ? 0x000000 : 0xB0B0B0;
 			};
+			drawNotes(btn, hot ? 0x000000 : 0xB0B0B0);
+		}
+
+		private function drawNotes(btn:Sprite, color:uint):void
+		{
+			var icon:Sprite;
+			var h:Number;
+			var box:int;
+			h = m_box[btn] ? Number(m_box[btn].h) : 36;
+			box = int(h - 8);
+			icon = btn.getChildByName("notes") as Sprite;
+			if (!icon)
+			{
+				icon = new Sprite();
+				icon.name = "notes";
+				icon.mouseEnabled = false;
+				btn.addChild(icon);
+			};
+			LucideIcons.draw(icon.graphics, LucideIcons.MUSIC, box, color, 0, 3);
+			icon.x = 4;
+			icon.y = int((h - box) * 0.5);
+		}
+
+		private function firstAddChild(menu:*):*
+		{
+			var names:Array;
+			var i:int;
+			var sub:*;
+			names = ["SubMenu", "m_subMenu", "subMenu", "content", "m_content", "view", "m_view"];
+			i = 0;
+			while (i < names.length)
+			{
+				try
+				{
+					sub = menu[String(names[i])];
+				}
+				catch (err:*)
+				{
+					sub = null;
+				};
+				try
+				{
+					if (sub && sub.addChild is Function)
+					{
+						return sub;
+					};
+				}
+				catch (addErr:*)
+				{
+				};
+				i++;
+			};
+			return null;
 		}
 
 		private function onJukeOver(e:MouseEvent):void

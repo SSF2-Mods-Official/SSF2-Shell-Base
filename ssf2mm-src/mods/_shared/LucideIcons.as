@@ -30,6 +30,8 @@ package _shared
 		public static const FLIP_H2:Class;
 		[Embed(source="icons/folder-plus.svg", mimeType="application/octet-stream")]
 		public static const FOLDER_PLUS:Class;
+		[Embed(source="icons/music.svg", mimeType="application/octet-stream")]
+		public static const MUSIC:Class;
 		[Embed(source="icons/palette.svg", mimeType="application/octet-stream")]
 		public static const PALETTE:Class;
 		[Embed(source="icons/pencil.svg", mimeType="application/octet-stream")]

@@ -203,9 +203,13 @@ package
 					openPlaylistLaunch();
 				};
 			}
+			else if (q.indexOf("OptionsMenu") >= 0)
+			{
+				mod.m_buttons.attachOptionsButton(menu);
+			}
 			else if (q.indexOf("SoundMenu") >= 0)
 			{
-				mod.m_buttons.attachSoundsButton(menu);
+				mod.m_buttons.detachSoundsButton();
 			}
 			else if (q.indexOf("StageSelectMenu") >= 0)
 			{
