@@ -367,13 +367,6 @@ package
 						{
 						};
 					};
-					try
-					{
-						ExpansionFolderUi.warmCssRosterBudgeted();
-					}
-					catch (bootWarmErr:*)
-					{
-					};
 					return;
 				};
 				/* CSS / Classic / mode menus: prefer roster-index (no folder walk). */
@@ -421,7 +414,8 @@ package
 				{
 					return;
 				};
-				/* Stamp warm starts on Disclaimer/Title/home. A later CSS show does not start it. */
+				/* Page-first stamp warm under 8ms slices (sync FileStream blocked CSS). */
+				ExpansionFolderUi.warmCssRosterBudgeted();
 				/* PA refresh after charselect decode — note this menu (never trainingMenu getter). */
 				try
 				{

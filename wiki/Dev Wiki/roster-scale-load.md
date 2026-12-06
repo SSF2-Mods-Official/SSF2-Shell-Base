@@ -30,7 +30,7 @@ Stamp-only Play stays Responding; CSS open uses the index so it does not sync-wa
 | `ExpansionRosterIndex.applyRegister` | Register mappings from index under 8 ms ENTER_FRAME pump; no directory listing | `[roster_index] pump start n=` then `applied n=` |
 | `RealExpansionsMod.registerFromIndex` | One pack into mappings + `notePackFolder`; no info.json FileStream | (via pump) |
 | `RealExpansionsMod.resolveLibraryMC` (select/event) | When index on: stamp → `tryFolderAssetMC` only; missing stamp → blank (no fighter SWF) | (return null / PNG MC) |
-| `ExpansionFolderUi.warmCssRosterBudgeted` | Starts on Disclaimer, Title, or the home menu during boot. Page-first then the rest of the index, 8 ms slices. A Character Select show does not start it again. | `[real_expansions] css warm budget n=` / `css warm budget skip via=boot` |
+| `ExpansionFolderUi.warmCssRosterBudgeted` | Page-first then rest of index ids; kick select PNG decode under 8 ms | `[real_expansions] css warm budget n=` / `css warm slice` |
 | `CssEditorMod.timeCssShowWork` | When roster-scale on: skip sync `updateIcons`; retry spaced | `[css_editor] show defer-icons via=roster-scale` |
 | `CssAddPopup` / `RosterScaleSave.orderedIds` | Add-to-Roster ids from index | (menu_editor) |
 
