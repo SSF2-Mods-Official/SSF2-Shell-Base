@@ -18,7 +18,6 @@ package com.sbxmod.paletteMaker
 	import flash.net.URLRequestHeader;
 	import flash.display.DisplayObjectContainer;
 	import flash.utils.Dictionary;
-	import flash.utils.getTimer;
 	import flash.utils.ByteArray;
 	import flash.utils.Timer;
 	import flash.media.SoundMixer;
@@ -2124,11 +2123,8 @@ package com.sbxmod.paletteMaker
 			var j:int;
 			if (autoFormLinksReady && !force)
 			{
-				Ssf2.gameLog("[palette_maker] auto form links skip ready=1 force=0");
 				return;
 			};
-			Ssf2.gameLog("[palette_maker] auto form links begin force=" + (force ? 1 : 0));
-			var t0:int = getTimer();
 			try
 			{
 				if (!Ssf2 || !Ssf2.ResourceManager)
@@ -2219,7 +2215,6 @@ package com.sbxmod.paletteMaker
 				ei++;
 			};
 			autoFormLinksReady = true;
-			Ssf2.gameLog("[palette_maker] auto form links done packs=" + ei + " ms=" + (getTimer() - t0));
 		}
 
 		private static function findExpansionSiblingForm(forms:Array, id:String, excludeStats:String):*

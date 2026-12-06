@@ -465,14 +465,6 @@ package
 				{
 					m_host["removeHook"]("STAGE_SELECT", PaletteMakerMenu.onStudioStageSelect);
 					m_host["removeHook"]("CAMERA_UPDATE", PaletteMakerMenu.nudgeStudioCamera);
-					m_host["removeHook"]("CSS_SELECT_CHARACTER", onCssSelectMenu);
-					m_host["removeHook"]("AFTER_TRANSFORM", onAfterTransform);
-					m_host["removeHook"]("AFTER_STANCE_PAINT", onAfterStancePaint);
-					m_host["removeHook"]("ONLINE_MENU_SHOW", onOnlineMenuShow);
-					m_host["unpatch"]("combinePaletteBlocks");
-					m_host["unpatch"]("applyCostumeMcName");
-					m_host["unpatch"]("advanceEffectFrame");
-					m_host["unpatch"]("isFragileTimelineClip");
 				};
 			}
 			catch (hookErr:*)

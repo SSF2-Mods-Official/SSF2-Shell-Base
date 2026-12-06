@@ -82,11 +82,6 @@ package
 		private var m_paintRetry:Function;
 		/** True after preload ensure was kicked (or stage already Loaded). */
 		private var m_preloadKicked:Boolean;
-		private var m_qProbe:Boolean;
-		private var m_paletteHeld:Boolean;
-		private var m_qWatch:Boolean;
-		private var m_qFrames:int;
-		private var m_qT0:int;
 
 		public function MenuBackgroundMod()
 		{
@@ -134,7 +129,6 @@ package
 			host.addHook("STAGE_SELECT_GESTURE", onGesture);
 			host.addHook("STAGE_SELECT", onStageSelectPick);
 			host.addHook("MENU_SHOW", onMenuShow);
-			host.addHook("MENU_HIDE", onMenuHide);
 			host.addHook("ATTRACT_MEDIA", onAttractMedia);
 			host.addHook("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
 			host.addHook("MODE_START", onModeStart);
@@ -178,7 +172,6 @@ package
 					m_host["removeHook"]("STAGE_SELECT_GESTURE", onGesture);
 					m_host["removeHook"]("STAGE_SELECT", onStageSelectPick);
 					m_host["removeHook"]("MENU_SHOW", onMenuShow);
-					m_host["removeHook"]("MENU_HIDE", onMenuHide);
 					m_host["removeHook"]("ATTRACT_MEDIA", onAttractMedia);
 					m_host["removeHook"]("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
 					m_host["removeHook"]("MODE_START", onModeStart);
@@ -888,8 +881,6 @@ package
 			};
 			armStage();
 			menu = ctx["menu"];
-			syncPaletteForMenu(menu);
-			capQualityMenu(menu, true);
 			paintId = paintIdFor(menu);
 			if (!paintId || isIntroOrDisclaimer(menu))
 			{
@@ -919,185 +910,6 @@ package
 				{
 					ensureAndPaint(paintId, container, "space");
 				};
-			};
-		}
-
-		private function onMenuHide(ctx:Object):void
-		{
-			var menu:*;
-			menu = ctx ? ctx["menu"] : null;
-			capQualityMenu(menu, false);
-		}
-
-		/** Palette Maker stays unloaded until a character-select screen. Loading it earlier leaves Quality laggy even after an unload. */
-		private function syncPaletteForMenu(menu:*):void
-		{
-			var q:String;
-			if (!menu || m_paletteHeld)
-			{
-				return;
-			};
-			q = getQualifiedClassName(menu);
-			if (q.indexOf("CharacterSelect") < 0 && q.indexOf("VSMenu") < 0 && q.indexOf("Training") < 0 && q.indexOf("Classic") < 0 && q.indexOf("AllStar") < 0 && q.indexOf("Palette") < 0 && q.indexOf("Costume") < 0)
-			{
-				return;
-			};
-			m_paletteHeld = true;
-			loadPaletteMaker();
-		}
-
-		private function loadPaletteMaker():void
-		{
-			var MH:*;
-			var info:*;
-			var file:File;
-			var stream:FileStream;
-			try
-			{
-				MH = EngineRefs.ModHost;
-				info = MH.getModInfo("palette_maker");
-				if (!info || !info.folderPath || String(info.folderName) != "palette_maker")
-				{
-					EngineRefs.gameLog("[menu_background] palette load skip");
-					return;
-				};
-				file = new File(String(info.folderPath)).resolvePath("info.json");
-				if (file.exists)
-				{
-					file.deleteFile();
-				};
-				MH.clearFolderInfoEnabledCache();
-				info.essential = false;
-				info.enabledByDefault = true;
-				if (EngineRefs.SaveData && EngineRefs.SaveData.ModEnabled)
-				{
-					EngineRefs.SaveData.ModEnabled["palette_maker"] = false;
-				};
-				MH.setModEnabled("palette_maker", true);
-				stream = new FileStream();
-				stream.open(file, FileMode.WRITE);
-				stream.writeUTFBytes("{\"enabled\": false}");
-				stream.close();
-				EngineRefs.gameLog("[menu_background] palette load=1");
-			}
-			catch (loadErr:*)
-			{
-				EngineRefs.gameLog("[menu_background] palette load err=" + loadErr);
-			};
-		}
-
-		private function probeFromMenu(menu:*):void
-		{
-			var q:String;
-			if (m_qProbe || !menu)
-			{
-				return;
-			};
-			q = getQualifiedClassName(menu);
-			if (q.indexOf("MainMenu") < 0 && q.indexOf("OptionsMenu") < 0)
-			{
-				return;
-			};
-			m_qProbe = true;
-			setTimeout(function():void
-			{
-				try
-				{
-					EngineRefs.gameLog("[menu_background] quality probe show");
-					EngineRefs.MenuController.qualityMenu.show();
-				}
-				catch (err:*)
-				{
-					EngineRefs.gameLog("[menu_background] quality probe err=" + err);
-				};
-			}, 400);
-		}
-
-		/** QualityMenu.redrawDropdowns assigns stage.quality before the first paint. BEST freezes that screen. */
-		private function capQualityMenu(menu:*, open:Boolean):void
-		{
-			var q:String;
-			var st:*;
-			var saved:*;
-			var SD:*;
-			var root:*;
-			q = menu ? getQualifiedClassName(menu) : "";
-			if (q.indexOf("QualityMenu") < 0)
-			{
-				return;
-			};
-			try
-			{
-				root = EngineRefs.Main["Root"];
-				st = root.stage;
-			}
-			catch (stErr:*)
-			{
-				EngineRefs.gameLog("[menu_background] quality cap err=" + stErr);
-				return;
-			};
-			if (!st)
-			{
-				return;
-			};
-			if (open)
-			{
-				st.quality = "medium";
-				saved = "";
-				try
-				{
-					SD = EngineRefs.ssf2("SaveData");
-					saved = SD && SD.Quality ? String(SD.Quality.display_quality) : "";
-				}
-				catch (sdErr:*)
-				{
-				};
-				EngineRefs.gameLog("[menu_background] quality cap stage=medium saved=" + saved);
-				if (!m_qWatch && root)
-				{
-					m_qWatch = true;
-					m_qFrames = 0;
-					m_qT0 = getTimer();
-					root.addEventListener(Event.ENTER_FRAME, onQualityFrame);
-				};
-				return;
-			};
-			if (m_qWatch && root)
-			{
-				root.removeEventListener(Event.ENTER_FRAME, onQualityFrame);
-				m_qWatch = false;
-				EngineRefs.gameLog("[menu_background] quality frames=" + m_qFrames + " ms=" + (getTimer() - m_qT0));
-			};
-			try
-			{
-				SD = EngineRefs.ssf2("SaveData");
-				if (SD && SD.Quality)
-				{
-					st.quality = SD.Quality.display_quality;
-				};
-			}
-			catch (restoreErr:*)
-			{
-			};
-		}
-
-		private function onQualityFrame(e:* = null):void
-		{
-			m_qFrames++;
-			if (m_qFrames == 30 || m_qFrames == 60)
-			{
-				EngineRefs.gameLog("[menu_background] quality frames=" + m_qFrames + " ms=" + (getTimer() - m_qT0));
-			};
-			if (m_qFrames >= 60)
-			{
-				try
-				{
-					EngineRefs.Main["Root"].removeEventListener(Event.ENTER_FRAME, onQualityFrame);
-				}
-				catch (err:*)
-				{
-				};
-				m_qWatch = false;
 			};
 		}
 
