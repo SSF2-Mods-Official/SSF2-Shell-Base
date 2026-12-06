@@ -388,21 +388,21 @@ package
 
 		private function parkLiveClips():void
 		{
-			releasePrevious("");
+			var previous:Array;
+			previous = collectStageEntries();
+			stopListedClips(previous, "");
+			m_liveClips = [];
+			m_clipCache = {};
+			m_paintedId = null;
+			scheduleDrop(MenuBgRelease.release(previous, ""));
 		}
 
-		/** Stops and drops every stage clip that is not the one about to paint. */
-		private function releasePrevious(nextId:String):void
+		private function collectStageEntries():Array
 		{
 			var entries:Array;
-			var dropped:Array;
 			var id:String;
 			var i:int;
 			var list:Array;
-			var clip:MovieClip;
-			var Utils:*;
-			var RM:*;
-			var res:*;
 			entries = [];
 			if (m_paintedId && m_liveClips)
 			{
@@ -426,7 +426,15 @@ package
 					};
 				};
 			};
-			dropped = MenuBgRelease.release(entries, nextId);
+			return (entries);
+		}
+
+		private function stopListedClips(entries:Array, nextId:String):void
+		{
+			var Utils:*;
+			var i:int;
+			var clip:MovieClip;
+			var id:String;
 			try
 			{
 				Utils = EngineRefs.Utils;
@@ -436,11 +444,12 @@ package
 				Utils = null;
 			};
 			i = 0;
-			while (i < entries.length)
+			while (entries && i < entries.length)
 			{
+				id = entries[i].id ? String(entries[i].id) : "";
 				clip = entries[i].clip as MovieClip;
 				i++;
-				if (!clip)
+				if (!clip || id == nextId)
 				{
 					continue;
 				};
@@ -472,52 +481,78 @@ package
 				{
 				};
 			};
-			m_liveClips = [];
-			m_clipCache = {};
-			m_paintedId = null;
-			scrubKnownMenuContainers(Utils);
-			pinMenuBackgroundStage(nextId);
-			try
+		}
+
+		/** Unload and flush after the new background is already on screen. */
+		private function scheduleDrop(dropped:Array):void
+		{
+			if (!dropped || dropped.length < 1)
 			{
-				RM = EngineRefs.ResourceManager;
-			}
-			catch (rmErr:*)
-			{
-				RM = null;
+				EngineRefs.gameLog("[menu_background] drop ids= ms=0");
+				return;
 			};
-			i = 0;
-			while (RM && i < dropped.length)
+			setTimeout(function ():void
 			{
-				id = String(dropped[i]);
-				i++;
+				var RM:*;
+				var res:*;
+				var i:int;
+				var id:String;
+				var t0:int;
+				t0 = getTimer();
 				try
 				{
-					res = RM.getResourceByID(id, false);
-					if (res && RM.unloadResource is Function)
+					RM = EngineRefs.ResourceManager;
+				}
+				catch (rmErr:*)
+				{
+					RM = null;
+				};
+				i = 0;
+				while (RM && i < dropped.length)
+				{
+					id = String(dropped[i]);
+					i++;
+					try
 					{
-						RM.unloadResource(res);
+						res = RM.getResourceByID(id, false);
+						if (res && RM.unloadResource is Function)
+						{
+							RM.unloadResource(res);
+						};
+						if (res && res.Loaded && res.unload is Function)
+						{
+							res.unload();
+						};
+					}
+					catch (dropErr:*)
+					{
 					};
-					if (res && res.Loaded && res.unload is Function)
+				};
+				try
+				{
+					if (RM && RM.flushUnusedResources is Function)
 					{
-						res.unload();
+						RM.flushUnusedResources();
 					};
 				}
-				catch (dropErr:*)
+				catch (flushErr:*)
 				{
 				};
-			};
-			try
-			{
-				if (RM && RM.flushUnusedResources is Function)
-				{
-					RM.flushUnusedResources();
-				};
-			}
-			catch (flushErr:*)
-			{
-			};
-			EngineRefs.gameLog("[menu_background] drop ids=" + dropped.join(","));
+				EngineRefs.gameLog("[menu_background] drop ids=" + dropped.join(",") + " ms=" + (getTimer() - t0));
+			}, 1);
 		}
+
+		private function afterPaint(stageId:String, previous:Array, t0:int):void
+		{
+			var dropped:Array;
+			EngineRefs.gameLog("[menu_background] paint id=" + stageId + " ms=" + (getTimer() - t0));
+			dropped = MenuBgRelease.release(previous, stageId);
+			stopListedClips(previous, stageId);
+			m_clipCache = {};
+			pinMenuBackgroundStage(stageId);
+			scheduleDrop(dropped);
+		}
+
 
 		private function showCached(stageId:String, container:*):Boolean
 		{
@@ -526,13 +561,14 @@ package
 			var clip:MovieClip;
 			var t0:int;
 			var Utils:*;
+			var previous:Array;
 			if (!m_clipCache || !m_clipCache[stageId] || !container)
 			{
 				return (false);
 			};
 			t0 = getTimer();
 			clips = m_clipCache[stageId] as Array;
-			releasePrevious(stageId);
+			previous = collectStageEntries();
 			i = 0;
 			while (i < clips.length)
 			{
@@ -558,8 +594,7 @@ package
 			};
 			m_liveClips = clips;
 			m_paintedId = stageId;
-			delete m_clipCache[stageId];
-			EngineRefs.gameLog("[menu_background] paint id=" + stageId + " ms=" + (getTimer() - t0) + " via=cache");
+			afterPaint(stageId, previous, t0);
 			return (true);
 		}
 
@@ -1401,6 +1436,8 @@ package
 			var linkage:String;
 			var clip:MovieClip;
 			var child:*;
+			var previous:Array;
+			var t0:int;
 			if (!container || m_matchSuspended)
 			{
 				return false;
@@ -1413,28 +1450,8 @@ package
 			{
 				Utils = null;
 			};
-			releasePrevious(stageId);
-			try
-			{
-				while (container.numChildren > 0)
-				{
-					child = container.getChildAt(0);
-					if (Utils && child is MovieClip)
-					{
-						try
-						{
-							Utils.recursiveMovieClipPlay(child as MovieClip, false, false);
-						}
-						catch (stopErr:*)
-						{
-						};
-					};
-					container.removeChildAt(0);
-				};
-			}
-			catch (clearErr:*)
-			{
-			};
+			previous = collectStageEntries();
+			t0 = getTimer();
 			try
 			{
 				RM = EngineRefs.ResourceManager;
@@ -1493,10 +1510,16 @@ package
 					};
 					bootStageStub(stageId, res, container);
 					EngineRefs.gameLog("[menu_background] stage id " + stageId);
+					afterPaint(stageId, previous, t0);
 					return true;
 				};
 				// 0.9b: no beta camera.backgrounds — clips live on the stage MC.
-				return paintNineBBackgrounds(stageId, res, container, Utils);
+				if (paintNineBBackgrounds(stageId, res, container, Utils))
+				{
+					afterPaint(stageId, previous, t0);
+					return true;
+				};
+				return false;
 			}
 			catch (err:*)
 			{

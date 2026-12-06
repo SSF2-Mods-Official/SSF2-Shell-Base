@@ -19,11 +19,7 @@ package
 			entries = [{"id": "clocktown", "clip": previous}, {"id": "skypillar", "clip": next}];
 			dropped = MenuBgRelease.release(entries, "skypillar");
 			ok = true;
-			if (previous.playing)
-			{
-				ok = false;
-			};
-			if (MenuBgRelease.stillPlaying(entries) != 0)
+			if (previous.playing || !next.playing)
 			{
 				ok = false;
 			};

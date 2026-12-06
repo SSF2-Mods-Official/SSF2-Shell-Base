@@ -24,7 +24,7 @@ package
 				};
 				id = entry.id ? String(entry.id) : "";
 				clip = entry.clip;
-				if (clip)
+				if (clip && id != nextId)
 				{
 					try
 					{
