@@ -134,7 +134,7 @@ Symptom: Preloader reaches 100%, then Disclaimer stutters while expansion chips/
 
 ## Quality menu with both mods
 
-`MenuBackgroundMod.syncPaletteForMenu` turns Palette Maker off when `OptionsMenu` or `QualityMenu` shows. It stays off for the other Options screens, including `SoundMenu`, and turns back on for `MainMenu` or `TitleMenu`. A `SoundMenu` show used to load it again (`options palette=1`, `n=1`) before Quality. Log: `[menu_background] options palette=0` then `[ModHost] reloaded id=palette_maker n=0`.
+`MenuBackgroundMod.loadPaletteMaker` loads Palette Maker on the first character-select menu (`CharacterSelect`, `VSMenu`, `Training`, `Classic`, `AllStar`). `palette_maker/info.json` is `enabled: false`, so boot skips it. Quality stays smooth only while that SWF has never loaded. Log: `[menu_background] palette load=1` then `[ModHost] reloaded id=palette_maker n=1`.
 
 ## Check
 

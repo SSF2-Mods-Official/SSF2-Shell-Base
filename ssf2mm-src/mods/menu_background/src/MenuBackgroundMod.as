@@ -929,65 +929,60 @@ package
 			capQualityMenu(menu, false);
 		}
 
-		/** Options opens Quality. Palette Maker is off for both, and back on for any other menu. */
+		/** Palette Maker stays unloaded until a character-select screen. Loading it earlier leaves Quality laggy even after an unload. */
 		private function syncPaletteForMenu(menu:*):void
 		{
 			var q:String;
-			var info:*;
-			var MH:*;
-			var hold:Boolean;
-			if (!menu)
+			if (!menu || m_paletteHeld)
 			{
 				return;
 			};
 			q = getQualifiedClassName(menu);
-			if (q.indexOf("MainMenu") >= 0 || q.indexOf("TitleMenu") >= 0)
-			{
-				hold = false;
-			}
-			else if (m_paletteHeld)
-			{
-				hold = true;
-			}
-			else
-			{
-				hold = q.indexOf("OptionsMenu") >= 0 || q.indexOf("QualityMenu") >= 0;
-			};
-			if (hold == m_paletteHeld)
+			if (q.indexOf("CharacterSelect") < 0 && q.indexOf("VSMenu") < 0 && q.indexOf("Training") < 0 && q.indexOf("Classic") < 0 && q.indexOf("AllStar") < 0 && q.indexOf("Palette") < 0 && q.indexOf("Costume") < 0)
 			{
 				return;
 			};
-			m_paletteHeld = hold;
+			m_paletteHeld = true;
+			loadPaletteMaker();
+		}
+
+		private function loadPaletteMaker():void
+		{
+			var MH:*;
+			var info:*;
+			var file:File;
+			var stream:FileStream;
 			try
 			{
 				MH = EngineRefs.ModHost;
 				info = MH.getModInfo("palette_maker");
-				if (hold)
+				if (!info || !info.folderPath || String(info.folderName) != "palette_maker")
 				{
-					if (EngineRefs.SaveData && EngineRefs.SaveData.ModEnabled)
-					{
-						EngineRefs.SaveData.ModEnabled["palette_maker"] = true;
-					};
-					if (info)
-					{
-						info.essential = false;
-						info.enabledByDefault = true;
-					};
-					MH.setModEnabled("palette_maker", false);
-				}
-				else
-				{
-					MH.setModEnabled("palette_maker", true);
-					if (info)
-					{
-						info.essential = true;
-					};
+					EngineRefs.gameLog("[menu_background] palette load skip");
+					return;
 				};
-				EngineRefs.gameLog("[menu_background] options palette=" + (hold ? "0" : "1"));
+				file = new File(String(info.folderPath)).resolvePath("info.json");
+				if (file.exists)
+				{
+					file.deleteFile();
+				};
+				MH.clearFolderInfoEnabledCache();
+				info.essential = false;
+				info.enabledByDefault = true;
+				if (EngineRefs.SaveData && EngineRefs.SaveData.ModEnabled)
+				{
+					EngineRefs.SaveData.ModEnabled["palette_maker"] = false;
+				};
+				MH.setModEnabled("palette_maker", true);
+				stream = new FileStream();
+				stream.open(file, FileMode.WRITE);
+				stream.writeUTFBytes("{\"enabled\": false}");
+				stream.close();
+				EngineRefs.gameLog("[menu_background] palette load=1");
 			}
-			catch (holdErr:*)
+			catch (loadErr:*)
 			{
-				EngineRefs.gameLog("[menu_background] quality palette err=" + holdErr);
+				EngineRefs.gameLog("[menu_background] palette load err=" + loadErr);
 			};
 		}
 
