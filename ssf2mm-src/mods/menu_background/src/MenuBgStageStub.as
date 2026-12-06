@@ -24,8 +24,6 @@ package
 		private var m_aflexAPIClass:Class;
 		private var m_apiProxy:MenuBgApiProxy;
 		private var m_armed:Boolean;
-		/** Quality menu: do not run the stage update every frame. */
-		public static var holdUpdate:Boolean;
 
 		public function MenuBgStageStub()
 		{
@@ -93,10 +91,6 @@ package
 
 		private function onFrame(e:Event):void
 		{
-			if (holdUpdate)
-			{
-				return;
-			};
 			m_frames++;
 			if (m_stageInstance && ("update" in m_stageInstance))
 			{
