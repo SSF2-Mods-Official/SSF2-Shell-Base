@@ -5,7 +5,7 @@
 +   import flash.display.MovieClip;
 ## public function joinPad(_:MovieClip, _:Function, _:Function, _:Function) : Boolean
 ## why: Options pad: Mod Menu and My Jukebox join the stock left/right ring through joinPad.
-@@ 153 0 da39a3ee5e6b4b0d 92
+@@ 153 0 da39a3ee5e6b4b0d 110
 +
 +      public function joinPad(clip:MovieClip, over:Function, outFn:Function, press:Function) : Boolean
 =19
@@ -71,6 +71,24 @@
 +               break;
 +            };
 +            i++;
++         };
++         if(clip.name == "my_jukebox")
+=44
++            at = ring.length;
++         };
++         if(clip.name == "mod_menu")
+=44
++            at = ring.length;
++            i = 0;
++            while(i < ring.length)
++            {
++               if(Boolean(ring[i].clip) && ring[i].clip.name == "my_jukebox")
++               {
++                  at = i;
++                  break;
++               };
++               i++;
++            };
 +         };
 +         ring.splice(at,0,node);
 +         i = 0;

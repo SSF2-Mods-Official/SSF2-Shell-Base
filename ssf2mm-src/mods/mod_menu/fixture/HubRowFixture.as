@@ -17,7 +17,7 @@ package
 			var ok:Boolean;
 			ok = true;
 			i = 0;
-			while (i < 4)
+			while (i < 5)
 			{
 				if (HubRows.screenFor(i) == "")
 				{
@@ -25,7 +25,15 @@ package
 				};
 				i++;
 			};
-			if (HubRows.screenFor(4) != "")
+			if (HubRows.screenFor(4) != "music")
+			{
+				ok = false;
+			};
+			if (HubRows.blurb(4) == "")
+			{
+				ok = false;
+			};
+			if (HubRows.screenFor(5) != "")
 			{
 				ok = false;
 			};

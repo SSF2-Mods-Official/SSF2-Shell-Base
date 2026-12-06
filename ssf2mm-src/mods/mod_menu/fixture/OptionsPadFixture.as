@@ -52,6 +52,30 @@ package
 			{
 				ok = false;
 			};
+			if (names[names.length - 1] != "my_jukebox" || names[names.length - 2] != "mod_menu")
+			{
+				ok = false;
+			};
+			sound = node("sounds_btn", 0);
+			quality = node("quality_btn", 100);
+			controls = node("controls_btn", 200);
+			sound.Right = [quality];
+			quality.Left = [sound];
+			quality.Right = [controls];
+			controls.Left = [quality];
+			controls.Right = [sound];
+			sound.Left = [controls];
+			jukebox = node("my_jukebox", -158);
+			modMenu = node("mod_menu", -306);
+			if (!OptionsPad.insert(sound, jukebox) || !OptionsPad.insert(sound, modMenu))
+			{
+				ok = false;
+			};
+			names = OptionsPad.collectNames(sound);
+			if (!names || names[names.length - 1] != "my_jukebox" || names[names.length - 2] != "mod_menu")
+			{
+				ok = false;
+			};
 			write(ok ? "OK" : "FAIL");
 		}
 

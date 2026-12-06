@@ -201,8 +201,8 @@ package com.mcleodgaming.ssf2.menus
 		{
 			var labels:Array;
 			var presses:Array;
-			labels = ["Turn mods on/off", "Edit stage select screen", "Edit character select screen", "Change menu background"];
-			presses = [onMods, onStage, onCss, onBackground];
+			labels = ["Turn mods on/off", "Edit stage select screen", "Edit character select screen", "Change menu background", "Change menu music"];
+			presses = [onMods, onStage, onCss, onBackground, onMenuMusic];
 			buildRows(labels, presses, onBack);
 		}
 
@@ -552,7 +552,7 @@ package com.mcleodgaming.ssf2.menus
 			{
 				paintRow(clip, true);
 				SoundQueue.instance.playSoundEffect("menu_hover");
-				setDesc(HubRows.blurb(int(clip.hubIndex)));
+				setDesc(m_page == "music" ? tf.text : HubRows.blurb(int(clip.hubIndex)));
 			});
 			clip.addEventListener(MouseEvent.MOUSE_OUT, function (e:MouseEvent):void
 			{
@@ -741,9 +741,67 @@ package com.mcleodgaming.ssf2.menus
 			removeSelf();
 		}
 
+		private function onMenuMusic(e:MouseEvent = null):void
+		{
+			SoundQueue.instance.playSoundEffect("menu_select");
+			EngineRefs.gameLog("[mod_menu] screen=music via=hub-row");
+			showMenuMusic();
+		}
+
+		private function showMenuMusic():void
+		{
+			var req:Object;
+			var rows:Array;
+			var ids:Array;
+			var labels:Array;
+			var presses:Array;
+			var i:int;
+			var title:String;
+			req = {"rows": [], "ids": []};
+			if (m_host)
+			{
+				m_host.emit("music_player.menuPlaylist", req);
+			};
+			rows = req.rows as Array;
+			ids = req.ids as Array;
+			labels = [];
+			presses = [];
+			i = 0;
+			if (rows)
+			{
+				while (i < rows.length)
+				{
+					title = String(rows[i]);
+					labels.push(title);
+					presses.push(playMenuSong(ids && i < ids.length ? String(ids[i]) : ""));
+					i++;
+				};
+			};
+			if (labels.length == 0)
+			{
+				labels.push("Menu Music");
+				presses.push(playMenuSong(""));
+			};
+			m_page = "music";
+			buildRows(labels, presses, onHub);
+			EngineRefs.gameLog("[mod_menu] screen=music via=hub-row n=" + labels.length);
+		}
+
+		private function playMenuSong(id:String):Function
+		{
+			return function (e:MouseEvent = null):void
+			{
+				SoundQueue.instance.playSoundEffect("menu_select");
+				if (m_host && id)
+				{
+					m_host.emit("music_player.playMenuSong", {"id": id});
+				};
+			};
+		}
+
 		private function onBack(e:MouseEvent = null):void
 		{
-			if (m_page == "mods")
+			if (m_page == "mods" || m_page == "music")
 			{
 				onHub(null);
 				return;

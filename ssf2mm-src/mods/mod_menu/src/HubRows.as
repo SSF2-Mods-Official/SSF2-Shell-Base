@@ -4,14 +4,14 @@ package
 	import flash.events.MouseEvent;
 
 	/**
-	 * The four hub rows and the click that opens each one.
+	 * The five hub rows and the click that opens each one.
 	 * A row with no handler leaves screenFor empty.
 	 */
 	public class HubRows
 	{
 		public static function screens():Array
 		{
-			return ["mods", "stage", "css", "background"];
+			return ["mods", "stage", "css", "background", "music"];
 		}
 
 		public static function screenFor(index:int):String
@@ -33,7 +33,8 @@ package
 				"Turn installed mods on or off.",
 				"Change the stages on the stage select screen.",
 				"Change the characters on the character select screen.",
-				"Pick the picture behind the menus."
+				"Pick the picture behind the menus.",
+				"Change the songs that play on the menus."
 			];
 			if (index < 0 || index >= lines.length)
 			{

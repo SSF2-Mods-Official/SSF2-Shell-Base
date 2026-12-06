@@ -2,7 +2,8 @@ package _shared
 {
 	/**
 	 * The Options left/right ring. Stock nodes stay the mapper's nodes.
-	 * insert places a button by its clip x and relinks Left and Right.
+	 * insert places a button by clip x and relinks Left and Right.
+	 * my_jukebox is always last. mod_menu is the node before it.
 	 */
 	public class OptionsPad
 	{
@@ -41,6 +42,24 @@ package _shared
 					break;
 				};
 				i++;
+			};
+			if (String(node.clip.name) == "my_jukebox")
+			{
+				at = ring.length;
+			};
+			if (String(node.clip.name) == "mod_menu")
+			{
+				at = ring.length;
+				i = 0;
+				while (i < ring.length)
+				{
+					if (ring[i].clip && String(ring[i].clip.name) == "my_jukebox")
+					{
+						at = i;
+						break;
+					};
+					i++;
+				};
 			};
 			ring.splice(at, 0, node);
 			link(ring);
