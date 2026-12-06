@@ -134,7 +134,7 @@ Symptom: Preloader reaches 100%, then Disclaimer stutters while expansion chips/
 
 ## Quality menu with both mods
 
-With Palette Maker and Expansions both loaded, Quality `show()` returns and the first stage frame is about 2100 ms. Frame 2 does not arrive. `ModHost.traceMenuKids` hides one half of `Menu.SubMenu` (`menu_quality`, 16 children). Either half still logs `[qprobe] stage frames=1` near 2130 ms. The stall is not those clips. Unloading Palette Maker after it has loaded does not clear it. Never loading that SWF does.
+Symptom: with Palette Maker and Expansions both loaded, Quality shows and then each stage frame takes about 2100 ms. The clips are not the cost. Function: `SelectHand.move`, called from `checkControls`. A hidden, still cursor hand returns immediately and does not write its position or call `QualitySelectHand.checkHit`. `checkHit` measures the ComboBoxes only when that hand is visible and the event is a key or a gamepad button. Check: `[qprobe] stage last n=1 ms=40` then `[qprobe] frames=30 ms=1558`.
 
 ## Check
 

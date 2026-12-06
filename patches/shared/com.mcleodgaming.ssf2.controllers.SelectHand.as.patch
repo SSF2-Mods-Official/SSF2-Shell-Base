@@ -18,6 +18,13 @@
 +      public function get lastControllerIndex() : int
 =55
 +         return this.m_lastControllerIndex;
+## protected function move() : void
+## why: quality: a hidden still hand does not hit-test every frame
+@@ 202 0 da39a3ee5e6b4b0d 4
++         if(!this.m_hand.visible && this.m_hand_xSpeed == 0 && this.m_hand_ySpeed == 0)
+=67
++            return;
+=69
 ## protected function checkHit(_:Event) : void
 ## why: controller: record the controller index that clicked a button
 @@ 343 0 da39a3ee5e6b4b0d 1

@@ -1,0 +1,5 @@
+# com/mcleodgaming/ssf2/controllers/QualitySelectHand.as
+## override protected function checkHit(_:Event) : void
+## why: quality: do not measure ComboBoxes while the cursor hand is hidden
+@@ 43 1 84d929e605d11ad2 1
++            if(isInputEvent && m_hand.visible && checkBounds(comboBoxes[i],comboBoxes[i].parent.parent))
