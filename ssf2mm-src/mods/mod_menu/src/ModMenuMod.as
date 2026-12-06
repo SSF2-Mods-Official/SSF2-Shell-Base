@@ -59,6 +59,7 @@ package
 			host.addHook("MENU_SHOW", onMenuShow);
 			host.addHook("GROUP_MENU_NAV", onPadNav);
 			host.addEventListener("mod_menu.open", onOpenRequest);
+			host.addEventListener("mod_menu.showHub", onJukeboxClose);
 			host.addEventListener("options_pad.join", onPadJoin);
 			trace("[mod_menu] boot — Options button");
 		}
@@ -78,6 +79,7 @@ package
 					m_host["removeHook"]("MENU_SHOW", onMenuShow);
 					m_host["removeHook"]("GROUP_MENU_NAV", onPadNav);
 					m_host["removeEventListener"]("mod_menu.open", onOpenRequest);
+					m_host["removeEventListener"]("mod_menu.showHub", onJukeboxClose);
 					m_host["removeEventListener"]("options_pad.join", onPadJoin);
 				}
 				catch (err:*)
@@ -121,6 +123,12 @@ package
 		private function onOpenRequest(e:*):void
 		{
 			openHub();
+		}
+
+		private function onJukeboxClose(e:*):void
+		{
+			openHub();
+			EngineRefs.gameLog("[mod_menu] screen=hub via=jukebox-close");
 		}
 
 		private function ensureOptionsButton(menu:*):void

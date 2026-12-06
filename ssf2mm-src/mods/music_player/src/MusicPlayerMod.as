@@ -33,6 +33,7 @@ package
 		internal var m_duration:Number;
 		private var m_returnToSounds:Boolean;
 		private var m_returnToOptions:Boolean;
+		private var m_returnToHub:Boolean;
 		private var m_matchPickOpen:Boolean;
 		internal var m_repeatOne:Boolean;
 		internal var m_expectAdvance:Boolean;
@@ -353,7 +354,7 @@ package
 			openDeepLink(null, false, false);
 		}
 
-		internal function openDeepLink(stageId:String, matchPick:Boolean, returnToSounds:Boolean = false, returnToOptions:Boolean = false):void
+		internal function openDeepLink(stageId:String, matchPick:Boolean, returnToSounds:Boolean = false, returnToOptions:Boolean = false, returnToHub:Boolean = false):void
 		{
 			if (!m_ui)
 			{
@@ -365,6 +366,7 @@ package
 			};
 			m_returnToSounds = false;
 			m_returnToOptions = false;
+			m_returnToHub = false;
 			try
 			{
 				m_catalog.rebuildIfNeeded();
@@ -373,8 +375,9 @@ package
 			{
 			};
 			m_matchPickOpen = matchPick;
-			m_returnToSounds = returnToSounds && !matchPick && !returnToOptions;
+			m_returnToSounds = returnToSounds && !matchPick && !returnToOptions && !returnToHub;
 			m_returnToOptions = returnToOptions && !matchPick;
+			m_returnToHub = returnToHub && !matchPick;
 			// Sync now-playing metadata only — never start/advance playback on open.
 			m_transport.syncFromSoundQueue();
 			m_match.ensureMatchPaused();
@@ -411,7 +414,11 @@ package
 					m_sssHandSaved = false;
 				}, 120);
 			};
-			if (m_returnToOptions && !m_matchPickOpen)
+			if (m_returnToHub && !m_matchPickOpen)
+			{
+				showModHub();
+			}
+			else if (m_returnToOptions && !m_matchPickOpen)
 			{
 				showOptionsMenu();
 			}
@@ -421,7 +428,17 @@ package
 			};
 			m_returnToSounds = false;
 			m_returnToOptions = false;
+			m_returnToHub = false;
 			m_matchPickOpen = false;
+		}
+
+		private function showModHub():void
+		{
+			if (m_host)
+			{
+				m_host.emit("mod_menu.showHub", {});
+			};
+			EngineRefs.gameLog("[music_player] close via=mod-menu");
 		}
 
 		private function showOptionsMenu():void
@@ -687,7 +704,7 @@ package
 
 		private function onOpenMenuPlaylist(e:*):void
 		{
-			openDeepLink(null, false, false);
+			openDeepLink(null, false, false, false, true);
 			if (m_ui && m_ui.isOpen())
 			{
 				m_ui.showMenuPlaylist();
