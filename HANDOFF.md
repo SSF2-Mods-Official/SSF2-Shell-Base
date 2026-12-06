@@ -7,6 +7,7 @@ My Jukebox is last on the Options gamepad ring. Mod Menu is the node before it. 
 - `OptionsPad.insert` and `OptionsMenu.joinPad` put `my_jukebox` last and `mod_menu` just before it. Log: `[options_pad] join name=` with `ring=`.
 - `OptionsPadBridge.attach` holds sort x (mod 100000, jukebox 100001) across the join, then restores the drawn x. The current engine still sorts by x.
 - Hub row "Change menu music" leaves the hub and opens My Jukebox on playlist `menu_music` (`MusicPlayerUi.showMenuPlaylist`). Log: `[music_player] menu playlist via=jukebox`.
+- Closing My Jukebox opened from the Options button shows Options again. Log: `[music_player] close via=options`.
 - Fixtures: `OptionsPadFixture` and `HubRowFixture` OK. SWFs copied to `Build\data\ssf2mm`. SSF2 restarted while Responding (pid 51308).
 
 ## Not Done / Next

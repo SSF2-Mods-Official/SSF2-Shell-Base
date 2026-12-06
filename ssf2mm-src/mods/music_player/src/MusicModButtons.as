@@ -167,7 +167,7 @@ package
 			};
 			playMenuSfx("menu_select");
 			setOptionsDesc("");
-			mod.openDeepLink(null, false, true);
+			mod.openDeepLink(null, false, false, true);
 		}
 
 		private function onOptionsOver(e:MouseEvent = null):void

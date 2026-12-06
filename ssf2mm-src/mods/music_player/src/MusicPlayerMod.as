@@ -32,6 +32,7 @@ package
 		internal var m_pausePos:Number;
 		internal var m_duration:Number;
 		private var m_returnToSounds:Boolean;
+		private var m_returnToOptions:Boolean;
 		private var m_matchPickOpen:Boolean;
 		internal var m_repeatOne:Boolean;
 		internal var m_expectAdvance:Boolean;
@@ -86,6 +87,7 @@ package
 			m_pausePos = 0;
 			m_duration = 0;
 			m_returnToSounds = false;
+			m_returnToOptions = false;
 			m_matchPickOpen = false;
 			m_repeatOne = true;
 			m_loadedMusicIds = [];
@@ -351,7 +353,7 @@ package
 			openDeepLink(null, false, false);
 		}
 
-		internal function openDeepLink(stageId:String, matchPick:Boolean, returnToSounds:Boolean = false):void
+		internal function openDeepLink(stageId:String, matchPick:Boolean, returnToSounds:Boolean = false, returnToOptions:Boolean = false):void
 		{
 			if (!m_ui)
 			{
@@ -362,6 +364,7 @@ package
 				return;
 			};
 			m_returnToSounds = false;
+			m_returnToOptions = false;
 			try
 			{
 				m_catalog.rebuildIfNeeded();
@@ -370,7 +373,8 @@ package
 			{
 			};
 			m_matchPickOpen = matchPick;
-			m_returnToSounds = returnToSounds && !matchPick;
+			m_returnToSounds = returnToSounds && !matchPick && !returnToOptions;
+			m_returnToOptions = returnToOptions && !matchPick;
 			// Sync now-playing metadata only — never start/advance playback on open.
 			m_transport.syncFromSoundQueue();
 			m_match.ensureMatchPaused();
@@ -407,12 +411,37 @@ package
 					m_sssHandSaved = false;
 				}, 120);
 			};
-			if (m_returnToSounds && !m_matchPickOpen)
+			if (m_returnToOptions && !m_matchPickOpen)
+			{
+				showOptionsMenu();
+			}
+			else if (m_returnToSounds && !m_matchPickOpen)
 			{
 				showSoundMenu();
 			};
 			m_returnToSounds = false;
+			m_returnToOptions = false;
 			m_matchPickOpen = false;
+		}
+
+		private function showOptionsMenu():void
+		{
+			var MC:*;
+			var menu:*;
+			try
+			{
+				MC = EngineRefs.ssf2("controllers.MenuController");
+				menu = MC ? MC["optionsMenu"] : null;
+				if (menu && menu["show"] is Function)
+				{
+					menu["show"]();
+					EngineRefs.gameLog("[music_player] close via=options");
+				};
+			}
+			catch (err:*)
+			{
+				trace("[music_player] showOptionsMenu: " + err);
+			};
 		}
 
 		private function showSoundMenu():void
