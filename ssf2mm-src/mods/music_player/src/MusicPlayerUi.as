@@ -176,6 +176,24 @@ package
 			selectTab(TAB_PLAYLIST);
 		}
 
+		/** My Jukebox, already inside the Menu Music playlist. */
+		internal function showMenuPlaylist():void
+		{
+			m_tab = TAB_PLAYLIST;
+			m_listMode = null;
+			m_editMode = false;
+			m_addSubView = null;
+			m_addTargetCell = null;
+			m_gridCells = [{
+				"id": MusicPlaylistStore.MENU_PLAYLIST_ID,
+				"kind": "playlist",
+				"label": "Menu Music"
+			}];
+			m_gridIndex = 0;
+			m_songs.enterSongsFromGrid();
+			EngineRefs.gameLog("[music_player] menu playlist via=jukebox");
+		}
+
 		public function open(deepLinkStageId:String, matchPick:Boolean, onPick:Function, onClose:Function,
 			hostParent:* = null):void
 		{

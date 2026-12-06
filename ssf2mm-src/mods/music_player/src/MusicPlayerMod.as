@@ -172,8 +172,7 @@ package
 			host.addHook("MUSIC_STOP", m_transport.onMusicStop);
 			host.addHook("ATTRACT_MEDIA", m_menuFlow.onAttractMedia);
 			host.addEventListener("mod_menu.ready", m_menuFlow.onMenuReady);
-			host.addEventListener("music_player.menuPlaylist", onMenuPlaylist);
-			host.addEventListener("music_player.playMenuSong", onPlayMenuSong);
+			host.addEventListener("music_player.openMenuPlaylist", onOpenMenuPlaylist);
 			host.addEventListener("camera_background.locked", m_match.onCameraBgLocked);
 			host.addEventListener("camera_background.cleared", m_match.onCameraBgCleared);
 			registerMenu();
@@ -215,8 +214,7 @@ package
 					m_host["removeHook"]("MUSIC_STOP", m_transport.onMusicStop);
 					m_host["removeHook"]("ATTRACT_MEDIA", m_menuFlow.onAttractMedia);
 					m_host["removeEventListener"]("mod_menu.ready", m_menuFlow.onMenuReady);
-					m_host["removeEventListener"]("music_player.menuPlaylist", onMenuPlaylist);
-					m_host["removeEventListener"]("music_player.playMenuSong", onPlayMenuSong);
+					m_host["removeEventListener"]("music_player.openMenuPlaylist", onOpenMenuPlaylist);
 					m_host["removeEventListener"]("camera_background.locked", m_match.onCameraBgLocked);
 					m_host["removeEventListener"]("camera_background.cleared", m_match.onCameraBgCleared);
 					m_host.emit("mod_menu.unregister", {"id": "music_player"});
@@ -658,59 +656,13 @@ package
 			return (id == "menumusic" || id == "menumusic1" || id == "menumusic2" || id == "meleemenu2");
 		}
 
-		private function onMenuPlaylist(e:*):void
+		private function onOpenMenuPlaylist(e:*):void
 		{
-			var data:Object;
-			var songs:Array;
-			var rows:Array;
-			var ids:Array;
-			var i:int;
-			var id:String;
-			data = e ? e.data : null;
-			if (!data || !m_store)
+			openDeepLink(null, false, false);
+			if (m_ui && m_ui.isOpen())
 			{
-				return;
+				m_ui.showMenuPlaylist();
 			};
-			m_store.syncMenuMusicFromDisk();
-			songs = m_store.songsForPlaylist(MusicPlaylistStore.MENU_PLAYLIST_ID);
-			rows = [];
-			ids = [];
-			i = 0;
-			while (songs && i < songs.length)
-			{
-				id = String(songs[i]);
-				ids.push(id);
-				rows.push(m_catalog ? m_catalog.songTitleOrPlaceholder(id) : id);
-				i++;
-			};
-			data.rows = rows;
-			data.ids = ids;
-			EngineRefs.gameLog("[music_player] menu playlist n=" + rows.length);
-		}
-
-		private function onPlayMenuSong(e:*):void
-		{
-			var data:Object;
-			var id:String;
-			var SQ:*;
-			var inst:*;
-			data = e ? e.data : null;
-			id = data ? String(data.id || "") : "";
-			if (!id)
-			{
-				return;
-			};
-			inst = null;
-			try
-			{
-				SQ = EngineRefs.ssf2("audio.SoundQueue");
-				inst = SQ ? SQ.instance : null;
-			}
-			catch (err:*)
-			{
-				inst = null;
-			};
-			playPinnedMenu(inst, id);
 		}
 
 		private function playMenuPlaylist():Boolean

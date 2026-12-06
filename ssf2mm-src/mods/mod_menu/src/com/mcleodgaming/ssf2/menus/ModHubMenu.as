@@ -552,7 +552,7 @@ package com.mcleodgaming.ssf2.menus
 			{
 				paintRow(clip, true);
 				SoundQueue.instance.playSoundEffect("menu_hover");
-				setDesc(m_page == "music" ? tf.text : HubRows.blurb(int(clip.hubIndex)));
+				setDesc(HubRows.blurb(int(clip.hubIndex)));
 			});
 			clip.addEventListener(MouseEvent.MOUSE_OUT, function (e:MouseEvent):void
 			{
@@ -743,65 +743,17 @@ package com.mcleodgaming.ssf2.menus
 
 		private function onMenuMusic(e:MouseEvent = null):void
 		{
-			SoundQueue.instance.playSoundEffect("menu_select");
 			EngineRefs.gameLog("[mod_menu] screen=music via=hub-row");
-			showMenuMusic();
-		}
-
-		private function showMenuMusic():void
-		{
-			var req:Object;
-			var rows:Array;
-			var ids:Array;
-			var labels:Array;
-			var presses:Array;
-			var i:int;
-			var title:String;
-			req = {"rows": [], "ids": []};
+			leaveForTool();
 			if (m_host)
 			{
-				m_host.emit("music_player.menuPlaylist", req);
-			};
-			rows = req.rows as Array;
-			ids = req.ids as Array;
-			labels = [];
-			presses = [];
-			i = 0;
-			if (rows)
-			{
-				while (i < rows.length)
-				{
-					title = String(rows[i]);
-					labels.push(title);
-					presses.push(playMenuSong(ids && i < ids.length ? String(ids[i]) : ""));
-					i++;
-				};
-			};
-			if (labels.length == 0)
-			{
-				labels.push("Menu Music");
-				presses.push(playMenuSong(""));
-			};
-			m_page = "music";
-			buildRows(labels, presses, onHub);
-			EngineRefs.gameLog("[mod_menu] screen=music via=hub-row n=" + labels.length);
-		}
-
-		private function playMenuSong(id:String):Function
-		{
-			return function (e:MouseEvent = null):void
-			{
-				SoundQueue.instance.playSoundEffect("menu_select");
-				if (m_host && id)
-				{
-					m_host.emit("music_player.playMenuSong", {"id": id});
-				};
+				m_host.emit("music_player.openMenuPlaylist", {});
 			};
 		}
 
 		private function onBack(e:MouseEvent = null):void
 		{
-			if (m_page == "mods" || m_page == "music")
+			if (m_page == "mods")
 			{
 				onHub(null);
 				return;
