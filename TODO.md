@@ -1,3 +1,3 @@
 # TODO
 
-1. Nothing queued from the jukebox close fix.
+1. Nothing queued from the edit-CSS mask hide.

@@ -788,7 +788,7 @@ package
 		private function rosterRetryFrame(e:Event):void
 		{
 			var menu:*;
-			if (m_rosterRetries < 1 || m_editing)
+			if (m_rosterRetries < 1 || (m_editing && !m_rosterMask))
 			{
 				stopRosterRetry();
 				return;
@@ -826,7 +826,7 @@ package
 			var hashN:int;
 			var need:int;
 			var prev:int;
-			if (m_rosterRetries < 1 || !menu || m_editing)
+			if (m_rosterRetries < 1 || !menu || (m_editing && !m_rosterMask))
 			{
 				return;
 			};

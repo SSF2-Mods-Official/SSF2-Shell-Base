@@ -31,7 +31,7 @@ Stamp-only Play stays Responding; CSS open uses the index so it does not sync-wa
 | `RealExpansionsMod.registerFromIndex` | One pack into mappings + `notePackFolder`; no info.json FileStream | (via pump) |
 | `RealExpansionsMod.resolveLibraryMC` (select/event) | When index on: stamp → `tryFolderAssetMC` only; missing stamp → blank (no fighter SWF) | (return null / PNG MC) |
 | `ExpansionFolderUi.warmCssRosterBudgeted` | Page-first then rest of index ids; kick select PNG decode under 8 ms | `[real_expansions] css warm budget n=` / `css warm slice` |
-| `CssEditorMod.timeCssShowWork` | The first roster show adds a black fill and `loadingMask` until `CharMCHash` reaches the saved count, then removes both. A later show does not. | `[css_editor] roster load show via=loadingMask+fill` / `roster load hide hash=` |
+| `CssEditorMod.timeCssShowWork` | The first roster show adds a black fill and `loadingMask` until `CharMCHash` reaches the saved count, then removes both. Edit character select keeps that fill until the same count. A later show does not. | `[css_editor] roster load show via=loadingMask+fill` / `roster load hide hash=` |
 | `CssAddPopup` / `RosterScaleSave.orderedIds` | Add-to-Roster ids from index | (menu_editor) |
 
 ## Files

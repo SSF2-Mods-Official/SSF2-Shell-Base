@@ -1,15 +1,15 @@
-# Handoff — jukebox close returns to Mod Menu — 2026-12-06
+# Handoff — edit CSS hides the roster mask — 2026-12-06
 
 ## Goal
-Closing My Jukebox opened from Change menu music shows the Mod Menu hub.
+Edit character select from the Mod Menu takes the loading mask down when the roster reaches the saved count.
 
 ## Done
-- `onOpenMenuPlaylist` sets return-to-hub. Close emits `mod_menu.showHub`.
-- Log: `[mod_menu] screen=music via=hub-row`, `[music_player] menu playlist via=jukebox`, then `MENU_SHOW ModHubMenu`, `screen=hub via=jukebox-close`, `close via=mod-menu`.
-- `mod_menu.swf` 14306 bytes, `music_player.swf` 138832 bytes. Window was Responding.
+- Roster retry keeps running while the mask is up, including after `edit enter`.
+- Log: `screen=css via=hub-row`, `roster load show via=loadingMask+fill hash=49 need=120`, `edit enter host=1`, then `roster load hide hash=120 need=120`.
+- `menu_editor.swf` is 82170 bytes. Window was Responding.
 
 ## Not Done / Next
-- None for this close.
+- None for this hide.
 
 ## How to Verify
-- Options, Mod Menu, Change menu music, close. The hub log lines above, no black screen.
+- Mod Menu, Edit character select. The hide line follows edit enter.
