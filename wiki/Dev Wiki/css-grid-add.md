@@ -31,7 +31,7 @@ Versus CSS add places the new id on the shortest row, before `random`. Rows of 1
 | Function | What it does | Log |
 | --- | --- | --- |
 | `GridRows.insertBeforePinned` | Puts the id on the first row whose length equals the shortest row, before the first pinned id (`random`). Pushes a new row only when that shortest length is already `maxCols` (default 14). Empty pages become `[[id]]`. | — |
-| `GridRows.packEven` | A page whose rows are not full is rebuilt into rows of 14. `random` stays last. `layoutLiveCss` and `bakeFitIntoMappings` do this before fit, so the cell scales to that row count instead of a ragged 15-row pile. | `[css_editor] grid pack rows=` |
+| `GridRows.packEven` | `GridRows.rosterCols` picks the column count, then the page is rebuilt into rows of that width. `random` stays last. `layoutLiveCss` and `bakeFitIntoMappings` do this before fit. | `[css_editor] grid grow cols=` |
 | `CssRosterStore.dropFolderAliases` | A folder-name chip (`Queen`, `Black_Len`) is swapped for the SWF id (`queen`, `len`) when both point at the same file. Boot registers the SWF id only | `[css_editor] applySaved` |
 
 Examples: rows `10 / 10 / 10` → `11 / 10 / 10`. Rows `10 / 10 / 12` → `11 / 10 / 12`. A new row appears only after every row is 14 long.

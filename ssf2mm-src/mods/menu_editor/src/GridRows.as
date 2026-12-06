@@ -310,6 +310,90 @@ package
 		}
 
 		/**
+		 * Column count for a roster of n icons. Starts at 14. Rows are ceil(n / cols).
+		 * Cell is the smaller of width/cols and height/rows, and never above the vanilla 42.
+		 * Tied cells take the middle column count. Last row stays short.
+		 */
+		public static function rosterCols(n:int):Object
+		{
+			var boxW:Number;
+			var boxH:Number;
+			var cap:Number;
+			var minCols:int;
+			var cols:int;
+			var rows:int;
+			var cell:Number;
+			var bestCell:Number;
+			var best:Array;
+			var limit:int;
+			var pick:int;
+			boxW = 588;
+			boxH = 216;
+			cap = 42;
+			minCols = 14;
+			bestCell = -1;
+			best = [];
+			if (n < 1)
+			{
+				n = 1;
+			};
+			limit = n;
+			if (limit < minCols)
+			{
+				limit = minCols;
+			};
+			cols = minCols;
+			while (cols <= limit)
+			{
+				rows = int(Math.ceil(n / cols));
+				if (rows < 1)
+				{
+					rows = 1;
+				};
+				cell = boxW / cols;
+				if (boxH / rows < cell)
+				{
+					cell = boxH / rows;
+				};
+				if (cell > cap)
+				{
+					cell = cap;
+				};
+				if (best.length == 0 || cell > bestCell + 0.05)
+				{
+					bestCell = cell;
+					best = [cols];
+				}
+				else if (cell >= bestCell - 0.05)
+				{
+					best.push(cols);
+				};
+				cols++;
+			};
+			pick = int(best[int(best.length / 2)]);
+			rows = int(Math.ceil(n / pick));
+			if (rows < 1)
+			{
+				rows = 1;
+			};
+			cell = boxW / pick;
+			if (boxH / rows < cell)
+			{
+				cell = boxH / rows;
+			};
+			if (cell > cap)
+			{
+				cell = cap;
+			};
+			return ({
+				"cols": pick,
+				"rows": rows,
+				"cell": cell,
+				"n": n
+			});
+		}
+
+		/**
 		 * Rebuild a ragged page into full rows of maxCols. Pinned ids stay last.
 		 * Returns true when the row list changed. See Dev Wiki css-grid-add.
 		 */

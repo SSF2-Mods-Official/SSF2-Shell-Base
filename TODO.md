@@ -1,3 +1,3 @@
 # TODO
 
-1. Nothing queued from the edit-CSS mask hide.
+1. Nothing queued from the roster column growth.

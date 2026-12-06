@@ -21,6 +21,7 @@ package
 		private var mod:CssEditorMod;
 		private var m_hudY:Number;
 		private var m_fitLogged:int;
+		private var m_growLogged:String;
 		private var m_spawnHold:Object;
 		private var m_readyLog:String;
 
@@ -245,9 +246,9 @@ package
 			{
 				rows = mod.m_paging.dropNavId(rows, CssEditorMod.PAGE_PREV);
 			};
-			if (!mod.m_dragging && GridRows.packEven(rows, 14))
+			if (!mod.m_dragging)
 			{
-				mod.cssLog("grid pack rows=" + rows.length + " cols=14");
+				packGrown(rows);
 			};
 			try
 			{
@@ -703,6 +704,40 @@ package
 			return (n);
 		}
 
+		private function packGrown(rows:Array):void
+		{
+			var n:int;
+			var plan:Object;
+			var line:String;
+			n = iconCount(rows);
+			plan = GridRows.rosterCols(n);
+			GridRows.packEven(rows, int(plan.cols));
+			line = "grid grow cols=" + plan.cols + " rows=" + plan.rows + " cell=" + int(plan.cell) + " n=" + plan.n;
+			if (line != m_growLogged)
+			{
+				m_growLogged = line;
+				mod.cssLog(line);
+			};
+		}
+
+		private function iconCount(rows:Array):int
+		{
+			var n:int;
+			var r:int;
+			if (!rows)
+			{
+				return (0);
+			};
+			n = 0;
+			r = 0;
+			while (r < rows.length)
+			{
+				n += portraitLen(rows[r] as Array);
+				r++;
+			};
+			return (n);
+		}
+
 		private function portraitCols(rows:Array):int
 		{
 			var max:int;
@@ -1029,10 +1064,7 @@ package
 			{
 				return (null);
 			};
-			if (GridRows.packEven(rows, 14))
-			{
-				mod.cssLog("grid pack rows=" + rows.length + " cols=14");
-			};
+			packGrown(rows);
 			maxCols = portraitCols(rows);
 			nRows = portraitRows(rows);
 			bounds = mappings.character_select_screen.chip_bounds;
