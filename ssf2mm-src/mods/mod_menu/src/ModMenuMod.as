@@ -13,6 +13,7 @@ package
 	import flash.text.TextFormat;
 
 	import _shared.EngineRefs;
+	import _shared.OptionsPad;
 	import com.mcleodgaming.ssf2.audio.SoundQueue;
 	import com.mcleodgaming.ssf2.menus.ModHubMenu;
 	import com.mcleodgaming.ssf2.menus.OptionsPadBridge;

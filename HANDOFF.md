@@ -1,4 +1,18 @@
-# Handoff — first CSS uses the match loading mask — 2026-12-06
+# Handoff — Mod Menu joins the Options ring — 2026-12-06
+
+## Goal
+The Mod Menu button is on the Options pad. `OptionsPad` is defined in `mod_menu.swf`.
+
+## Done
+- `ModMenuMod` imports `_shared.OptionsPad`. Options log: `join name=mod_menu ok=1` then `my_jukebox` with ring ending `mod_menu,my_jukebox`. No `#1065` after that boot.
+- `Build\data\ssf2mm\mod_menu.swf` is 14253 bytes. Fixtures OK.
+
+## Not Done / Next
+- None for this button.
+
+## How to Verify
+- Open Options. Log has `[options_pad] join name=mod_menu ok=1` and no `Variable OptionsPad is not defined`.
+
 
 ## Goal
 The first Character Select roster shows `loadingMask` until the icons fill, then removes it. Later opens do not.
