@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<application xmlns="http://ns.adobe.com/air/application/30.0">
+  <id>ModLiveToggleFixture</id>
+  <versionNumber>1.0.0</versionNumber>
+  <filename>ModLiveToggleFixture</filename>
+  <name>ModLiveToggleFixture</name>
+  <initialWindow>
+    <content>ModLiveToggleFixture.swf</content>
+    <visible>false</visible>
+  </initialWindow>
+</application>

@@ -42,7 +42,7 @@ Edit the mod under `SSF2 Shell Base/ssf2mm-src/mods/<id>`. Run `work/mods_sync.p
 | Function | What it does | Log line |
 | --- | --- | --- |
 | `ModHost` boot | Creates each mod's `entryClass` and calls `onBoot(host)`, then `onBootStart(host)`. | `[ModHost] boot complete — mods=<n>` |
-| `ModHost.applyLiveEnableState` | Any toggle in the Mod Menu calls `onBootEnd()` on every boot mod, wipes all patches, hooks, key listeners, class replacements and session flags, unloads every mod SWF and loads the enabled ones again. `removeHook`/`unpatch` in `onBootEnd` is not needed. Stage listeners, timers, `setTimeout` and ENTER_FRAME pumps a mod added itself are not wiped, so `onBootEnd` has to remove them or the old copy keeps running. | `[ModHost] setModEnabled <id>=<bool> — applying live`, `[ModHost] live enable state applied` |
+| `ModHost.applyOneLive` | A Mod Menu toggle ends and unloads that one mod. `ModLiveToggle.reloadIds` is that id when it is turning on, and empty when it is turning off. The previous SWF bytes are cleared. `applyLiveEnableState` is only the full reload. | `[ModHost] reloaded id=<id> n=<0 or 1>` |
 | `host.patch(id, fn)` | Replaces an engine call. Patched functions run as `fn.apply(null, args)`. | none |
 | `host.addHook(id, fn)` | Runs `fn(ctx)` on an engine event (`MENU_SHOW`, `MATCH_START`, `RUMBLE` and the rest in `ModHooks`). | none |
 | `host.emit` / `host.on` | Mod-to-mod events such as `mod_menu.register`. | none |

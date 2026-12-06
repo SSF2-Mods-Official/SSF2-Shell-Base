@@ -563,7 +563,7 @@ package com.mcleodgaming.ssf2.modhost
          GameLog.write("[ModHost] setModEnabled " + param1 + "=" + param2 + " — applying live");
          if(m_booted)
          {
-            applyLiveEnableState();
+            applyOneLive(param1);
          }
          emit("modEnabledChanged",{
             "id":param1,
@@ -574,6 +574,79 @@ package com.mcleodgaming.ssf2.modhost
       public static function reloadBootMods() : void
       {
          applyLiveEnableState();
+      }
+      
+      private static function applyOneLive(id:String) : void
+      {
+         var info:ModInfo = null;
+         var enabled:Boolean = false;
+         var ids:Array = null;
+         var inst:* = undefined;
+         info = m_mods[id] as ModInfo;
+         enabled = isModEnabled(id);
+         ids = ModLiveToggle.reloadIds(id,enabled);
+         inst = m_bootInstances[id];
+         if(Boolean(inst))
+         {
+            tryCall(inst,"onBootEnd",null);
+         }
+         delete m_bootInstances[id];
+         if(Boolean(m_matchInstances[id]))
+         {
+            tryCall(m_matchInstances[id],"onMatchEnd",null);
+            tryCall(m_matchInstances[id],"onMatchDeinit",null);
+            delete m_matchInstances[id];
+         }
+         unloadModSwf(id);
+         if(!enabled || !info)
+         {
+            GameLog.write("[ModHost] reloaded id=" + id + " n=0");
+            return;
+         }
+         info.runtimeClass = null;
+         loadModSwf(info,info.lifetime == "boot" || info.lifetime == "both");
+         GameLog.write("[ModHost] reloaded id=" + id + " n=" + ids.length);
+      }
+      
+      private static function unloadModSwf(id:String) : void
+      {
+         var loader:Loader = null;
+         var bytes:ByteArray = null;
+         loader = m_loaders[id] as Loader;
+         if(Boolean(loader))
+         {
+            try
+            {
+               loader.unloadAndStop(true);
+            }
+            catch(err:*)
+            {
+               try
+               {
+                  loader.unload();
+               }
+               catch(err2:*)
+               {
+               }
+            }
+         }
+         delete m_loaders[id];
+         bytes = m_loadBytes[id] as ByteArray;
+         if(Boolean(bytes))
+         {
+            try
+            {
+               bytes.clear();
+            }
+            catch(clearErr:*)
+            {
+            }
+         }
+         delete m_loadBytes[id];
+         if(Boolean(m_mods[id]))
+         {
+            (m_mods[id] as ModInfo).runtimeClass = null;
+         }
       }
       
       private static function applyLiveEnableState() : void
@@ -2594,6 +2667,16 @@ package com.mcleodgaming.ssf2.modhost
             var entry:* = undefined;
             var li:LoaderInfo = e.target as LoaderInfo;
             GameLog.write("[ModHost] swf " + info.id + " step=complete");
+            if(m_loadBytes[info.id])
+            {
+               try
+               {
+                  (m_loadBytes[info.id] as ByteArray).clear();
+               }
+               catch(clearErr:*)
+               {
+               }
+            }
             delete m_loadBytes[info.id];
             finishOneModSwf();
             try
@@ -2675,6 +2758,17 @@ package com.mcleodgaming.ssf2.modhost
                maybeFireBootModsReady();
                modSwfFinished();
                return;
+            }
+            if(m_loadBytes[info.id])
+            {
+               try
+               {
+                  (m_loadBytes[info.id] as ByteArray).clear();
+               }
+               catch(oldBytes:*)
+               {
+               }
+               delete m_loadBytes[info.id];
             }
             m_loadBytes[info.id] = bytes;
             if(info.id == "expansions")
