@@ -82,6 +82,11 @@ package
 		private var m_paintRetry:Function;
 		/** True after preload ensure was kicked (or stage already Loaded). */
 		private var m_preloadKicked:Boolean;
+		private var m_qProbe:Boolean;
+		private var m_paletteHeld:Boolean;
+		private var m_qWatch:Boolean;
+		private var m_qFrames:int;
+		private var m_qT0:int;
 
 		public function MenuBackgroundMod()
 		{
@@ -883,6 +888,8 @@ package
 			};
 			armStage();
 			menu = ctx["menu"];
+			syncPaletteForMenu(menu);
+			capQualityMenu(menu, true);
 			paintId = paintIdFor(menu);
 			if (!paintId || isIntroOrDisclaimer(menu))
 			{
@@ -913,12 +920,91 @@ package
 					ensureAndPaint(paintId, container, "space");
 				};
 			};
-			capQualityMenu(menu, true);
 		}
 
 		private function onMenuHide(ctx:Object):void
 		{
-			capQualityMenu(ctx ? ctx["menu"] : null, false);
+			var menu:*;
+			menu = ctx ? ctx["menu"] : null;
+			capQualityMenu(menu, false);
+		}
+
+		/** Options opens Quality. Palette Maker is off for both, and back on for any other menu. */
+		private function syncPaletteForMenu(menu:*):void
+		{
+			var q:String;
+			var info:*;
+			var MH:*;
+			var hold:Boolean;
+			if (!menu)
+			{
+				return;
+			};
+			q = getQualifiedClassName(menu);
+			hold = q.indexOf("OptionsMenu") >= 0 || q.indexOf("QualityMenu") >= 0;
+			if (hold == m_paletteHeld)
+			{
+				return;
+			};
+			m_paletteHeld = hold;
+			try
+			{
+				MH = EngineRefs.ModHost;
+				info = MH.getModInfo("palette_maker");
+				if (hold)
+				{
+					if (EngineRefs.SaveData && EngineRefs.SaveData.ModEnabled)
+					{
+						EngineRefs.SaveData.ModEnabled["palette_maker"] = true;
+					};
+					if (info)
+					{
+						info.essential = false;
+						info.enabledByDefault = true;
+					};
+					MH.setModEnabled("palette_maker", false);
+				}
+				else
+				{
+					MH.setModEnabled("palette_maker", true);
+					if (info)
+					{
+						info.essential = true;
+					};
+				};
+				EngineRefs.gameLog("[menu_background] options palette=" + (hold ? "0" : "1"));
+			}
+			catch (holdErr:*)
+			{
+				EngineRefs.gameLog("[menu_background] quality palette err=" + holdErr);
+			};
+		}
+
+		private function probeFromMenu(menu:*):void
+		{
+			var q:String;
+			if (m_qProbe || !menu)
+			{
+				return;
+			};
+			q = getQualifiedClassName(menu);
+			if (q.indexOf("MainMenu") < 0 && q.indexOf("OptionsMenu") < 0)
+			{
+				return;
+			};
+			m_qProbe = true;
+			setTimeout(function():void
+			{
+				try
+				{
+					EngineRefs.gameLog("[menu_background] quality probe show");
+					EngineRefs.MenuController.qualityMenu.show();
+				}
+				catch (err:*)
+				{
+					EngineRefs.gameLog("[menu_background] quality probe err=" + err);
+				};
+			}, 400);
 		}
 
 		/** QualityMenu.redrawDropdowns assigns stage.quality before the first paint. BEST freezes that screen. */
@@ -928,6 +1014,7 @@ package
 			var st:*;
 			var saved:*;
 			var SD:*;
+			var root:*;
 			q = menu ? getQualifiedClassName(menu) : "";
 			if (q.indexOf("QualityMenu") < 0)
 			{
@@ -935,10 +1022,12 @@ package
 			};
 			try
 			{
-				st = EngineRefs.Main["Root"].stage;
+				root = EngineRefs.Main["Root"];
+				st = root.stage;
 			}
 			catch (stErr:*)
 			{
+				EngineRefs.gameLog("[menu_background] quality cap err=" + stErr);
 				return;
 			};
 			if (!st)
@@ -958,7 +1047,20 @@ package
 				{
 				};
 				EngineRefs.gameLog("[menu_background] quality cap stage=medium saved=" + saved);
+				if (!m_qWatch && root)
+				{
+					m_qWatch = true;
+					m_qFrames = 0;
+					m_qT0 = getTimer();
+					root.addEventListener(Event.ENTER_FRAME, onQualityFrame);
+				};
 				return;
+			};
+			if (m_qWatch && root)
+			{
+				root.removeEventListener(Event.ENTER_FRAME, onQualityFrame);
+				m_qWatch = false;
+				EngineRefs.gameLog("[menu_background] quality frames=" + m_qFrames + " ms=" + (getTimer() - m_qT0));
 			};
 			try
 			{
@@ -970,6 +1072,26 @@ package
 			}
 			catch (restoreErr:*)
 			{
+			};
+		}
+
+		private function onQualityFrame(e:* = null):void
+		{
+			m_qFrames++;
+			if (m_qFrames == 30 || m_qFrames == 60)
+			{
+				EngineRefs.gameLog("[menu_background] quality frames=" + m_qFrames + " ms=" + (getTimer() - m_qT0));
+			};
+			if (m_qFrames >= 60)
+			{
+				try
+				{
+					EngineRefs.Main["Root"].removeEventListener(Event.ENTER_FRAME, onQualityFrame);
+				}
+				catch (err:*)
+				{
+				};
+				m_qWatch = false;
 			};
 		}
 

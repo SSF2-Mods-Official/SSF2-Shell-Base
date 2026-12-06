@@ -25,7 +25,8 @@ The engine calls into the mod host from code that runs every frame for every fig
 3. [Hot paths](#hot-paths)
 4. [Fixed](#fixed)
 5. [Check](#check)
-6. [References](#references)
+6. [Quality menu with both mods](#quality-menu-with-both-mods)
+7. [References](#references)
 
 ## Rules
 
@@ -130,6 +131,10 @@ Symptom: Door holds the bar, but first Versus still waits for chips (`show … h
 ### Disclaimer hitch after load finish
 
 Symptom: Preloader reaches 100%, then Disclaimer stutters while expansion chips/PA still decode. Log: `css warm await … kicked=31` then `load bake … hash=49` then dozens of `park refresh hash=49` then `DisclaimerMenu`; probe `miss id=Amy mc=1` (clip exists, hash unchanged). Function: `CharacterSelectMenu.updateIcons` / `ensureMappedSelectIcons`. Cause: re-parent `addChild` on parked menus throws before `ensureMappedSelectIcons`, so warm PNGs never enter `CharMCHash` until a later successful show. Fix: call `ensureMappedSelectIcons` before the re-parent loop; quiet load-await retries. Check: `css load await hash=` ≈ `need=` before `DisclaimerMenu`.
+
+## Quality menu with both mods
+
+`MenuBackgroundMod.syncPaletteForMenu` turns Palette Maker off when `OptionsMenu` or `QualityMenu` shows, and back on for any other menu. Options hides while Quality is open, so the toggle is on show, not hide. Both mods are essential, so the save flag is forced on before `setModEnabled(false)` or the unload is skipped. Log: `[menu_background] options palette=0` then `[ModHost] reloaded id=palette_maker n=0`.
 
 ## Check
 
