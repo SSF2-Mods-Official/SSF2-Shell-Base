@@ -134,7 +134,7 @@ Symptom: Preloader reaches 100%, then Disclaimer stutters while expansion chips/
 
 ## Quality menu with both mods
 
-`MenuBackgroundMod.syncPaletteForMenu` turns Palette Maker off when `OptionsMenu` or `QualityMenu` shows, and back on for any other menu. Options hides while Quality is open, so the toggle is on show, not hide. Both mods are essential, so the save flag is forced on before `setModEnabled(false)` or the unload is skipped. Log: `[menu_background] options palette=0` then `[ModHost] reloaded id=palette_maker n=0`.
+`MenuBackgroundMod.syncPaletteForMenu` turns Palette Maker off when `OptionsMenu` or `QualityMenu` shows. It stays off for the other Options screens, including `SoundMenu`, and turns back on for `MainMenu` or `TitleMenu`. A `SoundMenu` show used to load it again (`options palette=1`, `n=1`) before Quality. Log: `[menu_background] options palette=0` then `[ModHost] reloaded id=palette_maker n=0`.
 
 ## Check
 

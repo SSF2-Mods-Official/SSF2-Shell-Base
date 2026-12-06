@@ -941,7 +941,18 @@ package
 				return;
 			};
 			q = getQualifiedClassName(menu);
-			hold = q.indexOf("OptionsMenu") >= 0 || q.indexOf("QualityMenu") >= 0;
+			if (q.indexOf("MainMenu") >= 0 || q.indexOf("TitleMenu") >= 0)
+			{
+				hold = false;
+			}
+			else if (m_paletteHeld)
+			{
+				hold = true;
+			}
+			else
+			{
+				hold = q.indexOf("OptionsMenu") >= 0 || q.indexOf("QualityMenu") >= 0;
+			};
 			if (hold == m_paletteHeld)
 			{
 				return;
