@@ -1,14 +1,16 @@
-# Handoff — match load uses the boot bar — 2026-12-06
+# Handoff — first CSS uses the match loading mask — 2026-12-06
 
 ## Goal
-The stock boot loading bar (`Main.preloader`) covers the engine match `loadingMask`, then leaves when that mask leaves.
+The first Character Select roster shows `loadingMask` until the icons fill, then removes it. Later opens do not.
 
 ## Done
-- `CssEditorMod.onMatchMaskFrame` watches `Main.Root`. A centered `loadingMask` is hidden and the saved boot bar is shown. Log: `[css_editor] match load show via=mask`.
-- `Build\data\ssf2mm\menu_editor.swf` is 82770 bytes. The roster no longer shows that bar.
+- `CssEditorMod.showRosterLoad` adds `ResourceManager.getLibraryMC("loadingMask")` on the first roster show when `CharMCHash` is under the saved count. `hideRosterLoad` removes it at hash 120. `m_rosterLoadUsed` blocks a later show.
+- Boot bar `Main.preloader` is not used. The mask is not tied to match start.
+- `Build\data\ssf2mm\menu_editor.swf` is 82086 bytes.
+- Boot log: `roster load show via=loadingMask hash=49 need=120` then `roster load hide hash=120 need=120`.
 
 ## Not Done / Next
-- Start one match and confirm `match load show via=mask` then `match load hide got=` in `Build\expansions\state\game.log`.
+- A second Character Select open was not in that log. The process was closed after the first hide.
 
 ## How to Verify
-- Fully quit, start `Build\SSF2.exe`, start a versus match. The boot bar should be the load screen. The log line is `via=mask`.
+- Open Versus once: the match loading mask, then the roster. Open it again: no mask. Log has one `roster load show via=loadingMask`.

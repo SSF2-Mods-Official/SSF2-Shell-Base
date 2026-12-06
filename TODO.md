@@ -1,3 +1,3 @@
 # TODO
 
-1. Start one match and confirm `[css_editor] match load show via=mask` then `match load hide got=` in game.log.
+1. Open Character Select a second time and confirm there is no second `roster load show via=loadingMask`.

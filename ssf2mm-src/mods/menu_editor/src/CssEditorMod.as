@@ -81,15 +81,10 @@ package
 		private var m_rosterSkip:int;
 		/** Own listener — compact detach must not cancel incomplete-roster fill. */
 		private var m_rosterArmed:Boolean;
-		/** Main.preloader, kept after the boot bar removes it. */
-		private var m_stockLoad:*;
-		/** Stock bar is on screen for a match load. */
-		private var m_matchLoadOn:Boolean;
-		private var m_matchGot:int;
-		private var m_matchNeed:int;
-		/** Engine loadingMask while the stock bar covers it. */
-		private var m_matchMask:*;
-		private var m_maskWatch:Boolean;
+		/** First roster appearance has already used the match loading mask. */
+		private var m_rosterLoadUsed:Boolean;
+		/** loadingMask instance on the first roster show. */
+		private var m_rosterMask:*;
 		private var m_openWait:OpenWaiter;
 		private var m_layoutErr:String = "";
 
@@ -122,9 +117,7 @@ package
 			m_rosterRetries = 0;
 			m_rosterSkip = 0;
 			m_rosterArmed = false;
-			m_matchLoadOn = false;
-			m_matchGot = 0;
-			m_matchNeed = 0;
+			m_rosterLoadUsed = false;
 			m_compactTries = 0;
 			m_offFrames = 0;
 			m_openWait = new OpenWaiter("cssedit", m_chrome.isCssOnscreen, enterFromWait, cssLog);
@@ -134,7 +127,6 @@ package
 		{
 			m_host = host;
 			cssLog("boot");
-			rememberPreloader();
 			if (!host)
 			{
 				return;
@@ -143,10 +135,6 @@ package
 			host.addHook("BEFORE_INITIAL_MENU", onBeforeMenu);
 			host.addHook("CSS_LOAD_BAKE", onCssLoadBake);
 			host.addHook("MENU_SHOW", onCssMenuShow);
-			host.addHook("QUEUE_MATCH_RESOURCES", onQueueMatchLoad);
-			host.addHook("RESOURCE_LOADED", onMatchResourceLoaded);
-			host.addHook("RESOURCE_POOL_READY", onMatchLoadDone);
-			host.addHook("MATCH_START", onMatchLoadDone);
 			host.patch("css.prepareLoadRoster", function ():Boolean
 			{
 				return prepareLoadRoster();
@@ -594,242 +582,57 @@ package
 			return (0);
 		}
 
-		private function rememberPreloader():void
-		{
-			var MainC:*;
-			if (m_stockLoad)
-			{
-				return;
-			};
-			try
-			{
-				MainC = EngineRefs.ssf2("Main");
-				if (MainC && MainC["preloader"])
-				{
-					m_stockLoad = MainC["preloader"];
-				};
-			}
-			catch (err:*)
-			{
-			};
-		}
-
-		private function rosterPreloader():*
-		{
-			rememberPreloader();
-			return (m_stockLoad);
-		}
-
-		private function armMatchMaskWatch():void
-		{
-			var st:Stage;
-			if (m_maskWatch)
-			{
-				return;
-			};
-			st = rosterStage();
-			if (!st)
-			{
-				return;
-			};
-			st.addEventListener(Event.ENTER_FRAME, onMatchMaskFrame);
-			m_maskWatch = true;
-		}
-
-		/** The engine match load is the centered loadingMask. Cover it with the boot bar. */
-		private function onMatchMaskFrame(e:Event):void
-		{
-			var mask:*;
-			mask = findLoadingMask();
-			if (mask && !m_matchLoadOn)
-			{
-				m_matchMask = mask;
-				try
-				{
-					mask.visible = false;
-				}
-				catch (visErr:*)
-				{
-				};
-				showMatchBar("mask");
-			};
-			if (!m_matchLoadOn)
-			{
-				return;
-			};
-			noteMatchQueue();
-			paintMatchLoad();
-			if (m_matchMask && !m_matchMask.parent)
-			{
-				onMatchLoadDone(null);
-			};
-		}
-
-		private function findLoadingMask():*
-		{
-			var MainC:*;
-			var root:*;
-			var i:int;
-			var child:*;
-			var halfW:Number;
-			var halfH:Number;
-			try
-			{
-				MainC = EngineRefs.ssf2("Main");
-				root = MainC ? MainC["Root"] : null;
-				if (!root)
-				{
-					return (null);
-				};
-				halfW = Number(MainC["Width"]) / 2;
-				halfH = Number(MainC["Height"]) / 2;
-				i = root.numChildren - 1;
-				while (i >= 0)
-				{
-					child = root.getChildAt(i);
-					if (child && child != m_stockLoad)
-					{
-						if (String(child.name) == "loadingMask"
-							|| (child.x == halfW && child.y == halfH && child.width > 200))
-						{
-							return (child);
-						};
-					};
-					i--;
-				};
-			}
-			catch (findErr:*)
-			{
-			};
-			return (null);
-		}
-
-		private function noteMatchQueue():void
+		private function showRosterLoad(menu:*, hashN:int, need:int):void
 		{
 			var RM:*;
-			var left:int;
+			var MainC:*;
+			var mask:*;
+			var root:*;
+			m_rosterLoadUsed = true;
 			try
 			{
 				RM = EngineRefs.ssf2("util.ResourceManager");
-				if (RM && RM["queue"])
+				MainC = EngineRefs.ssf2("Main");
+				mask = RM ? RM["getLibraryMC"]("loadingMask") : null;
+				if (!mask)
 				{
-					left = int(RM["queue"]["length"]);
-					if (left > m_matchNeed)
-					{
-						m_matchNeed = left;
-					};
-					m_matchGot = m_matchNeed - left;
-					if (m_matchGot < 0)
-					{
-						m_matchGot = 0;
-					};
+					cssLog("roster load miss via=no-mask");
+					return;
 				};
-			}
-			catch (qErr:*)
-			{
-			};
-		}
-
-		private function showMatchBar(via:String):void
-		{
-			var pre:*;
-			var host:*;
-			if (m_matchLoadOn)
-			{
-				return;
-			};
-			pre = rosterPreloader();
-			if (!pre)
-			{
-				cssLog("match load miss via=no-preloader");
-				return;
-			};
-			m_matchGot = 0;
-			m_matchNeed = 1;
-			noteMatchQueue();
-			try
-			{
-				host = rosterStage();
-				if (pre.parent)
+				mask.x = Number(MainC["Width"]) / 2;
+				mask.y = Number(MainC["Height"]) / 2;
+				root = MainC ? MainC["Root"] : null;
+				if (root)
 				{
-					pre.parent.removeChild(pre);
+					root.addChild(mask);
 				};
-				if (host)
-				{
-					host.addChild(pre);
-				};
-				pre.visible = true;
-				m_matchLoadOn = true;
-				paintMatchLoad();
+				m_rosterMask = mask;
 			}
 			catch (showErr:*)
 			{
-				cssLog("match load err " + showErr);
+				cssLog("roster load err " + showErr);
 				return;
 			};
-			cssLog("match load show via=" + via + " need=" + m_matchNeed);
+			cssLog("roster load show via=loadingMask hash=" + hashN + " need=" + need);
 		}
 
-		private function onQueueMatchLoad(ctx:Object):void
+		private function hideRosterLoad(hashN:int, need:int):void
 		{
-			showMatchBar("queue");
-		}
-
-		private function onMatchResourceLoaded(ctx:Object):void
-		{
-			if (!m_matchLoadOn)
+			var mask:*;
+			mask = m_rosterMask;
+			m_rosterMask = null;
+			if (!mask || !mask.parent)
 			{
 				return;
-			};
-			m_matchGot++;
-			paintMatchLoad();
-		}
-
-		private function onMatchLoadDone(ctx:Object):void
-		{
-			var pre:*;
-			if (!m_matchLoadOn)
-			{
-				return;
-			};
-			m_matchLoadOn = false;
-			m_matchMask = null;
-			pre = rosterPreloader();
-			if (pre && pre.parent)
-			{
-				try
-				{
-					pre.parent.removeChild(pre);
-				}
-				catch (hideErr:*)
-				{
-				};
-			};
-			cssLog("match load hide got=" + m_matchGot + " need=" + m_matchNeed);
-		}
-
-		private function paintMatchLoad():void
-		{
-			var pre:*;
-			var pct:int;
-			pre = rosterPreloader();
-			if (!pre || !pre.parent)
-			{
-				return;
-			};
-			pct = 0;
-			if (m_matchNeed > 0)
-			{
-				pct = int(Math.min(100, Math.floor(m_matchGot * 100 / m_matchNeed)));
 			};
 			try
 			{
-				pre.pCent.text = String(pct);
-				pre.progressBar.scaleX = pct;
+				mask.parent.removeChild(mask);
 			}
-			catch (paintErr:*)
+			catch (hideErr:*)
 			{
 			};
+			cssLog("roster load hide hash=" + hashN + " need=" + need);
 		}
 
 		/** Times apply/layout/chrome so the next CSS enter log names the lag. */
@@ -870,6 +673,10 @@ package
 						m_loadBaked = true;
 					};
 				};
+			};
+			if (!m_rosterLoadUsed && need > 0 && hashN >= 0 && hashN < need)
+			{
+				showRosterLoad(menu, hashN, need);
 			};
 			applyMs = getTimer() - t0;
 			layoutMs = 0;
@@ -1015,6 +822,7 @@ package
 				{
 					m_loadBaked = true;
 				};
+				hideRosterLoad(prev, need);
 				m_rosterRetries = 0;
 				return;
 			};
@@ -1031,6 +839,10 @@ package
 			{
 				m_loadBaked = true;
 				m_rosterRetries = 0;
+			};
+			if (m_rosterRetries < 1 || (need > 0 && hashN >= need))
+			{
+				hideRosterLoad(hashN, need);
 			};
 		}
 
@@ -1147,19 +959,9 @@ package
 
 		public function onBootEnd():void
 		{
-			var st:Stage;
 			m_openWait.stop();
 			exitLiveEdit(false);
 			stopCompact();
-			if (m_maskWatch)
-			{
-				st = rosterStage();
-				if (st)
-				{
-					st.removeEventListener(Event.ENTER_FRAME, onMatchMaskFrame);
-				};
-				m_maskWatch = false;
-			};
 			if (m_host)
 			{
 				try
@@ -1168,10 +970,6 @@ package
 					m_host["removeHook"]("BEFORE_INITIAL_MENU", onBeforeMenu);
 					m_host["removeHook"]("CSS_LOAD_BAKE", onCssLoadBake);
 					m_host["removeHook"]("MENU_SHOW", onCssMenuShow);
-					m_host["removeHook"]("QUEUE_MATCH_RESOURCES", onQueueMatchLoad);
-					m_host["removeHook"]("RESOURCE_LOADED", onMatchResourceLoaded);
-					m_host["removeHook"]("RESOURCE_POOL_READY", onMatchLoadDone);
-					m_host["removeHook"]("MATCH_START", onMatchLoadDone);
 					m_host["removeEventListener"]("mod_menu.ready", onMenuReady);
 					m_host["removeEventListener"]("css_editor.open", onCssEditOpen);
 					m_host.emit("mod_menu.unregister", {"id": "css_editor"});
@@ -1188,7 +986,6 @@ package
 			/* Defaults only — full apply + menu construct wait for CSS_LOAD_BAKE (chars ready). */
 			m_roster.captureDefaults();
 			registerMenu();
-			armMatchMaskWatch();
 		}
 
 		private function onBeforeMenu(ctx:Object):void
