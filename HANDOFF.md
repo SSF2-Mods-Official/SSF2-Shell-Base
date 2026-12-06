@@ -1,17 +1,14 @@
-# Handoff — warm CSS at boot removed — 2026-12-06
+# Handoff — match load uses the boot bar — 2026-12-06
 
 ## Goal
-Character Select starts its own roster warm. Boot menus do not.
+The stock boot loading bar (`Main.preloader`) covers the engine match `loadingMask`, then leaves when that mask leaves.
 
 ## Done
-- `warmCssRosterBudgeted` is called from the Character Select show again. Disclaimer, Title, and the home menu do not start it, and there is no skip-via-boot flag.
-- `Build\data\ssf2mm\expansions.swf` matches `shell\data\ssf2mm\expansions.swf` at 314764 bytes. That SWF was already the build from before the boot-warm source edit. A fresh compile still cannot see Resource and EventMenu without the stub library, so the SWF was not rebuilt.
+- `CssEditorMod.onMatchMaskFrame` watches `Main.Root`. A centered `loadingMask` is hidden and the saved boot bar is shown. Log: `[css_editor] match load show via=mask`.
+- `Build\data\ssf2mm\menu_editor.swf` is 82770 bytes. The roster no longer shows that bar.
 
 ## Not Done / Next
-- None for this undo.
+- Start one match and confirm `match load show via=mask` then `match load hide got=` in `Build\expansions\state\game.log`.
 
 ## How to Verify
-- Boot log has no `[real_expansions] css warm budget` before the first Character Select.
-
-## Open Questions
-- None.
+- Fully quit, start `Build\SSF2.exe`, start a versus match. The boot bar should be the load screen. The log line is `via=mask`.

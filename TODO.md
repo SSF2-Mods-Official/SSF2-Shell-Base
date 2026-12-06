@@ -1,3 +1,3 @@
 # TODO
 
-1. Nothing queued from the boot-warm undo.
+1. Start one match and confirm `[css_editor] match load show via=mask` then `match load hide got=` in game.log.
