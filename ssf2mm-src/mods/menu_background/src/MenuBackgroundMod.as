@@ -911,6 +911,60 @@ package
 					ensureAndPaint(paintId, container, "space");
 				};
 			};
+			holdQualityClips(menu);
+		}
+
+		/** QualityMenu was spending every frame inside the stage background's update and frame scripts. */
+		private function holdQualityClips(menu:*):void
+		{
+			var q:String;
+			var hold:Boolean;
+			var Utils:*;
+			var i:int;
+			var clip:MovieClip;
+			q = menu ? getQualifiedClassName(menu) : "";
+			hold = q.indexOf("QualityMenu") >= 0;
+			MenuBgStageStub.holdUpdate = hold;
+			try
+			{
+				Utils = EngineRefs.Utils;
+			}
+			catch (uErr:*)
+			{
+				Utils = null;
+			};
+			i = 0;
+			while (m_liveClips && i < m_liveClips.length)
+			{
+				clip = m_liveClips[i] as MovieClip;
+				i++;
+				if (!clip)
+				{
+					continue;
+				};
+				try
+				{
+					if (hold)
+					{
+						clip.stop();
+						if (Utils)
+						{
+							Utils.recursiveMovieClipPlay(clip, false, false);
+						};
+					}
+					else if (Utils)
+					{
+						Utils.recursiveMovieClipPlay(clip, true, true);
+					};
+				}
+				catch (playErr:*)
+				{
+				};
+			};
+			if (hold)
+			{
+				EngineRefs.gameLog("[menu_background] quality hold clips=" + (m_liveClips ? m_liveClips.length : 0));
+			};
 		}
 
 		private function onGesture(ctx:Object):void
