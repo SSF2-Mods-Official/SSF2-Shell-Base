@@ -1,0 +1,100 @@
+# com/mcleodgaming/ssf2/menus/OptionsMenu.as
+## class header
+## why: Options pad needs MovieClip for the clips joined onto the stock ring.
+@@ 7 0 da39a3ee5e6b4b0d 1
++   import flash.display.MovieClip;
+## public function joinPad(_:MovieClip, _:Function, _:Function, _:Function) : Boolean
+## why: Options pad: Mod Menu and My Jukebox join the stock left/right ring through joinPad.
+@@ 153 0 da39a3ee5e6b4b0d 92
++
++      public function joinPad(clip:MovieClip, over:Function, outFn:Function, press:Function) : Boolean
+=19
++         var node:MenuMapperNode;
++         var start:MenuMapperNode;
++         var ring:Array;
++         var i:int;
++         var at:int;
++         var x:Number;
++         if(!clip || !this.m_menuMapper)
+=44
++            return false;
++         };
++         start = this.m_menuMapper.currentNode;
++         if(!start)
+=44
++            start = this.m_menuMapper.startNode;
++         };
++         if(!start)
+=44
++            return false;
++         };
++         ring = [];
++         node = start;
++         i = 0;
++         while(node && i < 12)
+=44
++            if(ring.indexOf(node) >= 0)
++            {
++               break;
++            };
++            ring.push(node);
++            if(Boolean(node.Right) && node.Right.length > 0)
++            {
++               node = node.Right[0];
++            }
++            else
++            {
++               node = null;
++            };
++            i++;
++         };
++         i = 0;
++         while(i < ring.length)
+=44
++            if(ring[i].clip == clip)
++            {
++               GameLog.write("[options_pad] join name=" + clip.name + " ok=1 ring=" + this.padNames(ring));
++               return true;
++            };
++            i++;
++         };
++         node = new MenuMapperNode(clip);
++         node.updateNodes(null,null,null,null,over,outFn,press,this.back_CLICK_main);
++         x = clip.x;
++         at = ring.length;
++         i = 0;
++         while(i < ring.length)
+=44
++            if(Boolean(ring[i].clip) && Number(ring[i].clip.x) > x)
++            {
++               at = i;
++               break;
++            };
++            i++;
++         };
++         ring.splice(at,0,node);
++         i = 0;
++         while(i < ring.length)
+=44
++            ring[i].Left = [ring[(i + ring.length - 1) % ring.length]];
++            ring[i].Right = [ring[(i + 1) % ring.length]];
++            i++;
++         };
++         GameLog.write("[options_pad] join name=" + clip.name + " ok=1 ring=" + this.padNames(ring));
++         return true;
+=27
+=11
++      private function padNames(ring:Array) : String
+=19
++         var names:Array;
++         var i:int;
++         names = [];
++         i = 0;
++         while(i < ring.length)
+=44
++            names.push(ring[i].clip ? String(ring[i].clip.name) : "");
++            i++;
++         };
++         return names.join(",");
+=27
++

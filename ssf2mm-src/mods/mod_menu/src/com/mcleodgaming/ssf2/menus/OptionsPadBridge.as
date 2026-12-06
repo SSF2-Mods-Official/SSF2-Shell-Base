@@ -2,72 +2,33 @@ package com.mcleodgaming.ssf2.menus
 {
 	import flash.display.MovieClip;
 
-	import com.mcleodgaming.ssf2.audio.SoundQueue;
-	import com.mcleodgaming.ssf2.controllers.MenuController;
-
 	import _shared.EngineRefs;
-	import _shared.OptionsPad;
 
 	/**
-	 * Reads the Options menu mapper (protected on Menu) and adds one clip
-	 * with the same hover, out, press, and back slots the stock buttons use.
+	 * Asks OptionsMenu.joinPad to put a clip on the stock left/right ring.
+	 * The mapper field stays on the engine class.
 	 */
-	public class OptionsPadBridge extends Menu
+	public class OptionsPadBridge
 	{
 		public static function attach(menu:*, clip:MovieClip, over:Function, outFn:Function, press:Function):Boolean
 		{
-			var map:*;
-			var start:*;
-			var node:MenuMapperNode;
 			var ok:Boolean;
-			var names:Array;
-			if (!clip)
+			if (!clip || !menu || !(menu.joinPad is Function))
 			{
+				EngineRefs.gameLog("[options_pad] join name=" + (clip ? clip.name : "") + " ok=0 via=no-join");
 				return false;
 			};
-			map = mapper(menu);
-			start = map ? map.currentNode : null;
-			if (!start && map)
+			ok = false;
+			try
 			{
-				start = map.startNode;
-			};
-			if (!start)
+				ok = Boolean(menu.joinPad(clip, over, outFn, press));
+			}
+			catch (err:*)
 			{
-				EngineRefs.gameLog("[options_pad] join name=" + clip.name + " ok=0 ring=");
-				return false;
+				EngineRefs.gameLog("[options_pad] join name=" + clip.name + " ok=0 via=throw");
+				ok = false;
 			};
-			node = new MenuMapperNode(clip);
-			node.updateNodes(null, null, null, null, over, outFn, press, back);
-			ok = OptionsPad.insert(start, node);
-			names = OptionsPad.collectNames(start);
-			EngineRefs.gameLog("[options_pad] join name=" + clip.name + " ok=" + (ok ? 1 : 0) + " ring=" + names.join(","));
 			return ok;
-		}
-
-		public static function mapper(menu:*):*
-		{
-			var m:Menu;
-			m = menu as Menu;
-			if (!m)
-			{
-				return null;
-			};
-			return m.m_menuMapper;
-		}
-
-		private static function back(e:* = null):void
-		{
-			var options:*;
-			options = MenuController.optionsMenu;
-			SoundQueue.instance.playSoundEffect("menu_back");
-			if (options && options.removeSelf is Function)
-			{
-				options.removeSelf();
-			};
-			if (MenuController.mainMenu)
-			{
-				MenuController.mainMenu.show();
-			};
 		}
 	}
 }
