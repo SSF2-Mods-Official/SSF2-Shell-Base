@@ -1119,6 +1119,48 @@ package com.mcleodgaming.ssf2.modhost
          return runHook(ModHooks.STAGE_SELECT_GESTURE,_loc6_) || Boolean(_loc6_.consume);
       }
       
+      /** One Quality-menu pass: hide the upper half of the clips and log their names. */
+      public static function traceMenuKids(param1:*) : void
+      {
+         var box:DisplayObjectContainer = null;
+         var n:int = 0;
+         var half:int = 0;
+         var i:int = 0;
+         var child:DisplayObject = null;
+         var line:String = "";
+         try
+         {
+            box = param1.SubMenu as DisplayObjectContainer;
+            if(!box)
+            {
+               box = param1.Container as DisplayObjectContainer;
+            }
+            if(!box)
+            {
+               GameLog.write("[qprobe] half not-display");
+               return;
+            }
+            n = box.numChildren;
+            half = n >> 1;
+            i = 0;
+            while(i < n)
+            {
+               child = box.getChildAt(i);
+               if(i < half)
+               {
+                  child.visible = false;
+               }
+               line += i + "=" + child.name + (i < half ? "*" : "") + ";";
+               i++;
+            }
+            GameLog.write("[qprobe] half n=" + n + " " + line);
+         }
+         catch(err:*)
+         {
+            GameLog.write("[qprobe] half err=" + err);
+         }
+      }
+      
       public static function safeReadProp(param1:*, param2:Array) : *
       {
          var _loc3_:int = 0;

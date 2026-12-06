@@ -134,7 +134,7 @@ Symptom: Preloader reaches 100%, then Disclaimer stutters while expansion chips/
 
 ## Quality menu with both mods
 
-`MenuBackgroundMod.loadPaletteMaker` loads Palette Maker on the first character-select menu (`CharacterSelect`, `VSMenu`, `Training`, `Classic`, `AllStar`). `palette_maker/info.json` is `enabled: false`, so boot skips it. Quality stays smooth only while that SWF has never loaded. Log: `[menu_background] palette load=1` then `[ModHost] reloaded id=palette_maker n=1`.
+With Palette Maker and Expansions both loaded, Quality `show()` returns and the first stage frame is about 2100 ms. Frame 2 does not arrive. `ModHost.traceMenuKids` hides one half of `Menu.SubMenu` (`menu_quality`, 16 children). Either half still logs `[qprobe] stage frames=1` near 2130 ms. The stall is not those clips. Unloading Palette Maker after it has loaded does not clear it. Never loading that SWF does.
 
 ## Check
 
