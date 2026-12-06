@@ -129,6 +129,7 @@ package
 			host.addHook("STAGE_SELECT_GESTURE", onGesture);
 			host.addHook("STAGE_SELECT", onStageSelectPick);
 			host.addHook("MENU_SHOW", onMenuShow);
+			host.addHook("MENU_HIDE", onMenuHide);
 			host.addHook("ATTRACT_MEDIA", onAttractMedia);
 			host.addHook("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
 			host.addHook("MODE_START", onModeStart);
@@ -172,6 +173,7 @@ package
 					m_host["removeHook"]("STAGE_SELECT_GESTURE", onGesture);
 					m_host["removeHook"]("STAGE_SELECT", onStageSelectPick);
 					m_host["removeHook"]("MENU_SHOW", onMenuShow);
+					m_host["removeHook"]("MENU_HIDE", onMenuHide);
 					m_host["removeHook"]("ATTRACT_MEDIA", onAttractMedia);
 					m_host["removeHook"]("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
 					m_host["removeHook"]("MODE_START", onModeStart);
@@ -910,6 +912,64 @@ package
 				{
 					ensureAndPaint(paintId, container, "space");
 				};
+			};
+			capQualityMenu(menu, true);
+		}
+
+		private function onMenuHide(ctx:Object):void
+		{
+			capQualityMenu(ctx ? ctx["menu"] : null, false);
+		}
+
+		/** QualityMenu.redrawDropdowns assigns stage.quality before the first paint. BEST freezes that screen. */
+		private function capQualityMenu(menu:*, open:Boolean):void
+		{
+			var q:String;
+			var st:*;
+			var saved:*;
+			var SD:*;
+			q = menu ? getQualifiedClassName(menu) : "";
+			if (q.indexOf("QualityMenu") < 0)
+			{
+				return;
+			};
+			try
+			{
+				st = EngineRefs.Main["Root"].stage;
+			}
+			catch (stErr:*)
+			{
+				return;
+			};
+			if (!st)
+			{
+				return;
+			};
+			if (open)
+			{
+				st.quality = "medium";
+				saved = "";
+				try
+				{
+					SD = EngineRefs.ssf2("SaveData");
+					saved = SD && SD.Quality ? String(SD.Quality.display_quality) : "";
+				}
+				catch (sdErr:*)
+				{
+				};
+				EngineRefs.gameLog("[menu_background] quality cap stage=medium saved=" + saved);
+				return;
+			};
+			try
+			{
+				SD = EngineRefs.ssf2("SaveData");
+				if (SD && SD.Quality)
+				{
+					st.quality = SD.Quality.display_quality;
+				};
+			}
+			catch (restoreErr:*)
+			{
 			};
 		}
 
