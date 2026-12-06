@@ -85,6 +85,8 @@ package
 		private var m_rosterLoadUsed:Boolean;
 		/** loadingMask instance on the first roster show. */
 		private var m_rosterMask:*;
+		/** Black screen under that mask. */
+		private var m_rosterFill:*;
 		private var m_openWait:OpenWaiter;
 		private var m_layoutErr:String = "";
 
@@ -587,25 +589,36 @@ package
 			var RM:*;
 			var MainC:*;
 			var mask:*;
+			var fill:Sprite;
 			var root:*;
+			var w:Number;
+			var h:Number;
 			m_rosterLoadUsed = true;
 			try
 			{
 				RM = EngineRefs.ssf2("util.ResourceManager");
 				MainC = EngineRefs.ssf2("Main");
 				mask = RM ? RM["getLibraryMC"]("loadingMask") : null;
-				if (!mask)
+				if (!mask || !MainC)
 				{
 					cssLog("roster load miss via=no-mask");
 					return;
 				};
-				mask.x = Number(MainC["Width"]) / 2;
-				mask.y = Number(MainC["Height"]) / 2;
-				root = MainC ? MainC["Root"] : null;
+				w = Number(MainC["Width"]);
+				h = Number(MainC["Height"]);
+				mask.x = w / 2;
+				mask.y = h / 2;
+				root = MainC["Root"];
+				fill = new Sprite();
+				fill.graphics.beginFill(0x000000);
+				fill.graphics.drawRect(0, 0, w, h);
+				fill.graphics.endFill();
 				if (root)
 				{
+					root.addChild(fill);
 					root.addChild(mask);
 				};
+				m_rosterFill = fill;
 				m_rosterMask = mask;
 			}
 			catch (showErr:*)
@@ -613,24 +626,34 @@ package
 				cssLog("roster load err " + showErr);
 				return;
 			};
-			cssLog("roster load show via=loadingMask hash=" + hashN + " need=" + need);
+			cssLog("roster load show via=loadingMask+fill hash=" + hashN + " need=" + need);
 		}
 
 		private function hideRosterLoad(hashN:int, need:int):void
 		{
 			var mask:*;
+			var fill:*;
 			mask = m_rosterMask;
+			fill = m_rosterFill;
 			m_rosterMask = null;
-			if (!mask || !mask.parent)
-			{
-				return;
-			};
+			m_rosterFill = null;
 			try
 			{
-				mask.parent.removeChild(mask);
+				if (mask && mask.parent)
+				{
+					mask.parent.removeChild(mask);
+				};
+				if (fill && fill.parent)
+				{
+					fill.parent.removeChild(fill);
+				};
 			}
 			catch (hideErr:*)
 			{
+			};
+			if (!mask && !fill)
+			{
+				return;
 			};
 			cssLog("roster load hide hash=" + hashN + " need=" + need);
 		}
