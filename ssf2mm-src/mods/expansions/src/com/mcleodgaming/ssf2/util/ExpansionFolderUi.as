@@ -220,6 +220,7 @@ package com.mcleodgaming.ssf2.util
       private static var s_warmQueue:Array = null;
       private static var s_warmI:int = 0;
       private static var s_warmListening:Boolean = false;
+      private static var s_warmStarted:Boolean = false;
       private static const WARM_BUDGET_MS:int = 8;
 
       /**
@@ -230,6 +231,11 @@ package com.mcleodgaming.ssf2.util
       public static function warmCssRosterBudgeted() : void
       {
          var pageIds:Array = null;
+         if(s_warmStarted)
+         {
+            GameLog.write("[real_expansions] css warm budget skip via=boot");
+            return;
+         }
          var rest:Array = null;
          var seen:Object = null;
          var i:int = 0;
@@ -277,6 +283,7 @@ package com.mcleodgaming.ssf2.util
          {
             return;
          }
+         s_warmStarted = true;
          if(s_warmListening)
          {
             return;

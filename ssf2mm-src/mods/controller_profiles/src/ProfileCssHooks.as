@@ -1,6 +1,7 @@
 package
 {
 	import _shared.EngineRefs;
+	import _shared.LogOnce;
 	import flash.events.MouseEvent;
 
 	/**
@@ -75,9 +76,17 @@ package
 				}
 				else
 				{
-					log("no edit btn pid=" + pid);
+					logMissingEdit(pid);
 				};
 				pid++;
+			};
+		}
+
+		private function logMissingEdit(pid:int):void
+		{
+			if (LogOnce.allow("no edit btn pid=" + pid))
+			{
+				log("no edit btn pid=" + pid);
 			};
 		}
 

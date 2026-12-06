@@ -95,27 +95,27 @@ package
 		internal function attachOptionsButton(menu:*):void
 		{
 			var sub:*;
-			if (m_optionsBtn && m_optionsBtn.parent)
-			{
-				return;
-			};
 			sub = resolveSubMenu(menu);
 			if (!sub)
 			{
 				sub = firstAddChild(menu);
 			};
-			if (!sub)
+			m_optionsMenu = menu;
+			if (!m_optionsBtn)
 			{
+				m_optionsBtn = makeJukeboxButton(140, 36, 15, 3, -8);
+				m_optionsBtn.name = "my_jukebox";
+				m_optionsBtn.x = -306 + 140 + 8;
+				m_optionsBtn.y = 93;
+				m_optionsBtn.addEventListener(MouseEvent.CLICK, onOptionsPress);
+				m_optionsBtn.addEventListener(MouseEvent.MOUSE_OVER, onOptionsOver);
+				m_optionsBtn.addEventListener(MouseEvent.MOUSE_OUT, onOptionsOut);
+			};
+			if (!sub || !m_optionsBtn)
+			{
+				EngineRefs.gameLog("[options_pad] skip name=my_jukebox");
 				return;
 			};
-			m_optionsMenu = menu;
-			m_optionsBtn = makeJukeboxButton(140, 36, 15, 3, -8);
-			m_optionsBtn.name = "my_jukebox";
-			m_optionsBtn.x = -306 + 140 + 8;
-			m_optionsBtn.y = 93;
-			m_optionsBtn.addEventListener(MouseEvent.CLICK, onOptionsPress);
-			m_optionsBtn.addEventListener(MouseEvent.MOUSE_OVER, onOptionsOver);
-			m_optionsBtn.addEventListener(MouseEvent.MOUSE_OUT, onOptionsOut);
 			if (mod.m_host)
 			{
 				mod.m_host.emit("options_pad.join", {
@@ -128,11 +128,14 @@ package
 			};
 			try
 			{
-				sub.addChild(m_optionsBtn);
+				if (m_optionsBtn.parent != sub)
+				{
+					sub.addChild(m_optionsBtn);
+				};
 			}
 			catch (addErr:*)
 			{
-				m_optionsBtn = null;
+				EngineRefs.gameLog("[options_pad] skip name=my_jukebox");
 			};
 		}
 

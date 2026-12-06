@@ -126,10 +126,6 @@ package
 		{
 			var anchor:*;
 			var parent:*;
-			if (m_button && m_button.parent)
-			{
-				return;
-			};
 			parent = optionsBox(menu);
 			if (!parent)
 			{
@@ -143,24 +139,33 @@ package
 			};
 			m_list = parent;
 			m_anchor = anchor;
-			m_button = makeButton("Mod Menu", 140, 36, onOptionsClick);
-			m_button.name = "mod_menu";
-			m_button.x = -306;
-			m_button.y = 93;
-			m_button.addEventListener(MouseEvent.MOUSE_OVER, onOptionsOver);
-			m_button.addEventListener(MouseEvent.MOUSE_OUT, onOptionsOut);
+			if (!m_button)
+			{
+				m_button = makeButton("Mod Menu", 140, 36, onOptionsClick);
+				m_button.name = "mod_menu";
+				m_button.x = -306;
+				m_button.y = 93;
+				m_button.addEventListener(MouseEvent.MOUSE_OVER, onOptionsOver);
+				m_button.addEventListener(MouseEvent.MOUSE_OUT, onOptionsOut);
+			};
+			if (OptionsPad.showPlan(parent != null, m_button != null) == "skip")
+			{
+				EngineRefs.gameLog("[options_pad] skip name=mod_menu");
+				return;
+			};
 			try
 			{
-				parent.addChild(m_button);
+				if (m_button.parent != parent)
+				{
+					parent.addChild(m_button);
+				};
 			}
 			catch (addErr:*)
 			{
-				m_button = null;
+				EngineRefs.gameLog("[options_pad] skip name=mod_menu");
+				return;
 			};
-			if (m_button)
-			{
-				OptionsPadBridge.attach(menu, m_button as MovieClip, onOptionsOver, onOptionsOut, onOptionsClick);
-			};
+			OptionsPadBridge.attach(menu, m_button as MovieClip, onOptionsOver, onOptionsOut, onOptionsClick);
 		}
 
 		private function optionsBox(menu:*):*

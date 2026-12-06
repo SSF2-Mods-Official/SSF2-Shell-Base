@@ -7,6 +7,16 @@ package _shared
 	 */
 	public class OptionsPad
 	{
+		/** Every Options show joins again. Skip only when the menu box or the clip is missing. */
+		public static function showPlan(hasMenu:Boolean, hasClip:Boolean):String
+		{
+			if (!hasMenu || !hasClip)
+			{
+				return "skip";
+			};
+			return "join";
+		}
+
 		public static function insert(start:*, node:*):Boolean
 		{
 			var ring:Array;

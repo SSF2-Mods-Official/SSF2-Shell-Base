@@ -6,6 +6,7 @@ package
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 
+	import _shared.LogOnce;
 	import _shared.OptionsPad;
 
 	public class OptionsPadFixture extends Sprite
@@ -73,6 +74,22 @@ package
 			};
 			names = OptionsPad.collectNames(sound);
 			if (!names || names[names.length - 1] != "my_jukebox" || names[names.length - 2] != "mod_menu")
+			{
+				ok = false;
+			};
+			if (OptionsPad.showPlan(true, true) != "join" || OptionsPad.showPlan(true, true) != "join")
+			{
+				ok = false;
+			};
+			if (OptionsPad.showPlan(true, false) != "skip" || OptionsPad.showPlan(false, true) != "skip")
+			{
+				ok = false;
+			};
+			if (!LogOnce.allow("no edit btn pid=1") || LogOnce.allow("no edit btn pid=1"))
+			{
+				ok = false;
+			};
+			if (!LogOnce.allow("no edit btn pid=2"))
 			{
 				ok = false;
 			};
