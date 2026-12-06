@@ -1300,6 +1300,7 @@ package
 				try
 				{
 					m_host.setSessionFlag("css_editor.editing", true);
+					m_host.setSessionFlag("css.blockLevel", true);
 				}
 				catch (flagErr:*)
 				{
@@ -1337,6 +1338,7 @@ package
 			try
 			{
 				m_host.setSessionFlag("css_editor.editing", false);
+				m_host.setSessionFlag("css.blockLevel", false);
 				if (viaF1)
 				{
 					m_host.setSessionFlag("mod_menu.skip_f1", true);
