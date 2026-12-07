@@ -160,7 +160,7 @@ From `SSF2 Shell Base`: compile the stub first (`python …/n2f.py asconfig --pr
 
 Symptom: A 0.9b match logged Error #1034 every frame. `silver_fla::groundRef_mc_4/frame1` called `SSF2API.getCharacter`. The stack was `V09bApi.getCharacter` → engine `getCharacter` → `StageData.getPlayerByMC`. The parent of that clip is a `Loader`, and `getPlayerByMC` casts the parent to `MovieClip`. The stream counted the errors and quit the match.
 
-Function: `V09bApi.getCharacter`. `characterByDisplay` walks parents and matches a live character `MC` or `Stance`. It does not call `getPlayerByMC` for that clip. A miss is caught and returns null.
+Function: `V09bApi.getCharacter`. `characterByDisplay` walks parents and matches a live character `MC` or `Stance` through `spriteOf`. `spriteOf` reads `owner` only when `"owner" in api`, so a sealed `SandbagExt` does not throw #1069. It does not call `getPlayerByMC` for that clip. A miss is caught and returns null.
 
 Log: no `Type Coercion failed: cannot convert flash.display::Loader` from `groundRef` / `getPlayerByMC`.
 

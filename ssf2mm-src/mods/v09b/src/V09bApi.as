@@ -116,7 +116,7 @@ package
 					{
 						item = list[i];
 						api = item is V09bActor ? V09bActor(item).extAPI() : item;
-						owner = api ? api.owner : null;
+						owner = spriteOf(api);
 						if (owner && (owner.MC == node || owner.Stance == node))
 						{
 							return owner;
@@ -169,7 +169,7 @@ package
 			{
 				item = list[i];
 				api = item is V09bActor ? V09bActor(item).extAPI() : item;
-				owner = api ? api.owner : null;
+				owner = spriteOf(api);
 				if (owner && (owner.MC == mc || owner.Stance == mc))
 				{
 					return owner;
@@ -193,6 +193,26 @@ package
 		public static function getCharacterEngine(subject:*):*
 		{
 			return engineOf(SSF2API.getCharacter(subject));
+		}
+
+		/** Engine sprite on an Ext. SandbagExt is sealed and has no owner. */
+		private static function spriteOf(api:*):*
+		{
+			if (!api)
+			{
+				return null;
+			};
+			try
+			{
+				if ("owner" in api)
+				{
+					return api.owner;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return null;
 		}
 
 		/** Ext → .owner (engine). Already-engine subjects pass through. */
