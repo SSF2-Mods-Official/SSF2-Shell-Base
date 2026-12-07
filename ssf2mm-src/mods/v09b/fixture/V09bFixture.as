@@ -86,6 +86,13 @@ package
 			expect("free bool", freeActor.inFreeState(true) === true && freeMask == 1);
 			expect("free mask", freeActor.inFreeState(4) === false && freeMask == 4 && freeCalls == 2);
 			expect("free multi", freeActor.inFreeState(true, false, true) === false && (freeMask & 1) != 0 && (freeMask & 4) != 0);
+			var egg:MovieClip = new MovieClip();
+			var eggOwner:Object = {MC: egg, Stance: null};
+			var eggApi:Object = {owner: eggOwner};
+			var eggActor:V09bActor = new V09bActor(eggApi);
+			V09bApi.s_projectileUid = 0;
+			expect("egg mc", V09bApi.projectileByClip(egg, [eggActor]) === eggOwner);
+			expect("egg uid", V09bApi.s_projectileUid == 0);
 			var cam:Object = V09bStage.camera({
 				x_start: 590,
 				y_start: 350,

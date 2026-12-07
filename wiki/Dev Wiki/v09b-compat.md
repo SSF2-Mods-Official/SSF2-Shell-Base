@@ -62,7 +62,7 @@ Engine V9B gameplay prefers ModHost hooks over `Character.as` forks. `AFTER_CHAR
 | `ExpansionSelectFromHead.warmFsBust` | Stamp-time only: match + write `fs_bust.png` | `fs bust via=write` / `bust via=charselect` during select_from_head |
 | `ExpansionLibraryResources.makeFsCutinMC` | `fs_bust` → else **`select_src`** (face chip, no hitch) → charselect; scale **1.0**, x **−80** | `[real_expansions] fs cutin id=<id> via=bust\|select_src scale=1 x=-80` |
 | `Character.SpecialAttack` FS cutin | Engine shows `finalsmash_cutin` triangle; content is named cutin, else `<id>_fs_cutin` PA, else template | Triangle with PA on FS for 0.9b |
-| `V09bApi` / `V09bApiHost` | `initAPI` gets a `V09bApiHost` instance (not the Class). Stubs call `m_api.addEventListener(owner,…)` with 4 args; a cross-SWF Class static never entered and threw `#1063`. Host null-splits like FMC’s Adapt update: null → stage bus, else `owner.addEventListener`. `getCharacter` / `getProjectile` / `getItem` / `getEnemy` return the engine sprite (`.owner`). Also forwards match API used by 0.9b (`hitTestGround`, `generateItem` / `makeItem`, list getters, music, `hitboxTest`, `getCharacterStats`, `getMCByLinkageName`, `setCamStageFocus`, …). Default-package stub `SSF2API` forwards the same names into the engine class | `[v09b] host listen owner= type=` |
+| `V09bApi` / `V09bApiHost` | `initAPI` gets a `V09bApiHost` instance (not the Class). Stubs call `m_api.addEventListener(owner,…)` with 4 args; a cross-SWF Class static never entered and threw `#1063`. Host null-splits like FMC’s Adapt update: null → stage bus, else `owner.addEventListener`. `getCharacter` / `getProjectile` / `getItem` / `getEnemy` return the engine sprite (`.owner`). A MovieClip `getProjectile` uses `projectileByClip` (`Projectile.MC` / `Stance` on `getProjectiles()`). It does not call engine `getProjectile`, which reads `clip.uid` before the id lookup. `hitch` logs `gap` since the previous mark and `dur` of this call. Also forwards match API used by 0.9b (`hitTestGround`, `generateItem` / `makeItem`, list getters, music, `hitboxTest`, `getCharacterStats`, `getMCByLinkageName`, `setCamStageFocus`, …). Default-package stub `SSF2API` forwards the same names into the engine class | `[v09b] hitch at=getProjectile n= gap= dur= via=mc` |
 | `V09bLoad.rebind` | `RESOURCE_LOADED` (match reload via `handleLoaded`) re-runs `initAPI` + SSF2Event ensure on the new `resource.MC` when the SWF has `getChar1`/`initAPI` | `[v09b] rebind id=<id>` |
 | `V09bActor` | Ext for 0.9b scripts. Boolean `inFreeState` → bitmask. FMC Extra helpers. Declares `extraHitTests` → `false` so the engine Ext hook does not Proxy-recurse into the wrapper. `destroyTimer` accepts owner-first 3-arg calls | `[v09b] actor wrap=`; fixture `free bool` / `free multi` |
 | `HitBoxManager.getOrCreate` | FMC 9b: for each frame, register `linkageID + "_" + label.name` when `label.frame == i + 1` via `currentLabels`. Do not strip root ActionScript before the scan (stance only). Logs which labels registered and create/skip failures | `[hitbox] getOrCreate id=<linkage> … fall=0|1 got=…`; `[hitbox] create fail` / `skip … no-stance` |
@@ -155,6 +155,14 @@ From `SSF2 Shell Base`: compile the stub first (`python …/n2f.py asconfig --pr
 5. Boot logs `[v09b] SSF2Event inject ok=1 via=domain` (or `via=already`). A fox4/Eggman match must not log `Variable SSF2Event is not defined`.
 
 ## Fixed
+
+### First egg getProjectile reads uid
+
+Symptom: Yoshi grounded up special froze on the first egg. The stretch from the second actor wrap to `getCharacter` was 2708ms, then 18ms and 12ms. `getCharacter` was 2ms. The listens were 0–1ms.
+
+Function: Engine `SSF2API.getProjectile` reads `clip.uid` on a class with no uid trait. `V09bApi.getProjectile` for a MovieClip uses `projectileByClip` and does not call that method. A later Yoshi test logged `dur=0 via=mc` and the match still froze, with wrap, getProjectile, `via=player-id`, and the four listens in the same second. That uid read is not the remaining stall. `V09bApi.hitch` records `gap` (time since the previous mark) and `dur` (this call) on actor wrap, `callProperty`, getCharacter, getProjectile, and listen.
+
+Log: `[v09b] hitch at=<place> n=<n> gap=<ms> dur=<ms>`. The stall is the line whose `gap` or `dur` is the multi-second number.
 
 ### Versus health HUD PA not masked for 0.9b
 

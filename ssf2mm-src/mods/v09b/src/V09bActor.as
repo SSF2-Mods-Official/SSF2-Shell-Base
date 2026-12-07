@@ -6,6 +6,7 @@ package
 	import flash.utils.QName;
 	import flash.utils.flash_proxy;
 	import flash.utils.getDefinitionByName;
+	import flash.utils.getTimer;
 
 	import _shared.EngineRefs;
 
@@ -48,7 +49,9 @@ package
 		public function V09bActor(wrap:*)
 		{
 			var self:V09bActor = this;
+			var t0:int;
 			super();
+			t0 = getTimer();
 			m_wrap = wrap;
 			// Same shape as author SSF2BaseAPIObject.$ext → getAPI().owner
 			$ext = {"getAPI": function ():*
@@ -58,13 +61,7 @@ package
 			if (!m_logged)
 			{
 				m_logged = true;
-				try
-				{
-					EngineRefs.gameLog("[v09b] actor wrap=" + (wrap ? typeof wrap : "null"));
-				}
-				catch (logErr:*)
-				{
-				};
+				V09bApi.hitch("actor", t0, "wrap=" + (wrap ? typeof wrap : "null"));
 			};
 		}
 
@@ -815,20 +812,27 @@ package
 			var fn:Function;
 			var padded:Array;
 			var i:int;
+			var t0:int;
+			var result:*;
 			key = name is QName ? QName(name).localName : String(name);
+			t0 = getTimer();
 			if (!m_wrap || !(key in m_wrap))
 			{
 				note(key, rest.length, -1, "absent");
+				V09bApi.hitch("call", t0, "name=" + key + " branch=absent");
 				return null;
 			};
 			fn = m_wrap[key] as Function;
 			if (fn == null)
 			{
+				V09bApi.hitch("call", t0, "name=" + key + " branch=value");
 				return m_wrap[key];
 			};
 			try
 			{
-				return fn.apply(m_wrap, rest);
+				result = fn.apply(m_wrap, rest);
+				V09bApi.hitch("call", t0, "name=" + key + " branch=ok");
+				return result;
 			}
 			catch (err:ArgumentError)
 			{
@@ -846,17 +850,21 @@ package
 				};
 				try
 				{
-					return fn.apply(m_wrap, padded.slice(0, fn.length));
+					result = fn.apply(m_wrap, padded.slice(0, fn.length));
+					V09bApi.hitch("call", t0, "name=" + key + " branch=argc");
+					return result;
 				}
 				catch (retryErr:*)
 				{
 					note(key, rest.length, fn.length, "retry");
+					V09bApi.hitch("call", t0, "name=" + key + " branch=retry");
 					return null;
 				};
 			}
 			catch (other:*)
 			{
 				note(key, rest.length, fn.length, "err");
+				V09bApi.hitch("call", t0, "name=" + key + " branch=err");
 				return null;
 			};
 		}
