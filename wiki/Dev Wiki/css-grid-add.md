@@ -34,6 +34,7 @@ Versus CSS add places the new id on the shortest row, before `random`. Rows of 1
 | `GridRows.packEven` | `GridRows.rosterCols` picks the column count, then the page is rebuilt into rows of that width. `random` stays last. `layoutLiveCss` and `bakeFitIntoMappings` do this before fit. | `[css_editor] grid grow cols=` |
 | `CssRosterStore.dropFolderAliases` | A folder-name chip (`Queen`, `Black_Len`) is swapped for the SWF id (`queen`, `len`) when both point at the same file. Boot registers the SWF id only | `[css_editor] applySaved` |
 | `GridRows.keepOwnPages` | A character id stays on the first page that has it. `writePages` logs that page's count in `ids=` and every page in `own=`. The next button is `data/ssf2mm/templates/nextpage.png` and is stored on `CharMCHash`. | `[css_editor] writePages pages=` / `next page art via=nextpage.png` |
+| `CssEditorMod.layoutVersusPage` | Versus (not Edit) places the saved page after next. `GridRows.wrapPage` sends the last page's next back to page 1. | `[css_editor] versus page=` |
 
 Examples: rows `10 / 10 / 10` → `11 / 10 / 10`. Rows `10 / 10 / 12` → `11 / 10 / 12`. A new row appears only after every row is 14 long.
 

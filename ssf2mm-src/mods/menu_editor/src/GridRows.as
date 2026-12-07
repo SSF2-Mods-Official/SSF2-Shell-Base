@@ -774,6 +774,21 @@ package
 			return (pages.length - 1);
 		}
 
+		/** Next past the last page returns to page 0. Previous before the first page returns to the last. */
+		public static function wrapPage(index:int, n:int):int
+		{
+			if (n < 1)
+			{
+				return (0);
+			};
+			index = index % n;
+			if (index < 0)
+			{
+				index += n;
+			};
+			return (index);
+		}
+
 		/** Drops a character id from later pages when an earlier page already has it. Nav and pinned ids stay. */
 		public static function keepOwnPages(pages:Array, always:Array):int
 		{

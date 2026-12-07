@@ -894,6 +894,36 @@ package
 			return (n);
 		}
 
+		internal function layoutVersusPage():void
+		{
+			var MC:*;
+			var menu:*;
+			var n:int;
+			if (m_editing)
+			{
+				return;
+			};
+			menu = m_menu;
+			try
+			{
+				MC = EngineRefs.MenuController;
+				if (MC && MC["vsMenu"])
+				{
+					menu = MC["vsMenu"];
+				};
+			}
+			catch (menuErr:*)
+			{
+			};
+			layoutSavedOnce(menu);
+			n = 0;
+			if (m_pages && m_page >= 0 && m_page < m_pages.length)
+			{
+				n = GridRows.flatten(m_pages[m_page] as Array).length;
+			};
+			cssLog("versus page=" + (m_page + 1) + " ids=" + n);
+		}
+
 		private function layoutSavedOnce(menu:*):void
 		{
 			var maps:Object;

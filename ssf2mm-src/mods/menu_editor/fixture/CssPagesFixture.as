@@ -55,6 +55,10 @@ package
 			{
 				failure = "live rows kept the other page";
 			};
+			if (!failure && (GridRows.wrapPage(2, 2) != 0 || GridRows.wrapPage(-1, 2) != 1))
+			{
+				failure = "next did not return to page 1";
+			};
 			writeResult(failure ? failure : "OK");
 			NativeApplication.nativeApplication.exit(failure ? 1 : 0);
 		}

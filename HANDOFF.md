@@ -1,16 +1,16 @@
-# Handoff — CSS pages and next button — 2026-12-06
+# Handoff — Versus CSS page 2 — 2026-12-06
 
 ## Goal
-Each CSS page keeps its own characters, and the next button uses `nextpage.png`.
+Normal Versus shows page 2's six characters, and next from the last page returns to page 1.
 
 ## Done
-- Next button loads `Build\data\ssf2mm\templates\nextpage.png`. Log: `next page art via=nextpage.png`.
-- `GridRows.keepOwnPages` drops a character from later pages. `writePages` logs that page's count: `ids=116 own=116,6` and `ids=6 own=116,6`.
-- The next clip is stored on `CharMCHash`. Log: `roster load hide hash=116 need=116`.
-- Fixture `CssPagesFixture` OK. `menu_editor.swf` is 83174 bytes. Window stayed Responding.
+- `layoutVersusPage` places the saved page on Versus only. Edit CSS is unchanged.
+- `GridRows.wrapPage` sends next past the last page back to page 1.
+- Versus log: `versus page=2 ids=6` then `versus page=1 ids=116`. The page 2 grid is `rows=1 cols=6`.
+- Fixture OK. `menu_editor.swf` is 83304 bytes. Window stayed Responding.
 
 ## Not Done / Next
 - None for this report.
 
 ## How to Verify
-- Open a 2-page CSS and press next. `writePages` `own=` must differ per page. The mask hides.
+- Open Versus, press next. Log `versus page=2 ids=6`. Press next again. Log `versus page=1 ids=116`.

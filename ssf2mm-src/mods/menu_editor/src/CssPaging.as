@@ -182,14 +182,7 @@ package
 			{
 				return;
 			};
-			if (index < 0)
-			{
-				index = n - 1;
-			};
-			if (index >= n)
-			{
-				index = 0;
-			};
+			index = GridRows.wrapPage(index, n);
 			mappings = EditorEngine.mappings();
 			if (mappings && mappings.character_select_screen)
 			{
@@ -199,6 +192,10 @@ package
 			};
 			mod.m_page = index;
 			mod.m_roster.applyRows(GridRows.cloneRows(mod.m_pages[mod.m_page] as Array), true);
+			if (!mod.m_editing)
+			{
+				mod.layoutVersusPage();
+			};
 		}
 
 		internal function activatePageTile(id:String):void
