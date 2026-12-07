@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-06T22:06:00-08:00",
+    "author": "Wex",
+    "note": "Classic tag uses info.json name when displayName is null."
+  },
+  {
     "at": "2026-12-06T22:05:00-08:00",
     "author": "Wex",
     "note": "Map stock falls back to the series character. The first fight only spawns a seriesList id and skips a missing player 2."

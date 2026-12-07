@@ -27,6 +27,8 @@ package
       
       private static var s_packSeries:Object = null;
       
+      private static var s_packName:Object = null;
+      
       private var menu_mc:MovieClip;
       
       private var player_mc:MovieClip;
@@ -819,7 +821,7 @@ package
          var displayName:* = "RANDOM";
          if(teamArray.length)
          {
-            displayName = SSF2API.getCharacterStats(teamArray[0].character).displayName != null ? SSF2API.getCharacterStats(teamArray[0].character).displayName.toUpperCase() : "RANDOM";
+            displayName = tagName(teamArray[0]);
          }
          else
          {
@@ -1054,6 +1056,54 @@ package
          }
       }
       
+      private function tagName(param1:Object) : String
+      {
+         var _loc2_:String = null;
+         var _loc3_:* = undefined;
+         var _loc4_:String = null;
+         if(!param1)
+         {
+            return "RANDOM";
+         }
+         _loc2_ = String(param1.character);
+         try
+         {
+            _loc3_ = SSF2API.getCharacterStats(_loc2_);
+         }
+         catch(e:*)
+         {
+            _loc3_ = null;
+         }
+         if(_loc3_ && _loc3_.displayName && String(_loc3_.displayName).toLowerCase() != "random")
+         {
+            SSF2API.print("[classic] name id=" + _loc2_ + " via=" + _loc3_.displayName);
+            return String(_loc3_.displayName).toUpperCase();
+         }
+         if(param1.name && String(param1.name).length > 0 && String(param1.name).toLowerCase() != "random")
+         {
+            SSF2API.print("[classic] name id=" + _loc2_ + " via=" + param1.name);
+            return String(param1.name).toUpperCase();
+         }
+         _loc4_ = packName(_loc2_);
+         if(_loc4_)
+         {
+            SSF2API.print("[classic] name id=" + _loc2_ + " via=" + _loc4_);
+            return _loc4_.toUpperCase();
+         }
+         SSF2API.print("[classic] name id=" + _loc2_ + " via=random");
+         return "RANDOM";
+      }
+      
+      private function packName(param1:String) : String
+      {
+         ensurePacks();
+         if(s_packName && s_packName[param1])
+         {
+            return String(s_packName[param1]);
+         }
+         return null;
+      }
+      
       private function stockLinkage(param1:String) : String
       {
          var _loc2_:String = null;
@@ -1099,19 +1149,32 @@ package
       
       private function seriesKey(param1:String) : String
       {
+         ensurePacks();
+         if(ClassicModeData.seriesList[param1] != null)
+         {
+            return String(ClassicModeData.seriesList[param1]);
+         }
+         if(s_packSeries[param1])
+         {
+            return String(s_packSeries[param1]);
+         }
+         return null;
+      }
+      
+      private function ensurePacks() : void
+      {
          var _loc2_:File = null;
          var _loc3_:Array = null;
          var _loc4_:int = 0;
          var _loc5_:File = null;
          var _loc6_:FileStream = null;
          var _loc7_:Object = null;
-         if(ClassicModeData.seriesList[param1] != null)
+         if(s_packSeries != null)
          {
-            return String(ClassicModeData.seriesList[param1]);
+            return;
          }
-         if(s_packSeries == null)
-         {
-            s_packSeries = {};
+         s_packSeries = {};
+         s_packName = {};
             _loc2_ = File.applicationDirectory.resolvePath("expansions/character");
             if(_loc2_.exists)
             {
@@ -1133,20 +1196,21 @@ package
                         _loc7_ = null;
                      }
                      _loc6_.close();
-                     if(_loc7_ && _loc7_.id && _loc7_.classicMode && _loc7_.classicMode.series)
+                     if(_loc7_ && _loc7_.id)
                      {
-                        s_packSeries[String(_loc7_.id)] = String(_loc7_.classicMode.series);
+                        if(_loc7_.name)
+                        {
+                           s_packName[String(_loc7_.id)] = String(_loc7_.name);
+                        }
+                        if(_loc7_.classicMode && _loc7_.classicMode.series)
+                        {
+                           s_packSeries[String(_loc7_.id)] = String(_loc7_.classicMode.series);
+                        }
                      }
                   }
                   _loc4_++;
                }
             }
-         }
-         if(s_packSeries[param1])
-         {
-            return String(s_packSeries[param1]);
-         }
-         return null;
       }
       
       public function resetPlayers() : void

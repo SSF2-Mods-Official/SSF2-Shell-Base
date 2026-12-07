@@ -43,6 +43,7 @@ Each expansion defaults to `seriesList[packId] = <vanilla universe>` (hash-stabl
 | JUMP / one-click | Create or pick named universes; partners on characters. | see [Classic clear preview](classic-clear-preview.md) / [One-click install](one-click-install.md) |
 | Live `getNextStage(opponent)` | Reads `seriesList[id]` only when that row exists, then splits a string pool. A missing 9b id uses `stagesList["misc"]`, then `battlefield`. It does not call `split` on a missing pool. `getRandomTeammate` returns `mario` when that id has no teammate string. | classic_mode SWF |
 | `ClassicModeMenu.stockLinkage` | Map icon uses `<id>_stock` when that clip is not `random_stock`. Otherwise it uses the first id in `seriesCharList` for `seriesList[id]`, or for `info.json` `classicMode.series` (`fzero` → `captainfalcon_stock`). | `[classic] stock id= via=` |
+| `ClassicModeMenu.updateCharTag` | Tag text is `getCharacterStats(id).displayName`. When that is null, it uses `playerSettings.name`, then `info.json` `name` (`Kid Naruto`). | `[classic] name id= via=` |
 | `ClassicMode.getNextOpponent` | Returns a `seriesList` id so the fighter spawns. A miss becomes `mario`. | `[classic] opponent id=` |
 | `ClassicMode1V1EasyMatch.update` | Reads `getPlayers()[1].getLives()` only when that player exists. | classic_mode SWF |
 | `mergeClassicInfoFolder` | Writes `seriesList` on the folder key and on `info.json` `id` (`kidnaruto`, not `Kid_Naruto`). | `[xp_classic] id=` |
@@ -105,6 +106,10 @@ Default map PA when `portraits.classicMap` is missing: `{ "x": 0, "y": -138, "sc
 Boot → `[xp_classic] … via=universes` then `via=name|info`. JUMP → Universe **+ New…** → name → `map pick universe=<slug> named=1`. Stage with `classicUniverse` → `via=stage-universe`.
 
 ## Fixed
+
+### Classic tag says RANDOM
+
+Symptom: the first Classic visit tags Kid Naruto as RANDOM. `getCharacterStats(kidnaruto).displayName` is null until a later visit. Function: `ClassicModeMenu.updateCharTag`. Log: `[classic] name id=kidnaruto via=Kid Naruto`.
 
 ### Map icon is random_stock for Kid Naruto
 
