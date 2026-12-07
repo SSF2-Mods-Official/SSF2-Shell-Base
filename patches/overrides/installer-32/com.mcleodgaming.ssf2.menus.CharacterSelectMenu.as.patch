@@ -265,7 +265,13 @@
 =23
 ## protected function nextCostume_CLICK(_:MouseEvent) : void
 ## why: palette_maker: costume button opens the costume picker; cycles like vanilla when the mod is off
-@@ 646 1 367dd7019ce7a174 8
+@@ 646 1 367dd7019ce7a174 14
++            if(CharacterAlts.hitVoiceMark(clickedMC,e.stageX,e.stageY))
+=89
++               CharacterAlts.cycle(clickedMC.pid,String(this.m_game.PlayerSettings[clickedMC.pid - 1].character),this.m_game.PlayerSettings[clickedMC.pid - 1]);
++               this.refreshAltName(clickedMC.pid,String(this.m_game.PlayerSettings[clickedMC.pid - 1].character));
++               return;
+=93
 +            if(Boolean(ModHost.isModEnabled("palette_maker")) && Boolean(MenuController.costumeSelectorDisplay) && !this.m_game.LevelData.teams)
 =89
 +               this.costumeSelectorDisplay(clickedMC.pid - 1);

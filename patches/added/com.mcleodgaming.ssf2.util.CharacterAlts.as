@@ -336,16 +336,15 @@ package com.mcleodgaming.ssf2.util
          {
             mark = new Sprite();
             mark.name = "alt_mic";
-            mark.mouseEnabled = true;
+            mark.mouseEnabled = false;
             mark.mouseChildren = false;
-            mark.buttonMode = true;
             drawMicVocal(mark);
-            mark.addEventListener(MouseEvent.CLICK,onMicClick);
             display.addChild(mark);
          }
          mark.x = 128.9;
          mark.y = 51.55;
          mark.name = "alt_mic|" + player + "|" + character;
+         display.setChildIndex(mark,display.numChildren - 1);
          GameLog.write("[alts] voice mark character=" + character);
       }
 
@@ -368,14 +367,10 @@ package com.mcleodgaming.ssf2.util
          return null;
       }
 
-      private static function onMicClick(e:MouseEvent) : void
+      public static function hitVoiceMark(display:DisplayObjectContainer, stageX:Number, stageY:Number) : Boolean
       {
-         var mark:Sprite = e.currentTarget as Sprite;
-         e.stopPropagation();
-         if(mark)
-         {
-            clickMic(mark);
-         }
+         var mark:Sprite = findMic(display);
+         return mark != null && mark.hitTestPoint(stageX,stageY,true);
       }
 
       private static function clickMic(mark:Sprite) : void
