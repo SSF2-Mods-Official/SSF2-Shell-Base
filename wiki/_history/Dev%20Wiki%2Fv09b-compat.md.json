@@ -1,5 +1,15 @@
 [
   {
+    "at": "2026-12-07T05:25:00-08:00",
+    "author": "Wex",
+    "note": "Trophy stand attack frames ask expansions.trophyStandPose, and that pose uses assets/trophy.png when the file exists."
+  },
+  {
+    "at": "2026-12-07T05:25:00-08:00",
+    "author": "Wex",
+    "note": "Trophy stand attack frames ask expansions.trophyStandPose, and that pose uses assets/trophy.png when the file exists."
+  },
+  {
     "at": "2026-12-07T05:20:00-08:00",
     "author": "Wex",
     "note": "SSF2GameObject.setYSpeed takes an optional absolute flag so trophy release does not throw #1063."

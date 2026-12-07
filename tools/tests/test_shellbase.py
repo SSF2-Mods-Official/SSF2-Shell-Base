@@ -651,5 +651,14 @@ class VanillaHashTests(unittest.TestCase):
             sb.cmd_engine(argparse.Namespace(out=None, vanilla="x", n2f="y"))
 
 
+class TrophyReleaseTests(unittest.TestCase):
+    def test_setYSpeed_accepts_releaseFoe_second_arg(self):
+        patch = (Path(__file__).resolve().parents[2]
+                 / "patches/overrides/installer-32/com.mcleodgaming.ssf2.api.SSF2GameObject.as.patch")
+        text = patch.read_text(encoding="utf-8")
+        self.assertIn("setYSpeed(value:Number, absolute:Boolean = true)", text)
+        self.assertIn("setYSpeed(value,absolute)", text)
+
+
 if __name__ == "__main__":
     unittest.main()

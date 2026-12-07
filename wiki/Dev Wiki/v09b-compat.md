@@ -508,7 +508,7 @@ Symptom: stock Trophy Stand shows a generic `attack_default` figure for expansio
 
 Cause: poses are labels on `trophystand`, not pack art.
 
-Fix: pack ships `assets/trophy.png`. If missing, first capture bakes a mid-taunt frame into that file (else `charselect.png`). `Item.forceAttack` asks `expansions.trophyStandPose`. [Expansion character folder](expansion-character-folder.md). `V09bActor` declares barrel/release helpers so capture does not `absent`.
+Fix: pack ships `assets/trophy.png`. If missing, first capture bakes a mid-taunt frame into that file (else `charselect.png`). `Item.Attack` calls `ModHost.applyPatch("expansions.trophyStandPose")` after `playFrame` when the item is `trophystand` and the frame is `attack_`. [Expansion character folder](expansion-character-folder.md). `V09bActor` declares barrel/release helpers so capture does not `absent`.
 
 Log / check: `[real_expansions] trophy stand id=<id> via=trophy.png|taunt|charselect`.
 

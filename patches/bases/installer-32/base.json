@@ -568,7 +568,7 @@
   "com/mcleodgaming/ssf2/input/GamepadManager.as": "df73f8de0671c57f75c2b0904e4e9095e1e2a9e80304c04c1de24e5facb9c401",
   "com/mcleodgaming/ssf2/input/Keyboard.as": "f630a59c541eac7a791ab03056533b9f6faa297a04b0f42918aebe1e96914790",
   "com/mcleodgaming/ssf2/interfaces/IDebugConsole.as": "e91c268ed1aaef9240661994da90c01cc19fcf2763b2a4d1500767eed9da4481",
-  "com/mcleodgaming/ssf2/items/Item.as": "b8ee54ee3b7a8ad2e99ef12193f5285f8769d601d72135d900a58da2875948bb",
+  "com/mcleodgaming/ssf2/items/Item.as": "8fa9c9536537caf8c82fb9507ca6d5f92fb506d01d65ee3bdea64c6f4afff94c",
   "com/mcleodgaming/ssf2/items/ItemsListData.as": "e3bcad0cf0e433abd931a3842c792f74bd3b305b94c004e1b5489def94b00b3e",
   "com/mcleodgaming/ssf2/menus/AllStarModeMenu.as": "c963077da75a191388effabe7b5a734beb231b23373aa4066cd5eb452e38fdcf",
   "com/mcleodgaming/ssf2/menus/ArenaCharacterSelectMenu.as": "7dfffffe60dcf282fc31824249fd1ce41f3e30718ece008f22f8cbc35ec61dfd",
