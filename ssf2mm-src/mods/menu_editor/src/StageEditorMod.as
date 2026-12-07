@@ -10,6 +10,7 @@ package
 	import flash.events.MouseEvent;
 	import flash.text.TextField;
 	import flash.filesystem.File;
+	import flash.utils.describeType;
 	import flash.utils.getQualifiedClassName;
 
 	import _shared.EngineRefs;
@@ -374,12 +375,54 @@ package
 			{
 				fn = null;
 			};
+			m_clickNames = "";
 			n = stripBackClick(m_cachedSss as DisplayObject, fn);
-			if (n > 0 || m_backTries > 30)
+			if (m_backTries == 1 || n > 0 || m_backTries > 30)
 			{
-				m_backBlocked = true;
-				log("back click blocked n=" + n);
+				m_backBlocked = (n > 0 || m_backTries > 30);
+				log("back click n=" + n + " names=" + m_clickNames + " hand=" + handVarNames());
 			};
+		}
+
+		private var m_clickNames:String;
+
+		private function handVarNames():String
+		{
+			var hand:*;
+			var xml:XML;
+			var v:XML;
+			var s:String;
+			hand = null;
+			try
+			{
+				hand = m_cachedSss ? m_cachedSss["selectHand"] : null;
+			}
+			catch (handErr:*)
+			{
+				return ("none");
+			};
+			if (!hand)
+			{
+				return ("none");
+			};
+			s = "";
+			try
+			{
+				xml = describeType(hand);
+				for each (v in xml.variable)
+				{
+					s += String(v.@name) + ",";
+					if (s.length > 160)
+					{
+						break;
+					};
+				};
+			}
+			catch (descErr:*)
+			{
+				return ("desc-fail");
+			};
+			return (s);
 		}
 
 		private function stripBackClick(node:DisplayObject, fn:Function):int
@@ -394,19 +437,15 @@ package
 			n = 0;
 			try
 			{
-				if (fn != null && node.hasEventListener(MouseEvent.CLICK))
+				if (node.hasEventListener(MouseEvent.CLICK))
 				{
-					node.removeEventListener(MouseEvent.CLICK, fn);
-				};
-				if (node.name && node.name.toLowerCase().indexOf("back") >= 0)
-				{
-					if (node is InteractiveObject)
+					if (fn != null)
 					{
-						(node as InteractiveObject).mouseEnabled = false;
+						node.removeEventListener(MouseEvent.CLICK, fn);
 					};
-					if (node is DisplayObjectContainer)
+					if (m_clickNames.length < 180)
 					{
-						(node as DisplayObjectContainer).mouseChildren = false;
+						m_clickNames += (node.name ? node.name : "?") + ",";
 					};
 					n++;
 				};
