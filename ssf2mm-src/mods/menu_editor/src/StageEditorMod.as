@@ -328,6 +328,7 @@ package
 			log("special back edit=" + (m_editing ? 1 : 0));
 			m_returnHub = true;
 			menu = m_cachedSss;
+			parkStageHand(menu);
 			if (menu && menu["removeSelf"] is Function)
 			{
 				menu["removeSelf"]();
@@ -344,6 +345,48 @@ package
 			catch (openErr:*)
 			{
 			};
+		}
+
+		/** StageSelectHand.checkHit calls backCharSelect_CLICK. GameObj is null from the mod menu. */
+		private function parkStageHand(menu:*):void
+		{
+			var hand:*;
+			var clip:DisplayObject;
+			hand = null;
+			try
+			{
+				hand = menu ? menu["selectHand"] : null;
+			}
+			catch (handErr:*)
+			{
+				hand = null;
+			};
+			if (hand)
+			{
+				try
+				{
+					menu["selectHand"] = null;
+				}
+				catch (clearErr:*)
+				{
+				};
+				clip = hand as DisplayObject;
+				if (!clip && hand["Hand"])
+				{
+					clip = hand["Hand"] as DisplayObject;
+				};
+				try
+				{
+					if (clip && clip.parent)
+					{
+						clip.parent.removeChild(clip);
+					};
+				}
+				catch (dropErr:*)
+				{
+				};
+			};
+			m_handClip = null;
 		}
 
 		private function hideReturnedCss():void
