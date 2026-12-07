@@ -1,6 +1,8 @@
 package
 {
 	import flash.display.DisplayObject;
+	import flash.display.DisplayObjectContainer;
+	import flash.display.InteractiveObject;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.display.Stage;
@@ -82,6 +84,8 @@ package
 		internal var m_cachedSss:*;
 		internal var m_menusReady:Boolean;
 		internal var m_matchGame:*;
+		private var m_backBlocked:Boolean;
+		private var m_backTries:int;
 		internal var m_allowTraining:Boolean;
 		internal var m_showExtraStages:Boolean;
 		private var m_openWait:OpenWaiter;
@@ -288,6 +292,10 @@ package
 					m_bar.attachEditButton(menu);
 					m_layout.compactFrame(null);
 					log("Stage Select shown game=" + m_matchGame + " pages=" + m_book.pageCount() + " live=" + (m_livePage + 1));
+					if (!m_matchGame)
+					{
+						blockHubBackClick();
+					};
 				};
 			}
 			catch (stepErr:*)
@@ -345,6 +353,79 @@ package
 			catch (openErr:*)
 			{
 			};
+		}
+
+		/** Hub stage select has no GameObj. The hand's click on Back calls backCharSelect_CLICK and throws #1009. */
+		internal function blockHubBackClick():void
+		{
+			var fn:Function;
+			var n:int;
+			if (m_backBlocked || m_matchGame || !m_cachedSss)
+			{
+				return;
+			};
+			m_backTries++;
+			fn = null;
+			try
+			{
+				fn = m_cachedSss["backCharSelect_CLICK"];
+			}
+			catch (fnErr:*)
+			{
+				fn = null;
+			};
+			n = stripBackClick(m_cachedSss as DisplayObject, fn);
+			if (n > 0 || m_backTries > 30)
+			{
+				m_backBlocked = true;
+				log("back click blocked n=" + n);
+			};
+		}
+
+		private function stripBackClick(node:DisplayObject, fn:Function):int
+		{
+			var box:DisplayObjectContainer;
+			var i:int;
+			var n:int;
+			if (!node)
+			{
+				return (0);
+			};
+			n = 0;
+			try
+			{
+				if (fn != null && node.hasEventListener(MouseEvent.CLICK))
+				{
+					node.removeEventListener(MouseEvent.CLICK, fn);
+				};
+				if (node.name && node.name.toLowerCase().indexOf("back") >= 0)
+				{
+					if (node is InteractiveObject)
+					{
+						(node as InteractiveObject).mouseEnabled = false;
+					};
+					if (node is DisplayObjectContainer)
+					{
+						(node as DisplayObjectContainer).mouseChildren = false;
+					};
+					n++;
+				};
+			}
+			catch (stripErr:*)
+			{
+			};
+			box = node as DisplayObjectContainer;
+			if (!box)
+			{
+				return (n);
+			};
+			i = 0;
+			while (i < box.numChildren)
+			{
+				n += stripBackClick(box.getChildAt(i), fn);
+				i++;
+			};
+			return (n);
 		}
 
 		/** StageSelectHand.checkHit calls backCharSelect_CLICK. GameObj is null from the mod menu. */
@@ -427,6 +508,8 @@ package
 				m_bar.detachEditButton();
 				m_layout.detachFrame();
 				m_cachedSss = null;
+				m_backBlocked = false;
+				m_backTries = 0;
 				m_sxpUi.unhookSxp();
 				m_sxpUi.unhookSxpInput();
 				if (m_xpBtn && m_xpBtn.parent)

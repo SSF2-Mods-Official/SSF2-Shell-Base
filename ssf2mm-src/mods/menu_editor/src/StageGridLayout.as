@@ -450,6 +450,10 @@ package
 			{
 				return;
 			};
+			if (!mod.m_matchGame)
+			{
+				mod.blockHubBackClick();
+			};
 			mappings = EditorEngine.mappings();
 			if (!mappings || !mappings.stage_select_screen)
 			{
