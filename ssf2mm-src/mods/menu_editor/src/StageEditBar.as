@@ -183,7 +183,7 @@ package
 			{
 				mod.m_backBtn.x = bottomSlotX(1);
 				mod.m_backBtn.y = y;
-				mod.m_backBtn.visible = mod.m_editing && !mod.m_returnHub;
+				mod.m_backBtn.visible = mod.m_editing;
 				mod.m_layout.hookSssHandClip(mod.m_backBtn);
 			};
 			if (mod.m_bgBtn)
@@ -275,7 +275,7 @@ package
 				top.scaleX = 1;
 				top.scaleY = 1;
 			};
-			if (!mod.m_returnHub)
+			if (!mod.m_returnHub || mod.m_editing)
 			{
 				if (mod.m_hubBack && mod.m_hubBack.parent)
 				{
