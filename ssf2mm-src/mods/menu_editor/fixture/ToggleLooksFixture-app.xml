@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<application xmlns="http://ns.adobe.com/air/application/30.0">
+  <id>ToggleLooksFixture</id>
+  <filename>ToggleLooksFixture</filename>
+  <name>Toggle looks</name>
+  <versionNumber>1.0.0</versionNumber>
+  <initialWindow>
+    <content>ToggleLooksFixture.swf</content>
+    <visible>true</visible>
+    <width>820</width>
+    <height>520</height>
+  </initialWindow>
+</application>
