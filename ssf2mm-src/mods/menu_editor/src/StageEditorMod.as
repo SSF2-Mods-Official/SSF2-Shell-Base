@@ -393,11 +393,20 @@ package
 				fn = null;
 			};
 			n = retargetHandBack(fn);
-			if (n > 0)
+			if (n > 0 && m_backTries == 0)
 			{
-				m_backBlocked = true;
-				log("back same n=" + n);
+				m_backTries = 1;
+				log("back stock off n=" + n);
 			};
+		}
+
+		private function ourHandClip(clip:*):Boolean
+		{
+			return (clip == m_backBtn || clip == m_hubBack || clip == m_editBtn || clip == m_bgBtn
+				|| clip == m_pagePrev || clip == m_pageNext || clip == m_spaceBtn
+				|| clip == m_sortBtn || clip == m_removeBtn || clip == m_restoreBtn || clip == m_addBtn
+				|| clip == m_pageBtn || clip == m_confirmBtn || clip == m_removeAllBtn
+				|| clip == m_uploadBtn || clip == m_defaultBtn || clip == m_xpBtn);
 		}
 
 		private function onHubBackClick(e:MouseEvent):void
@@ -459,21 +468,27 @@ package
 					while (i >= 0)
 					{
 						clip = arr[i];
-						if (clip && clip != m_backBtn && clip != m_hubBack)
+						if (clip && !ourHandClip(clip))
 						{
-							had = false;
 							try
 							{
-								had = Boolean(clip.hasEventListener(MouseEvent.CLICK));
-								if (fn != null)
+								clip.mouseEnabled = false;
+								clip.mouseChildren = false;
+							}
+							catch (hideErr:*)
+							{
+							};
+							try
+							{
+								if (hand["removeClickEventClipCheckBounds"] is Function)
 								{
-									clip.removeEventListener(MouseEvent.CLICK, fn);
+									hand["removeClickEventClipCheckBounds"](clip);
 								};
-								if (had && !Boolean(clip.hasEventListener(MouseEvent.CLICK)))
+								if (hand["removeClickEventClipHitTest"] is Function)
 								{
-									clip.addEventListener(MouseEvent.CLICK, onHubBackClick, false, int.MAX_VALUE);
-									n++;
+									hand["removeClickEventClipHitTest"](clip);
 								};
+								n++;
 							}
 							catch (clipErr:*)
 							{
