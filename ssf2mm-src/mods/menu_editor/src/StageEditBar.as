@@ -182,7 +182,7 @@ package
 			if (mod.m_backBtn)
 			{
 				mod.m_backBtn.x = -mod.m_layout.gameSize().w * 0.5 + 12;
-				mod.m_backBtn.y = -mod.m_layout.gameSize().h * 0.5 + 12;
+				mod.m_backBtn.y = -mod.m_layout.gameSize().h * 0.5 + 56;
 				mod.m_backBtn.visible = mod.m_editing && !mod.m_returnHub;
 			};
 			if (mod.m_bgBtn)
@@ -292,7 +292,7 @@ package
 				sub.addChild(mod.m_hubBack);
 			};
 			mod.m_hubBack.x = -mod.m_layout.gameSize().w * 0.5 + 12;
-			mod.m_hubBack.y = -mod.m_layout.gameSize().h * 0.5 + 12;
+			mod.m_hubBack.y = -mod.m_layout.gameSize().h * 0.5 + 56;
 			mod.m_hubBack.visible = true;
 		}
 
