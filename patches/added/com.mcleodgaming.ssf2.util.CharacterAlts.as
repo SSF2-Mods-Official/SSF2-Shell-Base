@@ -423,7 +423,7 @@ package com.mcleodgaming.ssf2.util
          cycle(player,character,null);
          while(node)
          {
-            if(node.refreshAltName != null)
+            if("refreshAltName" in node)
             {
                node.refreshAltName(player,character);
                break;
@@ -438,7 +438,7 @@ package com.mcleodgaming.ssf2.util
          mark.graphics.beginFill(0xFFFFFF,0);
          mark.graphics.drawRect(0,0,24 * s,24 * s);
          mark.graphics.endFill();
-         strokeMic(mark,6,0x000000,0.55);
+         strokeMic(mark,9,0x000000,1);
          strokeMic(mark,3,0xFFFFFF,1);
       }
 

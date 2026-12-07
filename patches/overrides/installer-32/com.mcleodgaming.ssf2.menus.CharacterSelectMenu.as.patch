@@ -723,7 +723,7 @@
 +         if(count >= minimum && Boolean(this.m_readyDelay.IsComplete) && !(this.m_game.GameMode == Mode.TRAINING && this.m_game.PlayerSettings[0].character == null) && !nameEntry && !(Boolean(MenuController.costumeSelectorDisplay) && Boolean(MenuController.costumeSelectorDisplay.isOnscreen())))
 ## public function setPlayer(_:int, _:String, _:Number = -1) : void
 ## why: CSS: CSS_SLOT_ACTION/SELECT hooks, keep linked-form palette, set active xp expansion, reset vault id
-@@ 1528 0 da39a3ee5e6b4b0d 28
+@@ 1528 0 da39a3ee5e6b4b0d 30
 +         var prevChar:String = null;
 +         var prevCostumeId:int = 0;
 +         var prevCostumeObj:Object = null;
@@ -752,6 +752,8 @@
 +            character = slotCtx.character as String;
 =94
 +         CharacterAlts.onSetPlayer(num,character);
++         if(this.m_charSelectionBoxes && num > 0 && num <= this.m_charSelectionBoxes.length)
++            CharacterAlts.placeVoiceMark(this.m_charSelectionBoxes[num - 1],character ? String(character) : "",num);
 @@ 1538 0 da39a3ee5e6b4b0d 14
 +               prevChar = this.m_game.PlayerSettings[num - 1].character;
 +               prevCostumeId = int(this.m_game.PlayerSettings[num - 1].costume);
