@@ -181,9 +181,10 @@ package
 			};
 			if (mod.m_backBtn)
 			{
-				mod.m_backBtn.x = -mod.m_layout.gameSize().w * 0.5 + 12;
-				mod.m_backBtn.y = -mod.m_layout.gameSize().h * 0.5 + 56;
+				mod.m_backBtn.x = bottomSlotX(1);
+				mod.m_backBtn.y = y;
 				mod.m_backBtn.visible = mod.m_editing && !mod.m_returnHub;
+				mod.m_layout.hookSssHandClip(mod.m_backBtn);
 			};
 			if (mod.m_bgBtn)
 			{
