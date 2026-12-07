@@ -162,7 +162,7 @@ Symptom: Yoshi grounded up special froze on the first egg. The stretch from the 
 
 Function: Engine `SSF2API.getProjectile` reads `clip.uid` on a class with no uid trait. `V09bApi.getProjectile` for a MovieClip uses `projectileByClip` and does not call that method. A later Yoshi test logged `dur=0 via=mc` and the match still froze, with wrap, getProjectile, `via=player-id`, and the four listens in the same second. That uid read is not the remaining stall. `V09bApi.hitch` records `gap` (time since the previous mark) and `dur` (this call) on actor wrap, `callProperty`, getCharacter, getProjectile, and listen.
 
-Log: `[v09b] hitch at=<place> n=<n> gap=<ms> dur=<ms>`. The stall is the line whose `gap` or `dur` is the multi-second number.
+Log: `[v09b] hitch at=<place> n=<n> gap=<ms> dur=<ms>`. A Yoshi press logged `at=getProjectile gap=2609 dur=0` after `at=actor n=2 dur=0`. `initialize` is the empty call immediately before `playFrame`, so `at=init` splits that gap into the stat import versus the first frame.
 
 ### Versus health HUD PA not masked for 0.9b
 

@@ -114,6 +114,9 @@ package
 
 		public function initialize():void
 		{
+			var t0:int;
+			t0 = getTimer();
+			V09bApi.hitch("init", t0, "");
 		}
 
 		public function update():void
