@@ -53,6 +53,11 @@ package
 				return (f);
 			};
 			f = checkHideExtraAndSpecial();
+			if (f)
+			{
+				return (f);
+			};
+			f = checkSharedPool();
 			return (f ? f : "");
 		}
 
@@ -97,6 +102,22 @@ package
 			if (pages.length != 2)
 			{
 				return ("opened an early page " + JSON.stringify(pages));
+			};
+			return ("");
+		}
+
+		/** A stage on page 2 is not offered on page 1. */
+		private function checkSharedPool():String
+		{
+			var placed:Array;
+			placed = ["pack_a", "pack_b"];
+			if (StageSelectRules.inAddPool("pack_a", placed))
+			{
+				return ("page 2 stage stayed in the add pool");
+			};
+			if (!StageSelectRules.inAddPool("pack_c", placed))
+			{
+				return ("unplaced stage left the add pool");
 			};
 			return ("");
 		}

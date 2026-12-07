@@ -329,7 +329,7 @@ package
 			hiddenSpecial = [];
 			added = [];
 			before = JSON.stringify(mod.m_grid);
-			mod.m_grid = StageSelectRules.layout(mod.m_grid, expansionIds, defaultIds, expansionSet, hasDefaults, mod.m_showExtraStages, mod.m_showSpecialStages, StageEditorMod.MAX_COLS, StageEditorMod.MAX_ROWS, StageEditorMod.MAX_PAGES, hiddenExtra, hiddenSpecial, added);
+			mod.m_grid = StageSelectRules.layout(mod.m_grid, expansionIds, defaultIds, expansionSet, hasDefaults, mod.m_showExtraStages, mod.m_showExtraStages, StageEditorMod.MAX_COLS, StageEditorMod.MAX_ROWS, StageEditorMod.MAX_PAGES, hiddenExtra, hiddenSpecial, added);
 			afterIds = mod.m_book.flattenAllPages();
 			i = 0;
 			while (i < added.length)

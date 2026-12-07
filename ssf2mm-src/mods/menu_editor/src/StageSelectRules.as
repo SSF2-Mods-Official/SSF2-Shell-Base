@@ -37,6 +37,16 @@ package
 			return (true);
 		}
 
+		/** A stage already on any page is out of the add list. Pages share one pool. */
+		public static function inAddPool(id:String, placed:Array):Boolean
+		{
+			if (!id)
+			{
+				return (false);
+			};
+			return (!placed || placed.indexOf(id) < 0);
+		}
+
 		public static function showInAddList(id:String, onDefault:Boolean, expansion:Boolean, showExtra:Boolean, showSpecial:Boolean):Boolean
 		{
 			if (!id)

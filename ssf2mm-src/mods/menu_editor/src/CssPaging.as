@@ -3,6 +3,7 @@ package
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
 	import flash.display.Loader;
+	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.events.MouseEvent;
@@ -216,18 +217,18 @@ package
 
 		internal function pageClip(icons:DisplayObjectContainer, id:String):DisplayObject
 		{
-			var clip:Sprite;
+			var clip:MovieClip;
 			var tf:TextField;
 			if (!isPageNav(id) || !icons)
 			{
 				return (null);
 			};
-			clip = mod.m_pageClips ? (mod.m_pageClips[id] as Sprite) : null;
+			clip = mod.m_pageClips ? (mod.m_pageClips[id] as MovieClip) : null;
 			if (clip && clip.parent == icons)
 			{
 				return (clip);
 			};
-			clip = new Sprite();
+			clip = new MovieClip();
 			clip.name = id;
 			if (id == CssEditorMod.PAGE_NEXT)
 			{

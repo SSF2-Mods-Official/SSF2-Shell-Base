@@ -84,7 +84,6 @@ package
 		internal var m_matchGame:*;
 		internal var m_allowTraining:Boolean;
 		internal var m_showExtraStages:Boolean;
-		internal var m_showSpecialStages:Boolean;
 		private var m_openWait:OpenWaiter;
 
 		public function StageEditorMod()
@@ -124,7 +123,6 @@ package
 			m_matchGame = null;
 			m_allowTraining = false;
 			m_showExtraStages = false;
-			m_showSpecialStages = false;
 			m_openWait = new OpenWaiter("sssedit", isStageSelectOnscreen, enterFromWait, log);
 		}
 

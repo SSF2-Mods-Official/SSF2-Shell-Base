@@ -32,13 +32,13 @@ package
 			{
 				return (out);
 			};
-			all = mod.m_store.collectIds(mappings, mod.m_book.otherPageRows(mod.m_livePage));
-			used = GridRows.flatten(mod.m_book.pageRows(mod.m_livePage));
+			used = mod.m_book.flattenAllPages();
+			all = mod.m_store.collectIds(mappings, [used]);
 			i = 0;
 			while (i < all.length)
 			{
 				id = String(all[i]);
-				if (used.indexOf(id) < 0 && StageSelectRules.showInAddList(id, mod.m_store.onDefaultStage(id), isRegistryStage(id), mod.m_showExtraStages, mod.m_showSpecialStages))
+				if (StageSelectRules.inAddPool(id, used) && StageSelectRules.showInAddList(id, mod.m_store.onDefaultStage(id), isRegistryStage(id), mod.m_showExtraStages, mod.m_showExtraStages))
 				{
 					out.push(id);
 				};

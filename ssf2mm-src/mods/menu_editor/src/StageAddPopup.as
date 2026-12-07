@@ -85,7 +85,6 @@ package
 			var title:TextField;
 			var closeBtn:Sprite;
 			var extrasBtn:Sprite;
-			var specialBtn:Sprite;
 			var addAllBtn:Sprite;
 			var trainBtn:Sprite;
 			title = new TextField();
@@ -110,14 +109,8 @@ package
 			extrasBtn.name = "extras";
 			mod.m_addPopup.addChild(extrasBtn);
 			mod.m_layout.hookSssHandClip(extrasBtn);
-			specialBtn = mod.m_bar.makeBarButton("Special", onSpecialToggleClick);
-			specialBtn.x = extrasBtn.x + StageEditorMod.BTN_W + 8;
-			specialBtn.y = 38;
-			specialBtn.name = "special";
-			mod.m_addPopup.addChild(specialBtn);
-			mod.m_layout.hookSssHandClip(specialBtn);
 			addAllBtn = mod.m_bar.makeBarButton("Add All", onAddAllClick);
-			addAllBtn.x = specialBtn.x + StageEditorMod.BTN_W + 8;
+			addAllBtn.x = extrasBtn.x + StageEditorMod.BTN_W + 8;
 			addAllBtn.y = 38;
 			addAllBtn.name = "addAll";
 			mod.m_addPopup.addChild(addAllBtn);
@@ -336,8 +329,8 @@ package
 				hold.addChild(mod.m_catalog.makeStageTileLabel(id, StageEditorMod.ADD_TILE_W, StageEditorMod.ADD_TILE_H, 0, 0));
 			};
 			hold.addEventListener(MouseEvent.CLICK, onAddHoldClick);
-			hold.addEventListener(MouseEvent.MOUSE_OVER, mod.m_bar.onBarButtonOver);
-			hold.addEventListener(MouseEvent.MOUSE_OUT, mod.m_bar.onBarButtonOut);
+			hold.addEventListener(MouseEvent.MOUSE_OVER, onAddHoldOver);
+			hold.addEventListener(MouseEvent.MOUSE_OUT, onAddHoldOut);
 			mod.m_layout.hookSssHandClip(hold);
 			return (hold);
 		}
@@ -353,8 +346,8 @@ package
 				{
 					mod.m_layout.unhookSssHandClip(hold);
 					hold.removeEventListener(MouseEvent.CLICK, onAddHoldClick);
-					hold.removeEventListener(MouseEvent.MOUSE_OVER, mod.m_bar.onBarButtonOver);
-					hold.removeEventListener(MouseEvent.MOUSE_OUT, mod.m_bar.onBarButtonOut);
+					hold.removeEventListener(MouseEvent.MOUSE_OVER, onAddHoldOver);
+					hold.removeEventListener(MouseEvent.MOUSE_OUT, onAddHoldOut);
 					if (hold.parent)
 					{
 						hold.parent.removeChild(hold);
@@ -362,6 +355,26 @@ package
 				};
 			};
 			m_addHolds = {};
+		}
+
+		private function onAddHoldOver(e:MouseEvent):void
+		{
+			var hold:Sprite;
+			hold = e.currentTarget as Sprite;
+			if (hold)
+			{
+				hold.alpha = 0.85;
+			};
+		}
+
+		private function onAddHoldOut(e:MouseEvent):void
+		{
+			var hold:Sprite;
+			hold = e.currentTarget as Sprite;
+			if (hold)
+			{
+				hold.alpha = 1;
+			};
 		}
 
 		private function onAddHoldClick(e:MouseEvent):void
@@ -491,7 +504,6 @@ package
 			var field:TextField;
 			var trainBtn:Sprite;
 			var extrasBtn:Sprite;
-			var specialBtn:Sprite;
 			var prevBtn:Sprite;
 			var nextBtn:Sprite;
 			var counter:TextField;
@@ -519,11 +531,6 @@ package
 			if (extrasBtn)
 			{
 				extrasBtn.alpha = mod.m_showExtraStages ? 1 : 0.4;
-			};
-			specialBtn = mod.m_addPopup.getChildByName("special") as Sprite;
-			if (specialBtn)
-			{
-				specialBtn.alpha = mod.m_showSpecialStages ? 1 : 0.4;
 			};
 			ids = mod.m_catalog.unusedIds();
 			pageSize = addPageSize();
@@ -561,26 +568,7 @@ package
 			{
 				if (mod.m_host)
 				{
-					mod.m_host.notify(mod.m_showExtraStages ? "Showing extra stages." : "Hiding extra stages.");
-				};
-			}
-			catch (err:*)
-			{
-			};
-		}
-
-		private function onSpecialToggleClick(e:MouseEvent):void
-		{
-			e.stopPropagation();
-			mod.m_showSpecialStages = !mod.m_showSpecialStages;
-			mod.m_addScroll = 0;
-			mod.m_store.syncMissingExpansions();
-			rebuildAddPopup();
-			try
-			{
-				if (mod.m_host)
-				{
-					mod.m_host.notify(mod.m_showSpecialStages ? "Showing special stages." : "Hiding special stages.");
+					mod.m_host.notify(mod.m_showExtraStages ? "Showing extra and special stages." : "Hiding extra and special stages.");
 				};
 			}
 			catch (err:*)

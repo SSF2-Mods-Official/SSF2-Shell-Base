@@ -68,6 +68,9 @@ package
 		private var m_hubPick:Boolean;
 		private var m_backUp:Boolean;
 		private var m_filePath:String;
+		/** Decoded picture, moved between menus so a switch does not reload and flash. */
+		private var m_fileBitmap:Bitmap;
+		private var m_fileBitmapPath:String;
 		private var m_gifBitmap:Bitmap;
 		private var m_gifFrames:Array;
 		private var m_gifIndex:int;
@@ -2289,6 +2292,14 @@ package
 			{
 				return;
 			};
+			lower = m_filePath.toLowerCase();
+			if (m_fileBitmap && m_fileBitmap.bitmapData && m_fileBitmapPath == m_filePath
+				&& lower.indexOf(".mp4") < 0 && lower.indexOf(".flv") < 0 && lower.indexOf(".gif") < 0)
+			{
+				attachFileBitmap(container);
+				EngineRefs.gameLog("[menu_background] picture reuse");
+				return;
+			};
 			stopMedia();
 			try
 			{
@@ -2300,7 +2311,6 @@ package
 			catch (clearErr:*)
 			{
 			};
-			lower = m_filePath.toLowerCase();
 			if (lower.indexOf(".mp4") >= 0 || lower.indexOf(".flv") >= 0)
 			{
 				video = new Video(853, 480);
@@ -2350,17 +2360,53 @@ package
 			loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function (ev:Event):void
 			{
 				var bmp:Bitmap = loader.content as Bitmap;
-				if (bmp)
+				if (!bmp)
 				{
-					bmp.smoothing = true;
-					bmp.width = 853;
-					bmp.height = 480;
-					bmp.x = -426;
-					bmp.y = -240;
+					return;
 				};
+				bmp.smoothing = true;
+				bmp.width = 853;
+				bmp.height = 480;
+				bmp.x = -426;
+				bmp.y = -240;
+				m_fileBitmap = bmp;
+				m_fileBitmapPath = m_filePath;
+				if (bmp.parent)
+				{
+					bmp.parent.removeChild(bmp);
+				};
+				if (loader.parent)
+				{
+					loader.parent.removeChild(loader);
+				};
+				attachFileBitmap(container);
+				EngineRefs.gameLog("[menu_background] picture load");
 			});
 			loader.load(new URLRequest(file.url));
 			container.addChild(loader);
+		}
+
+		private function attachFileBitmap(container:*):void
+		{
+			if (!m_fileBitmap || !container)
+			{
+				return;
+			};
+			try
+			{
+				while (container.numChildren > 0)
+				{
+					container.removeChildAt(0);
+				};
+			}
+			catch (clearErr:*)
+			{
+			};
+			if (m_fileBitmap.parent)
+			{
+				m_fileBitmap.parent.removeChild(m_fileBitmap);
+			};
+			container.addChild(m_fileBitmap);
 		}
 
 		private function onGifFrame(e:Event):void
