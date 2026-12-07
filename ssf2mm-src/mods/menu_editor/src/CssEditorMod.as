@@ -899,32 +899,35 @@ package
 
 		internal function layoutVersusPage():void
 		{
-			var MC:*;
 			var menu:*;
 			var n:int;
+			var q:String;
 			if (m_editing)
 			{
 				return;
 			};
 			menu = m_menu;
-			try
+			if (!menu)
 			{
-				MC = EngineRefs.MenuController;
-				if (MC && MC["vsMenu"])
-				{
-					menu = MC["vsMenu"];
-				};
-			}
-			catch (menuErr:*)
-			{
+				return;
 			};
+			/* Training and Classic keep their own CharMCHash. Laying out vsMenu leaves that grid on page 1. */
+			refreshMenuCssIcons(menu);
 			layoutSavedOnce(menu);
 			n = 0;
 			if (m_pages && m_page >= 0 && m_page < m_pages.length)
 			{
 				n = GridRows.flatten(m_pages[m_page] as Array).length;
 			};
-			cssLog("versus page=" + (m_page + 1) + " ids=" + n);
+			q = "";
+			try
+			{
+				q = getQualifiedClassName(menu);
+			}
+			catch (nameErr:*)
+			{
+			};
+			cssLog("css page=" + (m_page + 1) + " ids=" + n + " menu=" + q);
 		}
 
 		private function layoutSavedOnce(menu:*):void
