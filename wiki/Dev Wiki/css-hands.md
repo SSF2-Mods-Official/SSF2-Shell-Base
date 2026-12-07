@@ -45,6 +45,14 @@ Function: `Chip.checkGrab`. It returns when the hand, `hitBox`, chip, or charact
 
 Log: no `Error #2007` from `Chip/checkGrab` after leaving a match for the jukebox.
 
+### Options after Versus crashes in Chip.checkControls
+
+Symptom: Leaving Versus with the pad back to Options throws TypeError #1009 at `Chip.checkControls` from `Chip.checkGrab`, `stage=0 started=0`, and recovers to the title.
+
+Function: `Chip.checkControls`. It returns when the character-select menu, `GameObj`, `m_keys`, or `m_hand` is missing. `checkGrab` still runs while that menu reports on screen.
+
+Log: no `Error #1009` from `Chip/checkControls` after pad back to Options.
+
 ### Edit CSS after Versus crashes in Chip.checkGrab
 
 Symptom: Versus, then Mod Menu, then Edit character select throws TypeError #1009 in `Chip.checkControls` / `checkGrab` and recovers to the title. Function: `CssEditorMod.enterLiveEdit`. Log: `edit enter host=1` and no `Error #1009`.

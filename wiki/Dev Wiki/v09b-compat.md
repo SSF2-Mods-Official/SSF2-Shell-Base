@@ -156,6 +156,14 @@ From `SSF2 Shell Base`: compile the stub first (`python …/n2f.py asconfig --pr
 
 ## Fixed
 
+### 0.9b script #1069 isDead on Projectile
+
+Symptom: A 0.9b attack frame throws ReferenceError #1069 `isDead` on `com.mcleodgaming.ssf2.engine.Projectile`. The match stays up.
+
+Function: `Projectile.isDead`. `V09bApi.getCharacter` returns the engine character, so `getCurrentProjectile()` is the engine projectile. That class had `Dead` and no `isDead()`. `isDead` returns `Dead`. Character SWFs stay as shipped.
+
+Log: no `Property isDead not found on com.mcleodgaming.ssf2.engine.Projectile`.
+
 ### First egg getProjectile reads uid
 
 Symptom: Yoshi grounded up special froze on the first egg. The stretch from the second actor wrap to `getCharacter` was 2708ms, then 18ms and 12ms. `getCharacter` was 2ms. The listens were 0–1ms.
