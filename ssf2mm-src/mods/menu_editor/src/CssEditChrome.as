@@ -323,8 +323,9 @@ package
 			removing = mod.m_editing && mod.m_mode == CssEditorMod.MODE_REMOVE;
 			y = bottom;
 			x = left + CssEditorMod.EDIT_W + 6;
-			placeBar(mod.m_sortBtn, x, y, mod.m_editing, mod.m_mode == CssEditorMod.MODE_SORT ? 1 : 0.45);
-			x += BTN_W + 6;
+			placeBar(mod.m_sortBtn, x, y, mod.m_editing, 1);
+			EditBar.paintPill(mod.m_sortBtn, removing, 168, CssEditorMod.BTN_H);
+			x += 168 + 6;
 			placeBar(mod.m_addBtn, x, y, mod.m_editing && !removing, mod.m_mode == CssEditorMod.MODE_ADD ? 1 : 0.85);
 			if (mod.m_editing && !removing)
 			{
@@ -335,8 +336,7 @@ package
 			{
 				x += BTN_W + 6;
 			};
-			placeBar(mod.m_removeBtn, x, y, mod.m_editing, removing ? 1 : 0.45);
-			x += BTN_W + 6;
+			placeBar(mod.m_removeBtn, x, y, false, 1);
 			placeBar(mod.m_restoreBtn, x, y, mod.m_editing && !removing, 1);
 			if (mod.m_editing && !removing)
 			{

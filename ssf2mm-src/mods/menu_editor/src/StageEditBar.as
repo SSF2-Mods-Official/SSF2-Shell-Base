@@ -124,7 +124,7 @@ package
 			var w:Number;
 			var h:Number;
 			var color:uint;
-			if (!btn)
+			if (!btn || btn.name == "modePill")
 			{
 				return (btn);
 			};
@@ -206,17 +206,15 @@ package
 			layoutPageArrows(clusterY);
 			if (mod.m_sortBtn)
 			{
-				mod.m_sortBtn.x = bottomSlotX(2);
+				mod.m_sortBtn.name = "modePill";
+				mod.m_sortBtn.x = bottomSlotX(3);
 				mod.m_sortBtn.y = y;
 				mod.m_sortBtn.visible = mod.m_editing;
-				mod.m_sortBtn.alpha = mod.m_mode == StageEditorMod.MODE_SORT ? 1 : 0.4;
+				EditBar.paintPill(mod.m_sortBtn, mod.m_mode == StageEditorMod.MODE_REMOVE, BAR_W * 2 + 6, BAR_H);
 			};
 			if (mod.m_removeBtn)
 			{
-				mod.m_removeBtn.x = bottomSlotX(3);
-				mod.m_removeBtn.y = y;
-				mod.m_removeBtn.visible = mod.m_editing;
-				mod.m_removeBtn.alpha = mod.m_mode == StageEditorMod.MODE_REMOVE ? 1 : 0.4;
+				mod.m_removeBtn.visible = false;
 			};
 			if (mod.m_restoreBtn)
 			{
@@ -532,7 +530,8 @@ package
 			{
 				return;
 			};
-			setEditMode(StageEditorMod.MODE_SORT);
+			setEditMode(mod.m_mode == StageEditorMod.MODE_REMOVE ? StageEditorMod.MODE_SORT : StageEditorMod.MODE_REMOVE);
+			mod.log("mode pill remove=" + (mod.m_mode == StageEditorMod.MODE_REMOVE ? 1 : 0));
 		}
 
 		private function onRemoveButtonClick(e:MouseEvent):void

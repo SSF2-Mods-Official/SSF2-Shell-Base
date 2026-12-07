@@ -52,6 +52,34 @@ package
 			return (btn);
 		}
 
+		/** Look 4: one pill. The light half sits on SORT or REMOVE. */
+		public static function paintPill(btn:Sprite, remove:Boolean, w:Number, h:Number):void
+		{
+			var word:TextField;
+			if (!btn)
+			{
+				return;
+			};
+			btn.graphics.clear();
+			s_width[btn] = w;
+			btn.graphics.beginFill(remove ? 0xC4483A : 0xE8A020, 1);
+			btn.graphics.drawRoundRect(0, 0, w, h, h, h);
+			btn.graphics.endFill();
+			btn.graphics.beginFill(0xF4F1E8, 1);
+			btn.graphics.drawRoundRect(remove ? w * 0.5 : 3, 3, w * 0.5 - 3, h - 6, h, h);
+			btn.graphics.endFill();
+			word = btn.getChildByName("label") as TextField;
+			if (word)
+			{
+				word.defaultTextFormat = new TextFormat("_sans", 12, 0x1A1204, true);
+				word.text = remove ? "REMOVE" : "SORT";
+				word.setTextFormat(word.defaultTextFormat);
+				word.x = (remove ? w * 0.5 : 0) + (w * 0.5 - word.width) * 0.5;
+				word.y = int((h - word.height) * 0.5);
+			};
+			btn.alpha = 1;
+		}
+
 		/** Sets the label and re-centers it; no-op when the text already matches. */
 		public static function setLabel(btn:Sprite, label:String):void
 		{

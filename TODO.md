@@ -1,3 +1,3 @@
 # TODO
 
-1. Nothing queued from Versus CSS paging.
+1. Nothing queued from the mode pill.

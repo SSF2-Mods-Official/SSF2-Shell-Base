@@ -55,8 +55,17 @@ package
 
 		internal function onSortClick(e:MouseEvent):void
 		{
-			mod.m_mode = CssEditorMod.MODE_SORT;
+			if (mod.m_mode == CssEditorMod.MODE_REMOVE)
+			{
+				mod.m_mode = CssEditorMod.MODE_SORT;
+			}
+			else
+			{
+				mod.m_mode = CssEditorMod.MODE_REMOVE;
+				mod.m_removeIds = {};
+			};
 			mod.m_addUi.closeAddPopup();
+			mod.cssLog("mode pill remove=" + (mod.m_mode == CssEditorMod.MODE_REMOVE ? 1 : 0));
 			mod.m_chrome.layoutBar();
 		}
 
