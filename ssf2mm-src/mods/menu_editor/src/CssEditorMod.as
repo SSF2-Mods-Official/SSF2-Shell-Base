@@ -1267,8 +1267,8 @@ package
 			};
 			m_offFrames = 0;
 			m_menu = menu;
-			/* Only the editor. Play Versus must not leave on a held Special while the roster fills. */
-			if (m_editing && !stageSelectCovering() && m_input.takeSpecialEdge())
+			/* CSS is already on screen here. Do not read stageSelectMenu — that getter builds Stage Select and the edit screen stops. */
+			if (m_editing && m_input.takeSpecialEdge())
 			{
 				leaveOnSpecial(menu);
 				return;
@@ -1403,22 +1403,6 @@ package
 				m_returnHub = false;
 				returnToModMenu();
 			};
-		}
-
-		private function stageSelectCovering():Boolean
-		{
-			var MC:*;
-			var menu:*;
-			try
-			{
-				MC = EngineRefs.MenuController;
-				menu = MC ? MC["stageSelectMenu"] : null;
-				return (menu && menu["isOnscreen"] is Function && Boolean(menu["isOnscreen"]()));
-			}
-			catch (err:*)
-			{
-			};
-			return (false);
 		}
 
 		/** Special leaves this screen. Chip.checkControls is not used when GameObj is missing. */
