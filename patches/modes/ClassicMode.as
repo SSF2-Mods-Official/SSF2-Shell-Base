@@ -52,15 +52,32 @@ package
       
       public static function getNextOpponent(param1:Array = null) : String
       {
+         var _loc6_:int = 0;
          var _loc2_:String = SSF2API.getRandomCharacterID();
-         if(param1 != null)
+         while(_loc6_ < 40 && !opponentCanSpawn(_loc2_,param1))
          {
-            while(param1.indexOf(_loc2_) >= 0)
-            {
-               _loc2_ = SSF2API.getRandomCharacterID();
-            }
+            _loc2_ = SSF2API.getRandomCharacterID();
+            _loc6_++;
          }
+         if(!opponentCanSpawn(_loc2_,param1))
+         {
+            _loc2_ = "mario";
+         }
+         SSF2API.print("[classic] opponent id=" + _loc2_);
          return _loc2_;
+      }
+      
+      private static function opponentCanSpawn(param1:String, param2:Array) : Boolean
+      {
+         if(!param1 || param1 == "random")
+         {
+            return false;
+         }
+         if(param2 != null && param2.indexOf(param1) >= 0)
+         {
+            return false;
+         }
+         return ClassicModeData.seriesList[param1] != null;
       }
       
       public static function getNextStage(param1:String, param2:Array = null) : String
