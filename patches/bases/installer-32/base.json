@@ -652,7 +652,7 @@
   "com/mcleodgaming/ssf2/platforms/Platform.as": "0c1f51300b290addaaa990bca02638656cb317a837fdd0b02f70ba3159382216",
   "com/mcleodgaming/ssf2/platforms/PlatformMovement.as": "45fc5e5a3d1877cdb0663119d08ceb11aa74166764e51babe497d9fff1cbc3ff",
   "com/mcleodgaming/ssf2/util/Base64.as": "75058484aed046d7d7b5f04fc2099dc7d19cbac1dda74ab94b3f66117b7eef91",
-  "com/mcleodgaming/ssf2/util/CharacterAlts.as": "de4c8b5c3f6fca40b09aa8c4d942ba4bb391b37457399b1ea6d3056e080c35a3",
+  "com/mcleodgaming/ssf2/util/CharacterAlts.as": "e7a2fd85abab055f496a7f3ba6e5797aaaab4e98da2eef91a8b23e5ed78cc7ce",
   "com/mcleodgaming/ssf2/util/Controller.as": "a42b4450b4873afc09dd675c5953ad7353d43fca3d5a2b7ef090a2dcae041f0e",
   "com/mcleodgaming/ssf2/util/ControlsObject.as": "8d6f00741cb7770a337b769a0063da1ffbb1946edf915cc4d1247de2226c126c",
   "com/mcleodgaming/ssf2/util/CountryRegionData.as": "67f000eb006066c83068996e91cf05f0b37ba454013e6a691e4e3934642fd877",

@@ -5,6 +5,7 @@ package com.mcleodgaming.ssf2.util
    import flash.display.JointStyle;
    import flash.display.LineScaleMode;
    import flash.display.Sprite;
+   import flash.events.MouseEvent;
    import flash.filesystem.File;
    import flash.filesystem.FileMode;
    import flash.filesystem.FileStream;
@@ -294,9 +295,22 @@ package com.mcleodgaming.ssf2.util
          return next;
       }
 
-      /** CSS keeps the vanilla name. A mic sits beside it when the character has alts. */
+      /** CSS name while an alt is picked. Null keeps the vanilla display name. */
       public static function label(player:int, character:String, stockName:String) : String
       {
+         var list:Array = cycleList(character);
+         var alt:int = picked(player,character);
+         var entry:Object = null;
+         if(alt <= 0 || !list || alt > list.length)
+         {
+            return null;
+         }
+         entry = list[alt - 1];
+         if(entry && entry.name && String(entry.name).length > 0)
+         {
+            GameLog.write("[alts] label p=" + player + " " + entry.name);
+            return String(entry.name);
+         }
          return null;
       }
 
@@ -310,7 +324,7 @@ package com.mcleodgaming.ssf2.util
             return;
          }
          mark = display.getChildByName("alt_mic") as Sprite;
-         if(count(character) <= 0)
+         if(!character || character == "random" || count(character) <= 0)
          {
             if(mark && mark.parent)
             {
@@ -322,28 +336,72 @@ package com.mcleodgaming.ssf2.util
          {
             mark = new Sprite();
             mark.name = "alt_mic";
-            mark.mouseEnabled = false;
+            mark.mouseEnabled = true;
             mark.mouseChildren = false;
+            mark.buttonMode = true;
             drawMicVocal(mark);
+            mark.addEventListener(MouseEvent.MOUSE_DOWN,onMicDown);
+            mark.addEventListener(MouseEvent.MOUSE_UP,onMicUp);
             display.addChild(mark);
-         }
-         txt = display.getChildByName("playerTxt");
-         if(!txt)
-         {
-            txt = display["playerTxt"];
-         }
-         if(txt)
-         {
-            mark.x = txt.x + txt.textWidth + 6;
-            mark.y = txt.y + Math.max(0,(txt.height - 14) / 2);
+            txt = display.getChildByName("playerTxt");
+            if(!txt)
+            {
+               txt = display["playerTxt"];
+            }
+            if(!isNaN(m_markX))
+            {
+               mark.x = m_markX;
+               mark.y = m_markY;
+            }
+            else if(txt)
+            {
+               mark.x = txt.x + txt.textWidth + 6;
+               mark.y = txt.y + Math.max(0,(txt.height - 16) / 2);
+            }
          }
          GameLog.write("[alts] voice mark character=" + character);
       }
 
+      private static var m_markX:Number = NaN;
+      private static var m_markY:Number = NaN;
+
+      private static function onMicDown(e:MouseEvent) : void
+      {
+         var mark:Sprite = e.currentTarget as Sprite;
+         if(mark)
+         {
+            mark.startDrag();
+            if(mark.stage)
+            {
+               mark.stage.addEventListener(MouseEvent.MOUSE_UP,onMicUp);
+            }
+         }
+      }
+
+      private static function onMicUp(e:MouseEvent) : void
+      {
+         var mark:Sprite = e.currentTarget as Sprite;
+         if(!mark)
+         {
+            return;
+         }
+         mark.stopDrag();
+         if(mark.stage)
+         {
+            mark.stage.removeEventListener(MouseEvent.MOUSE_UP,onMicUp);
+         }
+         m_markX = mark.x;
+         m_markY = mark.y;
+         GameLog.write("[alts] voice mark x=" + mark.x + " y=" + mark.y);
+      }
+
       private static function drawMicVocal(mark:Sprite) : void
       {
-         var s:Number = 0.62;
-         mark.graphics.lineStyle(1.4,0xFFFFFF,1,false,LineScaleMode.NORMAL,CapsStyle.ROUND,JointStyle.ROUND);
+         var s:Number = 0.9;
+         mark.graphics.beginFill(0xFFFFFF,0);
+         mark.graphics.drawRect(0,0,24 * s,24 * s);
+         mark.graphics.endFill();
+         mark.graphics.lineStyle(3,0xFFFFFF,1,false,LineScaleMode.NORMAL,CapsStyle.ROUND,JointStyle.ROUND);
          mark.graphics.drawCircle(16 * s,7 * s,5 * s);
          mark.graphics.moveTo(11 * s,7.6 * s);
          mark.graphics.lineTo(5 * s,15.8 * s);
