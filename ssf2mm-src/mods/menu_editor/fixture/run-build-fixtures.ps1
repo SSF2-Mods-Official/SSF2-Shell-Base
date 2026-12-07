@@ -23,3 +23,14 @@ $result = ""
 if (Test-Path -LiteralPath $resultPath) { $result = (Get-Content -LiteralPath $resultPath -Raw).Trim() }
 Write-Output "pages $result"
 if ($result -ne "OK") { exit 1 }
+$out3 = Join-Path $here "StageSelectRulesFixture.swf"
+java -jar (Join-Path $sdk "lib\mxmlc.jar") +flexlib=frameworks "-load-config+=$sdk\frameworks\air-config.xml" "-source-path=$src" "-output=$out3" (Join-Path $here "StageSelectRulesFixture.as")
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$rulesAdl = "C:\aflex_sdk\bin\adl.exe"
+if (-not (Test-Path -LiteralPath $rulesAdl)) { $rulesAdl = $adl }
+& $rulesAdl -nodebug (Join-Path $here "StageSelectRulesFixture-app.xml") $here
+$resultPath = Join-Path $env:APPDATA "StageSelectRulesFixture\Local Store\stage-select-rules-fixture.txt"
+$result = ""
+if (Test-Path -LiteralPath $resultPath) { $result = (Get-Content -LiteralPath $resultPath -Raw).Trim() }
+Write-Output "stage-select $result"
+if ($result -ne "OK") { exit 1 }

@@ -38,7 +38,7 @@ package
 			while (i < all.length)
 			{
 				id = String(all[i]);
-				if (used.indexOf(id) < 0 && (mod.m_showExtraStages || !mod.m_store.isExtraAddStage(id)))
+				if (used.indexOf(id) < 0 && StageSelectRules.showInAddList(id, mod.m_store.onDefaultStage(id), isRegistryStage(id), mod.m_showExtraStages, mod.m_showSpecialStages))
 				{
 					out.push(id);
 				};

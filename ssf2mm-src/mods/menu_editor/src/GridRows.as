@@ -736,7 +736,7 @@ package
 		/**
 		 * Puts id on the first page with room from startPage (each page is maxCols x maxRows), else on a new page.
 		 * Returns the page index, or -1 when every page is full and maxPages is reached.
-		 * startPage 1 skips page 1 so expansion stages land on page 2+.
+		 * startPage 0 fills page 1 before later pages.
 		 */
 		public static function placeOnFirstOpenPage(pages:Array, id:String, maxCols:int, maxRows:int, maxPages:int, startPage:int = 0):int
 		{

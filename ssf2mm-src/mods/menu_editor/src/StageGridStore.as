@@ -256,7 +256,7 @@ package
 		}
 
 		/**
-		 * Places new expansion stages onto the live grid (page 2+) without reloading the save.
+		 * Packs the live grid from page 1 and places expansion stages that are not on it.
 		 * Used when Stage Select opens in edit mode after expansions have finished discovering.
 		 */
 		internal function syncMissingExpansions():void
@@ -270,82 +270,110 @@ package
 		private function placeMissingExpansionStages():Boolean
 		{
 			var extras:Array;
+			var expansionIds:Array;
+			var expansionSet:Object;
+			var defaultIds:Object;
+			var hasDefaults:Boolean;
+			var hiddenExtra:Array;
+			var hiddenSpecial:Array;
+			var added:Array;
+			var before:String;
+			var afterIds:Array;
 			var seen:Object;
-			var used:Object;
-			var changed:Boolean;
-			var placed:Array;
-			var ids:Array;
 			var i:int;
 			var id:String;
-			extras = mod.m_catalog.stageExpansionList();
-			if (!extras || extras.length <= 0)
+			var flat:Array;
+			if (!mod.m_grid)
 			{
-				return (false);
+				mod.m_grid = mod.m_book.emptyGrid();
+			};
+			extras = mod.m_catalog.stageExpansionList();
+			expansionIds = [];
+			expansionSet = {};
+			i = 0;
+			while (extras && i < extras.length)
+			{
+				id = extras[i] ? String(extras[i].id) : "";
+				i++;
+				if (!id || expansionSet[id])
+				{
+					continue;
+				};
+				expansionSet[id] = true;
+				expansionIds.push(id);
+			};
+			defaultIds = {};
+			hasDefaults = false;
+			if (mod.m_defaultGrid)
+			{
+				flat = [];
+				i = 0;
+				while (i < mod.m_defaultGrid.length)
+				{
+					GridRows.appendMissing(flat, GridRows.flatten(mod.m_defaultGrid[i] as Array), []);
+					i++;
+				};
+				i = 0;
+				while (i < flat.length)
+				{
+					id = String(flat[i]);
+					if (id)
+					{
+						defaultIds[id] = true;
+						hasDefaults = true;
+					};
+					i++;
+				};
+			};
+			hiddenExtra = [];
+			hiddenSpecial = [];
+			added = [];
+			before = JSON.stringify(mod.m_grid);
+			mod.m_grid = StageSelectRules.layout(mod.m_grid, expansionIds, defaultIds, expansionSet, hasDefaults, mod.m_showExtraStages, mod.m_showSpecialStages, StageEditorMod.MAX_COLS, StageEditorMod.MAX_ROWS, StageEditorMod.MAX_PAGES, hiddenExtra, hiddenSpecial, added);
+			afterIds = mod.m_book.flattenAllPages();
+			i = 0;
+			while (i < added.length)
+			{
+				id = String(added[i]);
+				if (afterIds.indexOf(id) < 0)
+				{
+					mod.log("auto-place full id=" + id);
+				}
+				else
+				{
+					mod.log("auto-placed expansion " + id);
+				};
+				i++;
 			};
 			seen = EditorSave.loadIdSet(mod.m_host, SAVE_SEEN_EXPANSIONS);
-			used = {};
-			ids = mod.m_book.flattenAllPages();
 			i = 0;
-			while (i < ids.length)
+			while (i < afterIds.length)
 			{
-				id = String(ids[i]);
+				id = String(afterIds[i]);
 				if (id)
 				{
-					used[id] = true;
 					seen[id] = true;
 				};
 				i++;
 			};
-			changed = false;
-			placed = [];
-			i = 0;
-			while (i < extras.length)
-			{
-				id = extras[i] ? String(extras[i].id) : "";
-				i++;
-				// Only skip when already on the grid. `seen` alone used to block re-place
-				// after a pack reinstall or a manual remove from Stage Select.
-				if (!id || used[id])
-				{
-					continue;
-				};
-				if (!tryPlaceOnFirstOpenPage(id))
-				{
-					mod.log("auto-place full id=" + id);
-					continue;
-				};
-				used[id] = true;
-				seen[id] = true;
-				changed = true;
-				placed.push(id);
-				mod.log("auto-placed expansion " + id);
-			};
 			EditorSave.writeIdSet(mod.m_host, SAVE_SEEN_EXPANSIONS, seen);
-			if (changed && placed.length > 0)
+			mod.log("pages=" + mod.m_book.pageCount() + " counts=" + mod.pageCountsLog() + " hidden extra=" + hiddenExtra.join(",") + " special=" + hiddenSpecial.join(","));
+			if (added.length > 0)
 			{
 				try
 				{
 					if (mod.m_host)
 					{
-						mod.m_host.notify(placed.length == 1
-							? ("Added " + mod.m_catalog.stageDisplayName(String(placed[0])) + " to Stage Select.")
-							: ("Added " + placed.length + " new stages to Stage Select."));
+						mod.m_host.notify(added.length == 1
+							? ("Added " + mod.m_catalog.stageDisplayName(String(added[0])) + " to Stage Select.")
+							: ("Added " + added.length + " new stages to Stage Select."));
 					};
 				}
 				catch (err:*)
 				{
 				};
 			};
-			return (changed);
-		}
-
-		private function tryPlaceOnFirstOpenPage(id:String):Boolean
-		{
-			if (!mod.m_grid)
-			{
-				mod.m_grid = mod.m_book.emptyGrid();
-			};
-			return (GridRows.placeOnFirstOpenPage(mod.m_grid, id, StageEditorMod.MAX_COLS, StageEditorMod.MAX_ROWS, StageEditorMod.MAX_PAGES, 1) >= 0);
+			return (JSON.stringify(mod.m_grid) != before);
 		}
 
 		private function appendExtraPages():void
@@ -699,23 +727,33 @@ package
 			return (false);
 		}
 
+		internal function onDefaultStage(id:String):Boolean
+		{
+			var i:int;
+			if (!id || !mod.m_defaultGrid)
+			{
+				return (false);
+			};
+			i = 0;
+			while (i < mod.m_defaultGrid.length)
+			{
+				if (GridRows.inRows(mod.m_defaultGrid[i] as Array, id))
+				{
+					return (true);
+				};
+				i++;
+			};
+			return (false);
+		}
+
 		internal function isExtraAddStage(id:String):Boolean
 		{
-			var mappings:Object;
-			if (!id || id == "random" || id == "xpstage")
-			{
-				return (false);
-			};
-			if (mod.m_catalog.isRegistryStage(id))
-			{
-				return (false);
-			};
-			mappings = EditorEngine.mappings();
-			if (mappings && mappings.stage && mappings.stage[id])
-			{
-				return (false);
-			};
-			return (mod.m_catalog.hasStageFile(id));
+			return (StageSelectRules.isExtraStage(id, onDefaultStage(id), mod.m_catalog.isRegistryStage(id)));
+		}
+
+		internal function isSpecialAddStage(id:String):Boolean
+		{
+			return (StageSelectRules.isSpecialStage(id));
 		}
 
 		internal function collectIds(mappings:Object, otherRows:Array):Array

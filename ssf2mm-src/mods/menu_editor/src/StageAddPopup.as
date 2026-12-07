@@ -14,7 +14,7 @@ package
 
 	/**
 	 * The Add stages popup: paged tiles of unused stages, Add All, the Extras and Training
-	 * toggles, and the page-count field.
+	 * toggles, the Special toggle, and the page-count field.
 	 */
 	public class StageAddPopup
 	{
@@ -85,6 +85,7 @@ package
 			var title:TextField;
 			var closeBtn:Sprite;
 			var extrasBtn:Sprite;
+			var specialBtn:Sprite;
 			var addAllBtn:Sprite;
 			var trainBtn:Sprite;
 			title = new TextField();
@@ -109,8 +110,14 @@ package
 			extrasBtn.name = "extras";
 			mod.m_addPopup.addChild(extrasBtn);
 			mod.m_layout.hookSssHandClip(extrasBtn);
+			specialBtn = mod.m_bar.makeBarButton("Special", onSpecialToggleClick);
+			specialBtn.x = extrasBtn.x + StageEditorMod.BTN_W + 8;
+			specialBtn.y = 38;
+			specialBtn.name = "special";
+			mod.m_addPopup.addChild(specialBtn);
+			mod.m_layout.hookSssHandClip(specialBtn);
 			addAllBtn = mod.m_bar.makeBarButton("Add All", onAddAllClick);
-			addAllBtn.x = extrasBtn.x + StageEditorMod.BTN_W + 8;
+			addAllBtn.x = specialBtn.x + StageEditorMod.BTN_W + 8;
 			addAllBtn.y = 38;
 			addAllBtn.name = "addAll";
 			mod.m_addPopup.addChild(addAllBtn);
@@ -484,6 +491,7 @@ package
 			var field:TextField;
 			var trainBtn:Sprite;
 			var extrasBtn:Sprite;
+			var specialBtn:Sprite;
 			var prevBtn:Sprite;
 			var nextBtn:Sprite;
 			var counter:TextField;
@@ -511,6 +519,11 @@ package
 			if (extrasBtn)
 			{
 				extrasBtn.alpha = mod.m_showExtraStages ? 1 : 0.4;
+			};
+			specialBtn = mod.m_addPopup.getChildByName("special") as Sprite;
+			if (specialBtn)
+			{
+				specialBtn.alpha = mod.m_showSpecialStages ? 1 : 0.4;
 			};
 			ids = mod.m_catalog.unusedIds();
 			pageSize = addPageSize();
@@ -542,12 +555,32 @@ package
 			e.stopPropagation();
 			mod.m_showExtraStages = !mod.m_showExtraStages;
 			mod.m_addScroll = 0;
+			mod.m_store.syncMissingExpansions();
 			rebuildAddPopup();
 			try
 			{
 				if (mod.m_host)
 				{
-					mod.m_host.notify(mod.m_showExtraStages ? "Showing extra / special-mode stages." : "Hiding extra / special-mode stages.");
+					mod.m_host.notify(mod.m_showExtraStages ? "Showing extra stages." : "Hiding extra stages.");
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		private function onSpecialToggleClick(e:MouseEvent):void
+		{
+			e.stopPropagation();
+			mod.m_showSpecialStages = !mod.m_showSpecialStages;
+			mod.m_addScroll = 0;
+			mod.m_store.syncMissingExpansions();
+			rebuildAddPopup();
+			try
+			{
+				if (mod.m_host)
+				{
+					mod.m_host.notify(mod.m_showSpecialStages ? "Showing special stages." : "Hiding special stages.");
 				};
 			}
 			catch (err:*)
