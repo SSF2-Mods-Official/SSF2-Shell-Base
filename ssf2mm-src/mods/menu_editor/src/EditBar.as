@@ -16,6 +16,7 @@ package
 	public class EditBar
 	{
 		private static var s_width:Dictionary = new Dictionary(true);
+		private static var s_height:Dictionary = new Dictionary(true);
 		private static var s_labelY:Dictionary = new Dictionary(true);
 
 		/**
@@ -32,6 +33,7 @@ package
 			btn.graphics.drawRoundRect(0, 0, w, h, 6, 6);
 			btn.graphics.endFill();
 			s_width[btn] = w;
+			s_height[btn] = h;
 			s_labelY[btn] = labelY;
 			tf = new TextField();
 			tf.name = "label";
@@ -52,32 +54,78 @@ package
 			return (btn);
 		}
 
-		/** Look 4: one pill. The light half sits on SORT or REMOVE. */
-		public static function paintPill(btn:Sprite, remove:Boolean, w:Number, h:Number):void
+		/** Black bar button. Yellow only while the pointer is on it. */
+		public static function paintBlack(btn:Sprite, hot:Boolean):void
 		{
 			var word:TextField;
+			var w:Number;
+			var h:Number;
+			if (!btn)
+			{
+				return;
+			};
+			w = Number(s_width[btn]);
+			h = Number(s_height[btn]);
+			btn.graphics.clear();
+			btn.graphics.beginFill(hot ? 0xFFCC00 : 0x000000, 1);
+			btn.graphics.lineStyle(1, 0x000000, 1);
+			btn.graphics.drawRoundRect(0, 0, w, h, 6, 6);
+			btn.graphics.endFill();
+			word = btn.getChildByName("label") as TextField;
+			if (word)
+			{
+				word.defaultTextFormat = new TextFormat("_sans", word.defaultTextFormat.size, hot ? 0x000000 : 0xB0B0B0, true);
+				word.setTextFormat(word.defaultTextFormat);
+				word.x = int((w - word.width) * 0.5);
+				word.y = int((h - word.height) * 0.5);
+			};
+		}
+
+		/** Look 4: one black pill. Both words stay up. The lighter half marks the active one. */
+		public static function paintPill(btn:Sprite, remove:Boolean, w:Number, h:Number):void
+		{
+			var stock:TextField;
 			if (!btn)
 			{
 				return;
 			};
 			btn.graphics.clear();
 			s_width[btn] = w;
-			btn.graphics.beginFill(remove ? 0xC4483A : 0xE8A020, 1);
+			s_height[btn] = h;
+			btn.graphics.beginFill(0x000000, 1);
 			btn.graphics.drawRoundRect(0, 0, w, h, h, h);
 			btn.graphics.endFill();
-			btn.graphics.beginFill(0xF4F1E8, 1);
+			btn.graphics.beginFill(0x2A2A2A, 1);
 			btn.graphics.drawRoundRect(remove ? w * 0.5 : 3, 3, w * 0.5 - 3, h - 6, h, h);
 			btn.graphics.endFill();
-			word = btn.getChildByName("label") as TextField;
-			if (word)
+			stock = btn.getChildByName("label") as TextField;
+			if (stock)
 			{
-				word.defaultTextFormat = new TextFormat("_sans", 12, 0x1A1204, true);
-				word.text = remove ? "REMOVE" : "SORT";
-				word.setTextFormat(word.defaultTextFormat);
-				word.x = (remove ? w * 0.5 : 0) + (w * 0.5 - word.width) * 0.5;
-				word.y = int((h - word.height) * 0.5);
+				stock.visible = false;
 			};
+			placePillWord(btn, "pillSort", "SORT", 0, w, h, !remove);
+			placePillWord(btn, "pillRemove", "REMOVE", w * 0.5, w, h, remove);
 			btn.alpha = 1;
+		}
+
+		private static function placePillWord(btn:Sprite, name:String, text:String, sideX:Number, w:Number, h:Number, on:Boolean):void
+		{
+			var word:TextField;
+			word = btn.getChildByName(name) as TextField;
+			if (!word)
+			{
+				word = new TextField();
+				word.name = name;
+				word.autoSize = TextFieldAutoSize.LEFT;
+				word.selectable = false;
+				word.mouseEnabled = false;
+				btn.addChild(word);
+			};
+			word.defaultTextFormat = new TextFormat("_sans", 12, on ? 0xF2F2F2 : 0x6A6A6A, true);
+			word.text = text;
+			word.setTextFormat(word.defaultTextFormat);
+			word.x = sideX + (w * 0.5 - word.width) * 0.5;
+			word.y = int((h - word.height) * 0.5);
 		}
 
 		/** Sets the label and re-centers it; no-op when the text already matches. */

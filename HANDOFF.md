@@ -1,15 +1,16 @@
-# Handoff — mode pill — 2026-12-06
+# Handoff — black editor buttons — 2026-12-06
 
 ## Goal
-Edit CSS and Edit Stage Select use slider look 4, one pill.
+Editor buttons match the black Stage Select buttons, and the pill shows both words.
 
 ## Done
-- `EditBar.paintPill` draws the pill. The light half sits on SORT or REMOVE. Click flips the mode. The separate Remove button is hidden.
-- Versus CSS log: `mode pill remove=1` then `0`. Stage Select log: `[stage_editor] mode pill remove=1` then `0`.
-- `menu_editor.swf` is 83521 bytes. Window stayed Responding.
+- Edit CSS buttons are black with gray text. They turn yellow only under the pointer.
+- The Sort/Remove pill is black. SORT and REMOVE both stay visible. The lighter half marks the active word.
+- Stage edit log: `mode pill remove=1` then `0`. Window stayed Responding.
+- `menu_editor.swf` is 83798 bytes.
 
 ## Not Done / Next
-- None for this pill.
+- None for this restyle.
 
 ## How to Verify
-- Open Edit CSS or Edit Stage Select. The pill shows SORT or REMOVE. Click it. The log flips `mode pill remove=`.
+- Open Edit CSS or Edit Stage Select. Buttons are black. The pill shows both words.

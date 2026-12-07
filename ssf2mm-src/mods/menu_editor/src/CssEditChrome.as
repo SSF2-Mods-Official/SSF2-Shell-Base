@@ -4,6 +4,7 @@ package
 	import flash.display.DisplayObjectContainer;
 	import flash.display.InteractiveObject;
 	import flash.display.Sprite;
+	import flash.events.MouseEvent;
 	import flash.geom.Point;
 	import flash.geom.Rectangle;
 	import flash.utils.Dictionary;
@@ -420,10 +421,31 @@ package
 		internal function makeBarButton(label:String, click:Function, w:Number, h:Number):Sprite
 		{
 			var btn:Sprite;
-			btn = EditBar.button(label, click, w, h, 0xE8A020, 0xFFFFFF, 1, 2, 12);
+			btn = EditBar.button(label, click, w, h, 0x000000, 0x000000, 1, 1, 12);
+			EditBar.paintBlack(btn, false);
 			btn.name = "cssChrome";
 			btn.mouseChildren = false;
+			btn.addEventListener(MouseEvent.MOUSE_OVER, onBarOver);
+			btn.addEventListener(MouseEvent.MOUSE_OUT, onBarOut);
 			return (btn);
+		}
+
+		private function onBarOver(e:MouseEvent):void
+		{
+			if (e.currentTarget == mod.m_sortBtn)
+			{
+				return;
+			};
+			EditBar.paintBlack(e.currentTarget as Sprite, true);
+		}
+
+		private function onBarOut(e:MouseEvent):void
+		{
+			if (e.currentTarget == mod.m_sortBtn)
+			{
+				return;
+			};
+			EditBar.paintBlack(e.currentTarget as Sprite, false);
 		}
 
 		internal function refreshEditSlot(menu:*):void
