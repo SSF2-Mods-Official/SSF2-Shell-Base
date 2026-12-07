@@ -361,26 +361,32 @@ package
 				return;
 			};
 			profile = mod.m_data["profiles"][name];
-			if (!profile)
+			if (name == ControllerProfilesMod.DEFAULT_TAG)
 			{
-				profile = name == ControllerProfilesMod.DEFAULT_TAG ? ProfileBlobs.seedDefaultProfile(pid) : mod.m_blobs.seedProfile(pid);
-				mod.m_data["profiles"][name] = profile;
-			};
-			if (key == "keyboard")
-			{
-				profile["keyboard"] = blob;
-				if (name == ControllerProfilesMod.DEFAULT_TAG)
+				writeDefaultBlob(pid, key, blob);
+				if (key == "keyboard")
 				{
 					try
 					{
-						var SD:Class = EngineRefs.ssf2("util.SaveData") as Class;
-						SD["ControlSettings"]["player" + pid] = ProfileBlobs.copyOut(blob["controls"]);
+						var SDDefault:Class = EngineRefs.ssf2("util.SaveData") as Class;
+						SDDefault["ControlSettings"]["player" + pid] = ProfileBlobs.copyOut(blob["controls"]);
 					}
 					catch (csErr:*)
 					{
 						log("flushDeviceCache failed: " + csErr);
 					};
 				};
+				mod.saveData();
+				return;
+			};
+			if (!profile)
+			{
+				profile = mod.m_blobs.seedProfile(pid);
+				mod.m_data["profiles"][name] = profile;
+			};
+			if (key == "keyboard")
+			{
+				profile["keyboard"] = blob;
 			}
 			else
 			{
@@ -436,19 +442,29 @@ package
 			};
 			// Default is stored per-device like named tags so pad toggles don't contaminate keyboard.
 			profile = mod.m_data["profiles"][name];
-			if (!profile)
+			if (name == ControllerProfilesMod.DEFAULT_TAG)
 			{
-				profile = name == ControllerProfilesMod.DEFAULT_TAG ? ProfileBlobs.seedDefaultProfile(pid) : mod.m_blobs.seedProfile(pid);
+				profile = defaultSlot(pid, profile);
+			}
+			else if (!profile)
+			{
+				profile = mod.m_blobs.seedProfile(pid);
 				mod.m_data["profiles"][name] = profile;
 			};
 			key = ProfileBlobs.deviceKey(pid);
-			blob = key == "keyboard" ? profile["keyboard"] : (profile["pads"] ? profile["pads"][key] : null);
+			blob = key == "keyboard"
+				? ProfileBind.keyboardBlob(profile, pid, name == ControllerProfilesMod.DEFAULT_TAG)
+				: ProfileBind.padBlob(profile, pid, name == ControllerProfilesMod.DEFAULT_TAG, key);
 			if (!blob)
 			{
 				blob = key == "keyboard"
 					? (name == ControllerProfilesMod.DEFAULT_TAG ? ProfileBlobs.defaultGameKeyboardBlob(pid) : ProfileBlobs.stockKeyboardBlob(pid))
 					: ProfileBlobs.stockPadBlob(pid);
-				if (key == "keyboard")
+				if (name == ControllerProfilesMod.DEFAULT_TAG)
+				{
+					writeDefaultBlob(pid, key, blob);
+				}
+				else if (key == "keyboard")
 				{
 					profile["keyboard"] = blob;
 				}
@@ -468,6 +484,48 @@ package
 			};
 			pushBlobToController(pid, blob);
 			mod.m_pendingTogglePid = pid;
+		}
+
+		/** Default lives under profiles.Default.players[pid], never the shared keyboard. */
+		private function defaultSlot(pid:int, profile:Object):Object
+		{
+			var slot:Object;
+			if (!profile)
+			{
+				profile = {"pads":{}, "players":{}};
+				mod.m_data["profiles"][ControllerProfilesMod.DEFAULT_TAG] = profile;
+			};
+			if (!profile["players"])
+			{
+				profile["players"] = {};
+			};
+			slot = profile["players"][String(pid)] as Object;
+			if (!slot)
+			{
+				slot = ProfileBlobs.seedDefaultProfile(pid);
+				profile["players"][String(pid)] = slot;
+			};
+			if (!slot["pads"])
+			{
+				slot["pads"] = {};
+			};
+			return (slot);
+		}
+
+		private function writeDefaultBlob(pid:int, key:String, blob:Object):void
+		{
+			var root:Object;
+			var slot:Object;
+			root = mod.m_data["profiles"][ControllerProfilesMod.DEFAULT_TAG];
+			slot = defaultSlot(pid, root);
+			if (key == "keyboard")
+			{
+				slot["keyboard"] = blob;
+			}
+			else
+			{
+				slot["pads"][key] = blob;
+			};
 		}
 
 		/** Game's normally saved ControlSettings (and pad map when a pad is active). */

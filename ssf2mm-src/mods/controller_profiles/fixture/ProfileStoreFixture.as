@@ -70,6 +70,12 @@ package
 			got = ProfileStore.load(app, store);
 			expect("data/ssf2mm/state is ignored", got.data.names[0] == "Oldest", JSON.stringify(got.data));
 			expect("save moves it to expansions/user", ProfileStore.save(app, got.data) && ProfileStore.stateFile(app).exists, "no user file");
+
+			var shared:Object = {"keyboard":{"controls":{"UP":38}}, "pads":{}};
+			expect("default does not use the shared keyboard", ProfileBind.keyboardBlob(shared, 2, true) == null, "shared keyboard applied");
+			expect("named profile keeps its keyboard", ProfileBind.keyboardBlob(shared, 2, false) != null, "named keyboard missing");
+			var per:Object = {"players":{"1":{"keyboard":{"controls":{"UP":87}}}}};
+			expect("default uses the player it was saved for", ProfileBind.keyboardBlob(per, 1, true) != null && ProfileBind.keyboardBlob(per, 3, true) == null, "player slot");
 		}
 
 		private function expect(name:String, ok:Boolean, why:String):void

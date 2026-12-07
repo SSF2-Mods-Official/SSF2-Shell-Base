@@ -165,19 +165,41 @@ package
 				lastName = ControllerProfilesMod.DEFAULT_TAG;
 			};
 			profile = mod.m_data["profiles"][lastName];
-			if (!profile)
+			if (lastName == ControllerProfilesMod.DEFAULT_TAG)
 			{
-				profile = lastName == ControllerProfilesMod.DEFAULT_TAG ? ProfileBlobs.seedDefaultProfile(pid) : {"keyboard":ProfileBlobs.stockKeyboardBlob(pid), "pads":{}};
+				if (!profile)
+				{
+					profile = {"pads":{}, "players":{}};
+					mod.m_data["profiles"][lastName] = profile;
+				};
+				if (!profile["players"])
+				{
+					profile["players"] = {};
+				};
+				if (!profile["players"][String(pid)])
+				{
+					profile["players"][String(pid)] = {"keyboard":ProfileBlobs.stockKeyboardBlob(pid), "pads":{}};
+				};
+				profile = profile["players"][String(pid)];
+			}
+			else if (!profile)
+			{
+				profile = {"keyboard":ProfileBlobs.stockKeyboardBlob(pid), "pads":{}};
 				mod.m_data["profiles"][lastName] = profile;
 			};
 			if (!profile["pads"])
 			{
 				profile["pads"] = {};
 			};
-			// Capture keyboard + every currently active pad across P1–P4 into last profile.
+			// Named tags can store every live pad. Default stores only this player.
 			p = 1;
 			while (p <= 4)
 			{
+				if (lastName == ControllerProfilesMod.DEFAULT_TAG && p != pid)
+				{
+					p++;
+					continue;
+				};
 				key = ProfileBlobs.deviceKey(p);
 				blob = ProfileBlobs.snapshotLiveBlob(p);
 				if (!blob)
