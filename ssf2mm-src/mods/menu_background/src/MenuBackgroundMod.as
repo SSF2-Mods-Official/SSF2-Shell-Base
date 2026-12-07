@@ -2360,21 +2360,19 @@ package
 			loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function (ev:Event):void
 			{
 				var bmp:Bitmap = loader.content as Bitmap;
-				if (!bmp)
+				var copy:Bitmap;
+				if (!bmp || !bmp.bitmapData)
 				{
 					return;
 				};
-				bmp.smoothing = true;
-				bmp.width = 853;
-				bmp.height = 480;
-				bmp.x = -426;
-				bmp.y = -240;
-				m_fileBitmap = bmp;
+				copy = new Bitmap(bmp.bitmapData.clone());
+				copy.smoothing = true;
+				copy.width = 853;
+				copy.height = 480;
+				copy.x = -426;
+				copy.y = -240;
+				m_fileBitmap = copy;
 				m_fileBitmapPath = m_filePath;
-				if (bmp.parent)
-				{
-					bmp.parent.removeChild(bmp);
-				};
 				if (loader.parent)
 				{
 					loader.parent.removeChild(loader);
