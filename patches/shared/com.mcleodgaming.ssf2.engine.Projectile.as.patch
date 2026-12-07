@@ -1,7 +1,7 @@
 # com/mcleodgaming/ssf2/engine/Projectile.as
 ## class header
 ## why: ModHost import; fields for repainting the owner's custom-costume palette on projectiles
-@@ 15 0 da39a3ee5e6b4b0d 7
+@@ 15 0 da39a3ee5e6b4b0d 8
 +   import com.mcleodgaming.ssf2.*;
 +   import com.mcleodgaming.ssf2.api.*;
 +   import com.mcleodgaming.ssf2.controllers.*;
@@ -9,6 +9,7 @@
 +   import com.mcleodgaming.ssf2.modhost.*;
 +   import flash.display.*;
 +   import flash.geom.*;
++   import flash.utils.getTimer;
 @@ 22 0 da39a3ee5e6b4b0d 8
 =18
 +      private var m_inheritPaletteInjectTicks:int;
@@ -26,6 +27,44 @@
 +         this.__attemptToMovePointCache = new Point();
 @@ 93 1 237932e6a09df81b 0
 @@ 120 5 192a2e783a97aba5 0
+## public function Projectile(_:Object, _:ProjectileAttack, _:StageData)
+## why: time the first-egg stretch after the second SSF2Projectile
+@@ 186 24 cc8b9518b43ac714 35
++         var _eggT:int = getTimer();
++         m_attackData.importAttacks(m_apiInstance.getAttackStats());
++         GameLog.write("[v09b] egg at=importAttacks ms=" + (getTimer() - _eggT));
++         _eggT = getTimer();
++         m_attackData.importItems(m_apiInstance.getItemStats());
++         GameLog.write("[v09b] egg at=importItems ms=" + (getTimer() - _eggT));
++         _eggT = getTimer();
++         m_attackData.importProjectiles(m_apiInstance.getProjectileStats());
++         GameLog.write("[v09b] egg at=importProjectiles ms=" + (getTimer() - _eggT));
++         _eggT = getTimer();
++         m_attack.AttackID = this.m_projectileStats.LinkAttackID ? this.m_owner.AttackStateData.AttackID : Utils.getUID();
++         if(this.m_projectileStats.ControlDirection >= 0)
++         {
++            this.m_projectileStats.importData({"controlDirection":Utils.forceBase360(this.m_projectileStats.ControlDirection)});
++            this.m_angle = this.m_projectileStats.ControlDirection;
++            m_xSpeed = Utils.fastAbs(m_xSpeed);
++            this.m_xSpeedInit = m_xSpeed;
++            this.angleControl(this.m_xSpeedInit,this.m_projectileStats.ControlDirection);
++         }
++         else
++         {
++            this.m_angle = 0;
++         }
++         if(this.m_projectileStats.LockSize && this.m_owner is Character)
++         {
++            m_sizeRatio = Character(this.m_owner).OriginalSizeRatio;
++         }
++         this.m_projectileStatsOriginal.importDataCopy(this.m_projectileStats);
++         this.syncStats();
++         m_apiInstance.initialize();
++         GameLog.write("[v09b] egg at=initialize ms=" + (getTimer() - _eggT));
++         _eggT = getTimer();
++         playFrame(m_attack.Frame);
++         GameLog.write("[v09b] egg at=playFrame ms=" + (getTimer() - _eggT));
++         _eggT = getTimer();
 @@ 210 0 da39a3ee5e6b4b0d 138
 +         this.m_inheritPaletteInjectTicks = 0;
 +         this.m_inheritPaletteBurstTicks = 0;

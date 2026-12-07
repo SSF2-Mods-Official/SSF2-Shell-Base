@@ -150,7 +150,11 @@
 +         var nameKeyPad:MovieClip = null;
 +         var nameDisplay:DisplayObjectContainer = null;
 +         var pencilCtx:Object = null;
-@@ 260 1 56b5afe063bc272a 34
+@@ 260 1 56b5afe063bc272a 38
++         if(!this.m_hand || !this.m_hand.hitBox || !this.m_chip || !this.m_characterSelectMenu || !this.m_characterSelectMenu.isOnscreen())
+=150
++            return;
+=203
 +         if(MenuController.paletteUiBlocksCss())
 =150
 +            this.m_paletteWasBlocking = true;

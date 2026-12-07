@@ -37,6 +37,14 @@ On Character Select, each human slot has a chip token (`PlayerChips[i].MC`) and 
 
 ## Fixed
 
+### Jukebox after a match crashes in Chip.checkGrab
+
+Symptom: After a match, opening the jukebox from stage select throws TypeError #2007 in `Chip.checkGrab` (`hitTestObject` parameter is null) and the stream quits to the title.
+
+Function: `Chip.checkGrab`. It returns when the hand, `hitBox`, chip, or character-select menu is missing, or when that menu is not on screen.
+
+Log: no `Error #2007` from `Chip/checkGrab` after leaving a match for the jukebox.
+
 ### Edit CSS after Versus crashes in Chip.checkGrab
 
 Symptom: Versus, then Mod Menu, then Edit character select throws TypeError #1009 in `Chip.checkControls` / `checkGrab` and recovers to the title. Function: `CssEditorMod.enterLiveEdit`. Log: `edit enter host=1` and no `Error #1009`.
