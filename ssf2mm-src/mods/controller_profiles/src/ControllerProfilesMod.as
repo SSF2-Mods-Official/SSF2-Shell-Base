@@ -1,5 +1,6 @@
 package
 {
+	import _shared.ChipBack;
 	import _shared.EngineRefs;
 	import flash.display.Sprite;
 	import flash.events.Event;
@@ -27,6 +28,7 @@ package
 		private var m_frameArmed:Boolean = false;
 		private var m_levelBlocked:Boolean = false;
 		private var m_loggedNullChip:Boolean = false;
+		private var m_loggedChipBack:Boolean = false;
 		internal var m_data:Object;
 		/** Per-player dropdown/manage sessions (P1–P4 can all be open). */
 		internal var m_sessions:Object;
@@ -417,6 +419,45 @@ package
 			m_list.openList(pid, btn);
 		}
 
+		/** Stops Chip.checkControls only when this menu is hidden. A live CSS has no GameObj yet. */
+		private function cancelChipBack(menu:*):Boolean
+		{
+			var game:*;
+			var onScreen:Boolean;
+			game = null;
+			onScreen = false;
+			if (!menu)
+			{
+				return (true);
+			};
+			try
+			{
+				game = menu["GameObj"];
+			}
+			catch (gameErr:*)
+			{
+				game = null;
+			};
+			try
+			{
+				onScreen = menu["isOnscreen"] is Function && Boolean(menu["isOnscreen"]());
+			}
+			catch (onErr:*)
+			{
+				onScreen = false;
+			};
+			if (!ChipBack.cancelUpdate(game, onScreen))
+			{
+				return (false);
+			};
+			if (!m_loggedChipBack)
+			{
+				m_loggedChipBack = true;
+				EngineRefs.gameLog("[controller_profiles] chip back skip game=" + (game ? 1 : 0) + " on=" + (onScreen ? 1 : 0));
+			};
+			return (true);
+		}
+
 		private function chipSlotEmpty(menu:*):Boolean
 		{
 			var chips:*;
@@ -457,6 +498,11 @@ package
 				return;
 			};
 			menu = ctx["menu"];
+			if (cancelChipBack(menu))
+			{
+				ctx["cancel"] = true;
+				return;
+			};
 			if (chipSlotEmpty(menu))
 			{
 				ctx["cancel"] = true;

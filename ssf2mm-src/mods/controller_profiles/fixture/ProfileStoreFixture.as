@@ -4,6 +4,7 @@ package
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.filesystem.File;
+	import _shared.ChipBack;
 	import _shared.JsonFile;
 
 	/**
@@ -76,6 +77,9 @@ package
 			expect("named profile keeps its keyboard", ProfileBind.keyboardBlob(shared, 2, false) != null, "named keyboard missing");
 			var per:Object = {"players":{"1":{"keyboard":{"controls":{"UP":87}}}}};
 			expect("default uses the player it was saved for", ProfileBind.keyboardBlob(per, 1, true) != null && ProfileBind.keyboardBlob(per, 3, true) == null, "player slot");
+			expect("visible css keeps its chips", !ChipBack.cancelUpdate(null, true), "cancelled live css");
+			expect("chip runs on a live character select", !ChipBack.cancelUpdate({}, true), "cancelled live");
+			expect("hidden chip stops", ChipBack.cancelUpdate(null, false), "hidden ran");
 		}
 
 		private function expect(name:String, ok:Boolean, why:String):void

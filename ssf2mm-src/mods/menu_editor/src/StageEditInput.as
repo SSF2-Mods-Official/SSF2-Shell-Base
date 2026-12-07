@@ -1,5 +1,6 @@
 package
 {
+	import _shared.EngineRefs;
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
 	import flash.events.MouseEvent;
@@ -20,6 +21,7 @@ package
 		private var m_dragStart:Point;
 		private var m_dragOrig:Point;
 		private var m_lastClickId:String;
+		private var m_specialUp:Boolean;
 
 		public function StageEditInput(owner:StageEditorMod)
 		{
@@ -27,6 +29,62 @@ package
 			m_gamepadDrag = false;
 			m_gamepadSelectLetGo = true;
 			m_lastClickId = "";
+			m_specialUp = true;
+		}
+
+		internal function takeSpecialEdge():Boolean
+		{
+			var down:Boolean;
+			down = buttonDown("_BUTTON1");
+			if (!down)
+			{
+				m_specialUp = true;
+				return (false);
+			};
+			if (!m_specialUp)
+			{
+				return (false);
+			};
+			m_specialUp = false;
+			return (true);
+		}
+
+		private function buttonDown(which:String):Boolean
+		{
+			var SD:Class;
+			var list:*;
+			var i:int;
+			var c:*;
+			try
+			{
+				SD = EngineRefs.SaveData as Class;
+				list = SD ? SD["Controllers"] : null;
+			}
+			catch (err:*)
+			{
+				return (false);
+			};
+			if (!list)
+			{
+				return (false);
+			};
+			i = 0;
+			while (i < int(list["length"]))
+			{
+				c = list[i];
+				i++;
+				try
+				{
+					if (c && c["IsDown"] is Function && Boolean(c["IsDown"](c[which])))
+					{
+						return (true);
+					};
+				}
+				catch (downErr:*)
+				{
+				};
+			};
+			return (false);
 		}
 
 		internal function hookEditInput():void

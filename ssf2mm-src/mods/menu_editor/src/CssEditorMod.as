@@ -1267,6 +1267,12 @@ package
 			};
 			m_offFrames = 0;
 			m_menu = menu;
+			/* Only the editor. Play Versus must not leave on a held Special while the roster fills. */
+			if (m_editing && !stageSelectCovering() && m_input.takeSpecialEdge())
+			{
+				leaveOnSpecial(menu);
+				return;
+			};
 			/* Play CSS: do not fit/place every EXIT_FRAME — that lagged enter/exit vs vanilla.
 			 * Roster fill uses armRosterRetry (survives compact detach). */
 			if (!m_editing)
@@ -1392,6 +1398,75 @@ package
 				st.removeEventListener(MouseEvent.MOUSE_UP, m_input.onEditMouseUp, true);
 			};
 			m_chrome.layoutBar();
+			if (m_returnHub)
+			{
+				m_returnHub = false;
+				returnToModMenu();
+			};
+		}
+
+		private function stageSelectCovering():Boolean
+		{
+			var MC:*;
+			var menu:*;
+			try
+			{
+				MC = EngineRefs.MenuController;
+				menu = MC ? MC["stageSelectMenu"] : null;
+				return (menu && menu["isOnscreen"] is Function && Boolean(menu["isOnscreen"]()));
+			}
+			catch (err:*)
+			{
+			};
+			return (false);
+		}
+
+		/** Special leaves this screen. Chip.checkControls is not used when GameObj is missing. */
+		internal function leaveOnSpecial(menu:*):void
+		{
+			var game:*;
+			var hub:Boolean;
+			cssLog("special back edit=" + (m_editing ? 1 : 0));
+			hub = m_returnHub;
+			if (m_editing)
+			{
+				exitLiveEdit(false);
+			};
+			if (hub)
+			{
+				return;
+			};
+			game = null;
+			try
+			{
+				game = menu ? menu["GameObj"] : null;
+			}
+			catch (gameErr:*)
+			{
+				game = null;
+			};
+			if (game && menu && menu["backMain_CLICK"] is Function)
+			{
+				try
+				{
+					menu["backMain_CLICK"](null);
+					return;
+				}
+				catch (backErr:*)
+				{
+					cssLog("special back err=" + backErr);
+				};
+			};
+			try
+			{
+				if (menu && menu["removeSelf"] is Function)
+				{
+					menu["removeSelf"]();
+				};
+			}
+			catch (hideErr:*)
+			{
+			};
 			if (m_returnHub)
 			{
 				m_returnHub = false;

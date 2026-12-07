@@ -130,6 +130,7 @@ package
 			loadSettings();
 			pinMenuBackgroundStage(m_stageId);
 			host.addHook("STAGE_SELECT_GESTURE", onGesture);
+			host.addHook("BEFORE_CHIP_UPDATE", onChipBack);
 			host.addHook("STAGE_SELECT", onStageSelectPick);
 			host.addHook("MENU_SHOW", onMenuShow);
 			host.addHook("ATTRACT_MEDIA", onAttractMedia);
@@ -916,6 +917,16 @@ package
 			};
 		}
 
+		/** Picker sits on top of character select. Special must not enter Chip.checkControls. */
+		private function onChipBack(ctx:Object):void
+		{
+			if (!ctx || !m_awaitingPick)
+			{
+				return;
+			};
+			ctx["cancel"] = true;
+		}
+
 		private function onGesture(ctx:Object):void
 		{
 			var chords:Array;
@@ -1053,6 +1064,7 @@ package
 			};
 			m_awaitingPick = false;
 			disarmPickPoll();
+			EngineRefs.gameLog("[menu_background] special back");
 			playSfx("menu_back");
 			leaveStageSelectToModMenu();
 		}

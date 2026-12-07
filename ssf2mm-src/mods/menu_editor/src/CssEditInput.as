@@ -19,11 +19,13 @@ package
 		private var mod:CssEditorMod;
 		private var m_dragStart:Point;
 		private var m_gamepadLetGo:Boolean;
+		private var m_specialUp:Boolean;
 
 		public function CssEditInput(owner:CssEditorMod)
 		{
 			mod = owner;
 			m_gamepadLetGo = true;
+			m_specialUp = true;
 		}
 
 		private function notifyRowLimit():void
@@ -686,6 +688,62 @@ package
 			m_gamepadLetGo = false;
 			btn.dispatchEvent(new MouseEvent(MouseEvent.CLICK));
 			return (true);
+		}
+
+		/** One rising edge of Special / BUTTON1. */
+		internal function takeSpecialEdge():Boolean
+		{
+			var down:Boolean;
+			down = buttonDown("_BUTTON1");
+			if (!down)
+			{
+				m_specialUp = true;
+				return (false);
+			};
+			if (!m_specialUp)
+			{
+				return (false);
+			};
+			m_specialUp = false;
+			return (true);
+		}
+
+		private function buttonDown(which:String):Boolean
+		{
+			var SD:Class;
+			var list:*;
+			var i:int;
+			var c:*;
+			try
+			{
+				SD = EngineRefs.SaveData as Class;
+				list = SD["Controllers"];
+			}
+			catch (err:*)
+			{
+				return (false);
+			};
+			if (!list)
+			{
+				return (false);
+			};
+			i = 0;
+			while (i < list["length"])
+			{
+				c = list[i];
+				i++;
+				try
+				{
+					if (c && c["IsDown"] is Function && Boolean(c["IsDown"](c[which])))
+					{
+						return (true);
+					};
+				}
+				catch (downErr:*)
+				{
+				};
+			};
+			return (false);
 		}
 
 		private function attackHeld():Boolean

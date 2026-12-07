@@ -146,6 +146,7 @@ package
 				host.addHook("BEFORE_INITIAL_MENU", onMenusReady);
 				host.addHook("MENU_SHOW", onMenuShow);
 				host.addHook("MENU_HIDE", onMenuHide);
+				host.addHook("BEFORE_CHIP_UPDATE", onChipBack);
 				host.addHook("STAGE_SELECT", m_book.onStageSelectHook);
 				host.addHook("STAGE_SELECT_GESTURE", m_book.onPageGesture);
 				host.addEventListener("mod_menu.ready", onMenuReady);
@@ -292,6 +293,44 @@ package
 			catch (stepErr:*)
 			{
 				log("fail step=onMenuShow err=" + stepErr);
+			};
+		}
+
+		/** Character-select chips keep ticking under Stage Select. Cancel before checkControls. */
+		private function onChipBack(ctx:Object):void
+		{
+			if (!ctx || !stageSelectOnScreen())
+			{
+				return;
+			};
+			ctx["cancel"] = true;
+		}
+
+		internal function stageSelectOnScreen():Boolean
+		{
+			try
+			{
+				return (m_cachedSss && m_cachedSss["isOnscreen"] is Function && Boolean(m_cachedSss["isOnscreen"]()));
+			}
+			catch (err:*)
+			{
+			};
+			return (false);
+		}
+
+		internal function leaveOnSpecial():void
+		{
+			var menu:*;
+			if (m_menuBg)
+			{
+				return;
+			};
+			log("special back edit=" + (m_editing ? 1 : 0));
+			m_returnHub = true;
+			menu = m_cachedSss;
+			if (menu && menu["removeSelf"] is Function)
+			{
+				menu["removeSelf"]();
 			};
 		}
 
