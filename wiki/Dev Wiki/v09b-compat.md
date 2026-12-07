@@ -172,6 +172,14 @@ Function: `Projectile` constructor. The timing logs ran on every projectile, inc
 
 Log: a beta boot has no `[v09b] egg at=` line.
 
+### 0.9b setYSpeed #1063 from TrophyStand
+
+Symptom: A fighter in a trophy stand throws ArgumentError #1063 every frame. `TrophyStand/releaseFoe` calls `setYSpeed` with two arguments. `SSF2GameObject.setYSpeed` took one.
+
+Function: `SSF2GameObject.setYSpeed`. The second argument is optional and is forwarded, matching `setXSpeed`. `V09bActor.setYSpeed` already accepts both.
+
+Log: no `setYSpeed() Expected 1, got 2`.
+
 ### 0.9b toss #1069 CanToss on Item
 
 Symptom: A 0.9b character holds an item and `toToss` throws ReferenceError #1069 `CanToss` on `com.mcleodgaming.ssf2.items.Item`. The item never leaves the hand.

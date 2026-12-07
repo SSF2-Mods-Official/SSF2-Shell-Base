@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-07T05:20:00-08:00",
+    "author": "Wex",
+    "note": "SSF2GameObject.setYSpeed takes an optional absolute flag so trophy release does not throw #1063."
+  },
+  {
     "at": "2026-12-07T05:05:00-08:00",
     "author": "Wex",
     "note": "Item.CanToss returns ItemStats.CanToss so 0.9b toToss does not throw #1069."
