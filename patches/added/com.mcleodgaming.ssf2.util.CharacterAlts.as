@@ -340,20 +340,14 @@ package com.mcleodgaming.ssf2.util
             mark.mouseChildren = false;
             mark.buttonMode = true;
             drawMicVocal(mark);
-            mark.addEventListener(MouseEvent.MOUSE_DOWN,onMicDown);
-            mark.addEventListener(MouseEvent.MOUSE_UP,onMicUp);
+            mark.addEventListener(MouseEvent.CLICK,onMicClick);
             display.addChild(mark);
          }
-         mark.x = m_markX;
-         mark.y = m_markY;
+         mark.x = 128.9;
+         mark.y = 51.55;
          mark.name = "alt_mic|" + player + "|" + character;
          GameLog.write("[alts] voice mark character=" + character);
       }
-
-      private static var m_markX:Number = 128.9;
-      private static var m_markY:Number = 51.55;
-      private static var m_downX:Number = 0;
-      private static var m_downY:Number = 0;
 
       private static function findMic(display:DisplayObjectContainer) : Sprite
       {
@@ -374,37 +368,11 @@ package com.mcleodgaming.ssf2.util
          return null;
       }
 
-      private static function onMicDown(e:MouseEvent) : void
+      private static function onMicClick(e:MouseEvent) : void
       {
          var mark:Sprite = e.currentTarget as Sprite;
+         e.stopPropagation();
          if(mark)
-         {
-            m_downX = mark.x;
-            m_downY = mark.y;
-            mark.startDrag();
-            if(mark.stage)
-            {
-               mark.stage.addEventListener(MouseEvent.MOUSE_UP,onMicUp);
-            }
-         }
-      }
-
-      private static function onMicUp(e:MouseEvent) : void
-      {
-         var mark:Sprite = e.currentTarget as Sprite;
-         if(!mark)
-         {
-            return;
-         }
-         mark.stopDrag();
-         if(mark.stage)
-         {
-            mark.stage.removeEventListener(MouseEvent.MOUSE_UP,onMicUp);
-         }
-         m_markX = mark.x;
-         m_markY = mark.y;
-         GameLog.write("[alts] voice mark x=" + mark.x + " y=" + mark.y);
-         if(Math.abs(mark.x - m_downX) + Math.abs(mark.y - m_downY) < 4)
          {
             clickMic(mark);
          }
@@ -420,15 +388,19 @@ package com.mcleodgaming.ssf2.util
          {
             return;
          }
+         GameLog.write("[alts] mic click p=" + player + " character=" + character);
          cycle(player,character,null);
          while(node)
          {
-            if("refreshAltName" in node)
+            try
             {
                node.refreshAltName(player,character);
                break;
             }
-            node = node.parent;
+            catch(err:*)
+            {
+               node = node.parent;
+            }
          }
       }
 
