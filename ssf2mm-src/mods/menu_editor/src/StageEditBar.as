@@ -179,7 +179,7 @@ package
 			{
 				mod.m_editBtn.visible = false;
 			};
-			if (mod.m_backBtn)
+			if (mod.m_backBtn && !mod.m_menuBg)
 			{
 				mod.m_backBtn.x = bottomSlotX(1);
 				mod.m_backBtn.y = y;
@@ -752,15 +752,22 @@ package
 			};
 			if (mod.m_uploadBtn)
 			{
-				mod.m_uploadBtn.x = leftClusterX();
+				mod.m_uploadBtn.x = leftClusterX() + (mod.m_menuBg ? (BAR_W + 8) : 0);
 				mod.m_uploadBtn.y = y;
 				mod.m_uploadBtn.visible = mod.m_menuBg;
 			};
 			if (mod.m_defaultBtn)
 			{
-				mod.m_defaultBtn.x = leftClusterX() + 128;
+				mod.m_defaultBtn.x = leftClusterX() + (mod.m_menuBg ? (BAR_W + 8 + 120 + 8) : 128);
 				mod.m_defaultBtn.y = y;
 				mod.m_defaultBtn.visible = mod.m_menuBg;
+			};
+			if (mod.m_backBtn && mod.m_menuBg)
+			{
+				mod.m_backBtn.x = leftClusterX();
+				mod.m_backBtn.y = y;
+				mod.m_backBtn.visible = true;
+				mod.m_layout.hookSssHandClip(mod.m_backBtn);
 			};
 			var sub:DisplayObjectContainer;
 			sub = mod.m_layout.resolveSubMenu(mod.m_cachedSss) as DisplayObjectContainer;
@@ -771,6 +778,10 @@ package
 			if (sub && mod.m_defaultBtn && mod.m_defaultBtn.parent != sub)
 			{
 				sub.addChild(mod.m_defaultBtn);
+			};
+			if (sub && mod.m_backBtn && mod.m_menuBg && mod.m_backBtn.parent != sub)
+			{
+				sub.addChild(mod.m_backBtn);
 			};
 		}
 
