@@ -1273,6 +1273,8 @@ package
 			 * Roster fill uses armRosterRetry (survives compact detach). */
 			if (!m_editing)
 			{
+				/* Attack on the next-page tile. The edit loop is the only other poll. */
+				m_input.pollGamepadEdit();
 				return;
 			};
 			mappings = EditorEngine.mappings();
