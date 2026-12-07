@@ -1,3 +1,3 @@
 # TODO
 
-1. Nothing queued from the edit-CSS chip crash.
+1. Nothing queued from the CSS page split.

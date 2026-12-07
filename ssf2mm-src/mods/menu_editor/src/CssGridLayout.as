@@ -439,6 +439,10 @@ package
 					if (!child && mod.m_paging.isPageNav(id))
 					{
 						child = mod.m_paging.pageClip(icons, id);
+						if (child && hash)
+						{
+							hash[id] = child;
+						};
 					};
 					if (!child && m_spawnHold && m_spawnHold[id])
 					{

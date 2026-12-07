@@ -128,7 +128,9 @@ package
 					return;
 				};
 				liveCount = GridRows.flatten(mappings.character_select_screen.rows as Array).length;
-				if (mod.m_rosterLive && mod.m_pages && mod.m_pages.length > 0)
+				if (mod.m_rosterLive && mod.m_pages && mod.m_pages.length > 0
+					&& mod.m_page >= 0 && mod.m_page < mod.m_pages.length
+					&& liveCount == GridRows.flatten(mod.m_pages[mod.m_page] as Array).length)
 				{
 					mod.cssLog("applySaved branch=skip liveIds=" + liveCount + " page=" + mod.m_page);
 					return;
@@ -291,65 +293,12 @@ package
 
 		private function scrubCrossPageDupes():void
 		{
-			var seen:Object;
-			var i:int;
-			var rows:Array;
-			var out:Array;
-			var r:int;
-			var c:int;
-			var line:Array;
-			var next:Array;
-			var id:String;
 			var dropped:int;
 			if (!mod.m_pages || mod.m_pages.length < 2)
 			{
 				return;
 			};
-			seen = {};
-			dropped = 0;
-			i = 0;
-			while (i < mod.m_pages.length)
-			{
-				rows = mod.m_pages[i] as Array;
-				out = [];
-				r = 0;
-				while (rows && r < rows.length)
-				{
-					line = rows[r] as Array;
-					next = [];
-					c = 0;
-					while (line && c < line.length)
-					{
-						id = String(line[c]);
-						if (!id)
-						{
-							c++;
-							continue;
-						};
-						if (GridRows.isPinned(id) || mod.m_paging.isPageNav(id) || !seen[id])
-						{
-							next.push(id);
-							if (!GridRows.isPinned(id) && !mod.m_paging.isPageNav(id))
-							{
-								seen[id] = true;
-							};
-						}
-						else
-						{
-							dropped++;
-						};
-						c++;
-					};
-					out.push(next);
-					r++;
-				};
-				if (out.length < 1)
-				{
-					out.push([]);
-				};
-				mod.m_pages[i] = out;
-				i++;
-			};
+			dropped = GridRows.keepOwnPages(mod.m_pages, [CssEditorMod.PAGE_PREV, CssEditorMod.PAGE_NEXT]);
 			if (dropped > 0)
 			{
 				mod.cssLog("scrub cross-page dropped=" + dropped);
@@ -371,8 +320,9 @@ package
 					mod.m_pages = [[]];
 					mod.m_page = 0;
 				};
+				GridRows.keepOwnPages(mod.m_pages, [CssEditorMod.PAGE_PREV, CssEditorMod.PAGE_NEXT]);
 				book = {"page": mod.m_page, "pages": mod.m_pages};
-				mod.cssLog("writePages pages=" + mod.m_pages.length + " page=" + mod.m_page + " ids=" + countPageIds());
+				mod.cssLog("writePages pages=" + mod.m_pages.length + " page=" + mod.m_page + " ids=" + pageIdCount(mod.m_page) + " own=" + ownCounts());
 				EditorSave.setJson(mod.m_host, SAVE_PAGES, book);
 			}
 			catch (stepErr:*)
@@ -661,22 +611,27 @@ package
 			return (false);
 		}
 
-		private function countPageIds():int
+		private function pageIdCount(index:int):int
 		{
-			var n:int;
-			var i:int;
-			if (!mod.m_pages)
+			if (!mod.m_pages || index < 0 || index >= mod.m_pages.length)
 			{
 				return (0);
 			};
-			n = 0;
+			return (GridRows.flatten(mod.m_pages[index] as Array).length);
+		}
+
+		private function ownCounts():String
+		{
+			var parts:Array;
+			var i:int;
+			parts = [];
 			i = 0;
-			while (i < mod.m_pages.length)
+			while (mod.m_pages && i < mod.m_pages.length)
 			{
-				n += GridRows.flatten(mod.m_pages[i] as Array).length;
+				parts.push(String(pageIdCount(i)));
 				i++;
 			};
-			return (n);
+			return (parts.join(","));
 		}
 
 		private function loadOgScreen():Object

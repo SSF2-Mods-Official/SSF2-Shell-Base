@@ -773,5 +773,97 @@ package
 			pages.push([[id]]);
 			return (pages.length - 1);
 		}
+
+		/** Drops a character id from later pages when an earlier page already has it. Nav and pinned ids stay. */
+		public static function keepOwnPages(pages:Array, always:Array):int
+		{
+			var seen:Object;
+			var i:int;
+			var dropped:int;
+			seen = {};
+			dropped = 0;
+			i = 0;
+			while (pages && i < pages.length)
+			{
+				dropped += stripOwned(pages[i] as Array, seen, always, true);
+				i++;
+			};
+			return (dropped);
+		}
+
+		/** Removes ids that another page already owns. `always` ids (page buttons) stay. */
+		public static function withoutOtherPages(rows:Array, pages:Array, pageIndex:int, always:Array):Array
+		{
+			var seen:Object;
+			var i:int;
+			seen = {};
+			i = 0;
+			while (pages && i < pages.length)
+			{
+				if (i != pageIndex)
+				{
+					noteIds(pages[i] as Array, seen, always);
+				};
+				i++;
+			};
+			stripOwned(rows, seen, always, false);
+			return (rows);
+		}
+
+		private static function noteIds(rows:Array, seen:Object, always:Array):void
+		{
+			var flat:Array;
+			var i:int;
+			var id:String;
+			flat = flatten(rows);
+			i = 0;
+			while (i < flat.length)
+			{
+				id = String(flat[i]);
+				if (id && !isPinned(id) && (!always || always.indexOf(id) < 0))
+				{
+					seen[id] = true;
+				};
+				i++;
+			};
+		}
+
+		private static function stripOwned(rows:Array, seen:Object, always:Array, note:Boolean):int
+		{
+			var r:int;
+			var c:int;
+			var line:Array;
+			var next:Array;
+			var id:String;
+			var dropped:int;
+			dropped = 0;
+			r = 0;
+			while (rows && r < rows.length)
+			{
+				line = rows[r] as Array;
+				next = [];
+				c = 0;
+				while (line && c < line.length)
+				{
+					id = String(line[c]);
+					if (id && (isPinned(id) || (always && always.indexOf(id) >= 0) || !seen[id]))
+					{
+						next.push(id);
+						if (note && id && !isPinned(id) && (!always || always.indexOf(id) < 0))
+						{
+							seen[id] = true;
+						};
+					}
+					else if (id)
+					{
+						dropped++;
+					};
+					c++;
+				};
+				rows[r] = next;
+				r++;
+			};
+			return (dropped);
+		}
 	}
 }

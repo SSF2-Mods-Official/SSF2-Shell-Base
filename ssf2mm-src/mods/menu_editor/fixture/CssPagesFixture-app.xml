@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<application xmlns="http://ns.adobe.com/air/application/30.0">
+  <id>CssPagesFixture</id>
+  <filename>CssPagesFixture</filename>
+  <name>CssPagesFixture</name>
+  <versionNumber>1.0.0</versionNumber>
+  <initialWindow>
+    <content>CssPagesFixture.swf</content>
+    <visible>true</visible>
+  </initialWindow>
+</application>

@@ -2,8 +2,12 @@ package
 {
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
+	import flash.display.Loader;
 	import flash.display.Sprite;
+	import flash.events.Event;
 	import flash.events.MouseEvent;
+	import flash.filesystem.File;
+	import flash.net.URLRequest;
 	import flash.text.TextField;
 	import flash.text.TextFormat;
 
@@ -189,7 +193,9 @@ package
 			mappings = EditorEngine.mappings();
 			if (mappings && mappings.character_select_screen)
 			{
-				mod.m_pages[mod.m_page] = GridRows.cloneRows(mappings.character_select_screen.rows as Array);
+				mod.m_pages[mod.m_page] = GridRows.withoutOtherPages(
+					GridRows.cloneRows(mappings.character_select_screen.rows as Array),
+					mod.m_pages, mod.m_page, [CssEditorMod.PAGE_PREV, CssEditorMod.PAGE_NEXT]);
 			};
 			mod.m_page = index;
 			mod.m_roster.applyRows(GridRows.cloneRows(mod.m_pages[mod.m_page] as Array), true);
@@ -226,22 +232,29 @@ package
 			};
 			clip = new Sprite();
 			clip.name = id;
-			clip.graphics.beginFill(0x2A2A36, 1);
-			clip.graphics.lineStyle(2, 0xE8A020, 1);
-			clip.graphics.drawRoundRect(-21, -21, 42, 42, 6, 6);
-			clip.graphics.endFill();
-			tf = new TextField();
-			tf.x = -21;
-			tf.y = -14;
-			tf.width = 42;
-			tf.height = 28;
-			tf.wordWrap = false;
-			tf.multiline = true;
-			tf.selectable = false;
-			tf.mouseEnabled = false;
-			tf.defaultTextFormat = new TextFormat("_sans", 8, 0xF2F2F2, true, null, null, null, null, "center");
-			tf.text = id == CssEditorMod.PAGE_PREV ? "Previous\nPage" : "Next\nPage";
-			clip.addChild(tf);
+			if (id == CssEditorMod.PAGE_NEXT)
+			{
+				paintNextPage(clip);
+			}
+			else
+			{
+				clip.graphics.beginFill(0x2A2A36, 1);
+				clip.graphics.lineStyle(2, 0xE8A020, 1);
+				clip.graphics.drawRoundRect(-21, -21, 42, 42, 6, 6);
+				clip.graphics.endFill();
+				tf = new TextField();
+				tf.x = -21;
+				tf.y = -14;
+				tf.width = 42;
+				tf.height = 28;
+				tf.wordWrap = false;
+				tf.multiline = true;
+				tf.selectable = false;
+				tf.mouseEnabled = false;
+				tf.defaultTextFormat = new TextFormat("_sans", 8, 0xF2F2F2, true, null, null, null, null, "center");
+				tf.text = "Previous\nPage";
+				clip.addChild(tf);
+			};
 			clip.mouseChildren = false;
 			clip.buttonMode = true;
 			clip.addEventListener(MouseEvent.CLICK, onPageTileClick);
@@ -252,6 +265,40 @@ package
 			};
 			mod.m_pageClips[id] = clip;
 			return (clip);
+		}
+
+		private function paintNextPage(clip:Sprite):void
+		{
+			var file:File;
+			var loader:Loader;
+			file = File.applicationDirectory.resolvePath("data/ssf2mm/templates/nextpage.png");
+			loader = new Loader();
+			loader.mouseEnabled = false;
+			loader.mouseChildren = false;
+			loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function (ev:Event):void
+			{
+				var w:Number;
+				var h:Number;
+				w = loader.width;
+				h = loader.height;
+				if (w > 0 && h > 0)
+				{
+					loader.scaleX = 42 / w;
+					loader.scaleY = 42 / h;
+				};
+				loader.x = -21;
+				loader.y = -21;
+				mod.cssLog("next page art via=nextpage.png");
+			});
+			clip.addChild(loader);
+			try
+			{
+				loader.load(new URLRequest(file.url));
+			}
+			catch (loadErr:*)
+			{
+				mod.cssLog("next page art miss err=" + loadErr);
+			};
 		}
 
 		internal function hidePageClips():void
