@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-07T01:55:00-08:00",
+    "author": "Wex",
+    "note": "checkControls returns when GameObj, keys, or the hand is missing."
+  },
+  {
     "at": "2026-12-06T21:50:00-08:00",
     "author": "Wex",
     "note": "Home Run Contest and the other solo CSS menus take the same hand and chip scale as Versus."
