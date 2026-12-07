@@ -641,14 +641,8 @@ package
 
 		private function onBackClick(e:MouseEvent):void
 		{
-			var menu:*;
 			e.stopPropagation();
-			mod.m_returnHub = true;
-			menu = mod.m_cachedSss;
-			if (menu && menu["removeSelf"] is Function)
-			{
-				menu["removeSelf"]();
-			};
+			mod.leaveLikeMouse();
 		}
 
 		private function onPagePrev(e:MouseEvent):void

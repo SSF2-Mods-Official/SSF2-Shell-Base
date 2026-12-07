@@ -87,6 +87,7 @@ package
 		internal var m_matchGame:*;
 		private var m_backBlocked:Boolean;
 		private var m_backTries:int;
+		private var m_leftHub:Boolean;
 		internal var m_allowTraining:Boolean;
 		internal var m_showExtraStages:Boolean;
 		private var m_openWait:OpenWaiter;
@@ -356,7 +357,24 @@ package
 			};
 		}
 
-		/** Hub stage select has no GameObj. The hand's click on Back calls backCharSelect_CLICK and throws #1009. */
+		/** Same exit as the mouse Back button: return to the mod menu. */
+		internal function leaveLikeMouse():void
+		{
+			var menu:*;
+			if (m_leftHub)
+			{
+				return;
+			};
+			m_leftHub = true;
+			m_returnHub = true;
+			menu = m_cachedSss;
+			if (menu && menu["removeSelf"] is Function)
+			{
+				menu["removeSelf"]();
+			};
+		}
+
+		/** Hub stage select has no GameObj. The hand's extra clip dispatches backCharSelect_CLICK. Point that clip at leaveLikeMouse. */
 		internal function blockHubBackClick():void
 		{
 			var fn:Function;
@@ -365,7 +383,6 @@ package
 			{
 				return;
 			};
-			m_backTries++;
 			fn = null;
 			try
 			{
@@ -375,13 +392,99 @@ package
 			{
 				fn = null;
 			};
-			m_clickNames = "";
-			n = stripBackClick(m_cachedSss as DisplayObject, fn);
-			if (m_backTries == 1 || n > 0 || m_backTries > 30)
+			n = retargetHandBack(fn);
+			if (n > 0)
 			{
-				m_backBlocked = (n > 0 || m_backTries > 30);
-				log("back click n=" + n + " names=" + m_clickNames + " hand=" + handVarNames());
+				m_backBlocked = true;
+				log("back same n=" + n);
 			};
+		}
+
+		private function onHubBackClick(e:MouseEvent):void
+		{
+			if (e)
+			{
+				e.stopImmediatePropagation();
+			};
+			leaveLikeMouse();
+		}
+
+		private function retargetHandBack(fn:Function):int
+		{
+			var hand:*;
+			var names:Array;
+			var lists:int;
+			var arr:*;
+			var i:int;
+			var clip:*;
+			var had:Boolean;
+			var n:int;
+			hand = null;
+			try
+			{
+				hand = m_cachedSss["selectHand"];
+			}
+			catch (handErr:*)
+			{
+				hand = null;
+			};
+			if (!hand)
+			{
+				return (0);
+			};
+			try
+			{
+				hand["m_backFunc"] = onHubBackClick;
+			}
+			catch (funcErr:*)
+			{
+			};
+			n = 0;
+			names = ["m_clickEventClipsCheckBounds", "m_clickEventClipsHitTest"];
+			lists = 0;
+			while (lists < names.length)
+			{
+				arr = null;
+				try
+				{
+					arr = hand[names[lists]];
+				}
+				catch (listErr:*)
+				{
+					arr = null;
+				};
+				if (arr)
+				{
+					i = int(arr.length) - 1;
+					while (i >= 0)
+					{
+						clip = arr[i];
+						if (clip && clip != m_backBtn && clip != m_hubBack)
+						{
+							had = false;
+							try
+							{
+								had = Boolean(clip.hasEventListener(MouseEvent.CLICK));
+								if (fn != null)
+								{
+									clip.removeEventListener(MouseEvent.CLICK, fn);
+								};
+								if (had && !Boolean(clip.hasEventListener(MouseEvent.CLICK)))
+								{
+									clip.addEventListener(MouseEvent.CLICK, onHubBackClick, false, int.MAX_VALUE);
+									n++;
+								};
+							}
+							catch (clipErr:*)
+							{
+							};
+						};
+						i--;
+					};
+				};
+				lists++;
+			};
+			return (n);
 		}
 
 		private var m_clickNames:String;
@@ -549,6 +652,7 @@ package
 				m_cachedSss = null;
 				m_backBlocked = false;
 				m_backTries = 0;
+				m_leftHub = false;
 				m_sxpUi.unhookSxp();
 				m_sxpUi.unhookSxpInput();
 				if (m_xpBtn && m_xpBtn.parent)
