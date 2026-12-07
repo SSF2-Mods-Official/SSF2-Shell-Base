@@ -655,6 +655,7 @@ package
 			{
 				return;
 			};
+			m_rosterLoadUsed = false;
 			cssLog("roster load hide hash=" + hashN + " need=" + need);
 		}
 
@@ -727,6 +728,8 @@ package
 			{
 				m_rosterRetries = 0;
 				stopRosterRetry();
+				/* Layout can finish the last icon in this same call. Retry never runs, so the mask stays. */
+				hideRosterLoad(hashN, need);
 			};
 		}
 
