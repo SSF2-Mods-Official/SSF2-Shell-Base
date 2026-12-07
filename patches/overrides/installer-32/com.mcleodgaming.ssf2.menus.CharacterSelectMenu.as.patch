@@ -431,7 +431,7 @@
 +               charMC = _loc2_.addChild(ResourceManager.getLibraryMC("blankmc")) as MovieClip;
 ## public function refreshAltName(_:int, _:String) : void
 ## why: CSS name plate shows the active alt displayName after a jump or costume change.
-@@ 824 0 da39a3ee5e6b4b0d 14
+@@ 824 0 da39a3ee5e6b4b0d 15
 +      public function refreshAltName(num:int, character:String) : void
 =57
 =807
@@ -443,6 +443,7 @@
 +         var stock:String = Boolean(stats) && Boolean(stats.DisplayName) ? stats.DisplayName : "";
 +         var altName:String = CharacterAlts.label(num,character,stock);
 +         charDisplay.playerTxt.text = altName != null ? altName : stock;
++         CharacterAlts.placeVoiceMark(charDisplay,character);
 =840
 =126
 =23
@@ -467,7 +468,7 @@
 +            character = _loc0_.StatsName;
 @@ 832 1 36cd769b92e9ccd5 1
 +            charDisplay.playerTxt.text = _loc0_.DisplayName != null ? _loc0_.DisplayName : "";
-@@ 838 1 29334f108bca6d38 14
+@@ 838 1 29334f108bca6d38 15
 +            if(character == "random")
 =89
 +               charDisplay.playerTxt.text = "Random";
@@ -482,6 +483,7 @@
 +         if(altName != null)
 =87
 +            charDisplay.playerTxt.text = altName;
++         CharacterAlts.placeVoiceMark(charDisplay,character);
 @@ 841 1 b740aad8d21c63dd 2
 +         var _loc2_:MovieClip = MovieClip(charDisplay.getChildByName("pic"));
 +         if(Boolean(_loc2_) && _loc2_.numChildren > 0)

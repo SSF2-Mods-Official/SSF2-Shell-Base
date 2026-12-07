@@ -1,5 +1,10 @@
 package com.mcleodgaming.ssf2.util
 {
+   import flash.display.CapsStyle;
+   import flash.display.DisplayObjectContainer;
+   import flash.display.JointStyle;
+   import flash.display.LineScaleMode;
+   import flash.display.Sprite;
    import flash.filesystem.File;
    import flash.filesystem.FileMode;
    import flash.filesystem.FileStream;
@@ -57,6 +62,7 @@ package com.mcleodgaming.ssf2.util
             GameLog.write("[alts] load failed " + err);
             m_data = {};
          }
+         scanCharacterFolders();
          for(id in m_data)
          {
             if(m_data[id] is Array && m_data[id].length > 0)
@@ -65,7 +71,101 @@ package com.mcleodgaming.ssf2.util
                alts += m_data[id].length;
             }
          }
-         GameLog.write("[alts] load characters=" + chars + " alts=" + alts);
+         GameLog.write("[alts] load characters=" + chars + " alts=" + alts + " via=json+character");
+      }
+
+      /** info.json alts=parent. The file in the folder is the whole SWF. */
+      private static function scanCharacterFolders() : void
+      {
+         var root:File = File.applicationDirectory.resolvePath("expansions/character");
+         var listing:Array = null;
+         var i:int = 0;
+         var folder:File = null;
+         var infoFile:File = null;
+         var stream:FileStream = null;
+         var info:Object = null;
+         var parent:String = null;
+         var swf:File = null;
+         var rel:String = null;
+         var entry:Object = null;
+         var list:Array = null;
+         if(!root.exists || !root.isDirectory)
+         {
+            return;
+         }
+         listing = root.getDirectoryListing();
+         for(i = 0; i < listing.length; i++)
+         {
+            folder = listing[i] as File;
+            if(!folder || !folder.isDirectory)
+            {
+               continue;
+            }
+            infoFile = folder.resolvePath("info.json");
+            if(!infoFile.exists)
+            {
+               continue;
+            }
+            try
+            {
+               stream = new FileStream();
+               stream.open(infoFile,FileMode.READ);
+               info = JSON.parse(stream.readUTFBytes(stream.bytesAvailable));
+               stream.close();
+            }
+            catch(err:*)
+            {
+               continue;
+            }
+            if(!info || !info.alts || String(info.alts).length == 0)
+            {
+               continue;
+            }
+            parent = String(info.alts);
+            swf = firstSwf(folder);
+            if(!swf)
+            {
+               continue;
+            }
+            rel = "expansions/character/" + folder.name + "/" + swf.name;
+            entry = {
+               "name":info.name ? String(info.name) : folder.name,
+               "folder":"character/" + folder.name,
+               "scope":info.scope ? String(info.scope) : "all",
+               "shareCostumes":true,
+               "sharePa":true,
+               "files":{}
+            };
+            entry.files[parent] = rel;
+            if(!(m_data[parent] is Array))
+            {
+               m_data[parent] = [];
+            }
+            list = m_data[parent] as Array;
+            list.push(entry);
+         }
+      }
+
+      private static function firstSwf(folder:File) : File
+      {
+         var listing:Array = folder.getDirectoryListing();
+         var i:int = 0;
+         var f:File = null;
+         var name:String = null;
+         for(i = 0; i < listing.length; i++)
+         {
+            f = listing[i] as File;
+            if(!f || f.isDirectory)
+            {
+               continue;
+            }
+            name = f.name.toLowerCase();
+            if(name.length > 4 && (name.substr(name.length - 4) == ".swf" || name.substr(name.length - 4) == ".ssf"))
+            {
+               return f;
+            }
+         }
+         return null;
       }
 
       private static function listFor(character:String) : Array
@@ -194,18 +294,66 @@ package com.mcleodgaming.ssf2.util
          return next;
       }
 
-      /** CSS name: vanilla display name plus * when this character has alts. */
+      /** CSS keeps the vanilla name. A mic sits beside it when the character has alts. */
       public static function label(player:int, character:String, stockName:String) : String
       {
-         var list:Array = cycleList(character);
-         var base:String = null;
-         if(!list || list.length <= 0)
+         return null;
+      }
+
+      /** Lucide mic-vocal, drawn beside the CSS name when this character has alts. */
+      public static function placeVoiceMark(display:DisplayObjectContainer, character:String) : void
+      {
+         var mark:Sprite = null;
+         var txt:* = null;
+         if(!display)
          {
-            return null;
+            return;
          }
-         base = stockName && String(stockName).length > 0 ? String(stockName) : character;
-         GameLog.write("[alts] label p=" + player + " " + base + "*");
-         return base + "*";
+         mark = display.getChildByName("alt_mic") as Sprite;
+         if(count(character) <= 0)
+         {
+            if(mark && mark.parent)
+            {
+               mark.parent.removeChild(mark);
+            }
+            return;
+         }
+         if(!mark)
+         {
+            mark = new Sprite();
+            mark.name = "alt_mic";
+            mark.mouseEnabled = false;
+            mark.mouseChildren = false;
+            drawMicVocal(mark);
+            display.addChild(mark);
+         }
+         txt = display.getChildByName("playerTxt");
+         if(!txt)
+         {
+            txt = display["playerTxt"];
+         }
+         if(txt)
+         {
+            mark.x = txt.x + txt.textWidth + 6;
+            mark.y = txt.y + Math.max(0,(txt.height - 14) / 2);
+         }
+         GameLog.write("[alts] voice mark character=" + character);
+      }
+
+      private static function drawMicVocal(mark:Sprite) : void
+      {
+         var s:Number = 0.62;
+         mark.graphics.lineStyle(1.4,0xFFFFFF,1,false,LineScaleMode.NORMAL,CapsStyle.ROUND,JointStyle.ROUND);
+         mark.graphics.drawCircle(16 * s,7 * s,5 * s);
+         mark.graphics.moveTo(11 * s,7.6 * s);
+         mark.graphics.lineTo(5 * s,15.8 * s);
+         mark.graphics.lineTo(6.2 * s,17.1 * s);
+         mark.graphics.lineTo(7.1 * s,17.9 * s);
+         mark.graphics.lineTo(15.1 * s,12 * s);
+         mark.graphics.moveTo(16.5 * s,21.2 * s);
+         mark.graphics.curveTo(14 * s,20 * s,13 * s,20 * s);
+         mark.graphics.curveTo(8 * s,20 * s,7 * s,22 * s);
+         mark.graphics.curveTo(6 * s,19 * s,11.5 * s,17.5 * s);
       }
 
       /** Match HUD keeps the vanilla DisplayName. Alt names stay on the CSS label. Null → stock name. */
