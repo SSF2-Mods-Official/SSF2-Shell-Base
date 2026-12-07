@@ -6,7 +6,6 @@ package
 	import flash.utils.QName;
 	import flash.utils.flash_proxy;
 	import flash.utils.getDefinitionByName;
-	import flash.utils.getTimer;
 
 	import _shared.EngineRefs;
 
@@ -44,25 +43,17 @@ package
 		private var m_maxPower:Number = 60;
 		private var m_receiver:*;
 		private var m_receiverType:String;
-		private var m_logged:Boolean;
 
 		public function V09bActor(wrap:*)
 		{
 			var self:V09bActor = this;
-			var t0:int;
 			super();
-			t0 = getTimer();
 			m_wrap = wrap;
 			// Same shape as author SSF2BaseAPIObject.$ext → getAPI().owner
 			$ext = {"getAPI": function ():*
 			{
 				return self.extAPI();
 			}};
-			if (!m_logged)
-			{
-				m_logged = true;
-				V09bApi.hitch("actor", t0, "wrap=" + (wrap ? typeof wrap : "null"));
-			};
 		}
 
 		/** Wrapper returned by $ext.getAPI(); .owner is the engine Character/Item/Projectile. */
@@ -114,9 +105,6 @@ package
 
 		public function initialize():void
 		{
-			var t0:int;
-			t0 = getTimer();
-			V09bApi.hitch("init", t0, "");
 		}
 
 		public function update():void
@@ -815,31 +803,25 @@ package
 			var fn:Function;
 			var padded:Array;
 			var i:int;
-			var t0:int;
 			var result:*;
 			key = name is QName ? QName(name).localName : String(name);
-			t0 = getTimer();
 			if (statEcho(key))
 			{
-				V09bApi.hitch("call", t0, "name=" + key + " branch=echo");
 				return null;
 			};
 			if (!m_wrap || !(key in m_wrap))
 			{
 				note(key, rest.length, -1, "absent");
-				V09bApi.hitch("call", t0, "name=" + key + " branch=absent");
 				return null;
 			};
 			fn = m_wrap[key] as Function;
 			if (fn == null)
 			{
-				V09bApi.hitch("call", t0, "name=" + key + " branch=value");
 				return m_wrap[key];
 			};
 			try
 			{
 				result = fn.apply(m_wrap, rest);
-				V09bApi.hitch("call", t0, "name=" + key + " branch=ok");
 				return result;
 			}
 			catch (err:ArgumentError)
@@ -859,20 +841,17 @@ package
 				try
 				{
 					result = fn.apply(m_wrap, padded.slice(0, fn.length));
-					V09bApi.hitch("call", t0, "name=" + key + " branch=argc");
 					return result;
 				}
 				catch (retryErr:*)
 				{
 					note(key, rest.length, fn.length, "retry");
-					V09bApi.hitch("call", t0, "name=" + key + " branch=retry");
 					return null;
 				};
 			}
 			catch (other:*)
 			{
 				note(key, rest.length, fn.length, "err");
-				V09bApi.hitch("call", t0, "name=" + key + " branch=err");
 				return null;
 			};
 		}

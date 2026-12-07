@@ -2,7 +2,6 @@ package
 {
 	import com.mcleodgaming.ssf2.api.SSF2API;
 	import flash.display.MovieClip;
-	import flash.utils.getTimer;
 
 	import _shared.EngineRefs;
 
@@ -74,48 +73,11 @@ package
 
 		public static function getCharacter(subject:*):*
 		{
-			var t0:int;
-			var result:*;
-			t0 = getTimer();
-			result = engineOf(SSF2API.getCharacter(subject));
-			hitch("getCharacter", t0, "via=" + (subject is MovieClip ? "mc" : typeof subject));
-			return result;
+			return engineOf(SSF2API.getCharacter(subject));
 		}
 
 		/** Counts engine getProjectile calls. Those read clip.uid. The clip path must stay 0. */
 		public static var s_projectileUid:int = 0;
-
-		private static var s_hitchMark:int = 0;
-		private static var s_hitchCount:Object = {};
-
-		/**
-		 * gap is idle time since the previous hitch mark. dur is this call.
-		 * First six of each name always log. After that, only gap or dur of 16ms or more.
-		 */
-		public static function hitch(at:String, t0:int, extra:String = ""):void
-		{
-			var now:int;
-			var gap:int;
-			var dur:int;
-			var n:int;
-			now = getTimer();
-			gap = s_hitchMark == 0 ? 0 : t0 - s_hitchMark;
-			dur = now - t0;
-			n = int(s_hitchCount[at]);
-			s_hitchCount[at] = n + 1;
-			s_hitchMark = now;
-			if (n >= 6 && gap < 16 && dur < 16)
-			{
-				return;
-			};
-			try
-			{
-				EngineRefs.gameLog("[v09b] hitch at=" + at + " n=" + n + " gap=" + gap + " dur=" + dur + (extra ? " " + extra : ""));
-			}
-			catch (logErr:*)
-			{
-			};
-		}
 
 		/**
 		 * MovieClip path matches Projectile.MC / Stance on the live list.
@@ -124,26 +86,17 @@ package
 		 */
 		public static function getProjectile(subject:*):*
 		{
-			var t0:int;
 			var result:*;
-			var via:String;
-			t0 = getTimer();
 			result = null;
-			via = "uid";
 			if (subject is MovieClip)
 			{
 				result = projectileByClip(MovieClip(subject), SSF2API.getProjectiles());
-				if (result)
-				{
-					via = "mc";
-				};
 			};
 			if (!result)
 			{
 				s_projectileUid++;
 				result = engineOf(SSF2API.getProjectile(subject));
 			};
-			hitch("getProjectile", t0, "via=" + via);
 			return result;
 		}
 
@@ -175,22 +128,12 @@ package
 
 		public static function getItem(subject:*):*
 		{
-			var t0:int;
-			var result:*;
-			t0 = getTimer();
-			result = engineOf(SSF2API.getItem(subject));
-			hitch("getItem", t0, "");
-			return result;
+			return engineOf(SSF2API.getItem(subject));
 		}
 
 		public static function getEnemy(subject:*):*
 		{
-			var t0:int;
-			var result:*;
-			t0 = getTimer();
-			result = engineOf(SSF2API.getEnemy(subject));
-			hitch("getEnemy", t0, "");
-			return result;
+			return engineOf(SSF2API.getEnemy(subject));
 		}
 
 		/** Engine InteractiveSprite behind an Ext (FMC Adapt get* return). */

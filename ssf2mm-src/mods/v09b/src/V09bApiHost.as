@@ -1,6 +1,5 @@
 package
 {
-	import flash.utils.getTimer;
 
 	import _shared.EngineRefs;
 
@@ -163,8 +162,6 @@ package
 			{
 				return;
 			};
-			var t0:int;
-			t0 = getTimer();
 			if (owner == null)
 			{
 				V09bApi.addEventListener(null, type, func, options);
@@ -173,7 +170,6 @@ package
 			{
 				owner.addEventListener(type, func, options);
 			};
-			V09bApi.hitch("listen", t0, "type=" + String(type));
 		}
 
 		public function hasEventListener(owner:*, type:* = null, func:* = null):Boolean
