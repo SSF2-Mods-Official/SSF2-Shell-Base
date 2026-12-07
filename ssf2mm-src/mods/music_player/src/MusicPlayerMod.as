@@ -802,9 +802,19 @@ package
 		private function playPinnedMenu(inst:*, id:String):Boolean
 		{
 			var loop:Number;
+			var path:String;
 			if (!id)
 			{
 				return (false);
+			};
+			path = m_local.localFileFor(id);
+			if (path || String(id).indexOf("bgm_upload_") == 0)
+			{
+				trace("[music_player] menu playlist id=" + id + " via=local");
+				m_expectAdvance = false;
+				m_local.playLocalTrack(id, path, 0);
+				noteMenuPlaying(id);
+				return (true);
 			};
 			loop = 0;
 			if (m_catalog)

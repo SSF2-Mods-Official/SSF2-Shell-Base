@@ -229,36 +229,13 @@ package com.mcleodgaming.ssf2.util
                base = String(entry.name);
             }
          }
-         GameLog.write("[alts] label p=" + player + " " + base + " " + idx + "/" + total);
-         return base + " " + idx + "/" + total;
+         GameLog.write("[alts] label p=" + player + " " + base + "* " + idx + "/" + total);
+         return base + "* " + idx + "/" + total;
       }
 
-      /** Match HUD name when no nametag: active alt name only (no i/total). Null → use stock DisplayName. */
+      /** Match HUD keeps the vanilla DisplayName. Alt names stay on the CSS label. Null → stock name. */
       public static function hudName(player:int, character:String, stockName:String) : String
       {
-         var costumeEntry:Object = costumeMatch(player,character);
-         var alt:int = 0;
-         var list:Array = null;
-         var entry:Object = null;
-         if(costumeEntry)
-         {
-            if(costumeEntry.name && String(costumeEntry.name).length > 0)
-            {
-               return String(costumeEntry.name);
-            }
-            return null;
-         }
-         alt = picked(player,character);
-         list = cycleList(character);
-         if(alt <= 0 || alt > list.length)
-         {
-            return null;
-         }
-         entry = list[alt - 1];
-         if(entry && entry.name && String(entry.name).length > 0)
-         {
-            return String(entry.name);
-         }
          return null;
       }
 
