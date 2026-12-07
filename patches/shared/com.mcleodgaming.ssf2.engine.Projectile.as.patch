@@ -217,6 +217,14 @@
 +            _loc1_ = ModHost.applyPatch(ModPatches.COMBINE_PALETTE_BLOCKS,[m_paletteSwapData,m_paletteSwapPAData],null) as Object;
 +            Utils.replacePalette(m_sprite,_loc1_,10,true,false);
 =106
+## public function isDead() : Boolean
+## why: 0.9b scripts call isDead() on the engine projectile getCurrentProjectile returns
+@@ 471 0 da39a3ee5e6b4b0d 5
++      public function isDead() : Boolean
++      {
++         return this.Dead;
++      }
++      
 ## private function projectileMove() : void
 ## why: trail effect attached via the projectile with a null-guard (missing trail linkage crashed)
 @@ 1009 0 da39a3ee5e6b4b0d 3

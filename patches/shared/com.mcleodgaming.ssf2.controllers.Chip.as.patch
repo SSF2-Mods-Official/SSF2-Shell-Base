@@ -38,6 +38,13 @@
 @@ 145 0 da39a3ee5e6b4b0d 1
 +         this.playExpansionAnnouncer(false);
 ## private function checkControls() : void
+## why: return when the menu has no match object, keys, or hand
+@@ 150 0 da39a3ee5e6b4b0d 4
++         if(!this.m_characterSelectMenu || !this.m_characterSelectMenu.GameObj || !this.m_keys || !this.m_hand)
++         {
++            return;
++         }
+## private function checkControls() : void
 ## why: custom CSS: taunt/jump fire CSS_SLOT_ACTION undo/redo hook
 @@ 226 0 da39a3ee5e6b4b0d 62
 +         if(!this.m_keys.IsDown(this.m_keys._TAUNT))
