@@ -1,0 +1,37 @@
+[
+  {
+    "at": "2026-12-07T04:45:00-08:00",
+    "author": "Wex",
+    "note": "getCharacter matches the clip without casting a Loader parent to MovieClip."
+  },
+  {
+    "at": "2026-12-07T04:40:00-08:00",
+    "author": "Wex",
+    "note": "Projectile construct no longer logs egg import timing on every spawn."
+  },
+  {
+    "at": "2026-12-07T01:55:00-08:00",
+    "author": "Wex",
+    "note": "Projectile.isDead returns Dead for 0.9b scripts. Character SWFs are not edited."
+  },
+  {
+    "at": "2026-12-07T00:05:00-08:00",
+    "author": "Wex",
+    "note": "Stat hasProperty is false so importItems does not recurse into the Ext."
+  },
+  {
+    "at": "2026-12-06T23:34:00-08:00",
+    "author": "Wex",
+    "note": "initialize hitch splits the 2609ms gap before playFrame."
+  },
+  {
+    "at": "2026-12-06T23:16:00-08:00",
+    "author": "Wex",
+    "note": "uid skip is not the remaining freeze. hitch logs gap and dur."
+  },
+  {
+    "at": "2026-12-06T22:55:00-08:00",
+    "author": "Wex",
+    "note": "MovieClip getProjectile matches MC and does not read clip.uid."
+  }
+]

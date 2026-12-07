@@ -1,6 +1,7 @@
 package
 {
 	import com.mcleodgaming.ssf2.api.SSF2API;
+	import flash.display.DisplayObject;
 	import flash.display.MovieClip;
 
 	import _shared.EngineRefs;
@@ -73,7 +74,59 @@ package
 
 		public static function getCharacter(subject:*):*
 		{
-			return engineOf(SSF2API.getCharacter(subject));
+			var found:*;
+			// StageData.getPlayerByMC casts parent to MovieClip. A 0.9b clip whose
+			// parent is a Loader (silver groundRef) throws #1034 every frame.
+			found = characterByDisplay(subject);
+			if (found)
+			{
+				return found;
+			};
+			try
+			{
+				return engineOf(SSF2API.getCharacter(subject));
+			}
+			catch (err:*)
+			{
+				return null;
+			};
+		}
+
+		/** Walk parents and match a live character MC or Stance. Skips Loader casts. */
+		public static function characterByDisplay(subject:*):*
+		{
+			var node:*;
+			var list:Array;
+			var i:int;
+			var item:*;
+			var api:*;
+			var owner:*;
+			if (!(subject is DisplayObject))
+			{
+				return null;
+			};
+			list = SSF2API.getCharacters();
+			node = subject;
+			while (node)
+			{
+				if (node is MovieClip && list)
+				{
+					i = 0;
+					while (i < list.length)
+					{
+						item = list[i];
+						api = item is V09bActor ? V09bActor(item).extAPI() : item;
+						owner = api ? api.owner : null;
+						if (owner && (owner.MC == node || owner.Stance == node))
+						{
+							return owner;
+						};
+						i++;
+					};
+				};
+				node = node.parent;
+			};
+			return null;
 		}
 
 		/** Counts engine getProjectile calls. Those read clip.uid. The clip path must stay 0. */

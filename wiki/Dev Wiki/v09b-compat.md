@@ -62,7 +62,7 @@ Engine V9B gameplay prefers ModHost hooks over `Character.as` forks. `AFTER_CHAR
 | `ExpansionSelectFromHead.warmFsBust` | Stamp-time only: match + write `fs_bust.png` | `fs bust via=write` / `bust via=charselect` during select_from_head |
 | `ExpansionLibraryResources.makeFsCutinMC` | `fs_bust` → else **`select_src`** (face chip, no hitch) → charselect; scale **1.0**, x **−80** | `[real_expansions] fs cutin id=<id> via=bust\|select_src scale=1 x=-80` |
 | `Character.SpecialAttack` FS cutin | Engine shows `finalsmash_cutin` triangle; content is named cutin, else `<id>_fs_cutin` PA, else template | Triangle with PA on FS for 0.9b |
-| `V09bApi` / `V09bApiHost` | `initAPI` gets a `V09bApiHost` instance (not the Class). Stubs call `m_api.addEventListener(owner,…)` with 4 args; a cross-SWF Class static never entered and threw `#1063`. Host null-splits like FMC’s Adapt update: null → stage bus, else `owner.addEventListener`. `getCharacter` / `getProjectile` / `getItem` / `getEnemy` return the engine sprite (`.owner`). A MovieClip `getProjectile` uses `projectileByClip` (`Projectile.MC` / `Stance` on `getProjectiles()`). It does not call engine `getProjectile`, which reads `clip.uid` before the id lookup. `hitch` logs `gap` since the previous mark and `dur` of this call. Also forwards match API used by 0.9b (`hitTestGround`, `generateItem` / `makeItem`, list getters, music, `hitboxTest`, `getCharacterStats`, `getMCByLinkageName`, `setCamStageFocus`, …). Default-package stub `SSF2API` forwards the same names into the engine class | `[v09b] hitch at=getProjectile n= gap= dur= via=mc` |
+| `V09bApi` / `V09bApiHost` | `initAPI` gets a `V09bApiHost` instance (not the Class). Stubs call `m_api.addEventListener(owner,…)` with 4 args; a cross-SWF Class static never entered and threw `#1063`. Host null-splits like FMC’s Adapt update: null → stage bus, else `owner.addEventListener`. `getCharacter` walks the clip’s parents with `characterByDisplay` and matches a live `MC` or `Stance`. It does not call engine `getPlayerByMC` for that clip, because that method casts `parent` to `MovieClip` and a `Loader` parent throws #1034 every frame. A miss is caught and returns null. `getProjectile` / `getItem` / `getEnemy` return the engine sprite (`.owner`). A MovieClip `getProjectile` uses `projectileByClip` (`Projectile.MC` / `Stance` on `getProjectiles()`). It does not call engine `getProjectile`, which reads `clip.uid` before the id lookup. `hitch` logs `gap` since the previous mark and `dur` of this call. Also forwards match API used by 0.9b (`hitTestGround`, `generateItem` / `makeItem`, list getters, music, `hitboxTest`, `getCharacterStats`, `getMCByLinkageName`, `setCamStageFocus`, …). Default-package stub `SSF2API` forwards the same names into the engine class | `[v09b] hitch at=getProjectile n= gap= dur= via=mc` |
 | `V09bLoad.rebind` | `RESOURCE_LOADED` (match reload via `handleLoaded`) re-runs `initAPI` + SSF2Event ensure on the new `resource.MC` when the SWF has `getChar1`/`initAPI` | `[v09b] rebind id=<id>` |
 | `V09bActor` | Ext for 0.9b scripts. Boolean `inFreeState` → bitmask. FMC Extra helpers. Declares `extraHitTests` → `false` so the engine Ext hook does not Proxy-recurse into the wrapper. `destroyTimer` accepts owner-first 3-arg calls | `[v09b] actor wrap=`; fixture `free bool` / `free multi` |
 | `HitBoxManager.getOrCreate` | FMC 9b: for each frame, register `linkageID + "_" + label.name` when `label.frame == i + 1` via `currentLabels`. Do not strip root ActionScript before the scan (stance only). Logs which labels registered and create/skip failures | `[hitbox] getOrCreate id=<linkage> … fall=0|1 got=…`; `[hitbox] create fail` / `skip … no-stance` |
@@ -155,6 +155,22 @@ From `SSF2 Shell Base`: compile the stub first (`python …/n2f.py asconfig --pr
 5. Boot logs `[v09b] SSF2Event inject ok=1 via=domain` (or `via=already`). A fox4/Eggman match must not log `Variable SSF2Event is not defined`.
 
 ## Fixed
+
+### groundRef getCharacter throws #1034 on a Loader
+
+Symptom: A 0.9b match logged Error #1034 every frame. `silver_fla::groundRef_mc_4/frame1` called `SSF2API.getCharacter`. The stack was `V09bApi.getCharacter` → engine `getCharacter` → `StageData.getPlayerByMC`. The parent of that clip is a `Loader`, and `getPlayerByMC` casts the parent to `MovieClip`. The stream counted the errors and quit the match.
+
+Function: `V09bApi.getCharacter`. `characterByDisplay` walks parents and matches a live character `MC` or `Stance`. It does not call `getPlayerByMC` for that clip. A miss is caught and returns null.
+
+Log: no `Type Coercion failed: cannot convert flash.display::Loader` from `groundRef` / `getPlayerByMC`.
+
+### Beta match logs egg import every projectile
+
+Symptom: A match of beta fighters (shadowremastered, peach, fox, ganondorf) flooded `game.log` with `[v09b] egg at=importAttacks`, `importItems`, `importProjectiles`, `initialize`, and `playFrame`. The lines repeated many times in one second and the match slowed down. `v09b.swf` was 31973 bytes and does not contain those strings.
+
+Function: `Projectile` constructor. The timing logs ran on every projectile, including fighters that are not 0.9b. The stat import stays once at construct. `V09bActor.hasProperty` still returns false for `getOwnStats`, `getAttackStats`, `getItemStats`, and `getProjectileStats`.
+
+Log: a beta boot has no `[v09b] egg at=` line.
 
 ### 0.9b script #1069 isDead on Projectile
 

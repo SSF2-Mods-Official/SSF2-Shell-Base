@@ -543,7 +543,7 @@
   "com/mcleodgaming/ssf2/engine/InteractiveSpriteStats.as": "732a09ca3012f3eeff3d7d7f91bde03638bb65051133bf1740f69ab94b7e4f66",
   "com/mcleodgaming/ssf2/engine/ItemData.as": "d5ce6e4b89c5ab8353f1ea5041f254f940d6ac79172d764a0556a091a7840749",
   "com/mcleodgaming/ssf2/engine/ItemGenerator.as": "704d7086fc05d31c2a9a1c1fb4832e3285481b6f69f8b077a31914394406bfe5",
-  "com/mcleodgaming/ssf2/engine/Projectile.as": "0819665d9dc327ceb870c0325b6f0e5440a732ff056b70ffc8f30dff203a64d7",
+  "com/mcleodgaming/ssf2/engine/Projectile.as": "034cc5b20018fa1da25130ef875b1961012a57c23389a85b6e0d8cfe8e693591",
   "com/mcleodgaming/ssf2/engine/ProjectileAttack.as": "d97b50903205ae7bc75cea8f2243b1a5b39b0cab95be2a7d402bbcc18b52ba2b",
   "com/mcleodgaming/ssf2/engine/ReplayData.as": "3ed0f51596621bda053a10c56f4cb823f35ebdf0f3cb5c36a095f9149932d7af",
   "com/mcleodgaming/ssf2/engine/StageData.as": "100e820f7c650d596762254615942eb334a593d16ee50c6ced26eed3c4334419",
