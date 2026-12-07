@@ -8641,7 +8641,7 @@
 ## why: V9B hold-toss diag — log once when toToss is entered with an item
 @@ 16393 1 f56d965766dffb02 1
 +      public function toToss(param1:* = null) : void
-@@ 16395 9 6bcd70de8365a522 22
+@@ 16395 9 6bcd70de8365a522 21
 +         var _loc2_:Boolean = false;
 +         var _loc3_:Boolean = false;
 +         var _loc4_:Boolean = false;
@@ -8662,7 +8662,6 @@
 +         _loc10_ = Number(NaN);
 +         if(Boolean(this.m_item))
 +         {
-+            GameLog.write("[v09b] toss held=1 picked=" + (Boolean(this.m_item.PickedUp) ? 1 : 0) + " can=" + (Boolean(this.m_item.CanToss) ? 1 : 0) + " speed=" + this.m_item.TossSpeed + " v9b=" + (Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) ? 1 : 0) + " grab=" + (Boolean(this.m_pressedControls.GRAB) ? 1 : 0) + " frame=" + m_currentAnimationID);
 +         }
 @@ 16408 6 ad565deb51f922c3 6
 +         _loc3_ = false;

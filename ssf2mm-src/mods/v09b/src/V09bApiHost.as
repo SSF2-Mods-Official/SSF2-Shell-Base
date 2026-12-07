@@ -162,9 +162,9 @@ package
 			{
 				return;
 			};
-			if (owner == null)
+			if (owner == null || owner is String)
 			{
-				V09bApi.addEventListener(null, type, func, options);
+				V09bApi.addEventListener(owner, type, func, options);
 			}
 			else
 			{

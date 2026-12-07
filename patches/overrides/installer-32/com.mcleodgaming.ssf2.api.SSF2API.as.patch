@@ -499,14 +499,14 @@
 =76
 +         if(Boolean(gameObject))
 =74
-+            if(s_getItemMissLog < 8 && Boolean(via))
++            if(s_getItemMissLog < 0 && Boolean(via))
 =84
 +               s_getItemMissLog++;
 +               GameLog.write("[SSF2API] getItem via=" + via + " uid=" + (instance ? instance.UID : id) + " depth=" + parentDepth);
 =86
 +            return Boolean(gameObject.instance) ? gameObject.instance : gameObject;
 =76
-+         if(Boolean(subject_mc) && s_getItemMissLog < 8)
++         if(Boolean(subject_mc) && s_getItemMissLog < 0)
 =74
 +            s_getItemMissLog++;
 +            GameLog.write("[SSF2API] getItem miss parent=" + (subject_mc.parent ? 1 : 0) + " depth=" + parentDepth + " uidTry=" + id + " inUse=" + (Boolean(_api.ItemsRef) && Boolean(_api.ItemsRef.ItemsInUse) ? _api.ItemsRef.ItemsInUse.length : -1));

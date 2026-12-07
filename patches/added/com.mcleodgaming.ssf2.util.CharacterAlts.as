@@ -22,6 +22,7 @@ package com.mcleodgaming.ssf2.util
    public class CharacterAlts
    {
       private static var m_data:Object = null;
+      private static var m_scanned:Boolean = false;
       private static var m_picks:Object = {};
       private static var m_costumes:Object = {};
       /** Cap eager Sound decode on apply — remaining clips load on first play. */
@@ -38,6 +39,10 @@ package com.mcleodgaming.ssf2.util
 
       public static function load() : void
       {
+         if(m_scanned)
+         {
+            return;
+         }
          var file:File = null;
          var stream:FileStream = null;
          var chars:int = 0;
@@ -73,6 +78,7 @@ package com.mcleodgaming.ssf2.util
                alts += m_data[id].length;
             }
          }
+         m_scanned = true;
          GameLog.write("[alts] load characters=" + chars + " alts=" + alts + " via=json+character");
       }
 

@@ -116,3 +116,12 @@
 +            return this.m_owner.IsFrozenInTime;
 =142
 +         return Boolean(this.STAGEDATA) ? this.STAGEDATA.InTimeStop : false;
+## public function get CanToss() : Boolean
+## why: 0.9b toToss and item scripts read CanToss on the sealed Item; the flag lives on ItemStats
+@@ 2125 0 da39a3ee5e6b4b0d 6
++      
++      public function get CanToss() : Boolean
++      {
++         return Boolean(this.m_itemStats) && this.m_itemStats.CanToss;
++      }
++      

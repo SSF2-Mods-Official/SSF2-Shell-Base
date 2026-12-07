@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-07T05:05:00-08:00",
+    "author": "Wex",
+    "note": "Item.CanToss returns ItemStats.CanToss so 0.9b toToss does not throw #1069."
+  },
+  {
     "at": "2026-12-07T04:50:00-08:00",
     "author": "Wex",
     "note": "characterByDisplay skips sealed Exts that have no owner, including SandbagExt."

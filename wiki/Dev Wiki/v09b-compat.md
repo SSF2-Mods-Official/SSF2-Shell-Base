@@ -172,6 +172,14 @@ Function: `Projectile` constructor. The timing logs ran on every projectile, inc
 
 Log: a beta boot has no `[v09b] egg at=` line.
 
+### 0.9b toss #1069 CanToss on Item
+
+Symptom: A 0.9b character holds an item and `toToss` throws ReferenceError #1069 `CanToss` on `com.mcleodgaming.ssf2.items.Item`. The item never leaves the hand.
+
+Function: `Item.CanToss`. It returns `ItemStats.CanToss`. `Character.toToss` itself reads `m_item.ItemStats.CanToss` and `m_item.CanBackToss`. The throw was the toss log reading `m_item.CanToss` on the sealed item. That log is gone. `getItem` miss lines stay off. `HitBoxManager.getOrCreate` no longer writes the full anim list. `CharacterAlts.load` scans the character folders once per session.
+
+Log: no `Property CanToss not found on com.mcleodgaming.ssf2.items.Item`.
+
 ### 0.9b script #1069 isDead on Projectile
 
 Symptom: A 0.9b attack frame throws ReferenceError #1069 `isDead` on `com.mcleodgaming.ssf2.engine.Projectile`. The match stays up.

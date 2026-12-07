@@ -75,10 +75,9 @@
 =95
 +                     if(false) GameLog.write("[hitbox] skip id=" + linkageID + " label=" + label.name + " frame=" + (i + 1) + " no-stance");
 =97
-@@ 59 0 da39a3ee5e6b4b0d 4
+@@ 59 0 da39a3ee5e6b4b0d 3
 +         if(Boolean(tmpMC))
 =38
-+            GameLog.write("[hitbox] getOrCreate id=" + linkageID + " frames=" + tmpMC.totalFrames + " labels=" + tmpMC.currentLabels.length + " anims=" + hitBoxManager.HitBoxAnimationList.length + " fall=" + (registered.indexOf("fall") >= 0 ? 1 : 0) + " got=" + registered.join(","));
 =40
 @@ 60 0 da39a3ee5e6b4b0d 5
 =29
