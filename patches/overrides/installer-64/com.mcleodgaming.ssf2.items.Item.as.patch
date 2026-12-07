@@ -23,7 +23,7 @@
 =2035
 +            if(Boolean(this.m_itemStats) && this.m_itemStats.StatsName == "trophystand")
 +            {
-+               ModHost.applyPatch("expansions.trophyStandPose",[this,param1],null);
++               ModHost.applyPatch("expansions.trophyStandPose",[this,frame],null);
 +            }
 =142
 +         finally

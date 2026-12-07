@@ -651,6 +651,31 @@ class VanillaHashTests(unittest.TestCase):
             sb.cmd_engine(argparse.Namespace(out=None, vanilla="x", n2f="y"))
 
 
+class ItemAttackTrophyTests(unittest.TestCase):
+    def test_trophy_branch_uses_attack_parameter(self):
+        import re
+        root = Path(__file__).resolve().parents[2]
+        vanilla = root / "work/build/vanilla/scripts/com/mcleodgaming/ssf2/items/Item.as"
+        patch = root / "patches/overrides/installer-32/com.mcleodgaming.ssf2.items.Item.as.patch"
+        base = sb.stage_text(
+            "com/mcleodgaming/ssf2/items/Item.as",
+            sb.norm_text(vanilla.read_text(encoding="utf-8")))
+        text = sb.apply_patch(base, patch.read_text(encoding="utf-8"), "Item.as")
+        sig = re.search(r"public function Attack\(([^)]*)\)", text)
+        self.assertIsNotNone(sig)
+        params = [p.strip().split(":")[0].strip() for p in sig.group(1).split(",") if p.strip()]
+        self.assertIn("frame", params)
+        body = text.split("public function Attack(", 1)[1]
+        body = body.split("public function", 1)[0]
+        branch = body.split('StatsName == "trophystand"', 1)
+        self.assertEqual(len(branch), 2)
+        call = branch[1].split("}", 1)[0]
+        self.assertNotIn("param1", call)
+        used = re.findall(r"\[this,(\w+)\]", call)
+        self.assertEqual(used, ["frame"])
+        self.assertIn("frame", params)
+
+
 class TrophyReleaseTests(unittest.TestCase):
     def test_setYSpeed_accepts_releaseFoe_second_arg(self):
         patch = (Path(__file__).resolve().parents[2]

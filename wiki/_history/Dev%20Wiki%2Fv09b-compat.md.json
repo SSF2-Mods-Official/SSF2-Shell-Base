@@ -1,8 +1,8 @@
 [
   {
-    "at": "2026-12-07T05:25:00-08:00",
+    "at": "2026-12-07T12:50:00-08:00",
     "author": "Wex",
-    "note": "Trophy stand attack frames ask expansions.trophyStandPose, and that pose uses assets/trophy.png when the file exists."
+    "note": "Item.Attack passes its frame argument to the trophy pose so construction does not read an unbound param1."
   },
   {
     "at": "2026-12-07T05:25:00-08:00",
