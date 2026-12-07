@@ -59,6 +59,26 @@ package
 			{
 				failure = "next did not return to page 1";
 			};
+			if (!failure && !CssShow.accepts("menus.HomeRunContestMenu"))
+			{
+				failure = "home run contest was not a css menu";
+			};
+			if (!failure && !CssShow.accepts("menus.VSMenu"))
+			{
+				failure = "versus was not a css menu";
+			};
+			if (!failure && CssShow.accepts("menus.TitleMenu"))
+			{
+				failure = "title was treated as css";
+			};
+			if (!failure && ClassicStageTerm.csv({"mario":"mario"}, {"mario":"battlefield", "misc":"hyrulecastle64"}, "kidnaruto") != "hyrulecastle64")
+			{
+				failure = "9b id used an undefined stage term";
+			};
+			if (!failure && ClassicStageTerm.csv({"kidnaruto":"fzero"}, {"fzero":"sandocean", "misc":"hyrulecastle64"}, "kidnaruto") != "sandocean")
+			{
+				failure = "known series was skipped";
+			};
 			writeResult(failure ? failure : "OK");
 			NativeApplication.nativeApplication.exit(failure ? 1 : 0);
 		}

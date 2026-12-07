@@ -382,9 +382,7 @@ package
 				catch (nameErr:*)
 				{
 				};
-				if (q.indexOf("CharacterSelect") < 0 && q.indexOf("VSMenu") < 0 && q.indexOf("TrainingMenu") < 0
-					&& q.indexOf("ClassicMode") < 0 && q.indexOf("Allstar") < 0 && q.indexOf("AllStar") < 0
-					&& q.indexOf("EventMatch") < 0 && q.indexOf("OnlineCharacter") < 0)
+				if (!CssShow.accepts(q))
 				{
 					return;
 				};

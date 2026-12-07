@@ -1437,6 +1437,12 @@ package com.mcleodgaming.ssf2.util
          }
          seriesList[statsName] = series;
          teammateList[statsName] = teammates;
+         /* CSS and getNextStage use info.json id (kidnaruto), not the folder key (Kid_Naruto). */
+         if(raw["id"] != null && String(raw["id"]).length > 0 && String(raw["id"]) != statsName)
+         {
+            seriesList[String(raw["id"])] = series;
+            teammateList[String(raw["id"])] = teammates;
+         }
          if(series == statsName && Boolean(stages) && stages.length > 0)
          {
             stagesList[statsName] = stages;

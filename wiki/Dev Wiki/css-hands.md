@@ -28,12 +28,22 @@ On Character Select, each human slot has a chip token (`PlayerChips[i].MC`) and 
 
 | Function | What it does | Log line |
 | --- | --- | --- |
+| `CssShow.accepts` | Home Run Contest, Target Test, Crystal Smash, Race to the Finish, and Versus all take the saved grid. | `[css_editor] show` |
 | `CssGridLayout.layoutLiveCss` | Fits the grid; when not editing, calls `raiseHands` then `scalePlayerCursors` with `fit.scale`. | `grid … cell=` / `cursor page=` |
 | `CssHands.scalePlayerCursors` | Sets `HandMC` and chip `MC` `scaleX`/`scaleY` to the fit scale (clamped 0.5–2). Hides CPU hands when not editing. | `[css_editor] cursor page= scale= handSx= chipSx=` |
 | `CssHands.raiseHands` | Raises all chip tokens, then all hands, so every hand sits above every chip on the shared parent. | — |
 | `CssHands.liftHandsOverChrome` | Edit mode: reparents human hands onto the chrome layer over the Edit button. | — |
+| `CssEditorMod.enterLiveEdit` | Sets `css.blockLevel` so `Chip.checkGrab` returns before a null chip. `exitLiveEdit` clears the flag. | `edit enter host=` |
 
 ## Fixed
+
+### Edit CSS after Versus crashes in Chip.checkGrab
+
+Symptom: Versus, then Mod Menu, then Edit character select throws TypeError #1009 in `Chip.checkControls` / `checkGrab` and recovers to the title. Function: `CssEditorMod.enterLiveEdit`. Log: `edit enter host=1` and no `Error #1009`.
+
+### Hand and chip scale skipped in Home Run Contest
+
+Symptom: Solo modes such as Home Run Contest left the hand and chip at the stock size. Versus scaled them. Function: `CssShow.accepts`. The show hook never called `layoutLiveCss`, so `scalePlayerCursors` did not run. Log: `[css_editor] show` names `HomeRunContestMenu`, then `cursor page=` with `handSx=` equal to `chipSx=`.
 
 ### Hands under chips when the roster shrinks the cell
 

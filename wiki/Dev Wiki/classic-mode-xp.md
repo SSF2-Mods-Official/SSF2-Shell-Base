@@ -41,7 +41,8 @@ Each expansion defaults to `seriesList[packId] = <vanilla universe>` (hash-stabl
 | `fillMissingClassicDefaults` | Missing character series → name-based vanilla universe. | `via=name` / `via=name-write` |
 | `buildNameClassicRoute` | Hash-stable: **2** partners + one vanilla universe key. | used by `via=name` |
 | JUMP / one-click | Create or pick named universes; partners on characters. | see [Classic clear preview](classic-clear-preview.md) / [One-click install](one-click-install.md) |
-| Live `getNextStage(opponent)` | `universe = seriesList[opponent]` → **random** entry from `stagesList[universe]` (skip locked). | classic_mode SWF |
+| Live `getNextStage(opponent)` | Reads `seriesList[id]` only when that row exists, then splits a string pool. A missing 9b id uses `stagesList["misc"]`, then `battlefield`. It does not call `split` on a missing pool. `getRandomTeammate` returns `mario` when that id has no teammate string. | classic_mode SWF |
+| `mergeClassicInfoFolder` | Writes `seriesList` on the folder key and on `info.json` `id` (`kidnaruto`, not `Kid_Naruto`). | `[xp_classic] id=` |
 
 Expansion ids with no `seriesList` row leave `universe` undefined and throw **Error #1010**. `classicMode.series` is a vanilla key or a **registry slug**.
 
@@ -101,6 +102,10 @@ Default map PA when `portraits.classicMap` is missing: `{ "x": 0, "y": -138, "sc
 Boot → `[xp_classic] … via=universes` then `via=name|info`. JUMP → Universe **+ New…** → name → `map pick universe=<slug> named=1`. Stage with `classicUniverse` → `via=stage-universe`.
 
 ## Fixed
+
+### Error #1010 at getNextStage for a 9b id
+
+Symptom: Classic ready-confirm throws TypeError #1010 in `getNextStage` for Kid Naruto and other 9b ids. The game id is `kidnaruto`. The pool was stored on the folder key, so `stagesList[seriesList[id]]` was undefined and `.split` threw. Function: `ClassicMode.getNextStage`. Log: no `#1010` after Classic start.
 
 ### Error #1010 at ClassicMode.getNextStage with XP
 
