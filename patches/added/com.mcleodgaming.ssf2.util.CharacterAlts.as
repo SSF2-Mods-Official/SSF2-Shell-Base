@@ -315,20 +315,20 @@ package com.mcleodgaming.ssf2.util
       }
 
       /** Lucide mic-vocal, drawn beside the CSS name when this character has alts. */
-      public static function placeVoiceMark(display:DisplayObjectContainer, character:String) : void
+      public static function placeVoiceMark(display:DisplayObjectContainer, character:String, player:int = 0) : void
       {
          var mark:Sprite = null;
-         var txt:* = null;
          if(!display)
          {
             return;
          }
-         mark = display.getChildByName("alt_mic") as Sprite;
-         if(!character || character == "random" || count(character) <= 0)
+         mark = findMic(display);
+         if(!character || character == "random" || character == "xp" || count(character) <= 0)
          {
             if(mark && mark.parent)
             {
                mark.parent.removeChild(mark);
+               GameLog.write("[alts] voice mark hide character=" + character);
             }
             return;
          }
@@ -343,33 +343,44 @@ package com.mcleodgaming.ssf2.util
             mark.addEventListener(MouseEvent.MOUSE_DOWN,onMicDown);
             mark.addEventListener(MouseEvent.MOUSE_UP,onMicUp);
             display.addChild(mark);
-            txt = display.getChildByName("playerTxt");
-            if(!txt)
-            {
-               txt = display["playerTxt"];
-            }
-            if(!isNaN(m_markX))
-            {
-               mark.x = m_markX;
-               mark.y = m_markY;
-            }
-            else if(txt)
-            {
-               mark.x = txt.x + txt.textWidth + 6;
-               mark.y = txt.y + Math.max(0,(txt.height - 16) / 2);
-            }
          }
+         mark.x = m_markX;
+         mark.y = m_markY;
+         mark.name = "alt_mic|" + player + "|" + character;
          GameLog.write("[alts] voice mark character=" + character);
       }
 
-      private static var m_markX:Number = NaN;
-      private static var m_markY:Number = NaN;
+      private static var m_markX:Number = 128.9;
+      private static var m_markY:Number = 51.55;
+      private static var m_downX:Number = 0;
+      private static var m_downY:Number = 0;
+
+      private static function findMic(display:DisplayObjectContainer) : Sprite
+      {
+         var i:int = 0;
+         var child:Sprite = null;
+         if(!display)
+         {
+            return null;
+         }
+         for(i = 0; i < display.numChildren; i++)
+         {
+            child = display.getChildAt(i) as Sprite;
+            if(child && child.name && child.name.indexOf("alt_mic") == 0)
+            {
+               return child;
+            }
+         }
+         return null;
+      }
 
       private static function onMicDown(e:MouseEvent) : void
       {
          var mark:Sprite = e.currentTarget as Sprite;
          if(mark)
          {
+            m_downX = mark.x;
+            m_downY = mark.y;
             mark.startDrag();
             if(mark.stage)
             {
@@ -393,6 +404,32 @@ package com.mcleodgaming.ssf2.util
          m_markX = mark.x;
          m_markY = mark.y;
          GameLog.write("[alts] voice mark x=" + mark.x + " y=" + mark.y);
+         if(Math.abs(mark.x - m_downX) + Math.abs(mark.y - m_downY) < 4)
+         {
+            clickMic(mark);
+         }
+      }
+
+      private static function clickMic(mark:Sprite) : void
+      {
+         var parts:Array = mark.name.split("|");
+         var player:int = parts.length > 1 ? int(parts[1]) : 0;
+         var character:String = parts.length > 2 ? String(parts[2]) : "";
+         var node:* = mark.parent;
+         if(!character || player <= 0)
+         {
+            return;
+         }
+         cycle(player,character,null);
+         while(node)
+         {
+            if(node.refreshAltName != null)
+            {
+               node.refreshAltName(player,character);
+               break;
+            }
+            node = node.parent;
+         }
       }
 
       private static function drawMicVocal(mark:Sprite) : void
@@ -401,7 +438,14 @@ package com.mcleodgaming.ssf2.util
          mark.graphics.beginFill(0xFFFFFF,0);
          mark.graphics.drawRect(0,0,24 * s,24 * s);
          mark.graphics.endFill();
-         mark.graphics.lineStyle(3,0xFFFFFF,1,false,LineScaleMode.NORMAL,CapsStyle.ROUND,JointStyle.ROUND);
+         strokeMic(mark,6,0x000000,0.55);
+         strokeMic(mark,3,0xFFFFFF,1);
+      }
+
+      private static function strokeMic(mark:Sprite, thick:Number, color:uint, alpha:Number) : void
+      {
+         var s:Number = 0.9;
+         mark.graphics.lineStyle(thick,color,alpha,false,LineScaleMode.NORMAL,CapsStyle.ROUND,JointStyle.ROUND);
          mark.graphics.drawCircle(16 * s,7 * s,5 * s);
          mark.graphics.moveTo(11 * s,7.6 * s);
          mark.graphics.lineTo(5 * s,15.8 * s);
