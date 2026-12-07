@@ -6,7 +6,12 @@
   <versionNumber>1.0.0</versionNumber>
   <initialWindow>
     <content>ToggleLooksFixture.swf</content>
+    <systemChrome>standard</systemChrome>
+    <transparent>false</transparent>
     <visible>true</visible>
+    <minimizable>true</minimizable>
+    <maximizable>true</maximizable>
+    <resizable>true</resizable>
     <width>820</width>
     <height>520</height>
   </initialWindow>
