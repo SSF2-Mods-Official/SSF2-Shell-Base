@@ -332,6 +332,37 @@ package
 			{
 				menu["removeSelf"]();
 			};
+			/* removeSelf opens character select. That screen is blank when the editor was opened from the mod menu. */
+			hideReturnedCss();
+			try
+			{
+				if (m_host)
+				{
+					m_host.emit("mod_menu.open", {});
+				};
+			}
+			catch (openErr:*)
+			{
+			};
+		}
+
+		private function hideReturnedCss():void
+		{
+			var MC:*;
+			var menu:*;
+			try
+			{
+				MC = EngineRefs.MenuController;
+				menu = MC ? MC["CurrentCharacterSelectMenu"] : null;
+				if (menu && menu["isOnscreen"] is Function && Boolean(menu["isOnscreen"]())
+					&& menu["removeSelf"] is Function)
+				{
+					menu["removeSelf"]();
+				};
+			}
+			catch (hideErr:*)
+			{
+			};
 		}
 
 		private function onMenuHide(ctx:Object):void
