@@ -1267,12 +1267,6 @@ package
 			};
 			m_offFrames = 0;
 			m_menu = menu;
-			/* CSS is already on screen here. Do not read stageSelectMenu — that getter builds Stage Select and the edit screen stops. */
-			if (m_editing && m_input.takeSpecialEdge())
-			{
-				leaveOnSpecial(menu);
-				return;
-			};
 			/* Play CSS: do not fit/place every EXIT_FRAME — that lagged enter/exit vs vanilla.
 			 * Roster fill uses armRosterRetry (survives compact detach). */
 			if (!m_editing)

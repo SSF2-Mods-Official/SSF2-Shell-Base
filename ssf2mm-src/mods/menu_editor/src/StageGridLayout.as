@@ -450,11 +450,6 @@ package
 			{
 				return;
 			};
-			if (mod.m_editing && mod.m_input.takeSpecialEdge())
-			{
-				mod.leaveOnSpecial();
-				return;
-			};
 			mappings = EditorEngine.mappings();
 			if (!mappings || !mappings.stage_select_screen)
 			{
