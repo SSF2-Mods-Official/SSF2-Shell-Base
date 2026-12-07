@@ -819,6 +819,11 @@ package
 			var result:*;
 			key = name is QName ? QName(name).localName : String(name);
 			t0 = getTimer();
+			if (statEcho(key))
+			{
+				V09bApi.hitch("call", t0, "name=" + key + " branch=echo");
+				return null;
+			};
 			if (!m_wrap || !(key in m_wrap))
 			{
 				note(key, rest.length, -1, "absent");
@@ -928,7 +933,18 @@ package
 		{
 			var key:String;
 			key = name is QName ? QName(name).localName : String(name);
+			// These exist on SSF2GameObject and call back into the Ext. Answering true
+			// recurses until the stack dies. The first egg pays that on importItems.
+			if (statEcho(key))
+			{
+				return false;
+			};
 			return m_wrap && (key in m_wrap);
+		}
+
+		private static function statEcho(key:String):Boolean
+		{
+			return key == "getOwnStats" || key == "getAttackStats" || key == "getItemStats" || key == "getProjectileStats";
 		}
 	}
 }

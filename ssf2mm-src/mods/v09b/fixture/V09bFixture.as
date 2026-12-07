@@ -93,6 +93,7 @@ package
 			V09bApi.s_projectileUid = 0;
 			expect("egg mc", V09bApi.projectileByClip(egg, [eggActor]) === eggOwner);
 			expect("egg uid", V09bApi.s_projectileUid == 0);
+			expect("egg stat", ("getItemStats" in eggActor) == false);
 			var cam:Object = V09bStage.camera({
 				x_start: 590,
 				y_start: 350,
