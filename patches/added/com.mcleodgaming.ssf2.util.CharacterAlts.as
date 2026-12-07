@@ -1,6 +1,7 @@
 package com.mcleodgaming.ssf2.util
 {
    import flash.display.CapsStyle;
+   import flash.display.DisplayObject;
    import flash.display.DisplayObjectContainer;
    import flash.display.JointStyle;
    import flash.display.LineScaleMode;
@@ -371,6 +372,12 @@ package com.mcleodgaming.ssf2.util
       {
          var mark:Sprite = findMic(display);
          return mark != null && mark.hitTestPoint(stageX,stageY,true);
+      }
+
+      public static function handOnVoiceMark(display:DisplayObjectContainer, handBox:DisplayObject) : Boolean
+      {
+         var mark:Sprite = findMic(display);
+         return mark != null && handBox != null && handBox.hitTestObject(mark);
       }
 
       private static function clickMic(mark:Sprite) : void

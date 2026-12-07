@@ -288,8 +288,13 @@
 =342
 +                        GameLog.write("[css] level-hit swallowed " + incErr);
 =344
-@@ 579 1 f278edfdc97e995e 1
-+                     this.m_chip.parent.parent["display" + j].charPortrait.dispatchEvent(new MouseEvent(MouseEvent.CLICK));
+@@ 579 1 f278edfdc97e995e 6
++                     if(CharacterAlts.handOnVoiceMark(this.m_chip.parent.parent["display" + j],this.m_hand.hitBox))
++                     {
++                        CharacterAlts.cycle(j,String(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].character),this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1]);
++                        this.m_characterSelectMenu.refreshAltName(j,String(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].character));
++                     }
++                     else this.m_chip.parent.parent["display" + j].charPortrait.dispatchEvent(new MouseEvent(MouseEvent.CLICK));
 ## private function press(_:MouseEvent) : void
 ## why: ModHost hook CHIP_SELECT when a chip is picked up
 @@ 596 0 da39a3ee5e6b4b0d 5
