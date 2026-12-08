@@ -1,6 +1,7 @@
 package
 {
 	import flash.display.DisplayObjectContainer;
+	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.display.Stage;
 	import flash.events.Event;
@@ -852,6 +853,7 @@ package
 			};
 			m_rosterRetries--;
 			hashN = refreshMenuCssIcons(menu);
+			hashN = fillRosterSlice(menu, hashN, need);
 			layoutSavedOnce(menu);
 			/* Roster-scale: always log so chip fill is visible in game.log. */
 			if (RosterScaleSave.enabled() || hashN != prev || m_rosterRetries < 1 || hashN >= need)
@@ -868,6 +870,60 @@ package
 			{
 				hideRosterLoad(hashN, need);
 			};
+		}
+
+		/** Library clips stop at the warm cap. Add the next slice of saved ids so the hash can reach the roster. */
+		private function fillRosterSlice(menu:*, hashN:int, need:int):int
+		{
+			var target:int;
+			var hash:Object;
+			var flat:Array;
+			var i:int;
+			var id:String;
+			var clip:MovieClip;
+			target = RosterPump.afterSlice(hashN, need);
+			if (target <= hashN || !m_pages || m_page < 0 || m_page >= m_pages.length)
+			{
+				return (hashN);
+			};
+			try
+			{
+				hash = menu.CharMCHash;
+			}
+			catch (hashErr:*)
+			{
+				return (hashN);
+			};
+			if (!hash)
+			{
+				return (hashN);
+			};
+			flat = GridRows.flatten(m_pages[m_page] as Array);
+			i = 0;
+			while (i < flat.length && cssHashCount(menu) < target)
+			{
+				id = String(flat[i] || "");
+				i++;
+				if (!id || id == "cxp" || id == "xp")
+				{
+					continue;
+				};
+				if (hash[id])
+				{
+					continue;
+				};
+				clip = new MovieClip();
+				clip.name = id;
+				try
+				{
+					clip["characterID"] = id;
+				}
+				catch (idErr:*)
+				{
+				};
+				hash[id] = clip;
+			};
+			return (cssHashCount(menu));
 		}
 
 		private function cssHashCount(menu:*):int

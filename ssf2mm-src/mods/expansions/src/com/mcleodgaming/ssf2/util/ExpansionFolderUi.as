@@ -127,8 +127,7 @@ package com.mcleodgaming.ssf2.util
          ensureLoadingDone(packId, slot, onDone);
       }
 
-      /** Cap roster PNG warm so ~1000-pack installs stay cheap (see Dev Wiki performance). */
-      private static const CSS_WARM_CAP:int = 120;
+      /** Full saved roster. A cap of 120 left CharMCHash short and the loading mask up. */
 
       /**
        * Kick select + charselect decode for CSS mapping-row pack ids (not every folder).
@@ -143,10 +142,6 @@ package com.mcleodgaming.ssf2.util
          var cold:int = 0;
          ids = cssRosterPackIds();
          n = ids.length;
-         if(n > CSS_WARM_CAP)
-         {
-            n = CSS_WARM_CAP;
-         }
          i = 0;
          while(i < n)
          {
@@ -199,10 +194,6 @@ package com.mcleodgaming.ssf2.util
          var got:int = 0;
          ids = cssRosterPackIds();
          n = ids.length;
-         if(n > CSS_WARM_CAP)
-         {
-            n = CSS_WARM_CAP;
-         }
          i = 0;
          while(i < n)
          {
@@ -404,10 +395,6 @@ package com.mcleodgaming.ssf2.util
 
          ids = cssRosterPackIds();
          n = ids.length;
-         if(n > CSS_WARM_CAP)
-         {
-            n = CSS_WARM_CAP;
-         }
          if(onProgress != null)
          {
             onProgress(0);

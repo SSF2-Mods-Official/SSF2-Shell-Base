@@ -51,6 +51,20 @@ package
 			var f:String;
 			var rows:Array;
 			var pages:Array;
+			var hash:int;
+			var steps:int;
+
+			hash = 120;
+			steps = 0;
+			while (hash < 232 && steps < 40)
+			{
+				hash = RosterPump.afterSlice(hash, 232);
+				steps++;
+			}
+			if (hash < 232)
+			{
+				return ("roster short hash=" + hash + " need=232");
+			}
 
 			// add: empty page, duplicate, spill into a new row, full page
 			rows = [[]];
