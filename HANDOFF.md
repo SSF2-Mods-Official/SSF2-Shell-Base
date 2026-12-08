@@ -1,16 +1,18 @@
-# Handoff — trophy picture — 2026-12-07
+# Handoff — CSS partial build & roster retry loop — 2026-12-08
 
 ## Goal
-Trophy stand shows the captive's `assets/trophy.png`. `setYSpeed` already accepts the second argument.
+Fix CSS only building partially (`hash=120 need=232`) and `roster retry` looping 400 times behind `loadingMask`.
 
 ## Done
-- `e180907` keeps `SSF2GameObject.setYSpeed(value, absolute)`.
-- `Item.Attack` calls `expansions.trophyStandPose` after `playFrame` for a trophystand item.
-- `TrophyReleaseTests` checks that signature and the forward.
-- `Item.Attack(frame, isForward)` passes `frame` into the trophy pose. `engine2.swf` is 606532 bytes.
+- `ExpansionRosterIndex.as` skips alt/disabled entries (`isAltOrDisabledFolder`) even on stale `v1` `roster-index.json`.
+- `CssRosterStore.as` prunes stale unregistered IDs from `m_pages[m_page]` and persists (`[css_editor] prune saved=232 live=121`).
+- `RosterPump.as` + `CssEditorMod.as` cap `savedRosterIdCount` against live rows and release `loadingMask` after `STALL_LIMIT` (12) unchanged retries (`[css_editor] roster retry stalled ...` -> `roster load hide`).
+- Rebuilt `expansions.swf` (`315172` bytes) and `menu_editor.swf` (`88035` bytes), copied to `Build\data\ssf2mm\`.
+- Passed `RosterColsFixture`, `CssPagesFixture`, `StageSelectRulesFixture`, `GridRowsFixture`, `ExpansionPickRulesFixture`, and `ExpansionPickFixture`.
 
 ## Not Done / Next
-- Full quit `SSF2.exe`, then confirm `[real_expansions] trophy stand id=<id> via=trophy.png`.
+- Open `Group -> Smash` in the launched `SSF2.exe` window and confirm `[css_editor] roster load hide` / full CSS icons in-game.
 
 ## How to Verify
-- `python -m unittest tools.tests.test_shellbase.TrophyReleaseTests`
+- `powershell -NoProfile -ExecutionPolicy Bypass -File "tools/build-mod.ps1" menu_editor`
+- `ssf2mm-src/mods/expansions/fixture/run-build-fixtures.ps1`

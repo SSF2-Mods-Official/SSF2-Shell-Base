@@ -80,6 +80,8 @@ package
 		private var m_rosterRetries:int;
 		/** Skip frames between roster retries so updateIcons is not every EXIT_FRAME. */
 		private var m_rosterSkip:int;
+		/** Consecutive retries with no new drawn icons. */
+		private var m_rosterStall:int;
 		/** Own listener — compact detach must not cancel incomplete-roster fill. */
 		private var m_rosterArmed:Boolean;
 		/** First roster appearance has already used the match loading mask. */
@@ -391,6 +393,7 @@ package
 				m_menusReady = true;
 				m_compactTries = 0;
 				m_rosterRetries = 0;
+				m_rosterStall = 0;
 				m_loggedGrid = false;
 				cssLog("show " + q);
 				timeCssShowWork(menu);
@@ -576,11 +579,27 @@ package
 
 		private function savedRosterIdCount():int
 		{
+			var savedN:int;
+			var maps:Object;
+			var liveN:int;
+			savedN = 0;
 			if (m_pages && m_pages.length > 0 && m_page >= 0 && m_page < m_pages.length)
 			{
-				return (GridRows.flatten(m_pages[m_page] as Array).length);
+				savedN = GridRows.flatten(m_pages[m_page] as Array).length;
 			};
-			return (0);
+			if (m_rosterLive)
+			{
+				maps = EditorEngine.mappings();
+				if (maps && maps.character_select_screen && (maps.character_select_screen.rows is Array))
+				{
+					liveN = GridRows.flatten(maps.character_select_screen.rows as Array).length;
+					if (liveN > 0 && (savedN < 1 || liveN < savedN))
+					{
+						return (liveN);
+					};
+				};
+			};
+			return (savedN);
 		}
 
 		private function showRosterLoad(menu:*, hashN:int, need:int):void
@@ -721,6 +740,7 @@ package
 			{
 				/* Async PNG decode can outlast ~1.5s; keep polling until hash catches need. */
 				m_rosterRetries = 400;
+				m_rosterStall = 0;
 				armRosterRetry();
 			}
 			else
@@ -855,6 +875,7 @@ package
 			hashN = refreshMenuCssIcons(menu);
 			hashN = fillRosterSlice(menu, hashN, need);
 			layoutSavedOnce(menu);
+			m_rosterStall = RosterPump.nextStall(prev, hashN, m_rosterStall);
 			/* Roster-scale: always log so chip fill is visible in game.log. */
 			if (RosterScaleSave.enabled() || hashN != prev || m_rosterRetries < 1 || hashN >= need)
 			{
@@ -865,6 +886,13 @@ package
 			{
 				m_loadBaked = true;
 				m_rosterRetries = 0;
+			}
+			else if (RosterPump.isStalled(m_rosterStall))
+			{
+				m_rosterRetries = 0;
+				cssLog("roster retry stalled hash=" + hashN + " need=" + need + " stall=" + m_rosterStall);
+				hideRosterLoad(hashN, need);
+				return;
 			};
 			if (m_rosterRetries < 1 || (need > 0 && hashN >= need))
 			{

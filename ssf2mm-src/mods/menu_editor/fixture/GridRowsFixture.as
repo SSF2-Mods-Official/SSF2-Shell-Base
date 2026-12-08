@@ -82,6 +82,20 @@ package
 			{
 				return ("blank hash reached " + hash);
 			}
+			var stall:int = 0;
+			for (steps = 0; steps < RosterPump.STALL_LIMIT; steps++)
+			{
+				stall = RosterPump.nextStall(120, 120, stall);
+			}
+			if (!RosterPump.isStalled(stall))
+			{
+				return ("expected stall after STALL_LIMIT unchanged retries");
+			}
+			stall = RosterPump.nextStall(120, 121, stall);
+			if (stall != 0 || RosterPump.isStalled(stall))
+			{
+				return ("progress did not reset stall");
+			}
 
 			// add: empty page, duplicate, spill into a new row, full page
 			rows = [[]];

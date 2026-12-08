@@ -335,6 +335,8 @@ package
 		{
 			var mappings:Object;
 			var cleaned:Array;
+			var rawCount:int;
+			var cleanCount:int;
 			try
 			{
 				if (!rows)
@@ -347,6 +349,17 @@ package
 					return;
 				};
 				cleaned = sanitizeCssRows(rows, mappings);
+				rawCount = GridRows.flatten(rows).length;
+				cleanCount = GridRows.flatten(cleaned).length;
+				if (cleanCount < rawCount && cleanCount >= 40)
+				{
+					if (mod.m_pages && mod.m_page >= 0 && mod.m_page < mod.m_pages.length)
+					{
+						mod.m_pages[mod.m_page] = GridRows.cloneRows(cleaned);
+					};
+					mod.cssLog("prune saved=" + rawCount + " live=" + cleanCount);
+					persist = true;
+				};
 				if (mod.m_paging.pageCount() > 1)
 				{
 					cleaned = mod.m_paging.ensureNavOn(cleaned);

@@ -414,6 +414,10 @@ package com.mcleodgaming.ssf2.util
 				/* Use THIS row's FolderRelative — duplicate Id=silver must not
 				 * resolve via s_byId last-wins (Tails folder stole Silver). */
 				folder = entryFolderNativePath(e);
+				if (!e.StampPresent && folder && isAltOrDisabledFolder(folder))
+				{
+					continue;
+				};
 				if (folder)
 				{
 					RealExpansionsMod.notePackFolder(id, folder);
@@ -427,6 +431,44 @@ package com.mcleodgaming.ssf2.util
 					break;
 				};
 			};
+		}
+
+		/** Guard against stale v1 roster-index.json that indexed alts or disabled folders. */
+		private static function isAltOrDisabledFolder(folderPath:String):Boolean
+		{
+			var info:File;
+			var stream:FileStream;
+			var raw:String;
+			var parsed:Object;
+			try
+			{
+				info = new File(folderPath).resolvePath("info.json");
+				if (!info || !info.exists)
+				{
+					return false;
+				};
+				stream = new FileStream();
+				stream.open(info, FileMode.READ);
+				raw = stream.readUTFBytes(stream.bytesAvailable);
+				stream.close();
+				parsed = JSON.parse(raw);
+				if (!parsed)
+				{
+					return false;
+				};
+				if (parsed.enabled === false)
+				{
+					return true;
+				};
+				if (parsed.alts != null && String(parsed.alts).length > 0)
+				{
+					return true;
+				};
+			}
+			catch (infoErr:*)
+			{
+			};
+			return false;
 		}
 
 		private static function finishApplied():void
