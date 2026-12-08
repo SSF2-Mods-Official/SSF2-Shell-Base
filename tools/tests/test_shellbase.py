@@ -676,6 +676,17 @@ class ItemAttackTrophyTests(unittest.TestCase):
         self.assertIn("frame", params)
 
 
+class StreamCrashMenuTests(unittest.TestCase):
+    def test_menu_script_error_does_not_recover(self):
+        src = (Path(__file__).resolve().parents[2]
+               / "ssf2mm-src/mods/manager_bridge/src/StreamCrash.as")
+        text = src.read_text(encoding="utf-8")
+        body = text.split("function handleUncaughtStorm", 1)[1].split("function isLiveMatchContext", 1)[0]
+        self.assertIn("fatalNow = looksLikeBlackScreenRisk()", body)
+        self.assertNotIn("fatalNow = !inLiveMatch", body)
+        self.assertIn("stay on menu", body)
+
+
 class TrophyReleaseTests(unittest.TestCase):
     def test_setYSpeed_accepts_releaseFoe_second_arg(self):
         patch = (Path(__file__).resolve().parents[2]

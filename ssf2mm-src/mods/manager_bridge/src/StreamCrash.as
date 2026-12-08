@@ -285,9 +285,9 @@ package
 		 *  1) Uncaught while StageData is up (loading or live) → log only (stay in match)
 		 *     including #1069 — 0.9b stages hit sealed-property misses often
 		 *  2) Results win-clip playSound after the character file unloads → log only
-		 *  3) Menu/replay/load errors, or no UI left → recover now
-		 *     (tolerate here = black screen after ReplaySelectMenu tears down)
-		 *  4) If errors keep coming after recover → quit the game
+		 *  3) A menu or menu-background script error with a menu still up → log only
+		 *  4) No UI left (empty menu stack) → recover now
+		 *  5) If errors keep coming after recover → quit the game
 		 */
 		private function handleUncaughtStorm(head:String, errorId:String, stack:String):void
 		{
@@ -308,15 +308,13 @@ package
 				return;
 			};
 			inLiveMatch = isLiveMatchContext();
-			// #1069 on menus stays fatal via !inLiveMatch. In a match it must not soft-end.
-			fatalNow = !inLiveMatch || looksLikeBlackScreenRisk();
-			// Script errors in a live match stay on the stage.
+			fatalNow = looksLikeBlackScreenRisk();
 			if (!fatalNow)
 			{
 				m_crashNotifyHead = head || "";
 				m_crashNotifyId = errorId || "";
-				log("uncaught tolerate — stay in match count=" + m_uncaughtStormCount
-					+ " id=" + (errorId || "?"));
+				log("uncaught tolerate — " + (inLiveMatch ? "stay in match" : "stay on menu")
+					+ " count=" + m_uncaughtStormCount + " id=" + (errorId || "?"));
 				// Decision facts for first-use hitch: which fighter/frame was live.
 				logMatchContextOn1009();
 				scheduleBlackScreenWatch();
