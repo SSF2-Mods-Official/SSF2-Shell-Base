@@ -176,6 +176,7 @@ package
 			runStep("onBoot", "guardDiscordActivity", guardDiscordActivity);
 			// Sticky prefs first (exe launch); launch.json may override for Stream deep-links.
 			runStep("onBoot", "readBootPrefs", prefsCtl.readBootPrefs);
+			runStep("onBoot", "startSoftExtractHydrate", startSoftExtractHydrate);
 			runStep("onBoot", "readLaunch", prefsCtl.readLaunch);
 			runStep("onBoot", "readMenuMusicFile", musicCtl.readMenuMusicFile);
 			runStep("onBoot", "armMenuMusicPatch", musicCtl.armMenuMusicPatch);
@@ -204,6 +205,36 @@ package
 			};
 			m_bootDeepLink = true;
 			runStep("onBoot", "beginDeepLink", deepLinkCtl.beginDeepLink);
+		}
+
+		/** Engine Main never calls this, so soft extract stays on starting and opens the title. */
+		private function startSoftExtractHydrate():void
+		{
+			var file:File;
+			var MH:Class;
+			try
+			{
+				file = File.applicationDirectory.resolvePath("expansions/state/extract.json");
+				if (!file || !file.exists)
+				{
+					return;
+				};
+				MH = EngineRefs.ModHost as Class;
+				if (!MH || !MH["loadRealExpansionUiTemplates"])
+				{
+					log("soft extract hydrate missing");
+					return;
+				};
+				log("soft extract hydrate start");
+				MH["loadRealExpansionUiTemplates"](function():void
+				{
+					log("soft extract hydrate done");
+				});
+			}
+			catch (err:*)
+			{
+				log("soft extract hydrate err " + err);
+			};
 		}
 
 		/** Point ModHost's game.log at launch.json's logFileAbs. */

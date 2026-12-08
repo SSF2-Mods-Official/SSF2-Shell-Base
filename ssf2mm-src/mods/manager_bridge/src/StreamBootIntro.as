@@ -237,6 +237,20 @@ package
 			};
 		}
 
+		private function softExtractJob():Boolean
+		{
+			var file:File;
+			try
+			{
+				file = File.applicationDirectory.resolvePath("expansions/state/extract.json");
+				return Boolean(file && file.exists);
+			}
+			catch (err:*)
+			{
+			};
+			return false;
+		}
+
 		/** Cancels the stock intro when the launch skips it, deep-links, or plays its own intro. */
 		private function routeInitialMenu(ctx:Object):void
 		{
@@ -274,6 +288,12 @@ package
 					showPostIntroDestination();
 				};
 				log("BEFORE_INITIAL_MENU skipped (deepLink=" + wantDeepLinkBoot() + " intro=" + intro + ")");
+				return;
+			};
+			if (softExtractJob())
+			{
+				ctx["cancel"] = true;
+				log("BEFORE_INITIAL_MENU soft extract — no title");
 				return;
 			};
 			if (intro == "skip" || intro == "none")
