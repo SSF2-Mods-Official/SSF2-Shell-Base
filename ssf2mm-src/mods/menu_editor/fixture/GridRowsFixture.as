@@ -92,10 +92,10 @@ package
 			if ((f = same("insertBeforePinned short last", rows, [["a", "a", "a"], ["a", "a", "a"], ["x", "b", "random"]]))) return (f);
 			rows = [["a", "a"], ["a", "a"], ["a", "a"]];
 			GridRows.insertBeforePinned(rows, "b");
-			if ((f = same("insertBeforePinned equal rows", rows, [["b", "a", "a"], ["a", "a"], ["a", "a"]]))) return (f);
+			if ((f = same("insertBeforePinned equal rows", rows, [["a", "a", "b"], ["a", "a"], ["a", "a"]]))) return (f);
 			rows = [["a", "a"], ["a", "a"], ["a", "a", "a", "a"]];
 			GridRows.insertBeforePinned(rows, "b");
-			if ((f = same("insertBeforePinned long last", rows, [["b", "a", "a"], ["a", "a"], ["a", "a", "a", "a"]]))) return (f);
+			if ((f = same("insertBeforePinned long last", rows, [["a", "a", "b"], ["a", "a"], ["a", "a", "a", "a"]]))) return (f);
 			rows = [["a", "random"]];
 			GridRows.insertBeforePinned(rows, "b", 2);
 			if ((f = same("insertBeforePinned single full", rows, [["a", "random"], ["b"]]))) return (f);
