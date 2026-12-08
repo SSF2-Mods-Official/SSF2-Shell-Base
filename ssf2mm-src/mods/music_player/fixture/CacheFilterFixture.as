@@ -57,6 +57,9 @@ package
 			expect("playlist stays on the pinned song", MenuReplay.keepId("bgm_b", "bgm_a", ["bgm_a", "bgm_b"]) == "bgm_a");
 			expect("playlist keeps the song already up", MenuReplay.keepId("bgm_b", "", ["bgm_a", "bgm_b"]) == "bgm_b");
 			expect("playlist ignores a stock pin", MenuReplay.keepId("", "menumusic1", ["bgm_a"]) == "");
+			expect("finished menu track advances", MenuReplay.nextId("bgm_a", ["bgm_a", "bgm_b", "bgm_c"]) == "bgm_b");
+			expect("last menu track wraps", MenuReplay.nextId("bgm_c", ["bgm_a", "bgm_b", "bgm_c"]) == "bgm_a");
+			expect("one menu track repeats", MenuReplay.nextId("bgm_a", ["bgm_a"]) == "bgm_a");
 		}
 
 		private function write(rel:String, text:String):File

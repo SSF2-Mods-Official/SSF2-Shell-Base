@@ -812,8 +812,13 @@ package
 			{
 				trace("[music_player] menu playlist id=" + id + " via=local");
 				m_expectAdvance = false;
+				m_matchLoopMs = -1;
 				m_local.playLocalTrack(id, path, 0);
 				noteMenuPlaying(id);
+				return (true);
+			};
+			if (!MenuReplay.isStockMenu(id) && playMenuLibrary(id))
+			{
 				return (true);
 			};
 			loop = 0;
@@ -842,11 +847,58 @@ package
 			return (true);
 		}
 
+		/** Library Menu Music on a local channel so Event.SOUND_COMPLETE can advance the list. */
+		private function playMenuLibrary(id:String):Boolean
+		{
+			var RM:*;
+			var snd:*;
+			var SQ:*;
+			try
+			{
+				RM = EngineRefs.ssf2("util.ResourceManager");
+				snd = RM ? RM.getLibrarySound(id) : null;
+			}
+			catch (err:*)
+			{
+				snd = null;
+			};
+			if (!snd)
+			{
+				return (false);
+			};
+			trace("[music_player] menu playlist id=" + id + " via=channel");
+			try
+			{
+				SQ = EngineRefs.ssf2("audio.SoundQueue");
+				if (SQ && SQ.instance && SQ.instance.stopMusic)
+				{
+					SQ.instance.stopMusic();
+				};
+			}
+			catch (stopErr:*)
+			{
+			};
+			m_expectAdvance = false;
+			m_matchLoopMs = -1;
+			m_currentMusicId = id;
+			m_paused = false;
+			m_local.stopLocalPlayback();
+			m_localSound = snd as Sound;
+			if (snd.length > 0)
+			{
+				m_duration = Number(snd.length);
+			};
+			m_local.playLocalSound(snd, 0, 0);
+			noteMenuPlaying(id);
+			return (true);
+		}
+
 		private function noteMenuPlaying(id:String):void
 		{
 			m_pinnedMenuId = id;
 			m_menuPlayback = true;
 			m_expectAdvance = false;
+			m_matchLoopMs = -1;
 		}
 
 		/** Same value the Sounds menu writes: SaveData.BGVolumeLevel plus SoundQueue.setMusicVolume. */

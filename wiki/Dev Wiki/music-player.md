@@ -34,7 +34,7 @@ My Jukebox is the built-in music mod: Options > Sounds, the Stage Select button,
 
 | Function | What it does | Log line |
 | --- | --- | --- |
-| `MusicPlayerMod.onPatchedPlayMusic` | A menu sound keeps the menu track already playing. `MenuReplay.keepId` returns that track. Menu Music with songs stays on that song, and an empty list stays on the stock track that was chosen. The song loops. It does not pick another one when it ends. An empty song name asks [0.9b characters and stages](v09b-compat.md) `v09b.stageMusic`. `announceSongHud` uses the id after `v09b_stage_music:` when that prefix is present, and otherwise `LevelData.stage`. `bgm_v09b_<id>.mp3` plays when that file is in Uploaded Songs. With no file, `playV09bSong` returns false and `SoundQueue.playMusicStock` plays the name the stage returned | `[music_player] v09b play name=`, `[music_player] song hud title=`, `[music_player] menu playlist id=`, `[music_player] menu playlist default`, `[music_player] playMusic local step failed`, `[music_player] stock play failed`, `[v09b] stage music id=` |
+| `MusicPlayerMod.onPatchedPlayMusic` | A menu sound keeps the menu track already playing. `MenuReplay.keepId` returns that track. When that track ends, `MusicModLocalPlayback.onLocalSoundDone` hears `Event.SOUND_COMPLETE`. `MenuReplay.nextId` is the next Menu Music song. The last song wraps to the first. One song returns that same id and plays again. An empty list stays on the stock track. Match music does not use this. An empty song name asks [0.9b characters and stages](v09b-compat.md) `v09b.stageMusic`. `announceSongHud` uses the id after `v09b_stage_music:` when that prefix is present, and otherwise `LevelData.stage`. `bgm_v09b_<id>.mp3` plays when that file is in Uploaded Songs. With no file, `playV09bSong` returns false and `SoundQueue.playMusicStock` plays the name the stage returned | `[music_player] v09b play name=`, `[music_player] song hud title=`, `[music_player] menu playlist id=`, `[music_player] menu playlist next id=`, `[music_player] menu playlist default`, `[music_player] playMusic local step failed`, `[music_player] stock play failed`, `[v09b] stage music id=` |
 | `MusicPlaylistStore.removeSongFromPlaylist` | Removes a Menu Music song even when it is the only one. An empty list writes `enabled` false and clears `id` in `expansions/user/menu-music.json` | `[music_player] menu playlist default` |
 | `MusicPlayerMod.applyBgmVolume` | Writes `SaveData.BGVolumeLevel` and the live music channel. The jukebox slider calls this | `[music_player] volume=` |
 | `MusicModLocalPlayback.playLocalTrack` | Opens the file, transcodes non-Flash MP3 first, and loads it into a `Sound` | `[music_player] local load failed (<id>): <err>`, `[music_player] local play failed: <err>` |
@@ -68,6 +68,10 @@ My Jukebox is the built-in music mod: Options > Sounds, the Stage Select button,
 | `MusicUiInput.padDown` | Polls every `SaveData.Controllers` entry with `IsDown(action, true)`. Keyboard Controllers and pads both work. Nav does not use raw `KeyboardEvent` codes. Search still uses Escape only on the text field | — |
 
 ## Fixed
+
+### Menu playlist stops when a song ends
+
+`menuSongRestarts` replayed the pinned menu song on `Event.SOUND_COMPLETE`, and a library song went through `playMusicStock`, which loops and never fires that event. Menu Music now plays on a local channel (`via=channel` or `via=local`). `onLocalSoundDone` logs `[music_player] menu playlist next id=` and `playNext` starts that song. One song replays itself. The last song wraps. Match music still uses its own loop.
 
 ### Jukebox nav ignored keyboard Controllers
 

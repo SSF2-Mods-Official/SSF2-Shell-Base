@@ -524,16 +524,33 @@ package
 			mod.m_transport.playNext();
 		}
 
-		/** Menu BGM restarts the song that just ended. A jukebox pick still advances. */
+		/** One Menu Music song restarts. Two or more advance on SOUND_COMPLETE. Match music does not. */
 		private function menuSongRestarts():Boolean
 		{
 			var id:String;
+			var songs:Array;
+			var next:String;
 			if (!mod.m_menuPlayback)
 			{
 				return (false);
 			};
 			id = mod.m_currentMusicId ? String(mod.m_currentMusicId) : "";
-			return (id.length > 0 && (id == mod.m_pinnedMenuId || MenuReplay.isStockMenu(id)));
+			if (!(id.length > 0 && (id == mod.m_pinnedMenuId || MenuReplay.isStockMenu(id))))
+			{
+				return (false);
+			};
+			songs = null;
+			if (mod.m_store && mod.m_store.menuMusicEnabled())
+			{
+				songs = mod.m_store.songsForPlaylist(MusicPlaylistStore.MENU_PLAYLIST_ID);
+			};
+			next = MenuReplay.nextId(id, songs);
+			if (next && next != id)
+			{
+				trace("[music_player] menu playlist next id=" + next);
+				return (false);
+			};
+			return (true);
 		}
 
 		/** Start a local BGM Sound at startMs on the bgm transform; SOUND_COMPLETE drives playlist advance / loop. */

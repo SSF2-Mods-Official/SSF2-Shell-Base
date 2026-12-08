@@ -27,6 +27,32 @@ package
 			return ("");
 		}
 
+		/** Next Menu Music id after the track that just ended. One song repeats. The last wraps. */
+		public static function nextId(currentId:String, songs:Array):String
+		{
+			var i:int;
+			var n:int;
+			if (!songs || songs.length < 1)
+			{
+				return ("");
+			};
+			n = songs.length;
+			if (n == 1)
+			{
+				return (String(songs[0]));
+			};
+			i = 0;
+			while (i < n)
+			{
+				if (String(songs[i]) == currentId)
+				{
+					return (String(songs[(i + 1) % n]));
+				};
+				i++;
+			};
+			return (String(songs[0]));
+		}
+
 		public static function isStockMenu(id:String):Boolean
 		{
 			return (id == "menumusic" || id == "menumusic1" || id == "menumusic2" || id == "meleemenu2");
