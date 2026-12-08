@@ -15,7 +15,7 @@ package com.mcleodgaming.ssf2.util
    import flash.system.*;
    import flash.utils.ByteArray;
    import flash.utils.setTimeout;
-   import _shared.EngineRefs;
+   import ssf2mm.shared.EngineRefs;
 
    public class ExpansionPortraitResources
    {
@@ -1011,9 +1011,13 @@ package com.mcleodgaming.ssf2.util
                return false;
             }
             neu = ResourceManager.getLibraryMC(statsName + "_select") as MovieClip;
+            if(!neu)
+            {
+               neu = ExpansionFolderUi.tryFolderAssetMC(statsName, "select");
+            }
             if(!neu || neu == old || !old.parent)
             {
-               return Boolean(old);
+               return false;
             }
             parent = old.parent;
             ix = parent.getChildIndex(old);

@@ -1,7 +1,7 @@
 package
 {
 	import flash.display.MovieClip;
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/** SSF2 title logo — same linkage AttractMode uses. */
 	public class MusicBrandArt

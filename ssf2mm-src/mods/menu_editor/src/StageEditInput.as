@@ -1,6 +1,6 @@
 package
 {
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
 	import flash.events.MouseEvent;

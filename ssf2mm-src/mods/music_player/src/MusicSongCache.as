@@ -3,7 +3,7 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
-	import _shared.UserStateFile;
+	import ssf2mm.shared.UserStateFile;
 
 	/**
 	 * Song list persistence: immutable stock list.json and the runtime songcache.json (read, merge, write).

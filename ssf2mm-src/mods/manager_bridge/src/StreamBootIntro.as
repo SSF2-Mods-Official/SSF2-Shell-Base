@@ -12,8 +12,8 @@ package
 	import flash.net.NetStream;
 	import flash.utils.setTimeout;
 
-	import _shared.EngineRefs;
-	import _shared.VideoOverlay;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.VideoOverlay;
 
 	/**
 	 * Boot intro: stock intros, custom FLV intros, skip-to-title, vault redirect

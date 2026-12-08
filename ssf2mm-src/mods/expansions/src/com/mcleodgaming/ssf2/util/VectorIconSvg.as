@@ -4,8 +4,8 @@ package com.mcleodgaming.ssf2.util
    import flash.events.*;
    import flash.geom.*;
    import flash.utils.ByteArray;
-   import _shared.SvgPath;
-   import _shared.EngineRefs;
+   import ssf2mm.shared.SvgPath;
+   import ssf2mm.shared.EngineRefs;
    
    public class VectorIconSvg
    {

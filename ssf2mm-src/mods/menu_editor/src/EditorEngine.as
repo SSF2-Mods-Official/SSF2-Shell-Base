@@ -3,8 +3,8 @@ package
 	import flash.display.MovieClip;
 	import flash.filesystem.File;
 
-	import _shared.EngineRefs;
-	import _shared.JsonFile;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.JsonFile;
 
 	/** Engine data both select-screen editors read: live mappings, library clips, JSON next to the game. Never throws. */
 	public class EditorEngine

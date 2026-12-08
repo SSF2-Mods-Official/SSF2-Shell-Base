@@ -1,7 +1,7 @@
 package
 {
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Instance handed to a 0.9b file's initAPI. The character stub stores this as

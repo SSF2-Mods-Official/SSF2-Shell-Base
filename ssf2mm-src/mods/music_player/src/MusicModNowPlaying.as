@@ -7,7 +7,7 @@ package
 	import flash.media.Sound;
 	import flash.text.TextField;
 	import flash.utils.Timer;
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Now-playing publish, ssf2_stream BGM hold flag, and the in-game song HUD.

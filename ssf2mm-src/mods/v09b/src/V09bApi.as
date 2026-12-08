@@ -4,7 +4,7 @@ package
 	import flash.display.DisplayObject;
 	import flash.display.MovieClip;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Class handed to a 0.9b file's initAPI (FMC's SSF2API9B role). Stubs that

@@ -1,4 +1,4 @@
-package _shared
+package ssf2mm.shared
 {
 	/** One log line per key. Later calls with the same key stay quiet. */
 	public class LogOnce

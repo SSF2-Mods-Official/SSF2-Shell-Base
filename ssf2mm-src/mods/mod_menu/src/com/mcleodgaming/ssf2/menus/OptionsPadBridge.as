@@ -4,7 +4,7 @@ package com.mcleodgaming.ssf2.menus
 	import flash.utils.Dictionary;
 	import flash.utils.setTimeout;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Asks OptionsMenu.joinPad to put a clip on the stock left/right ring.

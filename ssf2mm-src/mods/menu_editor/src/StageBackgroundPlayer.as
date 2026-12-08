@@ -17,9 +17,9 @@ package
 	import flash.net.URLRequest;
 	import flash.utils.ByteArray;
 
-	import _shared.EngineRefs;
-	import _shared.StageBackgroundCatalog;
-	import _shared.StageBackgroundGif;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.StageBackgroundCatalog;
+	import ssf2mm.shared.StageBackgroundGif;
 
 	/** Draws the uploaded file behind the match and hides the stage's camera backgrounds. */
 	public class StageBackgroundPlayer

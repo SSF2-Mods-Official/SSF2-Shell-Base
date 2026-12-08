@@ -1,7 +1,7 @@
 package
 {
-	import _shared.ChipBack;
-	import _shared.EngineRefs;
+	import ssf2mm.shared.ChipBack;
+	import ssf2mm.shared.EngineRefs;
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.events.KeyboardEvent;

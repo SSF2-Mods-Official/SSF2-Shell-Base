@@ -1,4 +1,4 @@
-package _shared
+package ssf2mm.shared
 {
 	/**
 	 * Chip.checkControls reads menu.GameObj.GameMode with no null test.

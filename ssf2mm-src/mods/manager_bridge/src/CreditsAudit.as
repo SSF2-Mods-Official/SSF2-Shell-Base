@@ -2,7 +2,7 @@ package
 {
 	import flash.filesystem.File;
 
-	import _shared.JsonFile;
+	import ssf2mm.shared.JsonFile;
 
 	/**
 	 * Ensures Credits.txt exists next to the game exe and lists every expansion

@@ -1,7 +1,7 @@
 package
 {
-	import _shared.EngineRefs;
-	import _shared.LogOnce;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.LogOnce;
 	import flash.events.MouseEvent;
 
 	/**

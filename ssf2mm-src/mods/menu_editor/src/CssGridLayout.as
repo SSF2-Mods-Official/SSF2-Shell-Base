@@ -6,7 +6,7 @@ package
 	import flash.geom.Point;
 	import flash.utils.Dictionary;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Lays out the live Character Select grid: fits the cell size to the art and HUD, places,

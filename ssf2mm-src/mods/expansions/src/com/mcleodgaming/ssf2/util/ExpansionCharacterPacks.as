@@ -13,7 +13,7 @@ package com.mcleodgaming.ssf2.util
    import flash.system.*;
    import flash.utils.ByteArray;
    import flash.utils.setTimeout;
-   import _shared.EngineRefs;
+   import ssf2mm.shared.EngineRefs;
 
    public class ExpansionCharacterPacks
    {

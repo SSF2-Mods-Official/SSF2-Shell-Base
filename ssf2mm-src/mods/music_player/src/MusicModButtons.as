@@ -10,8 +10,8 @@ package
 	import flash.text.TextFormat;
 	import flash.utils.Dictionary;
 	import flash.utils.getQualifiedClassName;
-	import _shared.EngineRefs;
-	import _shared.LucideIcons;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.LucideIcons;
 
 	/**
 	 * Jukebox entry buttons on Options > Sounds and Stage Select (plus the SSS hand cursor save/restore).

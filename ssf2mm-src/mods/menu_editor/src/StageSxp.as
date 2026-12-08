@@ -12,7 +12,7 @@ package
 	import flash.geom.Rectangle;
 	import flash.utils.getQualifiedClassName;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * The sxp page button on Stage Select: finds and unwraps the engine clip, places it by the

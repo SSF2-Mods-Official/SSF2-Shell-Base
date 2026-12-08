@@ -6,7 +6,7 @@ package
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.filesystem.File;
-	import _shared.JsonFile;
+	import ssf2mm.shared.JsonFile;
 
 	/**
 	 * CostumeNetIndex: stock and Color Vault indexes stay as sent; a remote player's locally made

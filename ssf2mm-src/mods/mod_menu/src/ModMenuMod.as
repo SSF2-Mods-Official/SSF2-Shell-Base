@@ -12,8 +12,8 @@ package
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
 
-	import _shared.EngineRefs;
-	import _shared.OptionsPad;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.OptionsPad;
 	import com.mcleodgaming.ssf2.audio.SoundQueue;
 	import com.mcleodgaming.ssf2.menus.ModHubMenu;
 	import com.mcleodgaming.ssf2.menus.OptionsPadBridge;

@@ -13,7 +13,7 @@ package
 	import flash.text.TextFormat;
 	import flash.ui.Keyboard;
 
-	import _shared.HsvWheel;
+	import ssf2mm.shared.HsvWheel;
 
 	/**
 	 * Palette-maker-style HSV color wheel (hue strip + SV square + hex).

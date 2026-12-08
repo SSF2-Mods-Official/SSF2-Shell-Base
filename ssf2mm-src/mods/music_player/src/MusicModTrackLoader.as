@@ -2,7 +2,7 @@ package
 {
 	import flash.filesystem.File;
 	import flash.system.System;
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Music resource registration (uploads, folders, legacy) and load/unload bookkeeping.

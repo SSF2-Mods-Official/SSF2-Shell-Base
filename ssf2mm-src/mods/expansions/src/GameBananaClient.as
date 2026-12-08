@@ -1,6 +1,6 @@
 package
 {
-	import _shared.GameBananaApi;
+	import ssf2mm.shared.GameBananaApi;
 
 	/**
 	 * Reads the SSF2 "Event" category on GameBanana (apiv11) and installs a chosen

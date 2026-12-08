@@ -4,8 +4,8 @@ package
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.filesystem.File;
-	import _shared.ChipBack;
-	import _shared.JsonFile;
+	import ssf2mm.shared.ChipBack;
+	import ssf2mm.shared.JsonFile;
 
 	/**
 	 * ProfileStore: nothing on disk reads as empty lists; the old pack profiles.json migrates into

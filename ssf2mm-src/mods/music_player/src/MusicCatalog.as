@@ -2,7 +2,7 @@ package
 {
 	import flash.filesystem.File;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Builds stage buckets + track metadata from ResourceManager.

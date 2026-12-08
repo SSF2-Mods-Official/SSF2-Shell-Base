@@ -1,6 +1,6 @@
 package com.mcleodgaming.ssf2.modes
 {
-   import _shared.EngineRefs;
+   import ssf2mm.shared.EngineRefs;
    
    /**
     * Mode script for expansion events. Same role as event_mode's EventMode, but keeps

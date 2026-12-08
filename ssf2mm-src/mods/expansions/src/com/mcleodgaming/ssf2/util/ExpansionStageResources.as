@@ -11,8 +11,8 @@ package com.mcleodgaming.ssf2.util
    import flash.media.*;
    import flash.system.*;
    import flash.utils.ByteArray;
-   import _shared.EngineRefs;
-   import _shared.JsonFile;
+   import ssf2mm.shared.EngineRefs;
+   import ssf2mm.shared.JsonFile;
 
    public class ExpansionStageResources
    {

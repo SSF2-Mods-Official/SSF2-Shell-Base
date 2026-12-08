@@ -1,8 +1,8 @@
 package com.mcleodgaming.ssf2.util
 {
 	import flash.filesystem.File;
-	import _shared.EngineRefs;
-	import _shared.JsonFile;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.JsonFile;
 
 	/**
 	 * FMC-style plaintext overlay: data/misc/mappings.json merges onto stock mappings.swf

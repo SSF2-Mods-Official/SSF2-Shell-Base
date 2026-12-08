@@ -12,7 +12,7 @@ package com.mcleodgaming.ssf2.util
    import flash.system.*;
    import flash.utils.ByteArray;
    import flash.utils.getDefinitionByName;
-   import _shared.EngineRefs;
+   import ssf2mm.shared.EngineRefs;
 
    public class ExpansionResourceLog
    {

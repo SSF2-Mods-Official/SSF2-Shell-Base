@@ -10,8 +10,8 @@ package
 	import flash.net.URLRequest;
 	import flash.utils.setTimeout;
 
-	import _shared.EngineRefs;
-	import _shared.StageBackgroundCatalog;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.StageBackgroundCatalog;
 
 	/** Stage-select icon art, hover preview, and a click that starts the default stage. */
 	public class StageBackgroundIcons

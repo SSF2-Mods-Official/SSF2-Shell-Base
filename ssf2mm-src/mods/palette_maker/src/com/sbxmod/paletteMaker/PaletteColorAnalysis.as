@@ -1,7 +1,7 @@
 package com.sbxmod.paletteMaker
 {
-	import _shared.JsonFile;
-	import _shared.HsvWheel;
+	import ssf2mm.shared.JsonFile;
+	import ssf2mm.shared.HsvWheel;
 	import flash.events.Event;
 	import flash.events.IOErrorEvent;
 	import flash.events.KeyboardEvent;

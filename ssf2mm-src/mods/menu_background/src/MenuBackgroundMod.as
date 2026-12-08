@@ -23,9 +23,9 @@ package
 	import flash.utils.getQualifiedClassName;
 	import flash.utils.setTimeout;
 
-	import _shared.EngineRefs;
-	import _shared.JsonFile;
-	import _shared.StageBackgroundGif;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.JsonFile;
+	import ssf2mm.shared.StageBackgroundGif;
 
 	/**
 	 * Use a stage's camera backgrounds as the menu backdrop.

@@ -1,4 +1,4 @@
-package _shared
+package ssf2mm.shared
 {
 	/** Pure resolve helper for stage-background catalog rows (fixture-friendly). */
 	public class StageBackgroundPick

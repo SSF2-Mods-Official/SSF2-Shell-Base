@@ -2,7 +2,7 @@ package
 {
 	import flash.system.System;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Game-wide memory + ResourceManager load counts (attract / leaks).

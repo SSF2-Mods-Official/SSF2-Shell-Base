@@ -12,8 +12,8 @@ package
 	import flash.filesystem.FileStream;
 	import flash.utils.getTimer;
 
-	import _shared.EngineRefs;
-	import _shared.JsonFile;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.JsonFile;
 
 	/**
 	 * cursor.json / pointer.json / stage.json: hand cursor and pointer reporting.

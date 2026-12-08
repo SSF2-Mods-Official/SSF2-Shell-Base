@@ -2,7 +2,7 @@ package
 {
 	import flash.filesystem.File;
 	import flash.utils.setTimeout;
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Per-track metadata: uploads/legacy registry, titles/artist/loop edits, duration + ID3 merge, and the pack metadata warm cache.

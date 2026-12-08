@@ -8,7 +8,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 	import flash.utils.getDefinitionByName;
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 	import com.mcleodgaming.ssf2.*;
 
 	/**

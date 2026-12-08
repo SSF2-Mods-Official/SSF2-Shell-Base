@@ -1,4 +1,4 @@
-package _shared
+package ssf2mm.shared
 {
 	/**
 	 * The Options left/right ring. Stock nodes stay the mapper's nodes.

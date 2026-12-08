@@ -7,7 +7,7 @@ package
 	import flash.filters.GlowFilter;
 	import flash.utils.Dictionary;
 
-	import _shared.LucideIcons;
+	import ssf2mm.shared.LucideIcons;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;

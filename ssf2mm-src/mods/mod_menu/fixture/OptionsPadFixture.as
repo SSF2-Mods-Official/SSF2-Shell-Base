@@ -6,8 +6,8 @@ package
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 
-	import _shared.LogOnce;
-	import _shared.OptionsPad;
+	import ssf2mm.shared.LogOnce;
+	import ssf2mm.shared.OptionsPad;
 
 	public class OptionsPadFixture extends Sprite
 	{

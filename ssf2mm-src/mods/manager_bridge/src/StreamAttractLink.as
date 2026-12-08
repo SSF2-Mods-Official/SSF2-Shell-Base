@@ -3,7 +3,7 @@ package
 	import flash.media.SoundMixer;
 	import flash.utils.setTimeout;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Wires AttractMode to the boot intro: arm on title, pick a random intro,

@@ -10,7 +10,7 @@ package
 	import flash.text.TextField;
 	import flash.utils.getQualifiedClassName;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Lays out the live Stage Select grid each frame: places, spawns, and hides stage icons,

@@ -27,9 +27,9 @@ package
 	import flash.utils.getQualifiedClassName;
 	import flash.utils.setTimeout;
 
-	import _shared.EngineRefs;
-	import _shared.JsonFile;
-	import _shared.VideoOverlay;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.JsonFile;
+	import ssf2mm.shared.VideoOverlay;
 
 	/**
 	 * Bridge for the SSF2 Stream Cursor extension.

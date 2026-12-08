@@ -2,7 +2,7 @@ package
 {
 	import flash.utils.setTimeout;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Applies the requested roster and rules onto the CSS before a match starts.

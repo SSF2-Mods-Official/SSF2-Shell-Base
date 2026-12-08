@@ -12,7 +12,7 @@ package com.mcleodgaming.ssf2.menus
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Own menu, same path as ReplaySelectMenu. Options is removed, this screen

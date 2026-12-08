@@ -14,7 +14,7 @@ package com.mcleodgaming.ssf2.util
 	import flash.geom.Rectangle;
 	import flash.utils.ByteArray;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * In-match Trophy Stand pose for expansions: assets/trophy.png, else mid-taunt bake.

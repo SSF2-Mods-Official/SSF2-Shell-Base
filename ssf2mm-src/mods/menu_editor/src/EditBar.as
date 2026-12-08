@@ -7,7 +7,7 @@ package
 	import flash.text.TextFormat;
 	import flash.utils.Dictionary;
 
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Edit-toolbar buttons for the select-screen editors: a rounded box with a centered

@@ -1,8 +1,8 @@
 package
 {
 	import flash.filesystem.File;
-	import _shared.JsonFile;
-	import _shared.EngineRefs;
+	import ssf2mm.shared.JsonFile;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * expansions/songs/packs/&lt;id&gt;/list.json

@@ -25,7 +25,7 @@ package
 	import com.mcleodgaming.ssf2.util.ExpansionStagePreviewCapture;
 	import com.mcleodgaming.ssf2.util.ExpansionTrophyStand;
 	import com.mcleodgaming.ssf2.util.ExpansionWinStamp;
-	import _shared.EngineRefs;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Real Expansions — register packs from expansions/character/<id>/<id>.swf.

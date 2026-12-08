@@ -8,7 +8,7 @@ package
 	import flash.net.FileFilter;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
-	import _shared.LucideIcons;
+	import ssf2mm.shared.LucideIcons;
 
 	/**
 	 * Per-track and per-series settings menus (series, stage art, loop point, artwork upload).

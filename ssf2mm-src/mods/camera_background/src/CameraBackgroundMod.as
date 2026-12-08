@@ -1,7 +1,7 @@
 package
 {
-	import _shared.EngineRefs;
-	import _shared.MusicOverrideCodec;
+	import ssf2mm.shared.EngineRefs;
+	import ssf2mm.shared.MusicOverrideCodec;
 	import flash.utils.getQualifiedClassName;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;

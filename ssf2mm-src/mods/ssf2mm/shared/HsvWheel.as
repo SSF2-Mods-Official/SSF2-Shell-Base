@@ -1,4 +1,4 @@
-package _shared
+package ssf2mm.shared
 {
 	import flash.display.BitmapData;
 	import flash.geom.Rectangle;
