@@ -1006,28 +1006,27 @@ package com.mcleodgaming.ssf2.util
                return false;
             }
             old = hash[statsName] as MovieClip;
-            if(!old)
-            {
-               return false;
-            }
             neu = ResourceManager.getLibraryMC(statsName + "_select") as MovieClip;
-            if(!neu)
+            if(!neu || neu.numChildren < 1)
             {
                neu = ExpansionFolderUi.tryFolderAssetMC(statsName, "select");
             }
-            if(!neu || neu == old || !old.parent)
+            if(!neu || neu.numChildren < 1 || neu == old)
             {
                return false;
             }
-            parent = old.parent;
-            ix = parent.getChildIndex(old);
-            neu.x = old.x;
-            neu.y = old.y;
-            neu.scaleX = old.scaleX;
-            neu.scaleY = old.scaleY;
             neu.characterID = statsName;
-            parent.addChildAt(neu,ix);
-            parent.removeChild(old);
+            if(old && old.parent)
+            {
+               parent = old.parent;
+               ix = parent.getChildIndex(old);
+               neu.x = old.x;
+               neu.y = old.y;
+               neu.scaleX = old.scaleX;
+               neu.scaleY = old.scaleY;
+               parent.addChildAt(neu,ix);
+               parent.removeChild(old);
+            }
             hash[statsName] = neu;
             return true;
          }

@@ -450,14 +450,18 @@ package
 						c++;
 						continue;
 					};
+					if (child && !IconCount.drawn(child))
+					{
+						child = null;
+					};
 					if (!child)
 					{
 						child = spawnCssIcon(icons, hash, id);
 					};
-					if (child)
+					if (child && IconCount.drawn(child))
 					{
 						live[child] = true;
-						placeGridIcon(child, id, Number(fit.originX) + shift + p * cell, Number(fit.originY) + r * cell, scale);
+						placeGridIcon(icons, child, id, Number(fit.originX) + shift + p * cell, Number(fit.originY) + r * cell, scale);
 					};
 					p++;
 					c++;
@@ -466,8 +470,16 @@ package
 			};
 		}
 
-		private function placeGridIcon(child:DisplayObject, id:String, x:Number, y:Number, scale:Number):void
+		private function placeGridIcon(icons:DisplayObjectContainer, child:DisplayObject, id:String, x:Number, y:Number, scale:Number):void
 		{
+			if (icons && child.parent != icons)
+			{
+				if (child.parent)
+				{
+					child.parent.removeChild(child);
+				};
+				icons.addChild(child);
+			};
 			child.visible = true;
 			try
 			{

@@ -1,6 +1,8 @@
 package
 {
 	import flash.desktop.NativeApplication;
+	import flash.display.MovieClip;
+	import flash.display.Shape;
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.filesystem.File;
@@ -54,16 +56,31 @@ package
 			var hash:int;
 			var steps:int;
 
-			hash = 120;
-			steps = 0;
-			while (hash < 232 && steps < 40)
+			var blank:MovieClip;
+			var real:MovieClip;
+			var drawn:int;
+			blank = new MovieClip();
+			if (IconCount.drawn(blank))
 			{
-				hash = RosterPump.afterSlice(hash, 232);
+				return ("blank MovieClip counted as an icon");
+			}
+			real = new MovieClip();
+			real.addChild(new Shape());
+			drawn = IconCount.count({"blank":blank, "real":real});
+			if (drawn != 1)
+			{
+				return ("drawn count got " + drawn + " want 1");
+			}
+			hash = 0;
+			steps = 0;
+			while (steps < 40)
+			{
+				hash = IconCount.count({"only":blank});
 				steps++;
 			}
-			if (hash < 232)
+			if (hash >= 232 || hash != 0)
 			{
-				return ("roster short hash=" + hash + " need=232");
+				return ("blank hash reached " + hash);
 			}
 
 			// add: empty page, duplicate, spill into a new row, full page
