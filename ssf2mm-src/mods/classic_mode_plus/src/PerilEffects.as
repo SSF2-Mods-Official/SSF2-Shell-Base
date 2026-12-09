@@ -527,14 +527,14 @@ package
 					{
 						if (("APIInstance" in mh) && mh.APIInstance && mh.APIInstance.instance && ("setHP" in mh.APIInstance.instance))
 						{
-							mh.APIInstance.instance.setHP(1000);
+							mh.APIInstance.instance.setHP(500);
 						}
 						else
 						{
-							if (("BaseStats" in mh) && mh.BaseStats) mh.BaseStats.Stamina = 1000;
-							if ("setDamage" in mh) mh.setDamage(1000);
+							if (("BaseStats" in mh) && mh.BaseStats) mh.BaseStats.Stamina = 500;
+							if ("setDamage" in mh) mh.setDamage(500);
 						};
-						EngineRefs.gameLog("[classic_mode_plus] Master Hand HP set to 1000");
+						EngineRefs.gameLog("[classic_mode_plus] Master Hand HP set to 500");
 					}
 					catch (hpErr:*)
 					{

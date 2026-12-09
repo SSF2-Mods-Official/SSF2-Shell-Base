@@ -55,7 +55,7 @@ package
 				"good": true,
 				"side": null,
 				"bonusOk": false,
-				"bossUsable": true,
+				"bossUsable": false,
 				"description": "Poke Balls spawn for your side!"
 			},
 			{
@@ -155,7 +155,7 @@ package
 				"good": true,
 				"side": null,
 				"bonusOk": false,
-				"bossUsable": true,
+				"bossUsable": false,
 				"description": "Assist Trophies spawn for your side!"
 			},
 
@@ -354,6 +354,20 @@ package
 		public static function getAllBadForPlayer():Array
 		{
 			return getPool(false, false, false, false, true);
+		}
+
+		public static function getAllBadForBoss():Array
+		{
+			var all:Array = getAllBadForPlayer();
+			var out:Array = [];
+			for (var i:int = 0; i < all.length; i++)
+			{
+				if (all[i].id != "reverse")
+				{
+					out.push(all[i]);
+				};
+			};
+			return out;
 		}
 
 		public static function findById(raw:String):Object

@@ -160,7 +160,7 @@ package
 				if (isMasterHandMatch(matchIndex, matchType))
 				{
 					bossMode = true;
-					bossRemainingBadPool = shuffledCopy(PerilCatalog.getAllBadForPlayer());
+					bossRemainingBadPool = shuffledCopy(PerilCatalog.getAllBadForBoss());
 					bossTransferredCount = 0;
 				};
 				lastRolledMatchIndex = matchIndex;
@@ -182,7 +182,7 @@ package
 				playerPerils = rollWeightedSide(3, 1.0, false, prevPlayerPerilIds, false, true);
 				bossInitialPlayerPerils = playerPerils.slice();
 				opponentPerils = [];
-				bossRemainingBadPool = shuffledCopy(PerilCatalog.getAllBadForPlayer());
+				bossRemainingBadPool = shuffledCopy(PerilCatalog.getAllBadForBoss());
 				bossTransferredCount = 0;
 				recordPlayerPerils(playerPerils);
 				lastRolledMatchIndex = matchIndex;
@@ -204,7 +204,7 @@ package
 				? bossInitialPlayerPerils.slice()
 				: rollWeightedSide(3, 1.0, false, prevPlayerPerilIds, false, true);
 			opponentPerils = [];
-			bossRemainingBadPool = shuffledCopy(PerilCatalog.getAllBadForPlayer());
+			bossRemainingBadPool = shuffledCopy(PerilCatalog.getAllBadForBoss());
 			bossTransferredCount = 0;
 		}
 
@@ -213,7 +213,7 @@ package
 			bossMode = true;
 			if (!bossRemainingBadPool || bossRemainingBadPool.length == 0)
 			{
-				bossRemainingBadPool = shuffledCopy(PerilCatalog.getAllBadForPlayer());
+				bossRemainingBadPool = shuffledCopy(PerilCatalog.getAllBadForBoss());
 			};
 			bossTransferredCount = 0;
 		}
