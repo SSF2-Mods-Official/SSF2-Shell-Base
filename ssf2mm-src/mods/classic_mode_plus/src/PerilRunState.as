@@ -27,6 +27,7 @@ package
 		public var runActive:Boolean = false;
 
 		public var bossMode:Boolean = false;
+		public var bossInitialPlayerPerils:Array = [];
 		public var bossRemainingBadPool:Array = [];
 		public var bossTransferredCount:int = 0;
 
@@ -41,6 +42,7 @@ package
 			lastContinueCount = 0;
 			stageFailCount = 0;
 			bossMode = false;
+			bossInitialPlayerPerils = [];
 			bossRemainingBadPool = [];
 			bossTransferredCount = 0;
 		}
@@ -178,6 +180,7 @@ package
 			{
 				bossMode = true;
 				playerPerils = rollWeightedSide(3, 1.0, false, prevPlayerPerilIds, false, true);
+				bossInitialPlayerPerils = playerPerils.slice();
 				opponentPerils = [];
 				bossRemainingBadPool = shuffledCopy(PerilCatalog.getAllBadForPlayer());
 				bossTransferredCount = 0;
@@ -192,6 +195,17 @@ package
 			opponentPerils = rollWeightedSide(oSpins, 0.95, true, null, false, false);
 			recordPlayerPerils(playerPerils);
 			lastRolledMatchIndex = matchIndex;
+		}
+
+		public function resetBossMatchPerils():void
+		{
+			bossMode = true;
+			playerPerils = (bossInitialPlayerPerils && bossInitialPlayerPerils.length > 0)
+				? bossInitialPlayerPerils.slice()
+				: rollWeightedSide(3, 1.0, false, prevPlayerPerilIds, false, true);
+			opponentPerils = [];
+			bossRemainingBadPool = shuffledCopy(PerilCatalog.getAllBadForPlayer());
+			bossTransferredCount = 0;
 		}
 
 		public function initBossRuntimeState():void
@@ -212,6 +226,10 @@ package
 			};
 			stageFailCount += (continues - lastContinueCount);
 			lastContinueCount = continues;
+			if (bossMode)
+			{
+				return false;
+			};
 			if (stageFailCount > 10 && playerPerils.length > 0)
 			{
 				var rmIdx:int = -1;

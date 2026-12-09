@@ -48,6 +48,7 @@ package
 		private var m_bossMusicChannel:SoundChannel = null;
 		private var m_bossMusicActive:Boolean = false;
 		private var m_bossMusicHudShown:Boolean = false;
+		private var m_bossHpSet:Boolean = false;
 
 		public static function isPlayerSide(c:*, stageData:*):Boolean
 		{
@@ -143,9 +144,10 @@ package
 			m_ownedItems = [];
 			clearAllBurnClips();
 
+			m_bossHpSet = false;
 			if (runState && runState.isPerilClassicRun() && runState.isMasterHandMatch(runState.currentMatchIndex, runState.currentMatchType))
 			{
-				runState.initBossRuntimeState();
+				runState.resetBossMatchPerils();
 				startBossMusic();
 			}
 			else
@@ -516,6 +518,27 @@ package
 				{
 					stopBossMusic();
 					return;
+				};
+
+				if (!m_bossHpSet)
+				{
+					m_bossHpSet = true;
+					try
+					{
+						if (("APIInstance" in mh) && mh.APIInstance && mh.APIInstance.instance && ("setHP" in mh.APIInstance.instance))
+						{
+							mh.APIInstance.instance.setHP(1000);
+						}
+						else
+						{
+							if (("BaseStats" in mh) && mh.BaseStats) mh.BaseStats.Stamina = 1000;
+							if ("setDamage" in mh) mh.setDamage(1000);
+						};
+						EngineRefs.gameLog("[classic_mode_plus] Master Hand HP set to 1000");
+					}
+					catch (hpErr:*)
+					{
+					};
 				};
 
 				var mhHp:Number = Number(mh.getDamage());
