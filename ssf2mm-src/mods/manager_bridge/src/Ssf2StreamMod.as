@@ -212,6 +212,7 @@ package
 		{
 			var file:File;
 			var MH:Class;
+			var runHydrate:Function;
 			try
 			{
 				file = File.applicationDirectory.resolvePath("expansions/state/extract.json");
@@ -225,11 +226,29 @@ package
 					log("soft extract hydrate missing");
 					return;
 				};
-				log("soft extract hydrate start");
-				MH["loadRealExpansionUiTemplates"](function():void
+				runHydrate = function():void
 				{
-					log("soft extract hydrate done");
-				});
+					try
+					{
+						log("soft extract hydrate start");
+						MH["loadRealExpansionUiTemplates"](function():void
+						{
+							log("soft extract hydrate done");
+						});
+					}
+					catch (runErr:*)
+					{
+						log("soft extract hydrate err " + runErr);
+					};
+				};
+				// manager_bridge boots before expansions registers EXPANSION_RM; wait for all boot mods first.
+				if (MH["areBootModsReady"] is Function && !MH["areBootModsReady"]() && MH["whenBootModsReady"] is Function)
+				{
+					log("soft extract hydrate wait boot mods");
+					MH["whenBootModsReady"](runHydrate);
+					return;
+				};
+				runHydrate();
 			}
 			catch (err:*)
 			{
