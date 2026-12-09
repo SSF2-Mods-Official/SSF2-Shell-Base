@@ -226,6 +226,10 @@ package
 			};
 			if (core.cssCtl.isCssReady(menu))
 			{
+				if (core.cssCtl.wantImmediateMatch() && !core.matchCtl.allRequestedPlayersRegistered() && core.m_fixupTries < 60)
+				{
+					return;
+				};
 				core.rosterCtl.applyRosterFromMatch(menu);
 				log("CSS ready GameObj+boxes after " + core.m_fixupTries + " fixup frames"
 					+ " immediate=" + core.cssCtl.wantImmediateMatch());

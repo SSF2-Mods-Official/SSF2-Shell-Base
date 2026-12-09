@@ -307,6 +307,10 @@ package
 			{
 				return (false);
 			};
+			if (!allRequestedPlayersRegistered() && core.m_matchArmTries < 90)
+			{
+				return (false);
+			};
 
 			try
 			{
@@ -343,6 +347,59 @@ package
 				return (false);
 			};
 			return (false);
+		}
+
+		/** True once every requested match fighter (other than random/empty) exists in mappings.character. */
+		internal function allRequestedPlayersRegistered():Boolean
+		{
+			var players:Array;
+			var RM:Class;
+			var mapsRes:*;
+			var maps:Object;
+			var chars:Object;
+			var i:int;
+			var cid:String;
+			var low:String;
+			if (!core.m_match)
+			{
+				return (true);
+			};
+			players = core.m_match["players"] as Array;
+			if (!players || players.length < 1)
+			{
+				return (true);
+			};
+			try
+			{
+				RM = EngineRefs.ResourceManager as Class;
+				if (!RM)
+				{
+					return (false);
+				};
+				mapsRes = RM["getResourceByID"]("mappings");
+				maps = mapsRes ? mapsRes.getProp("metadata") : null;
+				chars = maps ? maps["character"] : null;
+				if (!chars)
+				{
+					return (false);
+				};
+				i = 0;
+				while (i < players.length)
+				{
+					cid = core.cssCtl.playerCharId(players[i]);
+					low = cid.toLowerCase();
+					if (cid.length > 0 && low != "none" && low != "random" && !chars[cid])
+					{
+						return (false);
+					};
+					i++;
+				};
+				return (true);
+			}
+			catch (regErr:*)
+			{
+			};
+			return (true);
 		}
 
 		/** True (and logged every 30 tries) while GC/RM are missing or a match is still marked started. */
@@ -520,6 +577,10 @@ package
 				return (false);
 			};
 			if (StageAssetLaunch.hold(stageId))
+			{
+				return (false);
+			};
+			if (!allRequestedPlayersRegistered() && core.m_matchArmTries < 90)
 			{
 				return (false);
 			};

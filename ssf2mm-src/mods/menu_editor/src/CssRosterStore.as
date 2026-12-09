@@ -351,7 +351,10 @@ package
 				cleaned = sanitizeCssRows(rows, mappings);
 				rawCount = GridRows.flatten(rows).length;
 				cleanCount = GridRows.flatten(cleaned).length;
-				if (cleanCount < rawCount && cleanCount >= 40)
+				/* Never auto-prune saved expansion characters while play-stamp-only still waits
+				 * for ExpansionRosterIndex to pump them into mappings.character. */
+				if (cleanCount < rawCount && cleanCount >= 40
+					&& (!RosterScaleSave.enabled() || hasMappedExpansion(mappings)))
 				{
 					if (mod.m_pages && mod.m_page >= 0 && mod.m_page < mod.m_pages.length)
 					{
@@ -450,6 +453,10 @@ package
 			{
 				return (true);
 			};
+			if (RosterScaleSave.enabled() && RosterScaleSave.hasId(id))
+			{
+				return (true);
+			};
 			return (false);
 		}
 
@@ -520,20 +527,52 @@ package
 			return (placed);
 		}
 
+		private function hasMappedExpansion(mappings:Object):Boolean
+		{
+			var id:String;
+			if (!mappings || !mappings.character)
+			{
+				return (false);
+			};
+			for (id in mappings.character)
+			{
+				if (isExpansionChar(id, mappings))
+				{
+					return (true);
+				};
+			};
+			return (false);
+		}
+
 		private function expansionIds(mappings:Object):Array
 		{
 			var ids:Array;
 			var id:String;
+			var idxIds:Array;
+			var i:int;
 			ids = [];
-			if (!mappings || !mappings.character)
+			if (mappings && mappings.character)
 			{
-				return (ids);
-			};
-			for (id in mappings.character)
-			{
-				if (isExpansionChar(id, mappings) && ids.indexOf(id) < 0)
+				for (id in mappings.character)
 				{
-					ids.push(id);
+					if (isExpansionChar(id, mappings) && ids.indexOf(id) < 0)
+					{
+						ids.push(id);
+					};
+				};
+			};
+			if (RosterScaleSave.enabled())
+			{
+				idxIds = RosterScaleSave.orderedIds();
+				i = 0;
+				while (idxIds && i < idxIds.length)
+				{
+					id = String(idxIds[i]);
+					if (id && !isJunkId(id) && ids.indexOf(id) < 0)
+					{
+						ids.push(id);
+					};
+					i++;
 				};
 			};
 			return (ids);

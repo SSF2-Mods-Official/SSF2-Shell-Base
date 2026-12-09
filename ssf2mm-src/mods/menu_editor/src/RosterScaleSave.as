@@ -17,6 +17,7 @@ package
 		private static var s_loaded:Boolean;
 		private static var s_enabled:Boolean;
 		private static var s_ids:Array;
+		private static var s_idMap:Object;
 		private static var s_pages:Array;
 
 		public static function reset():void
@@ -24,6 +25,7 @@ package
 			s_loaded = false;
 			s_enabled = false;
 			s_ids = null;
+			s_idMap = null;
 			s_pages = null;
 		}
 
@@ -37,6 +39,12 @@ package
 		{
 			ensure();
 			return s_ids ? s_ids : [];
+		}
+
+		public static function hasId(id:String):Boolean
+		{
+			ensure();
+			return Boolean(id && s_idMap && s_idMap[id]);
 		}
 
 		public static function fixturePages():Array
@@ -63,6 +71,7 @@ package
 			s_loaded = true;
 			s_enabled = false;
 			s_ids = [];
+			s_idMap = {};
 			s_pages = null;
 			try
 			{
@@ -106,6 +115,7 @@ package
 								if (id)
 								{
 									s_ids.push(id);
+									s_idMap[id] = true;
 								};
 							};
 							i++;
