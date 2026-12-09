@@ -263,7 +263,16 @@ package
 
 		public function getGrabbedOpponent():*
 		{
-			return m_wrap ? m_wrap.getGrabbedOpponent() : null;
+			if (!m_wrap)
+			{
+				return null;
+			}
+			if (("getGrabbedOpponents" in m_wrap) && m_wrap.getGrabbedOpponents is Function)
+			{
+				var arr:Array = m_wrap.getGrabbedOpponents() as Array;
+				return arr && arr.length > 0 ? arr[0] : null;
+			}
+			return m_wrap.getGrabbedOpponent();
 		}
 
 		/** Held item Ext — same as SSF2Character.getItem → Character.getItemAPI. */
@@ -520,6 +529,29 @@ package
 		public function isDisposed():Boolean
 		{
 			return m_wrap == null;
+		}
+
+		public function isDead():Boolean
+		{
+			if (!m_wrap)
+			{
+				return true;
+			};
+			try
+			{
+				if ("isDead" in m_wrap)
+				{
+					return Boolean(m_wrap.isDead());
+				};
+				if ("owner" in m_wrap && m_wrap.owner && ("isDead" in m_wrap.owner))
+				{
+					return Boolean(m_wrap.owner.isDead());
+				};
+			}
+			catch (_:*)
+			{
+			};
+			return false;
 		}
 
 		public function killCharacter(effects:Boolean = true, deathBounds:Boolean = false):void

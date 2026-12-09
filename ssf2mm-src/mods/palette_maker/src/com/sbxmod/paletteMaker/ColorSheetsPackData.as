@@ -1,14 +1,12 @@
 package com.sbxmod.paletteMaker
 {
-	import mx.core.ByteArrayAsset;
+	import flash.utils.ByteArray;
 
 	/**
-	 * zlib-compressed JSON pack of developer color sheets.
-	 * Shape: { "packVersion":7, "no_recolor": { "mario": "<base64 png>", ... }, "base_recolor": { ... } }
-	 * Built by tools/generate_color_sheets.py (--from-docs after Vault Ctrl+Shift+C).
+	 * Sidecar asset stub; color_sheets_pack.bin is loaded on-demand from
+	 * data/ssf2mm/color_sheets_pack.bin so palette_maker.swf stays small at boot.
 	 */
-	[Embed(source = "../../../color_sheets_pack.bin", mimeType = "application/octet-stream")]
-	public class ColorSheetsPackData extends ByteArrayAsset
+	public class ColorSheetsPackData extends ByteArray
 	{
 	}
 }

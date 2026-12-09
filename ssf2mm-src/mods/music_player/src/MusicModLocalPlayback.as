@@ -507,16 +507,31 @@ package
 						{
 							mod.m_localChannel.removeEventListener(Event.SOUND_COMPLETE, onLocalSoundDone);
 						};
-						playLocalSound(mod.m_localSound, 0, 0);
+						playLocalSound(mod.m_localSound, mod.m_matchLoopMs >= 0 ? mod.m_matchLoopMs : 0, 0);
+						return;
 					}
 					catch (repErr:*)
 					{
 					};
 				};
-				return;
 			};
 			if (!mod.m_transport.ensurePlaybackQueue())
 			{
+				if (mod.m_menuPlayback && mod.m_localSound)
+				{
+					try
+					{
+						if (mod.m_localChannel)
+						{
+							mod.m_localChannel.removeEventListener(Event.SOUND_COMPLETE, onLocalSoundDone);
+						};
+						playLocalSound(mod.m_localSound, mod.m_matchLoopMs >= 0 ? mod.m_matchLoopMs : 0, 0);
+					}
+					catch (menuRepErr:*)
+					{
+					};
+					return;
+				};
 				mod.m_nowPlaying.setBgmHold(false);
 				return;
 			};
@@ -530,12 +545,9 @@ package
 			var id:String;
 			var songs:Array;
 			var next:String;
-			if (!mod.m_menuPlayback)
-			{
-				return (false);
-			};
+			var inMenuPlaylist:Boolean;
 			id = mod.m_currentMusicId ? String(mod.m_currentMusicId) : "";
-			if (!(id.length > 0 && (id == mod.m_pinnedMenuId || MenuReplay.isStockMenu(id))))
+			if (!id)
 			{
 				return (false);
 			};
@@ -543,6 +555,16 @@ package
 			if (mod.m_store && mod.m_store.menuMusicEnabled())
 			{
 				songs = mod.m_store.songsForPlaylist(MusicPlaylistStore.MENU_PLAYLIST_ID);
+			};
+			inMenuPlaylist = Boolean(songs && songs.length > 0 && songs.indexOf(MusicPacks.canonicalTrackId(id)) >= 0
+				&& !mod.m_match.isInMatch() && !mod.m_match.isResultsMenuOnscreen());
+			if (!mod.m_menuPlayback && !inMenuPlaylist)
+			{
+				return (false);
+			};
+			if (!inMenuPlaylist && !(id == mod.m_pinnedMenuId || MenuReplay.isStockMenu(id)))
+			{
+				return (false);
 			};
 			next = MenuReplay.nextId(id, songs);
 			if (next && next != id)
@@ -556,6 +578,24 @@ package
 		/** Start a local BGM Sound at startMs on the bgm transform; SOUND_COMPLETE drives playlist advance / loop. */
 		internal function playLocalSound(snd:*, startMs:Number, loops:int):void
 		{
+			if (mod.m_localChannel)
+			{
+				try
+				{
+					mod.m_localChannel.removeEventListener(Event.SOUND_COMPLETE, onLocalSoundDone);
+				}
+				catch (rmErr:*)
+				{
+				};
+				try
+				{
+					mod.m_localChannel.stop();
+				}
+				catch (stopErr:*)
+				{
+				};
+				mod.m_localChannel = null;
+			};
 			mod.m_localChannel = snd.play(startMs, loops, bgmTransform());
 			if (mod.m_localChannel)
 			{

@@ -3,6 +3,7 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
+	import flash.utils.getTimer;
 	import ssf2mm.shared.EngineRefs;
 	import ssf2mm.shared.UserStateFile;
 
@@ -20,6 +21,8 @@ package
 		private var m_catalog:MusicCatalog;
 		private var m_menuMusicOn:Boolean;
 		private var m_data:Object;
+		private var m_menuMusicCheckedAt:int = -99999;
+		private var m_menuMusicStamp:Number = -1;
 
 		public function MusicPlaylistStore(host:*, catalog:MusicCatalog)
 		{
@@ -861,6 +864,19 @@ package
 		/** Re-read menu-music.json into the builtin Menu Music playlist. */
 		public function syncMenuMusicFromDisk():void
 		{
+			var now:int = getTimer();
+			if (m_menuMusicCheckedAt >= 0 && (now - m_menuMusicCheckedAt) < 1500)
+			{
+				return;
+			};
+			m_menuMusicCheckedAt = now;
+			var file:File = UserStateFile.readFile(MENU_MUSIC_NAME);
+			var stamp:Number = (file && file.exists && file.modificationDate) ? file.modificationDate.getTime() : -1;
+			if (m_menuMusicStamp >= 0 && stamp == m_menuMusicStamp && m_data && m_data.custom && m_data.custom[MENU_PLAYLIST_ID])
+			{
+				return;
+			};
+			m_menuMusicStamp = stamp;
 			ensureMenuMusicPlaylist();
 		}
 

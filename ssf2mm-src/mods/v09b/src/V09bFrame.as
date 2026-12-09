@@ -374,12 +374,13 @@ package
 				}
 				else if (op == 0x32)
 				{
-					safePop(stack);
+					u30(code);
+					u30(code);
+					stack.push(false);
 				}
 				else if (op == 0x1C)
 				{
-					u30(code);
-					stack.push(null);
+					safePop(stack);
 				}
 				else if (op == 0x28)
 				{
@@ -477,6 +478,10 @@ package
 					if (name == "stageMusic" || name == "loopLoc" || name == "cameraParameters" || name == "songName")
 					{
 						pending[name] = value;
+						if (mc.v09b_frame_settled && name != "cameraParameters")
+						{
+							mc[name] = value;
+						};
 					};
 					if (name == "songName" && value is String && String(value).length > 0)
 					{
@@ -511,7 +516,6 @@ package
 							};
 							mc.v09b_song_titles = titles;
 						};
-						return true;
 					};
 				}
 				else
@@ -523,10 +527,10 @@ package
 					catch (logErr:*)
 					{
 					};
-					return false;
+					return Boolean(mc.v09b_frame_settled);
 				};
 			};
-			return false;
+			return Boolean(mc.v09b_frame_settled);
 		}
 
 		private static function safePop(stack:Array):*

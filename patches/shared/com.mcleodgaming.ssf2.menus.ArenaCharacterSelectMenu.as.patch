@@ -1,0 +1,27 @@
+# com/mcleodgaming/ssf2/menus/ArenaCharacterSelectMenu.as
+## override public function makeEvents() : void
+## why: guard m_subMenu/m_game null on back-to-CSS
+@@ 30 3 eda80935c30de43b 12
++         if(m_subMenu && m_subMenu.incShortcut)
+=25
++            m_subMenu.incShortcut.addEventListener(MouseEvent.CLICK,this.inc_CLICK);
+=28
++         if(m_subMenu && m_subMenu.decShortcut)
+=25
++            m_subMenu.decShortcut.addEventListener(MouseEvent.CLICK,this.dec_CLICK);
+=28
++         if(m_subMenu && m_subMenu.opCount && m_game && m_game.LevelData)
+=25
++            m_subMenu.opCount.text = m_game.LevelData.scoreLimit;
+=28
+## override public function killEvents() : void
+## why: guard m_subMenu null on killEvents
+@@ 38 2 b8e2be72f8cd2ff8 8
++         if(m_subMenu && m_subMenu.incShortcut)
+=25
++            m_subMenu.incShortcut.removeEventListener(MouseEvent.CLICK,this.inc_CLICK);
+=28
++         if(m_subMenu && m_subMenu.decShortcut)
+=25
++            m_subMenu.decShortcut.removeEventListener(MouseEvent.CLICK,this.dec_CLICK);
+=28

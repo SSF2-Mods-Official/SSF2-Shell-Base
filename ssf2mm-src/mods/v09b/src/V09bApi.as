@@ -271,16 +271,33 @@ package
 
 		public static function getDeathBounds():*
 		{
+			var st:* = SSF2API.getStage();
+			if (st && ("getDeathBounds" in st) && st.getDeathBounds is Function)
+			{
+				return st.getDeathBounds();
+			}
 			return SSF2API.getDeathBounds();
 		}
 
 		public static function lightFlash(fade:Boolean = true):void
 		{
+			var cam:* = SSF2API.getCamera();
+			if (cam && ("lightFlash" in cam) && cam.lightFlash is Function)
+			{
+				cam.lightFlash(fade);
+				return;
+			}
 			SSF2API.lightFlash(fade);
 		}
 
 		public static function shakeCamera(num:int):void
 		{
+			var cam:* = SSF2API.getCamera();
+			if (cam && ("shake" in cam) && cam.shake is Function)
+			{
+				cam.shake(num);
+				return;
+			}
 			SSF2API.shakeCamera(num);
 		}
 

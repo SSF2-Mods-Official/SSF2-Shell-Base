@@ -193,7 +193,16 @@ package
 
 		private function onMenuShowAttach(ctx:Object):void
 		{
-			attachFrame();
+			var menu:* = ctx ? ctx.menu : null;
+			var q:String = menu ? getQualifiedClassName(menu) : "";
+			if (m_overlay != null || q.indexOf("Classic") >= 0 || q.indexOf("MatchResults") >= 0)
+			{
+				attachFrame();
+			}
+			else
+			{
+				detachFrame();
+			};
 		}
 
 		private function onCssSelect(ctx:Object):void

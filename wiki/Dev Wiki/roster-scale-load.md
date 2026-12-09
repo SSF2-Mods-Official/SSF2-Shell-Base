@@ -81,6 +81,12 @@ Symptom: `applySaved` finishMs≈800; CSS Responding false after show.
 Function: `CssGridLayout.hideLeftoverIcons` only touches `CurrentCharacterSelectMenu` (not `trainingMenu`/`classicMenu` getters).  
 Log: `[css_editor] applySaved … bookMs=… finishMs=` (finish under ~50 when pages already loaded)
 
+### Alt packs in roster-index.json caused CSS retry loop
+
+Symptom: CSS opened partially (`hash=120 need=232`) and `roster retry` looped 400 times because `RosterIndexService.EntryFromFolder` indexed 111 alt packs (`info.json` `alts`), `CssRosterStore` saved them into `SAVE_PAGES`, and `CssEditorMod.retryIncompleteRoster` never stopped when unresolvable/unstamped entries stalled.  
+Function: `RosterIndexService.EntryFromFolder` + `EnsureIndex` (`Version=2`), `ExpansionRosterIndex.isAltOrDisabledFolder`, `CssRosterStore.applyRows`, `RosterPump.nextStall` / `isStalled`, `CssEditorMod.retryIncompleteRoster`.  
+Log: `[css_editor] prune saved=232 live=121`, `[css_editor] roster retry stalled hash=… need=… stall=12`, `[css_editor] roster load hide`
+
 ## References
 
 1. [Expansion asset boot](expansion-asset-boot.md) — stamp-only Play / no fighter for CSS

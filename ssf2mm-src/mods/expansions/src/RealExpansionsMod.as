@@ -1,7 +1,11 @@
 package
 {
+	import flash.display.Bitmap;
+	import flash.display.DisplayObject;
+	import flash.display.DisplayObjectContainer;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
+	import flash.events.Event;
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
@@ -408,6 +412,10 @@ package
 					{
 					};
 				};
+				if (q.indexOf("CustomAPIMenu") >= 0)
+				{
+					watchClassicCongrats(menu);
+				};
 				if (q.indexOf("CharacterSelect") < 0 && q.indexOf("VSMenu") < 0 && q.indexOf("TrainingMenu") < 0
 					&& q.indexOf("ClassicMode") < 0 && q.indexOf("Allstar") < 0 && q.indexOf("AllStar") < 0
 					&& q.indexOf("EventMatch") < 0 && q.indexOf("OnlineCharacter") < 0)
@@ -420,6 +428,23 @@ package
 				try
 				{
 					ExpansionPortraitResources.noteLiveCssMenu(menu);
+					if (menu.GameObj && menu.GameObj.PlayerSettings)
+					{
+						var ps:Array = menu.GameObj.PlayerSettings as Array;
+						var pi:int = 0;
+						while (ps && pi < ps.length)
+						{
+							var pset:* = ps[pi];
+							var pchar:String = pset && pset.character ? String(pset.character) : "";
+							if (pchar && pchar != "random" && !ExpansionPickReadyRules.isStockOrJunkId(pchar))
+							{
+								ExpansionPickReady.ensureOnPick(pchar, "menu-show");
+								ExpansionFolderUi.tryFolderAssetMC(pchar, "charselect");
+								ExpansionPortraitResources.refreshCssPortraitIfSelected(pchar);
+							};
+							pi++;
+						};
+					};
 				}
 				catch (noteMenuErr:*)
 				{
@@ -435,6 +460,106 @@ package
 			}
 			catch (warmShowErr:*)
 			{
+				EngineRefs.gameLog("[real_expansions] warmShowErr=" + warmShowErr);
+			};
+		}
+
+		/** Watch ClassicModeMenuCongratulations so expansion packs show assets/classic.png in snapshotFrame. */
+		private function watchClassicCongrats(menu:*):void
+		{
+			var cont:DisplayObjectContainer;
+			var mc:MovieClip = null;
+			var i:int;
+			var child:DisplayObject;
+			var cn:String;
+			try
+			{
+				cont = menu && ("Container" in menu) ? menu["Container"] as DisplayObjectContainer : null;
+				if (!cont)
+				{
+					return;
+				};
+				i = 0;
+				while (i < cont.numChildren)
+				{
+					child = cont.getChildAt(i);
+					cn = getQualifiedClassName(child);
+					if (cn && cn.indexOf("menu_classic_congratulations") >= 0)
+					{
+						mc = child as MovieClip;
+						break;
+					};
+					i++;
+				};
+				if (!mc)
+				{
+					return;
+				};
+				var onFrame:Function = null;
+				onFrame = function(ev:Event):void
+				{
+					var sf:MovieClip;
+					var hasBmp:Boolean = false;
+					var k:int;
+					var cid:String = "";
+					var modeInst:*;
+					try
+					{
+						if (!mc.stage)
+						{
+							cont.removeEventListener(Event.ENTER_FRAME, onFrame);
+							return;
+						};
+						sf = ("snapshotFrame" in mc) ? mc["snapshotFrame"] as MovieClip : null;
+						if (!sf)
+						{
+							return;
+						};
+						cont.removeEventListener(Event.ENTER_FRAME, onFrame);
+						k = 0;
+						while (k < sf.numChildren)
+						{
+							if (sf.getChildAt(k) is Bitmap)
+							{
+								hasBmp = true;
+								break;
+							};
+							k++;
+						};
+						if (hasBmp)
+						{
+							return;
+						};
+						if (("charName" in mc) && mc["charName"])
+						{
+							cid = String(mc["charName"]);
+						}
+						else if (("modeInstance" in mc) && mc["modeInstance"])
+						{
+							modeInst = mc["modeInstance"];
+							try
+							{
+								cid = String(modeInst.getCurrentMatch().getGameSettings().playerSettings[0].character);
+							}
+							catch (modeErr:*)
+							{
+								cid = "";
+							};
+						};
+						if (cid)
+						{
+							ExpansionFolderUi.loadClassicCongratsPng(cid, sf);
+						};
+					}
+					catch (frameErr:*)
+					{
+						cont.removeEventListener(Event.ENTER_FRAME, onFrame);
+					};
+				};
+				cont.addEventListener(Event.ENTER_FRAME, onFrame, false, 0, true);
+			}
+			catch (err:*)
+			{
 			};
 		}
 
@@ -448,6 +573,10 @@ package
 				if (id == "classic_mode")
 				{
 					ExpansionCharacterPacks.applyClassicJsonPacks();
+				}
+				else if (id.indexOf("ui_tpl_") == 0)
+				{
+					ExpansionPortraitResources.refreshCssPortraitIfSelected(id.substr(7));
 				};
 			}
 			catch (err:*)
@@ -1131,6 +1260,7 @@ package
 							}
 							catch (idxPngErr:*)
 							{
+								EngineRefs.gameLog("[real_expansions] resolve err id=" + id + " err=" + idxPngErr);
 							};
 						};
 						return (null);

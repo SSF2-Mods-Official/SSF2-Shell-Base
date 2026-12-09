@@ -181,6 +181,7 @@ package com.mcleodgaming.ssf2.util
          }
          catch(err:*)
          {
+            delete s_seriesIconPending[statsName];
             try
             {
                GameLog.write("[ResourceManager] series_icon.svg read failed for " + statsName + ": " + err);
@@ -192,18 +193,26 @@ package com.mcleodgaming.ssf2.util
          return false;
       }
 
-      /** info.json id when present (may be SWF linkage like diojx). */
-      private static function infoIdFromFolder(packFolder:File) : String
+      private static var s_infoJsonCache:Object = {};
+
+      private static function readInfoJsonCached(packFolder:File) : Object
       {
-         var info:File = null;
-         var stream:FileStream = null;
-         var text:String = null;
-         var parsed:Object = null;
-         var id:String = null;
+         var key:String;
+         var cached:*;
+         var info:File;
+         var stream:FileStream;
+         var parsed:Object;
          if(!packFolder)
          {
             return null;
          }
+         key = packFolder.nativePath;
+         cached = s_infoJsonCache[key];
+         if(cached !== undefined)
+         {
+            return cached as Object;
+         }
+         parsed = null;
          try
          {
             info = writableFile(packFolder.resolvePath("info.json")) || packFolder.resolvePath("info.json");
@@ -211,23 +220,38 @@ package com.mcleodgaming.ssf2.util
             {
                stream = new FileStream();
                stream.open(info, FileMode.READ);
-               text = stream.readUTFBytes(stream.bytesAvailable);
+               parsed = JSON.parse(stream.readUTFBytes(stream.bytesAvailable)) as Object;
                stream.close();
-               parsed = JSON.parse(text);
-               if(parsed && parsed.id)
-               {
-                  id = String(parsed.id).replace(/^\s+|\s+$/g,"");
-                  if(id)
-                  {
-                     return id;
-                  }
-               }
             }
          }
          catch(infoErr:*)
          {
+            parsed = null;
          }
-         return null;
+         s_infoJsonCache[key] = parsed;
+         return parsed;
+      }
+
+      /** info.json id when present (may be SWF linkage like diojx). */
+      public static function readPackIdCached(packFolder:File) : String
+      {
+         var parsed:Object = readInfoJsonCached(packFolder);
+         var id:String = null;
+         if(parsed && parsed.id)
+         {
+            id = String(parsed.id).replace(/^\s+|\s+$/g,"");
+            if(id)
+            {
+               return id;
+            }
+         }
+         return "";
+      }
+
+      private static function infoIdFromFolder(packFolder:File) : String
+      {
+         var id:String = readPackIdCached(packFolder);
+         return id ? id : null;
       }
 
       /**
@@ -353,6 +377,8 @@ package com.mcleodgaming.ssf2.util
          return null;
       }
 
+      private static var s_seriesIconPending:Object = {};
+
       public static function loadRosterSeriesIconPng(statsName:String, file:File) : Boolean
       {
          var src:File = null;
@@ -363,6 +389,10 @@ package com.mcleodgaming.ssf2.util
          if(!statsName || !file)
          {
             return false;
+         }
+         if(Boolean(ResourceManager.m_rosterSeriesIconBlit[statsName]) || Boolean(s_seriesIconPending[statsName]))
+         {
+            return true;
          }
          try
          {
@@ -392,11 +422,13 @@ package com.mcleodgaming.ssf2.util
             {
                return false;
             }
+            s_seriesIconPending[statsName] = true;
             loader = new Loader();
             loader.contentLoaderInfo.addEventListener(Event.COMPLETE,function(e:Event):void
             {
                var content:* = null;
                var bd:BitmapData = null;
+               delete s_seriesIconPending[statsName];
                try
                {
                   content = e.target.content;
@@ -411,7 +443,6 @@ package com.mcleodgaming.ssf2.util
                            "y":0,
                            "scale":1 / VectorIconSvg.ICON_SCALE
                         };
-                        GameLog.write("[ResourceManager] Loaded series_icon.png for " + statsName);
                      }
                   }
                }
@@ -424,6 +455,7 @@ package com.mcleodgaming.ssf2.util
          }
          catch(err:*)
          {
+            delete s_seriesIconPending[statsName];
             try
             {
                GameLog.write("[ResourceManager] series_icon.png read failed for " + statsName + ": " + err);
@@ -437,33 +469,11 @@ package com.mcleodgaming.ssf2.util
 
       private static function readSeriesIconFromInfo(folder:File) : String
       {
-         var metaFile:File = null;
-         var stream:FileStream = null;
-         var parsed:Object = null;
-         var name:String = null;
-         if(!folder)
+         var parsed:Object = readInfoJsonCached(folder);
+         var name:String = parsed ? String(parsed.seriesIcon || "") : "";
+         if(Boolean(name) && name != "null" && name != "undefined")
          {
-            return null;
-         }
-         try
-         {
-            metaFile = folder.resolvePath("info.json");
-            if(!metaFile.exists)
-            {
-               return null;
-            }
-            stream = new FileStream();
-            stream.open(metaFile,FileMode.READ);
-            parsed = JSON.parse(stream.readUTFBytes(stream.bytesAvailable)) as Object;
-            stream.close();
-            name = parsed ? String(parsed.seriesIcon || "") : "";
-            if(Boolean(name) && name != "null" && name != "undefined")
-            {
-               return name;
-            }
-         }
-         catch(err:*)
-         {
+            return name;
          }
          return null;
       }
@@ -1632,9 +1642,25 @@ package com.mcleodgaming.ssf2.util
             }
             ExpansionCostumeResources.loadRealExpansionCostumesSidecars();
             // Play: stamp-only — skip hydrate/select_from_head entirely (FMC/Sandbox model).
-            // Soft extract still hydrates to bake missing stamps.
+            // Soft extract still hydrates to bake missing stamps, after all mods (e.g. v09b) finish onBoot.
             if(soft)
             {
+               var mh:Class = EngineRefs.ssf2("modhost.ModHost") as Class;
+               if(mh && mh["areBootModsReady"] is Function && !mh["areBootModsReady"]() && mh["whenBootModsReady"] is Function)
+               {
+                  try
+                  {
+                     GameLog.write("[sidecar_pump] soft_extract wait for boot mods ready");
+                  }
+                  catch(logWait:*)
+                  {
+                  }
+                  mh["whenBootModsReady"](function():void
+                  {
+                     hydrateAndExtractExpansionCss(finish);
+                  });
+                  return;
+               }
                hydrateAndExtractExpansionCss(finish);
                return;
             }

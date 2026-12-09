@@ -40,7 +40,19 @@ package
 			{
 				if (mc.loaderInfo && mc.loaderInfo.applicationDomain)
 				{
-					V09bSsf2EventInject.ensureInDomain(mc.loaderInfo.applicationDomain as ApplicationDomain, id);
+					V09bSsf2EventInject.ensureInDomain(mc.loaderInfo.applicationDomain as ApplicationDomain, id, function():void
+					{
+						if ("initAPI" in mc)
+						{
+							try
+							{
+								(mc["initAPI"] as Function)(V09bApiHost.instance());
+							}
+							catch (_:*)
+							{
+							};
+						};
+					});
 				}
 				else
 				{

@@ -8,7 +8,7 @@ package
 	import flash.system.LoaderContext;
 	import flash.utils.ByteArray;
 	import flash.utils.Dictionary;
-	import flash.utils.setTimeout;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Puts default-package SSF2Event + SSF2API + InteractiveSprite on a target
@@ -22,9 +22,10 @@ package
 		private static var StubSwf:Class;
 
 		private static var s_started:Boolean = false;
-		private static var s_loader:Loader = null;
 		private static var s_host:* = null;
 		private static var s_pending:Dictionary = new Dictionary();
+		private static var s_loadingDomains:Dictionary = new Dictionary(true);
+		private static var s_callbacks:Dictionary = new Dictionary(true);
 
 		public static function install(host:* = null):void
 		{
@@ -46,13 +47,14 @@ package
 		 * or InteractiveSprite, load the stub into that domain. Call from
 		 * V09bLoad.characters before timelines run.
 		 */
-		public static function ensureInDomain(domain:ApplicationDomain, id:String = ""):void
+		public static function ensureInDomain(domain:ApplicationDomain, id:String = "", onReady:Function = null):void
 		{
 			var bareEvent:int;
 			var bareApi:int;
 			var bareSprite:int;
 			var pkg:int;
 			var stub:int;
+			var list:Array;
 			if (!domain)
 			{
 				log("[v09b] SSF2Event char id=" + id + " bare=-1 via=no-domain");
@@ -76,30 +78,23 @@ package
 				log("[v09b] SSF2Event char id=" + id + " bare=1 api=1 sprite=1 pkg=" + pkg + " stub=" + stub + " via=have");
 				return;
 			};
+			if (onReady != null)
+			{
+				list = s_callbacks[domain] as Array;
+				if (!list)
+				{
+					list = [];
+					s_callbacks[domain] = list;
+				};
+				list.push(onReady);
+			};
+			if (s_loadingDomains[domain])
+			{
+				return;
+			};
+			s_loadingDomains[domain] = true;
 			log("[v09b] SSF2Event char id=" + id + " bare=" + bareEvent + " api=" + bareApi + " sprite=" + bareSprite + " pkg=" + pkg + " stub=" + stub + " via=need");
 			loadInto(domain, "char:" + id);
-		}
-
-		private static function runLoad():void
-		{
-			var engineDomain:ApplicationDomain;
-			engineDomain = ApplicationDomain.currentDomain;
-			if (engineDomain && engineDomain.parentDomain)
-			{
-				engineDomain = engineDomain.parentDomain;
-			};
-			if (!engineDomain)
-			{
-				log("[v09b] SSF2Event inject ok=0 via=no-domain");
-				return;
-			};
-			if (engineDomain.hasDefinition("SSF2Event") && engineDomain.hasDefinition("SSF2API")
-				&& engineDomain.hasDefinition("InteractiveSprite"))
-			{
-				log("[v09b] SSF2Event inject ok=1 via=already");
-				return;
-			};
-			loadInto(engineDomain, "engine");
 		}
 
 		private static function loadInto(domain:ApplicationDomain, tag:String):void
@@ -112,25 +107,23 @@ package
 				bytes = new StubSwf() as ByteArray;
 				if (!bytes || bytes.length < 1)
 				{
+					delete s_loadingDomains[domain];
 					log("[v09b] SSF2Event inject ok=0 via=empty tag=" + tag);
 					return;
 				};
 				loader = new Loader();
-				s_pending[loader.contentLoaderInfo] = tag;
+				s_pending[loader.contentLoaderInfo] = { tag: tag, domain: domain };
 				loader.contentLoaderInfo.addEventListener(Event.COMPLETE, onComplete);
 				loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, onError);
 				loader.contentLoaderInfo.addEventListener(SecurityErrorEvent.SECURITY_ERROR, onSecurity);
 				ctx = new LoaderContext(false, domain);
 				ctx.allowCodeImport = true;
-				if (tag == "engine")
-				{
-					s_loader = loader;
-				};
 				log("[v09b] SSF2Event inject start bytes=" + bytes.length + " tag=" + tag);
 				loader.loadBytes(bytes, ctx);
 			}
 			catch (err:*)
 			{
+				delete s_loadingDomains[domain];
 				log("[v09b] SSF2Event inject ok=0 via=throw tag=" + tag + " err=" + err);
 			};
 		}
@@ -150,7 +143,7 @@ package
 			};
 			try
 			{
-				_shared.EngineRefs.gameLog(line);
+				EngineRefs.gameLog(line);
 			}
 			catch (_2:*)
 			{
@@ -162,16 +155,29 @@ package
 			var ok:int;
 			var dom:ApplicationDomain;
 			var tag:String;
+			var entry:Object;
+			var list:Array;
+			var i:int;
 			ok = 0;
 			tag = "domain";
+			dom = null;
 			try
 			{
 				if (e && e.target && s_pending[e.target] != null)
 				{
-					tag = String(s_pending[e.target]);
+					entry = s_pending[e.target];
+					tag = String(entry.tag || "domain");
+					dom = entry.domain as ApplicationDomain;
 					delete s_pending[e.target];
 				};
-				dom = e && e.target ? e.target.applicationDomain as ApplicationDomain : null;
+				if (!dom && e && e.target)
+				{
+					dom = e.target.applicationDomain as ApplicationDomain;
+				};
+				if (dom)
+				{
+					delete s_loadingDomains[dom];
+				};
 				if (dom && dom.hasDefinition("SSF2Event") && dom.hasDefinition("SSF2API")
 					&& dom.hasDefinition("InteractiveSprite"))
 				{
@@ -183,6 +189,21 @@ package
 						+ " api=" + (dom.hasDefinition("SSF2API") ? 1 : 0)
 						+ " sprite=" + (dom.hasDefinition("InteractiveSprite") ? 1 : 0) + " via=" + tag);
 				};
+				if (ok == 1 && dom && (s_callbacks[dom] is Array))
+				{
+					list = s_callbacks[dom] as Array;
+					delete s_callbacks[dom];
+					for (i = 0; i < list.length; i++)
+					{
+						try
+						{
+							(list[i] as Function)();
+						}
+						catch (cbErr:*)
+						{
+						};
+					};
+				};
 			}
 			catch (_:*)
 			{
@@ -193,12 +214,19 @@ package
 		private static function onError(e:IOErrorEvent):void
 		{
 			var tag:String;
+			var entry:Object;
 			tag = "io";
 			try
 			{
 				if (e && e.target && s_pending[e.target] != null)
 				{
-					tag = "io:" + String(s_pending[e.target]);
+					entry = s_pending[e.target];
+					tag = "io:" + String(entry.tag || "");
+					if (entry.domain)
+					{
+						delete s_loadingDomains[entry.domain];
+						delete s_callbacks[entry.domain];
+					};
 					delete s_pending[e.target];
 				};
 			}
@@ -211,12 +239,19 @@ package
 		private static function onSecurity(e:SecurityErrorEvent):void
 		{
 			var tag:String;
+			var entry:Object;
 			tag = "security";
 			try
 			{
 				if (e && e.target && s_pending[e.target] != null)
 				{
-					tag = "security:" + String(s_pending[e.target]);
+					entry = s_pending[e.target];
+					tag = "security:" + String(entry.tag || "");
+					if (entry.domain)
+					{
+						delete s_loadingDomains[entry.domain];
+						delete s_callbacks[entry.domain];
+					};
 					delete s_pending[e.target];
 				};
 			}

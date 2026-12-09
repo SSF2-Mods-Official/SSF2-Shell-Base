@@ -409,7 +409,7 @@
 +               if(false) GameLog.write("[ResourceManager] Unloaded resource: " + resource.ID);
 ## public static function shouldDropResource(_:Resource) : Boolean
 ## why: memory: flush may drop character/stage/music except menuBackgroundPin
-@@ 238 0 da39a3ee5e6b4b0d 30
+@@ 238 0 da39a3ee5e6b4b0d 42
 +      public static function shouldDropResource(param1:Resource) : Boolean
 =53
 +         var pin:String = null;
@@ -437,7 +437,19 @@
 =66
 +            return false;
 =69
-+         return true;
++         try
+=66
++            pin = String(ModHost.getSessionFlag("music_player.now_id","") || "");
+=69
++         catch(mpErr:*)
+=66
++            pin = "";
+=69
++         if(pin.length > 0 && param1.ID == pin)
+=66
++            return false;
+=69
+=533
 =55
 =15
 ## public static function flushUnusedResources() : void
@@ -750,9 +762,9 @@
 =134
 +               catch(expLoadedErr:*)
 =132
-+               {
+=132
 =134
-+               }
+=134
 =135
 @@ 648 3 8177eb7f2dbf0832 3
 +            ResourceManager.resources[_loc4_] = null;
@@ -815,7 +827,7 @@
 +      private static function unloadOldestDroppableStage() : Boolean
 =53
 +         var pin:String = null;
-+         var i:int = 0;
+=123
 +         var res:Resource = null;
 +         try
 =66
@@ -848,7 +860,7 @@
 @@ 705 1 2c04e48bb0122649 4
 +                     if(!ResourceManager.unloadOldestDroppableStage())
 =132
-+                        break;
+=844
 =134
 @@ 710 1 df1e5bc9f026d83d 1
 +                  while(totals[key] > MUSIC_LIMIT)

@@ -1,5 +1,7 @@
 package
 {
+	import flash.display.DisplayObject;
+	import flash.display.MovieClip;
 	import flash.utils.getDefinitionByName;
 
 	/**
@@ -24,29 +26,193 @@ package
 			return eng()["getCamera"]();
 		}
 
+		private static function spriteOf(api:*):*
+		{
+			if (!api)
+			{
+				return null;
+			};
+			try
+			{
+				if ("owner" in api)
+				{
+					return api.owner;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		private static function engineOf(subject:*):*
+		{
+			var api:*;
+			var owner:*;
+			if (!subject)
+			{
+				return null;
+			};
+			try
+			{
+				if ("$ext" in subject && subject.$ext && ("getAPI" in subject.$ext))
+				{
+					api = subject.$ext.getAPI();
+					owner = spriteOf(api);
+					if (owner)
+					{
+						return owner;
+					};
+				};
+				if ("owner" in subject && subject.owner)
+				{
+					return subject.owner;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return subject;
+		}
+
+		private static function characterByDisplay(subject:*):*
+		{
+			var node:*;
+			var list:Array;
+			var i:int;
+			var item:*;
+			var api:*;
+			var owner:*;
+			if (!(subject is DisplayObject))
+			{
+				return null;
+			};
+			list = eng()["getCharacters"]() as Array;
+			node = subject;
+			while (node)
+			{
+				if (node is MovieClip && list)
+				{
+					for (i = 0; i < list.length; i++)
+					{
+						item = list[i];
+						try
+						{
+							api = (item && ("$ext" in item) && item.$ext && ("getAPI" in item.$ext)) ? item.$ext.getAPI() : item;
+						}
+						catch (extErr:*)
+						{
+							api = item;
+						};
+						owner = spriteOf(api);
+						if (owner && (owner.MC == node || owner.Stance == node))
+						{
+							return owner;
+						};
+					};
+				};
+				node = node.parent;
+			};
+			return null;
+		}
+
+		private static function projectileByClip(mc:MovieClip, list:Array):*
+		{
+			var i:int;
+			var item:*;
+			var api:*;
+			var owner:*;
+			if (!mc || !list)
+			{
+				return null;
+			};
+			for (i = 0; i < list.length; i++)
+			{
+				item = list[i];
+				try
+				{
+					api = (item && ("$ext" in item) && item.$ext && ("getAPI" in item.$ext)) ? item.$ext.getAPI() : item;
+				}
+				catch (extErr:*)
+				{
+					api = item;
+				};
+				owner = spriteOf(api);
+				if (owner && (owner.MC == mc || owner.Stance == mc))
+				{
+					return owner;
+				};
+			};
+			return null;
+		}
+
+		public static function getObjectType(subject:*):String
+		{
+			if (!subject)
+			{
+				return null;
+			};
+			try
+			{
+				if ("getType" in subject)
+				{
+					return String(subject.getType());
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
 		public static function getCharacter(subject:*):*
 		{
-			return eng()["getCharacter"](subject);
+			var found:* = characterByDisplay(subject);
+			if (found)
+			{
+				return found;
+			};
+			try
+			{
+				return engineOf(eng()["getCharacter"](subject));
+			}
+			catch (err:*)
+			{
+				return null;
+			};
 		}
 
 		public static function getPlayer(subject:*):*
 		{
+			if (subject is MovieClip)
+			{
+				MovieClip(subject).stop();
+			};
 			return eng()["getPlayer"](subject);
 		}
 
 		public static function getProjectile(subject:*):*
 		{
-			return eng()["getProjectile"](subject);
+			var result:* = null;
+			if (subject is MovieClip)
+			{
+				result = projectileByClip(MovieClip(subject), eng()["getProjectiles"]() as Array);
+			};
+			if (!result)
+			{
+				result = engineOf(eng()["getProjectile"](subject));
+			};
+			return result;
 		}
 
 		public static function getItem(subject:*):*
 		{
-			return eng()["getItem"](subject);
+			return engineOf(eng()["getItem"](subject));
 		}
 
 		public static function getEnemy(subject:*):*
 		{
-			return eng()["getEnemy"](subject);
+			return engineOf(eng()["getEnemy"](subject));
 		}
 
 		public static function getStage():*
@@ -225,19 +391,22 @@ package
 
 		public static function destroyTimer(owner:*, func:* = null):void
 		{
+			var stage:*;
 			if (!isReady())
 			{
 				return;
 			};
-			if (owner == null)
+			if (owner == null || owner is Function)
 			{
+				stage = eng()["getStage"]();
+				if (!stage)
+				{
+					return;
+				};
+				stage.destroyTimer(owner is Function ? owner as Function : func as Function);
 				return;
 			};
-			if (func == null && !(owner is Function))
-			{
-				return;
-			};
-			if (owner is Function)
+			if (func == null)
 			{
 				return;
 			};
@@ -388,6 +557,181 @@ package
 		public static function removeCamStageFocus():void
 		{
 			eng()["removeCamStageFocus"]();
+		}
+
+		public static function spawnAssist(cls:Class, owner:* = null):*
+		{
+			return eng()["spawnAssist"](cls, owner);
+		}
+
+		public static function spawnPokemon(cls:Class, owner:* = null):*
+		{
+			return eng()["spawnPokemon"](cls, owner);
+		}
+
+		public static function spawnPlatform(platform:Class, solidTerrain:Boolean = true):*
+		{
+			return eng()["spawnPlatform"](platform, solidTerrain);
+		}
+
+		public static function spawnCollisionBoundary(collisionBoundary:Class):*
+		{
+			return eng()["spawnCollisionBoundary"](collisionBoundary);
+		}
+
+		public static function getPlatform(subject:*):*
+		{
+			return eng()["getPlatform"](subject);
+		}
+
+		public static function getTarget(subject:*):*
+		{
+			return eng()["getTarget"](subject);
+		}
+
+		public static function getCollisionBoundary(subject:*):*
+		{
+			return eng()["getCollisionBoundary"](subject);
+		}
+
+		public static function getPlatformBetweenPoints(p1:*, p2:*, options:Object = null):*
+		{
+			return eng()["getPlatformBetweenPoints"](p1, p2, options);
+		}
+
+		public static function getCostumeData(statsName:String, team:int, num:int = -1):Object
+		{
+			return eng()["getCostumeData"](statsName, team, num) as Object;
+		}
+
+		public static function getMetalCostume(statsName:String):Object
+		{
+			return eng()["getMetalCostume"](statsName) as Object;
+		}
+
+		public static function addTimedCameraTarget(subject:*, length:int):void
+		{
+			eng()["addTimedCameraTarget"](subject, length);
+		}
+
+		public static function removeTimedCameraTarget(subject:*):void
+		{
+			eng()["removeTimedCameraTarget"](subject);
+		}
+
+		public static function calculateSelfHitStun(selfHitStun:Number, damage:Number):Number
+		{
+			return Number(eng()["calculateSelfHitStun"](selfHitStun, damage));
+		}
+
+		public static function calculateKnockbackVelocity(knockback:Number):Number
+		{
+			return Number(eng()["calculateKnockbackVelocity"](knockback));
+		}
+
+		public static function getUID():int
+		{
+			return int(eng()["getUID"]());
+		}
+
+		public static function generateUID():int
+		{
+			return int(eng()["generateUID"]());
+		}
+
+		public static function isGameStarted():Boolean
+		{
+			return Boolean(eng()["isGameStarted"]());
+		}
+
+		public static function isGameEnded():Boolean
+		{
+			return Boolean(eng()["isGameEnded"]());
+		}
+
+		public static function isDebug():Boolean
+		{
+			return Boolean(eng()["isDebug"]());
+		}
+
+		public static function isFSCutscenePlaying():Boolean
+		{
+			return Boolean(eng()["isFSCutscenePlaying"]());
+		}
+
+		public static function getGameSettings():Object
+		{
+			return eng()["getGameSettings"]() as Object;
+		}
+
+		public static function getMatchSettings():Object
+		{
+			return eng()["getMatchSettings"]() as Object;
+		}
+
+		public static function getQualitySettings():Object
+		{
+			return eng()["getQualitySettings"]() as Object;
+		}
+
+		public static function getWinners():Array
+		{
+			return eng()["getWinners"]() as Array;
+		}
+
+		public static function getLosers():Array
+		{
+			return eng()["getLosers"]() as Array;
+		}
+
+		public static function getRandomAssist():Class
+		{
+			return eng()["getRandomAssist"]() as Class;
+		}
+
+		public static function getRandomPokemon():Class
+		{
+			return eng()["getRandomPokemon"]() as Class;
+		}
+
+		public static function currentActiveFinalSmash():*
+		{
+			return eng()["currentActiveFinalSmash"]();
+		}
+
+		public static function getSmashBallInstance():*
+		{
+			return eng()["getSmashBallInstance"]();
+		}
+
+		public static function freezeInputs(frozenStatus:Boolean):void
+		{
+			eng()["freezeInputs"](frozenStatus);
+		}
+
+		public static function endGame(options:Object = null):void
+		{
+			eng()["endGame"](options);
+		}
+
+		public static function getGameTimer():*
+		{
+			return eng()["getGameTimer"]();
+		}
+
+		public static function getGlobalVar(name:String):*
+		{
+			return eng()["getGlobalVar"](name);
+		}
+
+		public static function setGlobalVar(name:String, value:*):void
+		{
+			eng()["setGlobalVar"](name, value);
+		}
+
+		public static function setColorFilters(mc:*, filters:*):void
+		{
+			eng()["setColorFilters"](mc, filters);
 		}
 
 		public static function getProp(prop:String):*

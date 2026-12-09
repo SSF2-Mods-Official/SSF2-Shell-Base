@@ -867,6 +867,8 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
+      private static var s_loggedSkips:Object = {};
+
       private static function setOverride(resourceId:String, url:String) : void
       {
          var res:Resource = ResourceManager.getResourceByID(resourceId,false);
@@ -877,7 +879,11 @@ package com.mcleodgaming.ssf2.util
          }
          if(res.Type != Resource.CHARACTER)
          {
-            GameLog.write("[alts] skip resource=" + resourceId + " type=" + res.Type);
+            if(!s_loggedSkips[resourceId])
+            {
+               s_loggedSkips[resourceId] = true;
+               GameLog.write("[alts] skip resource=" + resourceId + " type=" + res.Type);
+            }
             return;
          }
          url = existingUrl(url);

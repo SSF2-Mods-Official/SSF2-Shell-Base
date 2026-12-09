@@ -17,6 +17,8 @@ package
 		private var m_uncaughtLiKeys:Object;
 		private var m_uncaughtLastArmLog:String;
 		private var m_uncaughtTargets:Array = [];
+		private var m_lastResLen:int = -1;
+		private var m_uncaughtBaseDone:Boolean = false;
 
 		public function StreamUncaughtHooks(owner:Ssf2StreamMod)
 		{
@@ -46,6 +48,22 @@ package
 			var resCount:int;
 			var newly:int;
 			var status:String;
+			var RM:* = EngineRefs.ResourceManager;
+			var curResLen:int = -1;
+			try
+			{
+				if (RM && RM["m_resources"] is Array)
+				{
+					curResLen = (RM["m_resources"] as Array).length;
+				};
+			}
+			catch (lenErr:*)
+			{
+			};
+			if (m_uncaughtBaseDone && curResLen == m_lastResLen)
+			{
+				return;
+			};
 			appOk = false;
 			rootOk = false;
 			stageOk = false;
@@ -114,7 +132,9 @@ package
 				+ " resources=" + countArmedResources()
 				+ (newly > 0 ? (" (+" + newly + ")") : "");
 			// Always log when new hooks added; otherwise only if status changed.
-			if (newly > 0 || status != m_uncaughtLastArmLog)
+			m_uncaughtBaseDone = rootOk && stageOk;
+			m_lastResLen = curResLen;
+			if (newly > 0 && !m_uncaughtLastArmLog)
 			{
 				m_uncaughtLastArmLog = status;
 				log(status);

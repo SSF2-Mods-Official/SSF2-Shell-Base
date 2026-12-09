@@ -41,6 +41,8 @@ package
 		internal var m_holdAdvance:Boolean;
 		/** Menu BGM stays on this track. A later menumusic request does not pick another one. */
 		internal var m_pinnedMenuId:String;
+		private var m_menuLoadGen:int = 0;
+		private var m_menuLoadingId:String = "";
 		/** The live BGM is menu music, so the song ending restarts it. */
 		internal var m_menuPlayback:Boolean;
 		/** Flash in-game music_info HUD on playlist auto-advance (jukebox UI closed). */
@@ -619,6 +621,10 @@ package
 			{
 				return;
 			};
+			if (m_transport && m_transport.pendingLoadId && soundName == m_transport.pendingLoadId)
+			{
+				return;
+			};
 			try
 			{
 				path = m_local.localFileFor(soundName);
@@ -643,6 +649,7 @@ package
 			};
 			try
 			{
+				m_local.stopLocalPlayback();
 				SQ = EngineRefs.ssf2("audio.SoundQueue");
 				if (SQ && SQ.instance && SQ.instance.playMusicStock)
 				{
@@ -754,6 +761,16 @@ package
 				current = "";
 				inst = null;
 			};
+			if (m_localChannel != null && m_currentMusicId && !m_paused)
+			{
+				current = String(m_currentMusicId);
+				if ((songs && songs.length > 0 && songs.indexOf(MusicPacks.canonicalTrackId(current)) >= 0)
+					|| ((!songs || songs.length < 1) && MenuReplay.isStockMenu(current)))
+				{
+					noteMenuPlaying(current);
+					return (true);
+				};
+			};
 			if (!songs || songs.length < 1)
 			{
 				tid = MenuReplay.keepId(current, m_pinnedMenuId, null);
@@ -761,7 +778,7 @@ package
 				{
 					return (false);
 				};
-				if (tid == current)
+				if (tid == current && (m_localChannel != null || MenuReplay.isStockMenu(tid)))
 				{
 					noteMenuPlaying(tid);
 					return (true);
@@ -773,7 +790,7 @@ package
 			{
 				tid = String(songs[int(Math.random() * songs.length)]);
 			};
-			if (tid == current)
+			if (tid == current && (m_localChannel != null || MenuReplay.isStockMenu(tid)))
 			{
 				noteMenuPlaying(tid);
 				return (true);
@@ -807,6 +824,10 @@ package
 			{
 				return (false);
 			};
+			if (m_transport)
+			{
+				m_transport.releasePlaylistHold();
+			};
 			path = m_local.localFileFor(id);
 			if (path || String(id).indexOf("bgm_upload_") == 0)
 			{
@@ -817,9 +838,35 @@ package
 				noteMenuPlaying(id);
 				return (true);
 			};
-			if (!MenuReplay.isStockMenu(id) && playMenuLibrary(id))
+			if (!MenuReplay.isStockMenu(id))
 			{
-				return (true);
+				if (playMenuLibrary(id))
+				{
+					return (true);
+				};
+				if (m_host && m_host.ensureResourcesLoaded is Function)
+				{
+					if (m_menuPlayback && m_pinnedMenuId == id && m_menuLoadingId == id)
+					{
+						return (true);
+					};
+					m_menuLoadGen++;
+					var loadGen:int = m_menuLoadGen;
+					m_menuLoadingId = id;
+					noteMenuPlaying(id);
+					m_host.ensureResourcesLoaded([id], function():void
+					{
+						if (m_menuLoadingId == id)
+						{
+							m_menuLoadingId = "";
+						};
+						if (loadGen == m_menuLoadGen && m_menuPlayback && m_pinnedMenuId == id)
+						{
+							playMenuLibrary(id);
+						};
+					});
+					return (true);
+				};
 			};
 			loop = 0;
 			if (m_catalog)
@@ -833,6 +880,7 @@ package
 			trace("[music_player] menu playlist id=" + id);
 			try
 			{
+				m_local.stopLocalPlayback();
 				if (inst && inst.playMusicStock)
 				{
 					inst.playMusicStock(id, loop);
@@ -853,10 +901,20 @@ package
 			var RM:*;
 			var snd:*;
 			var SQ:*;
+			var linkage:String;
 			try
 			{
 				RM = EngineRefs.ssf2("util.ResourceManager");
-				snd = RM ? RM.getLibrarySound(id) : null;
+				linkage = m_loader ? m_loader.resolveMusicLinkage(id) : null;
+				if (!linkage)
+				{
+					linkage = id;
+				};
+				snd = RM ? RM.getLibrarySound(linkage) : null;
+				if (!snd && linkage != id)
+				{
+					snd = RM ? RM.getLibrarySound(id) : null;
+				};
 			}
 			catch (err:*)
 			{
@@ -866,13 +924,28 @@ package
 			{
 				return (false);
 			};
+			m_menuLoadingId = "";
 			trace("[music_player] menu playlist id=" + id + " via=channel");
 			try
 			{
 				SQ = EngineRefs.ssf2("audio.SoundQueue");
 				if (SQ && SQ.instance && SQ.instance.stopMusic)
 				{
-					SQ.instance.stopMusic();
+					if (m_transport)
+					{
+						m_transport.setIgnoringStop(true);
+					};
+					try
+					{
+						SQ.instance.stopMusic();
+					}
+					finally
+					{
+						if (m_transport)
+						{
+							m_transport.setIgnoringStop(false);
+						};
+					};
 				};
 			}
 			catch (stopErr:*)
@@ -890,6 +963,11 @@ package
 			};
 			m_local.playLocalSound(snd, 0, 0);
 			noteMenuPlaying(id);
+			if (m_repeatOne && m_catalog)
+			{
+				var loop:Number = m_catalog.loopMs(id);
+				m_matchLoopMs = loop >= 0 ? loop : 0;
+			};
 			return (true);
 		}
 

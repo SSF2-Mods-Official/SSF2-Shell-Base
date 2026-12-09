@@ -874,6 +874,8 @@ package com.mcleodgaming.ssf2.util
          return out;
       }
 
+      private static var s_lastClassicUniversesJson:String = null;
+
       public static function writeClassicUniverseRegistry(reg:Object) : Boolean
       {
          var file:File = classicUniversesFile();
@@ -883,6 +885,7 @@ package com.mcleodgaming.ssf2.util
          var entry:Object = null;
          var stages:Array = null;
          var parent:File = null;
+         var payload:String = null;
          if(!reg)
          {
             reg = {};
@@ -904,6 +907,25 @@ package com.mcleodgaming.ssf2.util
                "stages": stages
             };
          }
+         payload = JSON.stringify(disk);
+         if(s_lastClassicUniversesJson == null && file && file.exists)
+         {
+            try
+            {
+               stream = new FileStream();
+               stream.open(file,FileMode.READ);
+               s_lastClassicUniversesJson = stream.readUTFBytes(stream.bytesAvailable);
+               stream.close();
+            }
+            catch(readErr:*)
+            {
+               s_lastClassicUniversesJson = null;
+            }
+         }
+         if(s_lastClassicUniversesJson === payload && file && file.exists)
+         {
+            return true;
+         }
          try
          {
             parent = file.parent;
@@ -913,8 +935,9 @@ package com.mcleodgaming.ssf2.util
             }
             stream = new FileStream();
             stream.open(file,FileMode.WRITE);
-            stream.writeUTFBytes(JSON.stringify(disk));
+            stream.writeUTFBytes(payload);
             stream.close();
+            s_lastClassicUniversesJson = payload;
             ExpansionResourceLog.rmLog("[xp_classic] universes write ok=1 n=" + countKeys(disk)
                + " path=" + (file ? file.nativePath : "?"));
             return true;

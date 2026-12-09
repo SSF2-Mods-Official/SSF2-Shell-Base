@@ -49,7 +49,7 @@
 +            _loc4_ = 0;
 +            while(_loc4_ < m_players.length)
 @@ 90 1 c9e48ab26d37cb92 1
-+               if(Boolean(m_backLetGo[_loc4_]) && m_players[_loc4_].IsDown(m_players[_loc4_]._BUTTON1))
++               if(Boolean(m_backLetGo[_loc4_]) && !ModHost.getSessionFlag("menu_background.blockSpecialBack") && m_players[_loc4_].IsDown(m_players[_loc4_]._BUTTON1))
 @@ 92 1 53f59bd793759b31 28
 +                  m_backLetGo[_loc4_] = false;
 +                  this.killEvents();
@@ -78,7 +78,7 @@
 +               _loc4_ = 0;
 +               while(_loc4_ < m_players.length)
 =91
-+                  if(Boolean(m_backLetGo[_loc4_]) && m_players[_loc4_].IsDown(m_players[_loc4_]._BUTTON1))
++                  if(Boolean(m_backLetGo[_loc4_]) && !ModHost.getSessionFlag("menu_background.blockSpecialBack") && m_players[_loc4_].IsDown(m_players[_loc4_]._BUTTON1))
 @@ 94 1 a228cf102c4150ac 1
 +                     m_backLetGo[_loc4_] = false;
 @@ 99 0 da39a3ee5e6b4b0d 1

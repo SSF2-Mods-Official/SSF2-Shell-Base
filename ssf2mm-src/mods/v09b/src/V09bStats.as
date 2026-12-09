@@ -444,6 +444,26 @@ package
 				item["surviveDeathBounds"] = false;
 				remap.push("dieInAir:surviveDeathBounds");
 			};
+			if (item["affectsOwner"] != null && item["hurtByOwner"] == null)
+			{
+				item["hurtByOwner"] = Boolean(item["affectsOwner"]);
+				remap.push("affectsOwner:hurtByOwner");
+			};
+			if (item["ownerCanAffect"] != null && item["hurtByOwner"] == null)
+			{
+				item["hurtByOwner"] = Boolean(item["ownerCanAffect"]);
+				remap.push("ownerCanAffect:hurtByOwner");
+			};
+			if (item["consume"] && item["type"] == null)
+			{
+				item["type"] = "consumable";
+				remap.push("consume:type");
+			};
+			if (item["attack_throw"] != null && item["attack_toss"] == null)
+			{
+				item["attack_toss"] = item["attack_throw"];
+				remap.push("attack_throw:attack_toss");
+			};
 			for (key in item)
 			{
 				if (ITEM_FIELDS[key])

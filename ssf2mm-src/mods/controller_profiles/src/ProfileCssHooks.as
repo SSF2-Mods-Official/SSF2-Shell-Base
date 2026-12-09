@@ -72,7 +72,6 @@ package
 					mod.m_editHooked[btn] = true;
 					btn.addEventListener(MouseEvent.CLICK, onEditMouse, true, 99);
 					btn.addEventListener(MouseEvent.MOUSE_DOWN, onEditMouse, true, 99);
-					log("hooked edit pid=" + pid);
 				}
 				else
 				{

@@ -175,7 +175,6 @@ package com.mcleodgaming.ssf2.util
                      tmp = new Resource(id,rel,rel,"",stageType);
                      tmp.SoftFail = true;
                      ResourceManager.addResource(tmp);
-                     ExpansionResourceLog.rmLog("[ResourceManager] Discovered stage expansion: " + id + " (" + rel + ")");
                   }
                   else if(stockStageSwfExists(id))
                   {
@@ -299,7 +298,6 @@ package com.mcleodgaming.ssf2.util
             lower = file.name.toLowerCase();
             if(lower.length >= 4 && lower.substr(lower.length - 4) == ".swf")
             {
-               ExpansionResourceLog.rmLog("[ResourceManager] Stage " + id + " using " + file.name + " (expected " + id + ".swf)");
                return file;
             }
          }

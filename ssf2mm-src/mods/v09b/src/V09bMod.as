@@ -54,6 +54,9 @@ package
 			m_host["unpatch"]("v09b.clankDamage");
 			m_host["unpatch"]("v09b.stageMusic");
 			m_host["unpatch"]("v09b.backgroundClips");
+			m_host["removeHook"]("RESOURCE_LOADED", V09bHooks.onResourceLoaded);
+			m_host["removeHook"]("AFTER_CHARACTER_SPAWN", V09bHooks.onCharacterSpawn);
+			m_host["removeHook"]("BEFORE_HEALTHBOX_PAINT", V09bHooks.onHealthBoxPaint);
 		}
 	}
 }

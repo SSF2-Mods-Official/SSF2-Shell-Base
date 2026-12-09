@@ -3,6 +3,8 @@ package com.jotard.ane
    import flash.events.EventDispatcher;
    import flash.external.*;
    
+   import flash.utils.setTimeout;
+   
    public class DiscordGameSDK extends EventDispatcher
    {
       
@@ -84,15 +86,36 @@ package com.jotard.ane
          _context.call("runCallbacks");
       }
       
+      private var _pendingActivity:Object = null;
+      private var _activityQueued:Boolean = false;
+
       public function updateActivity(param1:Object) : void
       {
          if(!_context)
          {
             return;
          }
+         _pendingActivity = param1;
+         if(_activityQueued)
+         {
+            return;
+         }
+         _activityQueued = true;
+         setTimeout(flushPendingActivity,0);
+      }
+
+      private function flushPendingActivity() : void
+      {
+         var act:Object = _pendingActivity;
+         _pendingActivity = null;
+         _activityQueued = false;
+         if(!_context || !act)
+         {
+            return;
+         }
          try
          {
-            _context.call("updateActivity",param1);
+            _context.call("updateActivity",act);
          }
          catch(err:Error)
          {

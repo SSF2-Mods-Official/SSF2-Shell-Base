@@ -6,7 +6,7 @@ package
 	 * Class must exist in the character ApplicationDomain; do not import `com`
 	 * (Loader would #1065 Variable com).
 	 */
-	public class InteractiveSprite
+	public dynamic class InteractiveSprite
 	{
 		public function InteractiveSprite()
 		{

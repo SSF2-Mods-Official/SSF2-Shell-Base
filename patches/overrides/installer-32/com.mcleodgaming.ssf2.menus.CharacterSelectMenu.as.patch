@@ -116,13 +116,13 @@
 +                  if(Boolean(this.m_charMCHash[_loc5_[_loc1_][_loc2_]]))
 =106
 +                     try
-+                     {
+=546
 +                        m_subMenu.charSelection.charSelect.addChild(this.m_charMCHash[_loc5_[_loc1_][_loc2_]]);
 +                        this.displayObjectTable.insertObject(_loc1_,this.m_charMCHash[_loc5_[_loc1_][_loc2_]]);
-+                     }
+=548
 +                     catch(reparentErr:*)
-+                     {
-+                     }
+=546
+=548
 =108
 +                  _loc2_++;
 @@ 303 0 da39a3ee5e6b4b0d 1
@@ -175,15 +175,15 @@
 =106
 +                     _loc6_.characterID = _loc6_.characterID || _loc5_;
 +                     try
-+                     {
+=546
 +                        _loc6_.gotoAndStop(1);
-+                     }
+=548
 +                     catch(stopErr:*)
-+                     {
-+                     }
+=546
+=548
 +                     this.m_charMCHash[_loc5_] = _loc6_;
 +                     try
-+                     {
+=546
 +                        if(Boolean(this.CharSelectionIconsMC))
 +                        {
 +                           this.CharSelectionIconsMC.addChild(_loc6_);
@@ -193,10 +193,10 @@
 +                           m_subMenu.charSelection.charSelect.addChild(_loc6_);
 +                        }
 +                        this.displayObjectTable.insertObject(_loc7_,_loc6_);
-+                     }
+=548
 +                     catch(mapAddErr:*)
-+                     {
-+                     }
+=546
+=548
 =108
 =113
 +               _loc4_++;
@@ -435,11 +435,10 @@
 +                  _loc2_.removeChild(_loc1_);
 =113
 +               charMC = _loc2_.addChild(ResourceManager.getLibraryMC("blankmc")) as MovieClip;
-@@ 822 0 da39a3ee5e6b4b0d 1
+@@ 822 0 da39a3ee5e6b4b0d 16
 +         CharacterAlts.placeVoiceMark(charDisplay,"",num);
-## public function refreshAltName(_:int, _:String) : void
-## why: CSS name plate shows the active alt displayName after a jump or costume change.
-@@ 824 0 da39a3ee5e6b4b0d 15
+=126
+=23
 +      public function refreshAltName(num:int, character:String) : void
 =57
 =807
@@ -453,8 +452,6 @@
 +         charDisplay.playerTxt.text = altName != null ? altName : stock;
 +         CharacterAlts.placeVoiceMark(charDisplay,character,num);
 =840
-=126
-=23
 ## public function changePic(_:Number, _:String, _:Number = -1) : void
 ## why: CSS: portrait, name and series icon for expansion fighters with fallbacks; palette-aware preview paint
 @@ 826 0 da39a3ee5e6b4b0d 8
@@ -723,10 +720,66 @@
 +               _loc1_.levelDisplay.levelTxt.text = _loc3_.level;
 =93
 +            _loc2_++;
+## public function updateDisplay() : void
+## why: CSS: keep Training Mode P2 autofill on vanilla characters only
+@@ 1377 0 da39a3ee5e6b4b0d 28
++            var _trChar:String = this.m_game.PlayerSettings[1].character;
++            if(Boolean(_trChar) && _trChar != "random")
+=89
++               var _trMaps:Object = ResourceManager.getResourceByID("mappings").getProp("metadata");
++               var _trChars:Object = Boolean(_trMaps) ? _trMaps.character : null;
++               var _trIsExp:Boolean = ResourceManager.isExpansionStatsName(_trChar) || Boolean(_trChars && _trChars[_trChar] && _trChars[_trChar].expansion === true);
++               if(_trIsExp)
+=101
++                  var _trAll:Array = Stats.getCharacterList();
++                  var _trVanilla:Array = [];
++                  for(var _tri:int = 0; _tri < _trAll.length; _tri++)
+=106
++                     var _trC:String = String(_trAll[_tri]);
++                     var _trCExp:Boolean = ResourceManager.isExpansionStatsName(_trC) || Boolean(_trChars && _trChars[_trC] && _trChars[_trC].expansion === true);
++                     if(!_trCExp && Boolean(this.m_charMCHash[_trC]))
+=546
++                        _trVanilla.push(_trC);
+=548
+=108
++                  if(_trVanilla.length > 0)
+=106
++                     var _trPick:String = String(_trVanilla[Utils.randomInteger(0,_trVanilla.length - 1)]);
++                     this.m_game.PlayerSettings[1].character = _trPick;
++                     this.m_playerChips[1].MC.x = this.m_charMCHash[_trPick].x;
++                     this.m_playerChips[1].MC.y = this.m_charMCHash[_trPick].y;
+=108
+=113
+=93
+## public function hasVisibleKeypad() : Boolean
+## why: TODO
+@@ 1431 0 da39a3ee5e6b4b0d 4
++         if(!this.m_charSelectionBoxes)
+=87
++            return false;
+=94
+@@ 1433 1 5c34d612895efae5 2
++            var box:* = this.m_charSelectionBoxes[j - 1];
++            if(Boolean(box) && Boolean(box.nameDisplay) && Boolean(box.nameDisplay.nameKeyPad) && Boolean(box.nameDisplay.nameKeyPad.visible))
 ## public function gameIsReady() : Boolean
 ## why: CSS: do not start the match while the costume picker is onscreen (skipped when palette_maker is off)
+@@ 1443 0 da39a3ee5e6b4b0d 4
++         if(!this.m_game || !this.m_game.PlayerSettings)
+=87
++            return false;
+=94
+@@ 1453 0 da39a3ee5e6b4b0d 5
++            var ps:* = this.m_game.PlayerSettings[i];
++            if(!ps)
+=89
++               continue;
+=93
+@@ 1455 1 7d94805ac3ded617 1
++               if(ps.character != null && ps.team != lastTeam || ps.character != null && ps.team == -1)
+@@ 1457 1 aa5374dcbb58a922 1
++                  lastTeam = ps.team;
 @@ 1466 1 73787b10da261109 1
-+         if(count >= minimum && Boolean(this.m_readyDelay.IsComplete) && !(this.m_game.GameMode == Mode.TRAINING && this.m_game.PlayerSettings[0].character == null) && !nameEntry && !(Boolean(MenuController.costumeSelectorDisplay) && Boolean(MenuController.costumeSelectorDisplay.isOnscreen())))
++         if(count >= minimum && (!this.m_readyDelay || Boolean(this.m_readyDelay.IsComplete)) && !(this.m_game.GameMode == Mode.TRAINING && (!this.m_game.PlayerSettings[0] || this.m_game.PlayerSettings[0].character == null)) && !nameEntry && !(Boolean(MenuController.costumeSelectorDisplay) && Boolean(MenuController.costumeSelectorDisplay.isOnscreen())))
 ## public function setPlayer(_:int, _:String, _:Number = -1) : void
 ## why: CSS: CSS_SLOT_ACTION/SELECT hooks, keep linked-form palette, set active xp expansion, reset vault id
 @@ 1528 0 da39a3ee5e6b4b0d 30

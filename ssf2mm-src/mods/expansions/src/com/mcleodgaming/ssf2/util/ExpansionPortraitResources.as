@@ -1070,13 +1070,15 @@ package com.mcleodgaming.ssf2.util
                return;
             }
             i = 0;
+            var lowerName:String = statsName.toLowerCase();
             while(i < menu.GameObj.PlayerSettings.length)
             {
                settings = menu.GameObj.PlayerSettings[i];
-               if(Boolean(settings) && String(settings.character) == statsName)
+               var setChar:String = settings && settings.character != null ? String(settings.character) : "";
+               if(Boolean(settings) && (setChar == statsName || setChar.toLowerCase() == lowerName))
                {
                   expansion = settings.expansion != null ? Number(settings.expansion) : -1;
-                  menu.changePic(i + 1,statsName,expansion);
+                  menu.changePic(i + 1,setChar,expansion);
                   n++;
                }
                i++;
@@ -1088,7 +1090,6 @@ package com.mcleodgaming.ssf2.util
             else if(!s_refreshSkipLogged["port:" + statsName])
             {
                s_refreshSkipLogged["port:" + statsName] = true;
-               GameLog.write("[real_expansions] css pa refresh skip id=" + statsName + " via=no-port");
             }
          }
          catch(err:*)
@@ -1289,21 +1290,30 @@ package com.mcleodgaming.ssf2.util
       private static function cssMenuForPortraitRefresh() : *
       {
          var menu:* = undefined;
-         if(cssMenuUsable(s_liveCssMenu) || cssMenuHasPorts(s_liveCssMenu))
+         var cur:* = undefined;
+         if(cssMenuUsable(s_liveCssMenu))
          {
             return s_liveCssMenu;
          }
          try
          {
-            menu = MenuController.CurrentCharacterSelectMenu;
+            cur = MenuController.CurrentCharacterSelectMenu;
          }
          catch(curErr:*)
          {
-            menu = null;
+            cur = null;
          }
-         if(cssMenuUsable(menu) || cssMenuHasPorts(menu))
+         if(cssMenuUsable(cur))
          {
-            return menu;
+            return cur;
+         }
+         if(cssMenuHasPorts(s_liveCssMenu))
+         {
+            return s_liveCssMenu;
+         }
+         if(cssMenuHasPorts(cur))
+         {
+            return cur;
          }
          return null;
       }

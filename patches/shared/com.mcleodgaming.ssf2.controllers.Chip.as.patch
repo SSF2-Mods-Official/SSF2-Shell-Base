@@ -38,14 +38,12 @@
 @@ 145 0 da39a3ee5e6b4b0d 1
 +         this.playExpansionAnnouncer(false);
 ## private function checkControls() : void
-## why: return when the menu has no match object, keys, or hand
+## why: custom CSS: taunt/jump fire CSS_SLOT_ACTION undo/redo hook
 @@ 150 0 da39a3ee5e6b4b0d 4
 +         if(!this.m_characterSelectMenu || !this.m_characterSelectMenu.GameObj || !this.m_keys || !this.m_hand)
-+         {
+=150
 +            return;
-+         }
-## private function checkControls() : void
-## why: custom CSS: taunt/jump fire CSS_SLOT_ACTION undo/redo hook
+=203
 @@ 226 0 da39a3ee5e6b4b0d 62
 +         if(!this.m_keys.IsDown(this.m_keys._TAUNT))
 =150
@@ -111,7 +109,7 @@
 =203
 ## private function chipCssRoot() : DisplayObjectContainer
 ## why: custom CSS layout: null-safe lookup of name display/keypad clips
-@@ 255 0 da39a3ee5e6b4b0d 39
+@@ 255 0 da39a3ee5e6b4b0d 44
 +      private function chipCssRoot() : DisplayObjectContainer
 =75
 +         if(!this.m_chip || !this.m_chip.parent)
@@ -149,6 +147,11 @@
 +            return null;
 =203
 +         return _loc1_["nameKeyPad"] as MovieClip;
+=106
+=25
++      private function hitHand(target:*) : Boolean
+=75
++         return Boolean(this.m_hand && this.m_hand.hitBox && target is DisplayObject && this.m_hand.hitBox.hitTestObject(DisplayObject(target)));
 =106
 =25
 ## private function checkGrab(_:Event) : void
@@ -203,6 +206,10 @@
 +            nameKeyPad = this.chipNameKeyPad();
 +            nameDisplay = this.chipNameDisplay();
 +            if(Boolean(this.m_key2LetGo) && Boolean(this.m_chip.visible) && this.m_grabbedChip == null && !this.m_held && !this.m_pressed && Boolean(this.m_hand.visible) && Boolean(this.m_keys.IsDown(this.m_keys._BUTTON1)) && this.m_hand.y >= this.m_chipBoundary.y && (!nameKeyPad || !nameKeyPad.visible))
+@@ 297 1 cc6d7a317664a142 1
++            if(Boolean(this.m_grabbedChip == null && !this.m_held && this.m_keyLetGo && !this.m_pressed && this.m_hand.visible && this.hitHand(this.m_chip)) && Boolean(this.m_keys.IsDown(this.m_keys._BUTTON2)) && this.m_hand.y >= this.m_chipBoundary.y)
+@@ 311 1 d9b791a25f698b52 1
++                  if(i != this.m_playerID && this.m_characterSelectMenu.PlayerChips[i - 1] != null && !this.m_characterSelectMenu.PlayerChips[i - 1].Held && !this.m_characterSelectMenu.PlayerChips[i - 1].Pressed && this.m_characterSelectMenu.PlayerChips[i - 1].MC && this.m_characterSelectMenu.PlayerChips[i - 1].MC.visible && this.m_characterSelectMenu.PlayerChips[i - 1].MC.currentLabel == "cpu" && this.hitHand(this.m_characterSelectMenu.PlayerChips[i - 1].MC))
 @@ 335 1 fab2ecbeec82d35b 1
 +               if(Boolean(nameKeyPad) && nameKeyPad.visible)
 @@ 340 2 8090f00e8de9b90c 2
@@ -259,7 +266,7 @@
 @@ 411 1 5fd2ef59be592e00 1
 +                        DisplayObject(nameKeyPad["btn_done"]).dispatchEvent(new MouseEvent(MouseEvent.CLICK));
 @@ 414 1 f68fb024128763ae 1
-+                  else if(Boolean(nameDisplay) && Boolean(this.m_keyLetGo) && Boolean(nameDisplay["btn_keypad"]) && Boolean(this.m_hand.hitBox.hitTestObject(nameDisplay["btn_keypad"])))
++                  else if(Boolean(nameDisplay) && Boolean(this.m_keyLetGo) && Boolean(nameDisplay["btn_keypad"]) && this.hitHand(nameDisplay["btn_keypad"]))
 @@ 417 1 bda42f281f8fbe57 11
 +                     pencilCtx = {
 +                        "cancel":false,
@@ -272,13 +279,63 @@
 =342
 +                        DisplayObject(nameDisplay["btn_keypad"]).dispatchEvent(new MouseEvent(MouseEvent.CLICK));
 =344
+@@ 420 1 8217f0e3c9ae324c 3
++               var ppp:* = (this.m_chip.parent && this.m_chip.parent.parent) ? this.m_chip.parent.parent.parent : null;
++               var pp:* = this.m_chip.parent ? this.m_chip.parent.parent : null;
++               if(Boolean(this.m_keyLetGo) && Boolean(ppp) && Boolean(MenuController.CurrentCharacterSelectMenu) && (MenuController.CurrentCharacterSelectMenu is VSMenu || MenuController.CurrentCharacterSelectMenu is OnlineCharacterMenu))
+@@ 422 1 39817205485a5814 1
++                  if(this.m_keyLetGo && this.hitHand(ppp["incShortcut"]))
+@@ 427 1 adf437a8bffc9cc7 1
++                  if(this.m_keyLetGo && this.hitHand(ppp["decShortcut"]))
+@@ 432 1 51474887892718b4 1
++                  if(Boolean(MenuController.CurrentCharacterSelectMenu) && Boolean(this.m_keyLetGo) && this.hitHand(ppp["bnGameMode"]))
+@@ 437 1 17717ea9f4d17795 1
++                  if(this.m_keyLetGo && this.hitHand(ppp["menu_open"]))
+@@ 442 1 366063967b32b8c8 1
++                  if(Boolean(this.m_keyLetGo) && Boolean(ppp["controls_btn"]) && this.hitHand(ppp["controls_btn"]))
+@@ 450 1 39817205485a5814 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["incShortcut"]))
+@@ 455 1 adf437a8bffc9cc7 1
++                  if(this.m_keyLetGo && this.hitHand(ppp["decShortcut"]))
+@@ 463 1 08892277cc18c239 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["decLevel"]))
+@@ 468 1 996547e13d230a16 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["incLevel"]))
+@@ 476 1 08892277cc18c239 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["decLevel"]))
+@@ 481 1 996547e13d230a16 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["incLevel"]))
+@@ 489 1 65005b1a02daa640 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["decDifficulty"]))
+@@ 494 1 19dea862e42116da 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["incDifficulty"]))
+@@ 502 1 db240e3d12024c70 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["decLives"]))
+@@ 507 1 60d6576ee5bfa1da 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["incLives"]))
+@@ 515 1 65005b1a02daa640 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["decDifficulty"]))
+@@ 520 1 19dea862e42116da 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["incDifficulty"]))
+@@ 528 1 08892277cc18c239 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["decLevel"]))
+@@ 533 1 996547e13d230a16 1
++                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["incLevel"]))
+@@ 541 1 c3cf207cf74f463f 1
++                  if(this.m_keyLetGo && Boolean(ppp && ppp["bg_top"]) && this.hitHand(ppp["bg_top"]["home_btn"]))
 @@ 549 0 da39a3ee5e6b4b0d 4
 +               if(ModHost.getSessionFlag("css_editor.editing"))
 =156
 +                  j = this.m_characterSelectMenu.GameObj.PlayerSettings.length + 1;
 =158
+@@ 551 1 1373cc1e366a01a6 1
++                  if(Boolean(this.m_keyLetGo) && Boolean(this.m_chip.parent.parent["display" + j]["nextExp"].visible) && this.hitHand(this.m_chip.parent.parent["display" + j].nextExp))
+@@ 556 1 3b34cdfadd68095b 1
++                  if(Boolean(this.m_keyLetGo && MenuController.CurrentCharacterSelectMenu.GameObj) && Boolean(!ModeFeatures.hasFeature(ModeFeatures.FORCE_SINGLE_PLAYER,MenuController.CurrentCharacterSelectMenu.GameObj.GameMode)) && this.hitHand(this.m_chip.parent.parent["display" + j].controlType))
+@@ 561 1 24b69b84ab159fb4 1
++                  if(Boolean(this.m_keyLetGo && MenuController.CurrentCharacterSelectMenu.GameObj) && Boolean(ModeFeatures.hasFeature(ModeFeatures.ALLOW_TEAM_TOGGLE,MenuController.CurrentCharacterSelectMenu.GameObj.GameMode)) && Boolean(this.m_chip.parent.parent["display" + j]["flag"].visible) && this.hitHand(this.m_chip.parent.parent["display" + j]))
 @@ 566 1 5a18702fd615a7c2 1
-+                  if(Boolean(this.m_keyLetGo) && !ModHost.getSessionFlag("css.blockLevel") && Boolean(this.m_characterSelectMenu) && Boolean(this.m_characterSelectMenu.GameObj) && Boolean(this.m_characterSelectMenu.GameObj.PlayerSettings) && j >= 1 && j <= this.m_characterSelectMenu.GameObj.PlayerSettings.length && Boolean(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1]) && Boolean(this.m_chip.parent.parent["display" + j]["levelDisplay"]) && Boolean(this.m_chip.parent.parent["display" + j]["levelDisplay"].visible) && Boolean(this.m_hand.hitBox.hitTestObject(this.m_chip.parent.parent["display" + j]["levelDisplay"])))
++                  if(Boolean(this.m_keyLetGo) && !ModHost.getSessionFlag("css.blockLevel") && Boolean(this.m_characterSelectMenu) && Boolean(this.m_characterSelectMenu.GameObj) && Boolean(this.m_characterSelectMenu.GameObj.PlayerSettings) && j >= 1 && j <= this.m_characterSelectMenu.GameObj.PlayerSettings.length && Boolean(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1]) && Boolean(this.m_chip.parent.parent["display" + j]["levelDisplay"]) && Boolean(this.m_chip.parent.parent["display" + j]["levelDisplay"].visible) && this.hitHand(this.m_chip.parent.parent["display" + j]["levelDisplay"]))
 @@ 569 1 06d499c29d268049 8
 +                     try
 =342
@@ -288,13 +345,19 @@
 =342
 +                        GameLog.write("[css] level-hit swallowed " + incErr);
 =344
+@@ 571 1 0706248f6234358b 1
++                  if(Boolean(this.m_keyLetGo && (j == this.m_playerID || !this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].human) && !this.m_characterSelectMenu.GameObj.LevelData.teams) && Boolean(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].character) && Boolean(this.m_chip.parent.parent["display" + j].pic) && Boolean(MovieClip(MovieClip(this.m_chip.parent.parent["display" + j].pic).getChildAt(0)).alternateStatsName) && this.hitHand(MovieClip(MovieClip(this.m_chip.parent.parent["display" + j].pic).getChildAt(0)).hitBox))
+@@ 576 1 9a1418ef2efada31 1
++                  if(Boolean(this.m_keyLetGo && !this.m_chip.parent.parent["display" + j].charPortrait.alt && (j == this.m_playerID || !this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].human) && !this.m_characterSelectMenu.GameObj.LevelData.teams) && Boolean(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].character) && this.hitHand(this.m_chip.parent.parent["display" + j].charPortrait) && !MovieClip(MovieClip(this.m_chip.parent.parent["display" + j].pic).getChildAt(0)).alternateStatsName)
 @@ 579 1 f278edfdc97e995e 6
 +                     if(CharacterAlts.handOnVoiceMark(this.m_chip.parent.parent["display" + j],this.m_hand.hitBox))
-+                     {
+=342
 +                        CharacterAlts.cycle(j,String(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].character),this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1]);
 +                        this.m_characterSelectMenu.refreshAltName(j,String(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].character));
-+                     }
+=344
 +                     else this.m_chip.parent.parent["display" + j].charPortrait.dispatchEvent(new MouseEvent(MouseEvent.CLICK));
+@@ 583 1 dce64aa1e352675b 1
++               if(this.m_keyLetGo && Boolean(ppp && ppp["bg_top"]) && this.hitHand(ppp["bg_top"]["back_btn"]))
 ## private function press(_:MouseEvent) : void
 ## why: ModHost hook CHIP_SELECT when a chip is picked up
 @@ 596 0 da39a3ee5e6b4b0d 5

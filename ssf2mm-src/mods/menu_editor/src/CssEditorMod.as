@@ -385,6 +385,10 @@ package
 				catch (nameErr:*)
 				{
 				};
+				if (m_editing && q.indexOf("ModMenu") < 0 && q.indexOf("Jukebox") < 0)
+				{
+					exitLiveEdit(false);
+				};
 				if (!CssShow.accepts(q))
 				{
 					return;
@@ -732,9 +736,12 @@ package
 			m_chrome.ensureEditChrome();
 			chromeMs = getTimer() - t0;
 			hashN = cssHashCount(menu);
-			cssLog("show ms apply=" + applyMs + " layout=" + layoutMs + " chrome=" + chromeMs
-				+ " hash=" + hashN + " need=" + need + " edit=" + (m_editing ? 1 : 0)
-				+ " via=" + (m_loadBaked && hashN > 0 && need > 0 && hashN >= need && !m_editing ? "park" : "live"));
+			if ((applyMs + layoutMs + chromeMs) > 20)
+			{
+				cssLog("show ms apply=" + applyMs + " layout=" + layoutMs + " chrome=" + chromeMs
+					+ " hash=" + hashN + " need=" + need + " edit=" + (m_editing ? 1 : 0)
+					+ " via=" + (m_loadBaked && hashN > 0 && need > 0 && hashN >= need && !m_editing ? "park" : "live"));
+			};
 			/* select.png decode is async — keep retrying updateIcons until hash catches need. */
 			if (!m_editing && need > 0 && hashN >= 0 && hashN < need)
 			{
@@ -863,9 +870,13 @@ package
 			prev = cssHashCount(menu);
 			if (need < 1 || prev < 0 || prev >= need)
 			{
-				if (need > 0 && prev >= need && m_rosterLive)
+				if (need > 0 && prev >= need)
 				{
-					m_loadBaked = true;
+					layoutSavedOnce(menu);
+					if (m_rosterLive)
+					{
+						m_loadBaked = true;
+					};
 				};
 				hideRosterLoad(prev, need);
 				m_rosterRetries = 0;
@@ -1017,6 +1028,10 @@ package
 					i++;
 					if (menu && menu["show"] is Function)
 					{
+						if (menu["reset"] is Function)
+						{
+							menu["reset"]();
+						};
 						menu["show"]();
 						cssLog("screen=css via=hub-row menu=" + names[i - 1]);
 						return;
@@ -1281,15 +1296,12 @@ package
 					m_offFrames++;
 					if (m_offFrames >= 30)
 					{
-						cssLog("compact detach menu=" + (menu ? "offscreen" : "none")
-							+ " off=" + m_offFrames + " edit=1");
 						stopCompact();
 					};
 					return;
 				};
 				/* Play CSS: detach on first off-screen frame — 30-frame wait lagged exit ~500ms. */
 				m_chrome.hideEditChrome();
-				cssLog("compact detach menu=" + (menu ? "offscreen" : "none") + " off=1 edit=0");
 				stopCompact();
 				/* Keep roster retry while Current may flicker; stop only when retries done. */
 				return;
@@ -1365,7 +1377,7 @@ package
 				try
 				{
 					m_host.setSessionFlag("css_editor.editing", true);
-					m_host.setSessionFlag("css.blockLevel", true);
+					m_host.setSessionFlag("css.blockLevel", false);
 				}
 				catch (flagErr:*)
 				{
@@ -1379,6 +1391,8 @@ package
 					st.addEventListener(MouseEvent.MOUSE_UP, m_input.onEditMouseUp, true, 80);
 				};
 				m_chrome.layoutBar();
+				m_hands.raisePrimaryHand(m_menu);
+				m_hands.liftHandsOverChrome(m_menu);
 			}
 			catch (stepErr:*)
 			{

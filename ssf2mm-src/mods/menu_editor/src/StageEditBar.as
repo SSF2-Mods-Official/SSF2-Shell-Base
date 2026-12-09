@@ -275,7 +275,7 @@ package
 				top.scaleX = 1;
 				top.scaleY = 1;
 			};
-			if (!mod.m_returnHub || mod.m_editing)
+			if (!mod.m_returnHub || mod.m_editing || mod.m_menuBg)
 			{
 				if (mod.m_hubBack && mod.m_hubBack.parent)
 				{

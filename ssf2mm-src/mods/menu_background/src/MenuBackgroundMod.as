@@ -100,6 +100,16 @@ package
 			m_matchSuspended = false;
 			m_stub = null;
 			m_awaitingPick = false;
+			if (m_host && m_host.setSessionFlag is Function)
+			{
+				try
+				{
+					m_host.setSessionFlag("menu_background.blockSpecialBack", false);
+				}
+				catch (flagErr:*)
+				{
+				};
+			};
 			m_hubPick = false;
 			m_filePath = null;
 			m_skipLogged = "";
@@ -133,6 +143,7 @@ package
 			host.addHook("BEFORE_CHIP_UPDATE", onChipBack);
 			host.addHook("STAGE_SELECT", onStageSelectPick);
 			host.addHook("MENU_SHOW", onMenuShow);
+			host.addHook("MENU_HIDE", onMenuHide);
 			host.addHook("ATTRACT_MEDIA", onAttractMedia);
 			host.addHook("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
 			host.addHook("MODE_START", onModeStart);
@@ -168,6 +179,16 @@ package
 			disarmStage();
 			disarmPickPoll();
 			m_awaitingPick = false;
+			if (m_host && m_host.setSessionFlag is Function)
+			{
+				try
+				{
+					m_host.setSessionFlag("menu_background.blockSpecialBack", false);
+				}
+				catch (flagErr:*)
+				{
+				};
+			};
 			m_previewId = null;
 			if (m_host)
 			{
@@ -176,6 +197,7 @@ package
 					m_host["removeHook"]("STAGE_SELECT_GESTURE", onGesture);
 					m_host["removeHook"]("STAGE_SELECT", onStageSelectPick);
 					m_host["removeHook"]("MENU_SHOW", onMenuShow);
+					m_host["removeHook"]("MENU_HIDE", onMenuHide);
 					m_host["removeHook"]("ATTRACT_MEDIA", onAttractMedia);
 					m_host["removeHook"]("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
 					m_host["removeHook"]("MODE_START", onModeStart);
@@ -873,6 +895,22 @@ package
 			});
 		}
 
+		/** Re-paint underlying onscreen menu when an overlay menu (ControlsMenu, RulesMenu) hides. */
+		private function onMenuHide(ctx:Object):void
+		{
+			var menu:*;
+			if (!ctx || m_matchSuspended)
+			{
+				return;
+			};
+			menu = ctx["menu"];
+			if (menu && m_pendingMenu === menu)
+			{
+				m_pendingMenu = null;
+				reapplyLiveMenus();
+			};
+		}
+
 		/** Re-paint when a real menu shows (not during boot intros). */
 		private function onMenuShow(ctx:Object):void
 		{
@@ -885,6 +923,10 @@ package
 			};
 			armStage();
 			menu = ctx["menu"];
+			if (m_pendingMenu === menu)
+			{
+				return;
+			};
 			paintId = paintIdFor(menu);
 			if (!paintId || isIntroOrDisclaimer(menu))
 			{
@@ -936,6 +978,7 @@ package
 				return;
 			};
 			chords = (ctx.chords as Array) || [];
+			/* Temporarily disabled: Special on gamepad to cancel menu background picker.
 			if (m_awaitingPick && chordHas(chords, "SPECIAL")
 				&& !chordHas(chords, "GRAB") && !chordHas(chords, "SHIELD") && !chordHas(chords, "TAUNT"))
 			{
@@ -944,6 +987,7 @@ package
 				cancelMenuPick();
 				return;
 			};
+			*/
 			if (!chordHas(chords, "TAUNT") || !chordHas(chords, "SHIELD"))
 			{
 				return;
@@ -985,6 +1029,16 @@ package
 				return;
 			};
 			m_awaitingPick = false;
+			if (m_host && m_host.setSessionFlag is Function)
+			{
+				try
+				{
+					m_host.setSessionFlag("menu_background.blockSpecialBack", false);
+				}
+				catch (flagErr:*)
+				{
+				};
+			};
 			setStageId(stageId, true);
 			notify("Menu BG: " + stageDisplayName(stageId));
 			playSfx("menu_selectstage");
@@ -1029,6 +1083,16 @@ package
 			var MC:*;
 			var menu:*;
 			m_awaitingPick = true;
+			if (m_host && m_host.setSessionFlag is Function)
+			{
+				try
+				{
+					m_host.setSessionFlag("menu_background.blockSpecialBack", true);
+				}
+				catch (flagErr:*)
+				{
+				};
+			};
 			notify("Pick a stage to use as background");
 			try
 			{
@@ -1063,6 +1127,16 @@ package
 				return;
 			};
 			m_awaitingPick = false;
+			if (m_host && m_host.setSessionFlag is Function)
+			{
+				try
+				{
+					m_host.setSessionFlag("menu_background.blockSpecialBack", false);
+				}
+				catch (flagErr:*)
+				{
+				};
+			};
 			disarmPickPoll();
 			EngineRefs.gameLog("[menu_background] special back");
 			playSfx("menu_back");
@@ -1159,6 +1233,7 @@ package
 					{
 						m_backUp = true;
 					};
+					/* Temporarily disabled: Special on gamepad to cancel menu background picker.
 					if (m_backUp && Boolean(c["IsDown"](c["_BUTTON1"]))
 						&& !Boolean(c["IsDown"](c["_BUTTON2"]))
 						&& !Boolean(c["IsDown"](c["_GRAB"]))
@@ -1167,6 +1242,7 @@ package
 						cancelMenuPick();
 						return;
 					};
+					*/
 				};
 			}
 			catch (err:*)
@@ -1184,6 +1260,8 @@ package
 			};
 			if (m_filePath)
 			{
+				m_pendingMenu = menu;
+				m_pendingContainer = container;
 				paintFile(container);
 				return;
 			};
@@ -1282,7 +1360,6 @@ package
 				if (m_paintedId == stageId && reparentLiveClips(container))
 				{
 					m_pendingContainer = container;
-					EngineRefs.gameLog("[menu_background] reuse id=" + stageId);
 					return;
 				};
 				finishPaint(stageId, container, fallbackId, false);
@@ -1877,7 +1954,7 @@ package
 					return;
 				};
 				// Paint onscreen menus only (title / main / vault / solo / …) — not intros.
-				names = ["mainMenu", "titleMenu", "vsMenu", "soloMenu", "optionsMenu", "stageSelectMenu", "vaultMenu", "onlineMenu", "groupMenu", "rulesMenu", "dataMenu"];
+				names = ["mainMenu", "titleMenu", "CurrentCharacterSelectMenu", "vsMenu", "soloMenu", "optionsMenu", "stageSelectMenu", "vaultMenu", "onlineMenu", "groupMenu", "rulesMenu", "dataMenu"];
 				i = 0;
 				while (i < names.length)
 				{
@@ -1921,11 +1998,17 @@ package
 					{
 						continue;
 					};
-					paintId = paintIdFor(menu);
-					if (paintId)
+					if (m_filePath && !m_previewId)
 					{
-						ensureAndPaint(paintId, container, "space");
+						paintFile(container);
 					}
+					else
+					{
+						paintId = paintIdFor(menu);
+						if (paintId)
+						{
+							ensureAndPaint(paintId, container, "space");
+						}
 					else
 					{
 						try
@@ -1939,6 +2022,7 @@ package
 						{
 						};
 						defaultMenuBg("space", container);
+						};
 					};
 				};
 			}
@@ -2002,6 +2086,16 @@ package
 			var menu:*;
 			m_hubPick = true;
 			m_awaitingPick = true;
+			if (m_host && m_host.setSessionFlag is Function)
+			{
+				try
+				{
+					m_host.setSessionFlag("menu_background.blockSpecialBack", true);
+				}
+				catch (flagErr:*)
+				{
+				};
+			};
 			m_backUp = false;
 			m_previewId = m_stageId;
 			try
@@ -2112,6 +2206,8 @@ package
 			};
 			if (m_filePath)
 			{
+				m_pendingMenu = menu;
+				m_pendingContainer = container;
 				paintFile(container);
 				return;
 			};
@@ -2177,6 +2273,16 @@ package
 		{
 			m_hubPick = false;
 			m_awaitingPick = false;
+			if (m_host && m_host.setSessionFlag is Function)
+			{
+				try
+				{
+					m_host.setSessionFlag("menu_background.blockSpecialBack", false);
+				}
+				catch (flagErr:*)
+				{
+				};
+			};
 			m_previewId = null;
 			hidePickBar();
 			leaveStageSelectToModMenu();
@@ -2609,7 +2715,7 @@ package
 		private function onFrame(e:Event):void
 		{
 			m_pollAccum++;
-			if (m_pollAccum < 30)
+			if (m_pollAccum < 90)
 			{
 				return;
 			};

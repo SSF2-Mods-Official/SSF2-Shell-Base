@@ -157,6 +157,17 @@ package
 			{
 				return false;
 			};
+			try
+			{
+				var cam:Object = res.getProp("camera") as Object;
+				if (cam && cam.backgrounds is Array && (cam.backgrounds as Array).length > 0)
+				{
+					return false;
+				};
+			}
+			catch (camErr:*)
+			{
+			};
 			// An Array means the 0.9b door ran. Do not fall through to MenuBgStageStub
 			// (that boots the whole stage timeline and can throw #1010 on the match).
 			clips = EngineRefs.ModHost.door("v09b.backgroundClips", [res.MC], null);
@@ -172,7 +183,7 @@ package
 			if ((clips as Array).length < 1)
 			{
 				EngineRefs.gameLog("[camera_background] 9b bg empty id=" + bgId);
-				return true;
+				return false;
 			};
 			spot = match[0].mc as MovieClip;
 			parent = spot.parent as Sprite;
@@ -282,6 +293,17 @@ package
 			};
 			try
 			{
+				var Utils:* = EngineRefs.Utils;
+				if (Utils)
+				{
+					for (var k:int = 0; k < bgList.length; k++)
+					{
+						if (bgList[k] && bgList[k].mc)
+						{
+							Utils.recursiveMovieClipPlay(bgList[k].mc, true, true);
+						};
+					};
+				};
 				m_stub = new MenuBgStageStub();
 				m_stub.setCameraBackgrounds(bgList);
 				m_stub.initStageClass(stageClass, bgStageId, true);

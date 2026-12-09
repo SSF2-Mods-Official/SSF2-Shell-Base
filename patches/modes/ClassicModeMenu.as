@@ -1079,11 +1079,6 @@ package
             SSF2API.print("[classic] name id=" + _loc2_ + " via=" + _loc3_.displayName);
             return String(_loc3_.displayName).toUpperCase();
          }
-         if(param1.name && String(param1.name).length > 0 && String(param1.name).toLowerCase() != "random")
-         {
-            SSF2API.print("[classic] name id=" + _loc2_ + " via=" + param1.name);
-            return String(param1.name).toUpperCase();
-         }
          _loc4_ = packName(_loc2_);
          if(_loc4_)
          {

@@ -84,7 +84,7 @@
 ## private static function resourceLoadProgress(_:Number) : void
 ## why: boot: progress leaves room for costume sync; boot ModHost, wait for mods, load expansion UI/classic packs
 @@ 330 2 1fe8ba174e091165 58
-+         var _loc0_:Number = 100 * (1 / 20) + 15 / 20 * percent;
++         var _loc0_:Number = 100 * (1 / 20) + 19 / 20 * percent;
 +         Main.preloader.pCent.text = "" + Math.floor(_loc0_);
 +         Main.preloader.progressBar.scaleX = Math.floor(_loc0_);
 =152

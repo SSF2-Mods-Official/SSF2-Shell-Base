@@ -1844,15 +1844,20 @@ package com.mcleodgaming.ssf2.util
 			return "";
 		}
 
+		private static var s_packFolderCache:Object = {};
+		private static var s_packFolderIndexBuilt:Boolean = false;
+
 		private static function packFolder(packId:String):File
 		{
 			var mapped:String;
+			var cached:*;
 			var direct:File;
 			var root:File;
 			var kids:Array;
 			var i:int;
 			var kid:File;
 			var sanitized:String;
+			var infoId:String;
 			if (!packId)
 			{
 				return null;
@@ -1868,49 +1873,62 @@ package com.mcleodgaming.ssf2.util
 			catch (mapErr:*)
 			{
 			};
+			cached = s_packFolderCache[packId];
+			if (cached === false)
+			{
+				return null;
+			};
+			if (cached is File)
+			{
+				return cached as File;
+			};
 			try
 			{
 				direct = File.applicationDirectory.resolvePath("expansions/character/" + packId);
 				if (direct && direct.exists)
 				{
+					s_packFolderCache[packId] = direct;
 					return direct;
 				};
-				root = File.applicationDirectory.resolvePath("expansions/character");
-				if (!root || !root.exists)
+				if (!s_packFolderIndexBuilt)
 				{
-					return direct;
+					s_packFolderIndexBuilt = true;
+					root = File.applicationDirectory.resolvePath("expansions/character");
+					if (root && root.exists)
+					{
+						kids = root.getDirectoryListing();
+						for (i = 0; i < kids.length; i++)
+						{
+							kid = kids[i] as File;
+							if (!kid || !kid.isDirectory || kid.name.charAt(0) == "_")
+							{
+								continue;
+							};
+							sanitized = kid.name.replace(/[^a-zA-Z0-9_]/g, "_");
+							if (sanitized && !(s_packFolderCache[sanitized] is File))
+							{
+								s_packFolderCache[sanitized] = kid;
+							};
+							infoId = folderInfoId(kid);
+							if (infoId && !(s_packFolderCache[infoId] is File))
+							{
+								s_packFolderCache[infoId] = kid;
+							};
+						};
+					};
+					cached = s_packFolderCache[packId];
+					if (cached is File)
+					{
+						return cached as File;
+					};
 				};
-				kids = root.getDirectoryListing();
-				for (i = 0; i < kids.length; i++)
-				{
-					kid = kids[i] as File;
-					if (!kid || !kid.isDirectory || kid.name.charAt(0) == "_")
-					{
-						continue;
-					};
-					sanitized = kid.name.replace(/[^a-zA-Z0-9_]/g, "_");
-					if (sanitized == packId)
-					{
-						return kid;
-					};
-				};
-				for (i = 0; i < kids.length; i++)
-				{
-					kid = kids[i] as File;
-					if (!kid || !kid.isDirectory || kid.name.charAt(0) == "_")
-					{
-						continue;
-					};
-					if (folderInfoId(kid) == packId)
-					{
-						return kid;
-					};
-				};
-				return direct;
+				s_packFolderCache[packId] = false;
+				return null;
 			}
 			catch (err:*)
 			{
 			};
+			s_packFolderCache[packId] = false;
 			return null;
 		}
 

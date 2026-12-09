@@ -1,0 +1,5 @@
+# com/mcleodgaming/ssf2/menus/VSMenu.as
+## override public function backMain_CLICK(_:MouseEvent) : void
+## why: TODO
+@@ 74 1 1c8fdf67686f633d 1
++         if(Boolean(m_game) && Boolean(m_game.GameMode))

@@ -59,11 +59,7 @@ package com.mcleodgaming.ssf2.util
             return null;
          }
          sound = soundForAnnouncerKey(key);
-         if(Boolean(sound) && !m_announcerPlayLogged[soundName])
-         {
-            m_announcerPlayLogged[soundName] = true;
-            GameLog.write("[announcer] play name=" + soundName + " key=" + key);
-         }
+         m_announcerPlayLogged[soundName] = true;
          return sound;
       }
 
@@ -85,41 +81,17 @@ package com.mcleodgaming.ssf2.util
             return;
          }
          sound = ResourceManager.m_expansionAnnouncerSound[statsName] as Sound;
-         if(!sound)
+         if(!sound || ResourceManager.m_expansionAnnouncerSound[id] === sound)
          {
             return;
          }
          // Copy pack clip and shared narrator_expansion fallback onto the roster id CSS asks for.
          ResourceManager.m_expansionAnnouncerSound[id] = sound;
-         GameLog.write("[announcer] alias id=" + id + " key=" + statsName);
       }
 
       private static function readPackId(folder:File) : String
       {
-         var info:File = null;
-         var stream:FileStream = null;
-         var parsed:Object = null;
-         if(!folder)
-         {
-            return "";
-         }
-         try
-         {
-            info = folder.resolvePath("info.json");
-            if(!info.exists)
-            {
-               return "";
-            }
-            stream = new FileStream();
-            stream.open(info,FileMode.READ);
-            parsed = JSON.parse(stream.readUTFBytes(stream.bytesAvailable));
-            stream.close();
-            return parsed && parsed.id ? String(parsed.id) : "";
-         }
-         catch(err:Error)
-         {
-            return "";
-         }
+         return ExpansionCssSidecars.readPackIdCached(folder);
       }
 
       private static function soundForAnnouncerKey(key:String) : Sound
@@ -189,7 +161,6 @@ package com.mcleodgaming.ssf2.util
             return;
          }
          ResourceManager.m_expansionAnnouncerSound[statsName] = sound;
-         GameLog.write("[ResourceManager] announcer fallback id=" + statsName + " via=narrator_expansion");
       }
 
       public static function ensureFallbackAnnouncer() : Sound

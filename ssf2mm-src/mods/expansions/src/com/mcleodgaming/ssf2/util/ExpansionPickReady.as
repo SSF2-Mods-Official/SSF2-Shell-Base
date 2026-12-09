@@ -58,7 +58,6 @@ package com.mcleodgaming.ssf2.util
 			};
 			s_probeListening = true;
 			root.addEventListener(Event.ENTER_FRAME, onProbeFrame, false, 0, true);
-			logLine("probe watch arm");
 		}
 
 		private static function onProbeFrame(e:Event):void
@@ -469,9 +468,12 @@ package com.mcleodgaming.ssf2.util
 			if (!s_done[rosterId] || !paReady || !announcerReady)
 			{
 				s_done[rosterId] = true;
-				logLine("id=" + rosterId + " pa=" + (paReady ? 1 : 0)
-					+ " announcer=" + (announcerReady ? 1 : 0)
-					+ " key=" + folderKey + " ms=" + out.ms + " via=" + via);
+				if (!paReady || !announcerReady || out.ms > 15)
+				{
+					logLine("id=" + rosterId + " pa=" + (paReady ? 1 : 0)
+						+ " announcer=" + (announcerReady ? 1 : 0)
+						+ " key=" + folderKey + " ms=" + out.ms + " via=" + via);
+				};
 			};
 			return out;
 		}

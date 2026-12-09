@@ -7,6 +7,10 @@
 +   import flash.display.*;
 +   import flash.events.*;
 +   import flash.geom.*;
+## private function skipDisclaimer(e:MouseEvent) : void
+## why: remove forced 90-frame delay before clicking past disclaimer
+@@ 93 1 0c68c6b3e1207afb 1
++         if(!this.waitASec)
 ## override public function show() : void
 ## why: ModHost: TITLE_ENTER hook when the title/disclaimer screen shows
 @@ 130 0 da39a3ee5e6b4b0d 1

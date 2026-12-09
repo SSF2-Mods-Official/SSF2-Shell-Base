@@ -20,6 +20,17 @@ package
 		private var m_playGen:int;
 		/** Track id currently loading via ensureResourcesLoaded (null when idle). */
 		private var m_pendingLoadId:String;
+		private var m_ignoringStop:Boolean = false;
+
+		internal function setIgnoringStop(v:Boolean):void
+		{
+			m_ignoringStop = v;
+		}
+
+		internal function get pendingLoadId():String
+		{
+			return (m_pendingLoadId);
+		}
 		/** Manager asked to start this many ms into the track once playTrack finishes. */
 		private var m_pendingSeekMs:Number;
 
@@ -326,7 +337,7 @@ package
 			var i:int;
 			var tid:String;
 			var cur:String;
-			if (m_queue && m_queue.length > 0)
+			if (!mod.m_menuPlayback && m_queue && m_queue.length > 0)
 			{
 				return (true);
 			};
@@ -541,9 +552,19 @@ package
 		internal function onMusicStop(ctx:Object):void
 		{
 			var stopped:String;
+			if (m_ignoringStop)
+			{
+				return;
+			};
 			stopped = ctx && ctx.songId ? String(ctx.songId) : "";
 			if (mod.m_menuPlayback && stopped && (stopped == mod.m_pinnedMenuId || MenuReplay.isStockMenu(stopped)))
 			{
+				if (!mod.m_repeatOne && !mod.m_holdAdvance && !mod.m_paused && ensurePlaybackQueue() && m_queue.length >= 1)
+				{
+					mod.m_expectAdvance = false;
+					mod.m_announceHud = true;
+					playNext();
+				};
 				return;
 			};
 			if (mod.m_holdAdvance || mod.m_localChannel || !mod.m_expectAdvance || mod.m_repeatOne || mod.m_paused)
@@ -637,7 +658,15 @@ package
 				SQ = EngineRefs.ssf2("audio.SoundQueue");
 				if (SQ && SQ.instance && SQ.instance.stopMusic)
 				{
-					SQ.instance.stopMusic();
+					m_ignoringStop = true;
+					try
+					{
+						SQ.instance.stopMusic();
+					}
+					catch (stopErr:*)
+					{
+					};
+					m_ignoringStop = false;
 				};
 			}
 			catch (stopErr:*)
@@ -677,6 +706,8 @@ package
 
 		internal function playPrev():void
 		{
+			var wasMenu:Boolean = mod.m_menuPlayback;
+			var nextId:String;
 			releasePlaylistHold();
 			syncFromSoundQueue();
 			if (!ensurePlaybackQueue())
@@ -691,11 +722,19 @@ package
 			};
 			stepQueue(-1);
 			haltPlaybackForSkip();
-			playTrack(String(m_queue[m_queueIndex]));
+			nextId = String(m_queue[m_queueIndex]);
+			playTrack(nextId);
+			if (wasMenu)
+			{
+				mod.m_menuPlayback = true;
+				mod.m_pinnedMenuId = nextId;
+			};
 		}
 
 		internal function playNext():void
 		{
+			var wasMenu:Boolean = mod.m_menuPlayback;
+			var nextId:String;
 			releasePlaylistHold();
 			syncFromSoundQueue();
 			if (!ensurePlaybackQueue())
@@ -708,7 +747,13 @@ package
 			};
 			stepQueue(1);
 			haltPlaybackForSkip();
-			playTrack(String(m_queue[m_queueIndex]));
+			nextId = String(m_queue[m_queueIndex]);
+			playTrack(nextId);
+			if (wasMenu)
+			{
+				mod.m_menuPlayback = true;
+				mod.m_pinnedMenuId = nextId;
+			};
 		}
 
 		/** Stop immediately so a loop restart can't beat an in-flight Next/Prev. */
@@ -722,7 +767,15 @@ package
 				SQ = EngineRefs.ssf2("audio.SoundQueue");
 				if (SQ && SQ.instance && SQ.instance.stopMusic)
 				{
-					SQ.instance.stopMusic();
+					m_ignoringStop = true;
+					try
+					{
+						SQ.instance.stopMusic();
+					}
+					catch (stopErr:*)
+					{
+					};
+					m_ignoringStop = false;
 				};
 			}
 			catch (stopErr:*)
@@ -854,7 +907,15 @@ package
 				SQ = EngineRefs.ssf2("audio.SoundQueue");
 				if (SQ && SQ.instance && SQ.instance.stopMusic)
 				{
-					SQ.instance.stopMusic();
+					m_ignoringStop = true;
+					try
+					{
+						SQ.instance.stopMusic();
+					}
+					catch (stopErr:*)
+					{
+					};
+					m_ignoringStop = false;
 				};
 			}
 			catch (stopErr:*)

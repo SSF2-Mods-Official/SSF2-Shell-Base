@@ -74,6 +74,13 @@ foreach ($dir in $dirs) {
 	if (Test-Path -LiteralPath $destRoot) {
 		Copy-Item -LiteralPath $swf -Destination (Join-Path $destRoot "$($dir.Name).swf") -Force
 	}
+	$sidecarBin = Join-Path $dir.FullName "src\color_sheets_pack.bin"
+	if (Test-Path -LiteralPath $sidecarBin) {
+		Copy-Item -LiteralPath $sidecarBin -Destination (Join-Path $swfDir "color_sheets_pack.bin") -Force
+		if (Test-Path -LiteralPath $destRoot) {
+			Copy-Item -LiteralPath $sidecarBin -Destination (Join-Path $destRoot "color_sheets_pack.bin") -Force
+		}
+	}
 	Write-Host "[build-mod] OK $($dir.Name) -> $swf"
 	# Project rule: fixtures run on every build (red fails the build).
 	$fixtureHook = Join-Path $dir.FullName "fixture\run-build-fixtures.ps1"

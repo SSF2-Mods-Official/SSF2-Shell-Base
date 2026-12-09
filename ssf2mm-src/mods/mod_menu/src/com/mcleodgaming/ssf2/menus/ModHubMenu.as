@@ -11,6 +11,7 @@ package com.mcleodgaming.ssf2.menus
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
+	import flash.utils.getTimer;
 
 	import ssf2mm.shared.EngineRefs;
 
@@ -35,6 +36,7 @@ package com.mcleodgaming.ssf2.menus
 		private var m_rightOk:Boolean;
 		private var m_aOk:Boolean;
 		private var m_bOk:Boolean;
+		private var m_confirmCooldownUntil:int;
 
 		public function ModHubMenu(host:*)
 		{
@@ -78,6 +80,13 @@ package com.mcleodgaming.ssf2.menus
 			};
 			super.makeEvents();
 			resetAllButtons();
+			m_upOk = false;
+			m_downOk = false;
+			m_leftOk = false;
+			m_rightOk = false;
+			m_aOk = false;
+			m_bOk = false;
+			m_confirmCooldownUntil = getTimer() + 180;
 			m_subMenu.bg_top.back_btn.addEventListener(MouseEvent.CLICK, onBack);
 			m_subMenu.bg_top.home_btn.addEventListener(MouseEvent.CLICK, onHome);
 			Main.Root.stage.addEventListener(Event.ENTER_FRAME, manageMenuMappings);
@@ -157,9 +166,10 @@ package com.mcleodgaming.ssf2.menus
 				if (Boolean(c["IsDown"](c["_BUTTON2"])))
 				{
 					moved = true;
-					if (m_aOk)
+					if (m_aOk && getTimer() >= m_confirmCooldownUntil)
 					{
 						m_aOk = false;
+						m_confirmCooldownUntil = getTimer() + 180;
 						m_pad.press();
 						logPad("press");
 					};
@@ -167,9 +177,10 @@ package com.mcleodgaming.ssf2.menus
 				if (Boolean(c["IsDown"](c["_BUTTON1"])))
 				{
 					moved = true;
-					if (m_bOk)
+					if (m_bOk && getTimer() >= m_confirmCooldownUntil)
 					{
 						m_bOk = false;
+						m_confirmCooldownUntil = getTimer() + 180;
 						m_pad.back();
 						logPad("back");
 					};
@@ -208,6 +219,9 @@ package com.mcleodgaming.ssf2.menus
 
 		private function buildRows(labels:Array, presses:Array, back:Function):void
 		{
+			m_aOk = false;
+			m_bOk = false;
+			m_confirmCooldownUntil = getTimer() + 180;
 			var i:int;
 			var clip:MovieClip;
 			var node:MenuMapperNode;

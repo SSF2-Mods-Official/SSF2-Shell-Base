@@ -233,7 +233,7 @@ package com.mcleodgaming.ssf2.util
          while(i < pageIds.length)
          {
             id = String(pageIds[i]);
-            if(id && !seen[id])
+            if(id && !seen[id] && !s_warmedIds[id])
             {
                seen[id] = true;
                s_warmQueue.push(id);
@@ -249,7 +249,7 @@ package com.mcleodgaming.ssf2.util
                while(i < rest.length)
                {
                   id = String(rest[i]);
-                  if(id && !seen[id])
+                  if(id && !seen[id] && !s_warmedIds[id])
                   {
                      seen[id] = true;
                      s_warmQueue.push(id);
@@ -262,12 +262,12 @@ package com.mcleodgaming.ssf2.util
          {
          }
          s_warmI = 0;
-         GameLog.write("[real_expansions] css warm budget n=" + s_warmQueue.length
-            + " page=" + pageIds.length + " budget=" + WARM_BUDGET_MS);
          if(s_warmQueue.length < 1)
          {
             return;
          }
+         EngineRefs.gameLog("[real_expansions] css warm budget n=" + s_warmQueue.length
+            + " page=" + pageIds.length + " budget=" + WARM_BUDGET_MS);
          if(s_warmListening)
          {
             return;
@@ -304,6 +304,8 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
+      private static var s_warmedIds:Object = {};
+
       private static const WARM_KICKS_PER_SLICE:int = 6;
 
       private static function warmBudgetSlice() : void
@@ -316,6 +318,7 @@ package com.mcleodgaming.ssf2.util
          {
             id = String(s_warmQueue[s_warmI]);
             s_warmI++;
+            s_warmedIds[id] = true;
             if(ensureLoading(id, "select"))
             {
                kicked++;
@@ -324,11 +327,6 @@ package com.mcleodgaming.ssf2.util
             {
                break;
             }
-         }
-         if(kicked > 0)
-         {
-            GameLog.write("[real_expansions] css warm slice kicked=" + kicked + " i=" + s_warmI
-               + "/" + s_warmQueue.length + " ms=" + (getTimer() - t0) + " via=select-only");
          }
       }
 
@@ -809,9 +807,13 @@ package com.mcleodgaming.ssf2.util
          return wrap;
       }
 
+      private static var s_packFolderCache:Object = {};
+      private static var s_packFolderIndexBuilt:Boolean = false;
+
       private static function packFolder(packId:String) : File
       {
          var mapped:String = null;
+         var cached:* = undefined;
          var direct:File = null;
          var root:File = null;
          var kids:Array = null;
@@ -833,37 +835,57 @@ package com.mcleodgaming.ssf2.util
          catch(mapErr:*)
          {
          }
+         cached = s_packFolderCache[packId];
+         if(cached === false)
+         {
+            return null;
+         }
+         if(cached is File)
+         {
+            return cached as File;
+         }
          try
          {
             direct = File.applicationDirectory.resolvePath("expansions/character/" + packId);
             if(direct && direct.exists)
             {
+               s_packFolderCache[packId] = direct;
                return direct;
             }
-            root = File.applicationDirectory.resolvePath("expansions/character");
-            if(!root || !root.exists)
+            if(!s_packFolderIndexBuilt)
             {
-               return direct;
-            }
-            kids = root.getDirectoryListing();
-            for(i = 0; i < kids.length; i++)
-            {
-               kid = kids[i] as File;
-               if(!kid || !kid.isDirectory || kid.name.charAt(0) == "_")
+               s_packFolderIndexBuilt = true;
+               root = File.applicationDirectory.resolvePath("expansions/character");
+               if(root && root.exists)
                {
-                  continue;
+                  kids = root.getDirectoryListing();
+                  for(i = 0; i < kids.length; i++)
+                  {
+                     kid = kids[i] as File;
+                     if(!kid || !kid.isDirectory || kid.name.charAt(0) == "_")
+                     {
+                        continue;
+                     }
+                     sanitized = kid.name.replace(/[^a-zA-Z0-9_]/g,"_");
+                     if(sanitized && !(s_packFolderCache[sanitized] is File))
+                     {
+                        s_packFolderCache[sanitized] = kid;
+                     }
+                  }
                }
-               sanitized = kid.name.replace(/[^a-zA-Z0-9_]/g,"_");
-               if(sanitized == packId)
+               cached = s_packFolderCache[packId];
+               if(cached is File)
                {
-                  return kid;
+                  return cached as File;
                }
             }
-            return direct;
+            s_packFolderCache[packId] = false;
+            return null;
          }
          catch(err:*)
          {
          }
+         s_packFolderCache[packId] = false;
          return null;
       }
 
@@ -1217,6 +1239,108 @@ package com.mcleodgaming.ssf2.util
          {
             delete s_loading[key];
             finishWaiters(key);
+         }
+      }
+
+      /** Populate ClassicModeMenuCongratulations.snapshotFrame from assets/classic.png when congrats_<id> is absent. */
+      public static function loadClassicCongratsPng(charId:String, target:MovieClip) : void
+      {
+         var folder:File = null;
+         var file:File = null;
+         var stream:FileStream = null;
+         if(!charId || !target)
+         {
+            return;
+         }
+         try
+         {
+            folder = packFolder(charId);
+            if(!folder)
+            {
+               return;
+            }
+            file = folder.resolvePath("assets/classic.png");
+            if(!file || !file.exists)
+            {
+               file = folder.resolvePath("classic.png");
+            }
+            if(!file || !file.exists)
+            {
+               return;
+            }
+            stream = new FileStream();
+            stream.addEventListener(Event.COMPLETE, function(ev:Event):void
+            {
+               var bytes:ByteArray = new ByteArray();
+               var loader:Loader = null;
+               var ctx:LoaderContext = null;
+               try
+               {
+                  stream.readBytes(bytes, 0, stream.bytesAvailable);
+                  stream.close();
+               }
+               catch(readErr:*)
+               {
+                  return;
+               }
+               loader = new Loader();
+               loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function(le:Event):void
+               {
+                  var bmp:Bitmap = null;
+                  try
+                  {
+                     bmp = loader.content as Bitmap;
+                     if(!bmp && loader.content is BitmapData)
+                     {
+                        bmp = new Bitmap(loader.content as BitmapData, "auto", true);
+                     }
+                     if(!bmp || !target || !target.stage)
+                     {
+                        return;
+                     }
+                     bmp.smoothing = true;
+                     if(bmp.width != 640 || bmp.height != 360)
+                     {
+                        bmp.width = 640;
+                        bmp.height = 360;
+                     }
+                     bmp.x = -174;
+                     bmp.y = 0;
+                     try
+                     {
+                        if(target["placeholder"] && target["placeholder"].parent == target)
+                        {
+                           target.removeChild(target["placeholder"]);
+                        }
+                     }
+                     catch(phErr:*)
+                     {
+                     }
+                     target.addChild(bmp);
+                     GameLog.write("[real_expansions] classic_congrats id=" + charId + " ok=1");
+                  }
+                  catch(addErr:*)
+                  {
+                  }
+               });
+               ctx = new LoaderContext();
+               ctx.checkPolicyFile = false;
+               loader.loadBytes(bytes, ctx);
+            });
+            stream.addEventListener(IOErrorEvent.IO_ERROR, function(ioEv:IOErrorEvent):void
+            {
+               try
+               {
+                  stream.close();
+               }
+               catch(closeErr:*)
+               {
+               }
+            });
+            stream.openAsync(file, FileMode.READ);
+         }
+         catch(err:*)
+         {
          }
       }
    }

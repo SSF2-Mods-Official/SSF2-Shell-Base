@@ -321,7 +321,6 @@ package
 				return;
 			};
 			q = getQualifiedClassName(menu);
-			log("MENU_SHOW " + q);
 			if (q.indexOf("ControlsMenu") >= 0)
 			{
 				setFrameArmed(true);
@@ -336,9 +335,6 @@ package
 				m_cssMenu = menu;
 				m_css.hookEditButtons(menu);
 				m_css.applyLastNames(menu);
-				log("css hooked boxes=" + (hasBoxes ? ProfileCssHooks.charBoxCount(menu) : 0)
-					+ " btn1=" + Boolean(ProfileCssHooks.findNameButton(menu, 1))
-					+ " display1=" + Boolean(ProfileCssHooks.findNameDisplay(menu, 1)));
 			};
 		}
 

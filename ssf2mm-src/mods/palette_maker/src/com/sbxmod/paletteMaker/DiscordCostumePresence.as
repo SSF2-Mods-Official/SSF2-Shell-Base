@@ -32,6 +32,7 @@ package com.sbxmod.paletteMaker
 		private static var pendingKey:String = null;
 		private static var pendingLargeText:String = null;
 		private static var cachedUrlByKey:Object = {};
+		private static var failedKeys:Object = {};
 		private static var lastActivity:Object = null;
 		private static var pmDirty:Boolean = false;
 
@@ -84,12 +85,16 @@ package com.sbxmod.paletteMaker
 			var cacheKey:String;
 			var costume:*;
 			var url:String;
-			if (!enabled || !characterKey)
+			if (!enabled || !characterKey || characterKey == "ssf2" || characterKey == "random" || characterKey == "cxp")
 			{
 				return characterKey;
 			};
 			costume = playerSettings ? playerSettings.costume : null;
 			cacheKey = String(characterKey) + ":" + String(costume);
+			if (failedKeys[cacheKey] === true)
+			{
+				return characterKey;
+			};
 			url = cachedUrlByKey[cacheKey] as String;
 			if (url && url.length > 0)
 			{
@@ -131,6 +136,7 @@ package com.sbxmod.paletteMaker
 				};
 				if (!mc)
 				{
+					failedKeys[cacheKey] = true;
 					return;
 				};
 				try
@@ -160,6 +166,7 @@ package com.sbxmod.paletteMaker
 				bd = captureDisplay(mc);
 				if (!bd)
 				{
+					failedKeys[cacheKey] = true;
 					return;
 				};
 				queueUpload(bd, cacheKey, largeText ? largeText : characterKey);

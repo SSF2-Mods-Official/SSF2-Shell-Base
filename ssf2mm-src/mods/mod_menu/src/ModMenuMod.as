@@ -112,7 +112,6 @@ package
 				{
 					MC["optionsMenu"]["show"]();
 				};
-				EngineRefs.gameLog("[mod_menu] screen=options via=header-back");
 			}
 			else
 			{
@@ -191,7 +190,6 @@ package
 				sub = readProp(menu, String(names[i]));
 				if (hasAddChild(sub))
 				{
-					EngineRefs.gameLog("[mod_menu] options button box=" + names[i]);
 					return sub;
 				};
 				i++;
@@ -211,7 +209,6 @@ package
 					sub = readProp(menu, String(node.@name));
 					if (sub != menu && hasAddChild(sub))
 					{
-						EngineRefs.gameLog("[mod_menu] options button box=" + node.@name);
 						return sub;
 					};
 				};
@@ -220,7 +217,6 @@ package
 					sub = readProp(menu, String(node.@name));
 					if (hasAddChild(sub))
 					{
-						EngineRefs.gameLog("[mod_menu] options button box=" + node.@name);
 						return sub;
 					};
 				};
@@ -442,7 +438,6 @@ package
 		{
 			m_screen = "options";
 			closePanel();
-			EngineRefs.gameLog("[mod_menu] screen=options via=header-back");
 		}
 
 		private function showMods(e:MouseEvent = null):void

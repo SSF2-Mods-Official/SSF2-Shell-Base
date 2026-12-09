@@ -1,6 +1,7 @@
 package
 {
 	import flash.display.Sprite;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Built-in expansions pack: drop-in events, drop-in characters, and real CSS slots.
@@ -41,7 +42,10 @@ package
 				}
 				catch (err:*)
 				{
-					trace("[expansions] " + method + " failed in " + part + ": " + err);
+					var msg:String = "";
+					try { msg = err && err.message ? String(err.message) : ""; } catch (mErr:*) {};
+					trace("[expansions] " + method + " failed in " + part + ": " + err + " " + msg);
+					EngineRefs.gameLog("[expansions] " + method + " failed in " + part + ": " + err + " msg=" + msg);
 				};
 			}
 		}

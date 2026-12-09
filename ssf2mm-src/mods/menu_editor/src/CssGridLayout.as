@@ -1256,7 +1256,6 @@ package
 				};
 				r++;
 			};
-			mod.cssLog("grid rows=" + (placed ? placed.length : 0) + " cols=" + maxCols + " cell=" + int(cell) + " larger=" + (gridLargerThanStock(maxCols, placed ? placed.length : 0) ? 1 : 0) + " ox=" + int(originX) + " oy=" + int(originY) + " hud=" + int(hudY) + " hudOk=" + (hudOk ? 1 : 0) + " nav=" + nav + " lens=" + lens + " " + mod.m_chrome.navPlace() + " icon=" + mod.m_chrome.iconSpot());
 		}
 
 		internal function raiseIcon(child:DisplayObject):void

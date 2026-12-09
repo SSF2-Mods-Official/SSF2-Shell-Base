@@ -521,7 +521,7 @@ package
 				while (i < sub.numChildren)
 				{
 					child = sub.getChildAt(i);
-					if (child != charSel && !isCssChrome(child) && !isMenuBackground(child, sub))
+					if (child != charSel && !isCssChrome(child) && !isMenuBackground(child, sub) && !mod.m_hands.isPrimaryHand(menu, child))
 					{
 						hideKeep(child);
 					};

@@ -817,6 +817,8 @@ package com.sbxmod.paletteMaker
 		{
 			var ba:ByteArray;
 			var raw:Object;
+			var binFile:File;
+			var binStream:FileStream;
 			if (builtinColorSheetsPackLoaded)
 			{
 				return builtinColorSheetsPack;
@@ -824,12 +826,24 @@ package com.sbxmod.paletteMaker
 			builtinColorSheetsPackLoaded = true;
 			try
 			{
-				ba = new ColorSheetsPackData();
-				ba.uncompress();
-				raw = JSON.parse(ba.readUTFBytes(ba.length));
-				if (raw && int(raw.packVersion) >= 1)
+				binFile = File.applicationDirectory.resolvePath("data/ssf2mm/color_sheets_pack.bin");
+				if (!binFile.exists)
 				{
-					builtinColorSheetsPack = raw;
+					binFile = File.applicationDirectory.resolvePath("color_sheets_pack.bin");
+				};
+				if (binFile.exists)
+				{
+					ba = new ByteArray();
+					binStream = new FileStream();
+					binStream.open(binFile, FileMode.READ);
+					binStream.readBytes(ba);
+					binStream.close();
+					ba.uncompress();
+					raw = JSON.parse(ba.readUTFBytes(ba.length));
+					if (raw && int(raw.packVersion) >= 1)
+					{
+						builtinColorSheetsPack = raw;
+					};
 				};
 			}
 			catch (err:Error)
