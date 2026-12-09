@@ -289,7 +289,10 @@ package com.mcleodgaming.ssf2.util
 				step = "clone";
 				labeled = bd.clone();
 				step = "paint";
-				paintNameplate(labeled, label);
+				if (!hasBakedNameplate(labeled))
+				{
+					paintNameplate(labeled, label);
+				};
 				step = "fit";
 				wrap = ExpansionPortraitResources.bitmapDataToFittedMC(
 					labeled, CSS_BASE, CSS_BASE, "center");
@@ -322,6 +325,51 @@ package com.mcleodgaming.ssf2.util
 				};
 				return null;
 			};
+		}
+
+		/** True when the chip's dark top bar already contains baked white nameplate pixels. */
+		private static function hasBakedNameplate(chip:BitmapData):Boolean
+		{
+			var n:Number;
+			var x0:int;
+			var x1:int;
+			var y0:int;
+			var y1:int;
+			var stepX:int;
+			var stepY:int;
+			var x:int;
+			var y:int;
+			var px:uint;
+			var bright:int = 0;
+			if (!chip || chip.width < 16 || chip.height < 16)
+			{
+				return false;
+			};
+			n = chip.width / 44.0;
+			x0 = int(Math.round(2 * n));
+			x1 = int(Math.round(42 * n));
+			y0 = int(Math.round(2 * n));
+			y1 = int(Math.round(12 * n));
+			if (x1 > chip.width) x1 = chip.width;
+			if (y1 > chip.height) y1 = chip.height;
+			stepX = n >= 4 ? 4 : 1;
+			stepY = n >= 4 ? 2 : 1;
+			for (y = y0; y < y1; y += stepY)
+			{
+				for (x = x0; x < x1; x += stepX)
+				{
+					px = chip.getPixel(x, y);
+					if (((px >> 16) & 0xFF) > 180 && ((px >> 8) & 0xFF) > 180 && (px & 0xFF) > 180)
+					{
+						bright++;
+						if (bright >= 12)
+						{
+							return true;
+						};
+					};
+				};
+			};
+			return false;
 		}
 
 		/** Draw label centered in the dark bar; bar size follows chip pixels (donor×N). */
