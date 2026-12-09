@@ -1413,17 +1413,22 @@ package
 				var utilsCls:* = EngineRefs.ssf2("util.Utils");
 				var statsName:String = (ent.CharacterStats && ent.CharacterStats.StatsName) ? String(ent.CharacterStats.StatsName) : "";
 				var costumeName:String = ("CostumeName" in ent && ent.CostumeName) ? String(ent.CostumeName) : statsName;
-				var colorObj:Object = rm.getCostume(statsName, "", 0);
-				if (!colorObj && costumeName != statsName)
+				var colorObj:Object = rm.getCostume(statsName, null, -1);
+				var hasBaseData:Boolean = Boolean(colorObj && (colorObj.paletteSwap || colorObj.paletteSwapPA || colorObj.mcName));
+				if (!hasBaseData && costumeName != statsName)
 				{
-					colorObj = rm.getCostume(costumeName, "", 0);
+					var altObj:Object = rm.getCostume(costumeName, null, -1);
+					if (altObj)
+					{
+						colorObj = altObj;
+					};
 				};
 				if (colorObj)
 				{
 					if (utilsCls)
 					{
 						utilsCls.setColorFilter(stockMc, colorObj);
-						var palData:Object = colorObj.paletteSwapPA ? colorObj.paletteSwapPA : colorObj.paletteSwap;
+						var palData:Object = colorObj.paletteSwap ? colorObj.paletteSwap : colorObj.paletteSwapPA;
 						if (palData)
 						{
 							utilsCls.replacePalette(stockMc, palData, 12, true, true);

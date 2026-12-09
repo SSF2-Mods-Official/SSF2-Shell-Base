@@ -136,7 +136,7 @@ package
 				"side": null,
 				"bonusOk": false,
 				"bossUsable": true,
-				"description": "Recover half of the damage you deal!"
+				"description": "Recover 25% of the damage you deal!"
 			},
 			{
 				"id": "landlubber",

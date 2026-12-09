@@ -38,6 +38,7 @@ package
 		private var m_secondWindUsed:Object = {};
 		private var m_cursedApplied:Object = {};
 		private var m_lastGroundVx:Object = {};
+		private var m_vampireFrac:Object = {};
 		private var m_timeBombTicks:Object = {};
 		private var m_timeBombBlast:Object = {};
 
@@ -139,6 +140,7 @@ package
 			m_secondWindUsed = {};
 			m_cursedApplied = {};
 			m_lastGroundVx = {};
+			m_vampireFrac = {};
 			m_timeBombTicks = {};
 			m_timeBombBlast = {};
 			m_ownedItems = [];
@@ -246,7 +248,7 @@ package
 				var isRevival:Boolean = ("Revival" in c) ? Boolean(c.Revival) : false;
 				var isInvinc:Boolean = ("Invincible" in c) ? Boolean(c.Invincible) : false;
 				var onGround:Boolean = ("isOnGround" in c) ? Boolean(c.isOnGround()) : false;
-				var curLives:int = ("Lives" in c) ? int(c.Lives) : 1;
+				var curLives:int = ("getLives" in c) ? int(c.getLives()) : (("Lives" in c) ? int(c.Lives) : 1);
 
 				// Size & Metal status per stock + every-15-frame refresh so Mushroom/Mini never wear off
 				if (!isDead && !isRevival && ("setSizeStatus" in c))
@@ -280,11 +282,18 @@ package
 						c.setMetalStatus(true);
 						m_metalApplied[key] = curLives;
 					};
-					if (hasPerilId(perils, "cursed") && int(m_cursedApplied[key] || 0) != curLives)
+				};
+				if (!isDead && curLives > 0 && hasPerilId(perils, "cursed") && int(m_cursedApplied[key] || 0) != curLives)
+				{
+					m_cursedApplied[key] = curLives;
+					var curDmg:Number = Number(c.getDamage());
+					if (curDmg < 50)
 					{
-						m_cursedApplied[key] = curLives;
-						var curDmg:Number = Number(c.getDamage());
-						if (curDmg < 50)
+						if ("setDamage" in c)
+						{
+							c.setDamage(50);
+						}
+						else
 						{
 							c.dealDamage(50 - curDmg);
 						};
@@ -410,15 +419,18 @@ package
 					{
 						var curVx:Number = Number(c.XSpeed);
 						var prevVx:Number = Number(m_lastGroundVx[key] || 0);
-						if (Math.abs(prevVx) > 0.6)
+						if (Math.abs(prevVx) > 0.8 && (Math.abs(curVx) < Math.abs(prevVx) || (curVx * prevVx) < 0))
 						{
-							var blended:Number = prevVx * 0.94 + curVx * 0.14;
-							blended = Math.max(-12, Math.min(12, blended));
-							c.XSpeed = blended;
-							if (Math.abs(curVx) < Math.abs(prevVx) || (curVx * prevVx) < 0)
+							var blended:Number = prevVx * 0.80 + curVx * 0.20;
+							if (Math.abs(blended) < 0.35 && Math.abs(curVx) < 0.35)
 							{
-								c.X = Number(c.X) + (prevVx * 0.35);
+								blended = curVx;
+							}
+							else
+							{
+								blended = Math.max(-9, Math.min(9, blended));
 							};
+							c.XSpeed = blended;
 						};
 						m_lastGroundVx[key] = Number(c.XSpeed);
 					}
@@ -872,10 +884,13 @@ package
 						target.dealDamage(totalDmg - atkDmg);
 						if ("throbDamageCounter" in target) target.throbDamageCounter();
 					};
-					if (hasPerilId(atkPerils, "vampire"))
+					if (hasPerilId(atkPerils, "vampire") && totalDmg > 0)
 					{
-						var healAmt:int = int(Math.max(1, Math.round(totalDmg / 2)));
-						if ("recover" in attacker)
+						var vKey:String = (("ID" in attacker) && int(attacker.ID) > 0) ? ("c" + int(attacker.ID)) : "boss";
+						var vPool:Number = Number(m_vampireFrac[vKey] || 0) + (totalDmg * 0.25);
+						var healAmt:int = int(Math.floor(vPool));
+						m_vampireFrac[vKey] = vPool - healAmt;
+						if (healAmt > 0 && ("recover" in attacker))
 						{
 							attacker.recover(healAmt);
 						};
