@@ -212,9 +212,40 @@ package com.mcleodgaming.ssf2.menus
 		{
 			var labels:Array;
 			var presses:Array;
-			labels = ["Turn mods on/off", "Edit stage select screen", "Edit character select screen", "Change menu background", "Change menu music"];
-			presses = [onMods, onStage, onCss, onBackground, onMenuMusic];
+			labels = ["Turn mods on/off", "Edit stage select screen", "Edit character select screen", "Change menu background", "Change menu music", gameLogLabel()];
+			presses = [onMods, onStage, onCss, onBackground, onMenuMusic, onToggleGameLog];
 			buildRows(labels, presses, onBack);
+		}
+
+		private function isGameLogEnabled():Boolean
+		{
+			var GL:* = EngineRefs.ssf2("util.GameLogCtl");
+			if (GL && ("isEnabled" in GL) && GL["isEnabled"] is Function)
+			{
+				return Boolean(GL["isEnabled"]());
+			};
+			return true;
+		}
+
+		private function gameLogLabel():String
+		{
+			return "Game log: " + (isGameLogEnabled() ? "On" : "Off");
+		}
+
+		private function onToggleGameLog(e:MouseEvent = null):void
+		{
+			var GL:* = EngineRefs.ssf2("util.GameLogCtl");
+			if (GL && ("setEnabled" in GL) && GL["setEnabled"] is Function)
+			{
+				GL["setEnabled"](!isGameLogEnabled());
+			};
+			SoundQueue.instance.playSoundEffect("menu_select");
+			var saved:int = m_index;
+			buildHub();
+			if (saved >= 0 && saved < m_nodes.length)
+			{
+				selectNode(saved);
+			};
 		}
 
 		private function buildRows(labels:Array, presses:Array, back:Function):void

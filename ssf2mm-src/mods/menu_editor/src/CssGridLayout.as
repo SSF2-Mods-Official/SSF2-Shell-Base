@@ -302,6 +302,7 @@ package
 				mod.m_hands.raiseHands(menu);
 			};
 			mod.m_hands.scalePlayerCursors(menu, fit.scale);
+			mod.m_hands.reseatChips(menu);
 		}
 
 		/** Cell size and grid origin for rows on this menu: {cell, scale, originX, originY, hudY, hudOk, maxCols, nRows}. */

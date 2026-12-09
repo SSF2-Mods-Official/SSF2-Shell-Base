@@ -31,6 +31,7 @@ package com.sbxmod.paletteMaker
 		private static var s_applyProbeArmed:Boolean = false;
 
 		private static var s_applyProbeUntil:int = 0;
+		private static var s_applyProbeTick:int = 0;
 
 		/** Live check: expansions/state/costume-apply-probe.json {id, index} confirms a CSS costume. */
 		public static function armApplyProbe():void
@@ -66,6 +67,11 @@ package com.sbxmod.paletteMaker
 			var display:CostumeSelectorDisplay;
 			var menu:*;
 			var root:*;
+			s_applyProbeTick++;
+			if (s_applyProbeTick % 30 != 0 && getTimer() <= s_applyProbeUntil)
+			{
+				return;
+			};
 			if (getTimer() > s_applyProbeUntil)
 			{
 				try

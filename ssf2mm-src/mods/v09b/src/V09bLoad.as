@@ -157,6 +157,61 @@ package
 			return "stage_" + id;
 		}
 
+		/** linkage -> resolved "*_hud" class name in that character's SWF, "" when it has none. */
+		private static var s_hudNames:Object = {};
+
+		/**
+		 * Engine triggerFSCutscene asks for LinkageID + "_hud". 0.9b ports often keep the
+		 * base character's name (Spider-Man ships "falcon_hud"). Find the SWF's own *_hud clip.
+		 */
+		public static function fsHud(linkage:String):MovieClip
+		{
+			var name:String;
+			var resource:*;
+			var domain:ApplicationDomain;
+			var names:*;
+			var i:int;
+			var n:String;
+			if (!linkage)
+			{
+				return null;
+			};
+			name = s_hudNames[linkage];
+			if (name == null)
+			{
+				name = "";
+				try
+				{
+					resource = EngineRefs.ResourceManager.getResourceByID(linkage);
+					domain = (resource && resource.MC && resource.MC.loaderInfo) ? resource.MC.loaderInfo.applicationDomain as ApplicationDomain : null;
+					if (domain)
+					{
+						names = domain["getQualifiedDefinitionNames"]();
+						for (i = 0; i < names.length; i++)
+						{
+							n = String(names[i]);
+							if (n.length > 4 && n.lastIndexOf("_hud") == n.length - 4)
+							{
+								name = n;
+								break;
+							};
+						};
+					};
+				}
+				catch (err:*)
+				{
+					name = "";
+				};
+				s_hudNames[linkage] = name;
+				EngineRefs.gameLog("[v09b] fsHud id=" + linkage + " alias=" + (name.length > 0 ? name : "none"));
+			};
+			if (name.length < 1)
+			{
+				return null;
+			};
+			return clipInDomain(EngineRefs.ResourceManager.getResourceByID(linkage), name);
+		}
+
 		public static function clipInDomain(resource:*, linkage:String):MovieClip
 		{
 			var domain:ApplicationDomain;

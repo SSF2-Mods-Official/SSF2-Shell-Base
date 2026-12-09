@@ -564,6 +564,84 @@ package
 			return (false);
 		}
 
+		/**
+		 * Vanilla seats a chip at icon.x/icon.y only when the slot is set (setPlayerRandom, CPU
+		 * autofill). The grid layout then moves/scales the icons, which leaves those chips over the
+		 * wrong character. After every layout, snap any idle chip that no longer sits inside its
+		 * character's icon back onto it (chip and icon share the same scale, so icon.x/y is correct).
+		 */
+		internal function reseatChips(menu:*):void
+		{
+			var chips:*;
+			var hash:Object;
+			var settings:*;
+			var i:int;
+			var chip:*;
+			var token:DisplayObject;
+			var icon:DisplayObject;
+			var ps:*;
+			var id:String;
+			var rect:Rectangle;
+			var moved:String;
+			if (!menu || mod.m_dragging || mod.m_editing)
+			{
+				return;
+			};
+			try
+			{
+				chips = menu.PlayerChips;
+				hash = menu.CharMCHash as Object;
+				settings = menu.GameObj ? menu.GameObj.PlayerSettings : null;
+			}
+			catch (err:*)
+			{
+				return;
+			};
+			if (!chips || !hash || !settings)
+			{
+				return;
+			};
+			moved = "";
+			for (i = 0; i < chips.length && i < settings.length; i++)
+			{
+				try
+				{
+					chip = chips[i];
+					ps = settings[i];
+					token = chip ? chip.MC as DisplayObject : null;
+					if (!chip || !ps || !token || !token.visible || chip.Held || chip.Pressed || !ps.exist)
+					{
+						continue;
+					};
+					id = ps.character ? String(ps.character) : "";
+					if (id.length < 1)
+					{
+						continue;
+					};
+					icon = hash[id] as DisplayObject;
+					if (!icon || !icon.visible || !icon.parent || icon.x < -1000)
+					{
+						continue;
+					};
+					rect = icon.getRect(icon.parent);
+					if (rect.containsPoint(new Point(token.x, token.y)))
+					{
+						continue;
+					};
+					token.x = icon.x;
+					token.y = icon.y;
+					moved += " p" + (i + 1) + "=" + id;
+				}
+				catch (chipErr:*)
+				{
+				};
+			};
+			if (moved.length > 0)
+			{
+				mod.cssLog("chip reseat" + moved);
+			};
+		}
+
 		internal function scalePlayerCursors(menu:*, scale:Number):void
 		{
 			var chips:*;

@@ -24,6 +24,19 @@ package com.mcleodgaming.ssf2.util
 		private static var s_probeListening:Boolean = false;
 		private static var s_probeDeadline:int = 0;
 		private static var s_probeConsumed:Boolean = false;
+		private static var s_probeTick:int = 0;
+
+		private static function matchRunning():Boolean
+		{
+			try
+			{
+				return Boolean(EngineRefs.ssf2("controllers.GameController")["stageData"]);
+			}
+			catch (e:*)
+			{
+			};
+			return false;
+		}
 
 		public static function resetSession():void
 		{
@@ -63,7 +76,12 @@ package com.mcleodgaming.ssf2.util
 		private static function onProbeFrame(e:Event):void
 		{
 			var root:*;
-			if (getTimer() > s_probeDeadline)
+			s_probeTick++;
+			if (s_probeTick % 30 != 0 && getTimer() <= s_probeDeadline)
+			{
+				return;
+			};
+			if (getTimer() > s_probeDeadline || matchRunning())
 			{
 				root = e ? e.currentTarget : null;
 				if (root)

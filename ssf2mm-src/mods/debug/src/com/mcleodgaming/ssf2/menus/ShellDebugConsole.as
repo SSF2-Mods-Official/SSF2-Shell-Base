@@ -8,10 +8,11 @@ package com.mcleodgaming.ssf2.menus
     import com.mcleodgaming.ssf2.interfaces.IDebugConsole;
     import flash.text.TextField;
     import com.mcleodgaming.ssf2.util.ResourceManager;
-    import com.mcleodgaming.ssf2.util.GameLog;
+    import ssf2mm.shared.EngineRefs;
     import com.mcleodgaming.ssf2.Main;
     import flash.events.KeyboardEvent;
     import flash.events.Event;
+    import flash.utils.getTimer;
     import com.mcleodgaming.ssf2.util.Key;
     import com.adobe.utils.StringUtil;
     import com.mcleodgaming.ssf2.controllers.GameController;
@@ -68,6 +69,7 @@ package com.mcleodgaming.ssf2.menus
         internal var m_disableKeyCapture:Boolean;
         internal var m_knockbackCapture:Boolean;
         internal var m_alerts:Boolean;
+        private var m_lastToggleTime:int = -1000;
 
         public function ShellDebugConsole()
         {
@@ -85,7 +87,7 @@ package com.mcleodgaming.ssf2.menus
                 trace("[debug] console init failed: " + err);
                 try
                 {
-                    GameLog.write("[debug] console init failed: " + err);
+                    EngineRefs.gameLog("[debug] console init failed: " + err);
                 }
                 catch (logErr:*)
                 {
@@ -99,10 +101,10 @@ package com.mcleodgaming.ssf2.menus
             m_subMenu = ResourceManager.getLibraryMC("debug_console");
             if (!m_subMenu)
             {
-                GameLog.write("[debug] console clip missing; console disabled");
+                EngineRefs.gameLog("[debug] console clip missing; console disabled");
                 return;
             };
-            GameLog.write("[debug] console ready debug=" + Main.DEBUG);
+            EngineRefs.gameLog("[debug] console ready debug=" + Main.DEBUG);
             this.m_input = m_subMenu.input;
             this.m_output = m_subMenu.output;
             this.m_output.text = "";
@@ -148,6 +150,7 @@ package com.mcleodgaming.ssf2.menus
             this.m_commands["capture"] = settings.capture;
             this.m_commands["print"] = match.print;
             this.m_commands["generate"] = match.generate;
+            this.m_commands["winmode"] = match.winmode;
             this.m_commands["debug"] = settings.debug;
             this.m_commands["config"] = settings.config;
             this.m_commands["hack"] = hacks.hack;
@@ -248,10 +251,16 @@ package com.mcleodgaming.ssf2.menus
 
         override public function forceShow():void
         {
+            var now:int = getTimer();
+            if (now - this.m_lastToggleTime < 50)
+            {
+                return;
+            };
             if ((!(this.m_enabled)))
             {
                 this.show();
                 this.m_enabled = true;
+                this.m_lastToggleTime = now;
             };
         }
 
@@ -261,8 +270,22 @@ package com.mcleodgaming.ssf2.menus
             {
                 return;
             };
+            if (e.keyCode == 120)
+            {
+                if (this.m_commands && this.m_commands["winmode"] != null)
+                {
+                    this.m_commands["winmode"]();
+                };
+                return;
+            };
             if (e.keyCode == 192)
             {
+                var now:int = getTimer();
+                if (now - this.m_lastToggleTime < 50)
+                {
+                    return;
+                };
+                this.m_lastToggleTime = now;
                 if (this.m_enabled)
                 {
                     this.removeSelf();
@@ -270,11 +293,8 @@ package com.mcleodgaming.ssf2.menus
                 }
                 else
                 {
-                    if (Main.DEBUG)
-                    {
-                        this.show();
-                        this.m_enabled = (!(this.m_enabled));
-                    };
+                    this.show();
+                    this.m_enabled = (!(this.m_enabled));
                 };
             };
         }
@@ -414,10 +434,13 @@ package com.mcleodgaming.ssf2.menus
             this.m_input.text = "";
         }
 
-        private function exit(... args):void
+        public function exit(... args):void
         {
-            this.removeSelf();
-            this.m_enabled = false;
+            if (this.m_enabled)
+            {
+                this.removeSelf();
+                this.m_enabled = false;
+            };
         }
 
         private function clear(... args):void
