@@ -1342,6 +1342,10 @@ package com.sbxmod.paletteMaker
 				{
 					try
 					{
+						if (Boolean(stockIcon["__isSelectTemp"]))
+						{
+							Ssf2.Utils.setColorFilterCharacter(stockIcon, -1, paintName, -1, true);
+						};
 						Ssf2.Utils.setColorFilterCharacter(stockIcon, -1, paintName, -1, false);
 					}
 					catch (paintErr:Error)
@@ -1361,6 +1365,18 @@ package com.sbxmod.paletteMaker
 					Ssf2.Utils.setColorFilterCharacter(stockIcon, -1, paintName, -1, false);
 				};
 				return stockIcon;
+			};
+			try
+			{
+				var res:* = Ssf2.ResourceManager.getResourceByID ? Ssf2.ResourceManager.getResourceByID(statsName) : null;
+				if ((Ssf2.ResourceManager.isExpansionStatsName && Ssf2.ResourceManager.isExpansionStatsName(statsName))
+					|| (res && Ssf2.Resource && ("CHARACTER_EXPANSION" in Ssf2.Resource) && res.Type == Ssf2.Resource.CHARACTER_EXPANSION))
+				{
+					tryWarmExpansionGridArt(statsName);
+				};
+			}
+			catch (warmStockErr:*)
+			{
 			};
 			return Ssf2.ResourceManager.getLibraryMC("random_stock");
 		}
@@ -1414,6 +1430,24 @@ package com.sbxmod.paletteMaker
 		{
 			var st:*;
 			var icon:String;
+			var expIcon:MovieClip;
+			if (statsName && statsName != "gigabowser")
+			{
+				try
+				{
+					if (Ssf2.ModHost && Ssf2.ModHost["door"] != null)
+					{
+						expIcon = Ssf2.ModHost["door"]("expansion.getSeriesIconMC", [statsName], null) as MovieClip;
+						if (expIcon)
+						{
+							return expIcon;
+						};
+					};
+				}
+				catch (expSeriesErr:*)
+				{
+				};
+			};
 			try
 			{
 				st = Ssf2.Stats.getStats(statsName == "gigabowser" ? "bowser" : statsName);
@@ -1642,14 +1676,67 @@ package com.sbxmod.paletteMaker
 				var statsName:String = allCharacters[i];
 				if(statsName !== "random")
 				{
+					var stRow:* = Ssf2.Stats.getStats(statsName);
+					if (stRow && ("V9B" in stRow) && Boolean(stRow.V9B))
+					{
+						continue;
+					};
+					try
+					{
+						if (Ssf2.ModHost && Ssf2.ModHost["door"] != null
+							&& Boolean(Ssf2.ModHost["door"]("expansion.isV09b", [statsName], false)))
+						{
+							continue;
+						};
+					}
+					catch (v9bDoorErr:*)
+					{
+					};
 					var obj:Object = Ssf2.ResourceManager.getCostume(statsName, null, 1);
 					if (obj && ("paletteSwap" in obj)) 
 					{
 						compatibleList.push(statsName);
+						try
+						{
+							var rowRes:* = Ssf2.ResourceManager.getResourceByID ? Ssf2.ResourceManager.getResourceByID(statsName) : null;
+							if ((Ssf2.ResourceManager.isExpansionStatsName && Ssf2.ResourceManager.isExpansionStatsName(statsName))
+								|| (rowRes && Ssf2.Resource && ("CHARACTER_EXPANSION" in Ssf2.Resource) && rowRes.Type == Ssf2.Resource.CHARACTER_EXPANSION))
+							{
+								tryWarmExpansionGridArt(statsName);
+							};
+						}
+						catch (warmRowErr:*)
+						{
+						};
 					};
 				};
 			};
-			// Loaded expansion packs: primary form only (first characters[] entry).
+			// Beta expansion packs from roster-index (deferred SWFs — TotalExpansions is 0 before load).
+			try
+			{
+				if (Ssf2.ModHost && Ssf2.ModHost["door"] != null)
+				{
+					var betaIds:Array = Ssf2.ModHost["door"]("expansion.betaRosterIds", [], null) as Array;
+					if (betaIds)
+					{
+						var bi:int = 0;
+						while (bi < betaIds.length)
+						{
+							var betaId:String = String(betaIds[bi] || "");
+							if (betaId && compatibleList.indexOf(betaId) < 0)
+							{
+								compatibleList.push(betaId);
+								tryWarmExpansionGridArt(betaId);
+							};
+							bi++;
+						};
+					};
+				};
+			}
+			catch (betaIdsErr:*)
+			{
+			};
+			// Loaded expansion packs: primary form only (first characters[] entry), excluding v0.9b packs.
 			// Secondary forms (e.g. Super Vegeta) stay in Stats for transforms.
 			ei = 0;
 			while (ei < Ssf2.ResourceManager.TotalExpansions)
@@ -1659,9 +1746,34 @@ package com.sbxmod.paletteMaker
 				{
 					expObj = expChars[0];
 					expName = ((expObj && expObj.cData) ? expObj.cData.statsName : null);
-					if (((expName) && (compatibleList.indexOf(expName) < 0)))
+					if (expName && compatibleList.indexOf(expName) < 0)
 					{
-						compatibleList.push(expName);
+						var isV9b:Boolean = Boolean(expObj.cData
+							&& ((("v9b" in expObj.cData) && expObj.cData.v9b)
+								|| (("v09b" in expObj.cData) && expObj.cData.v09b)));
+						var stExp:* = Ssf2.Stats.getStats(expName);
+						if (!isV9b && stExp && ("V9B" in stExp))
+						{
+							isV9b = Boolean(stExp.V9B);
+						};
+						if (!isV9b)
+						{
+							try
+							{
+								if (Ssf2.ModHost && Ssf2.ModHost["door"] != null)
+								{
+									isV9b = Boolean(Ssf2.ModHost["door"]("expansion.isV09b", [expName], false));
+								};
+							}
+							catch (v9bExpDoorErr:*)
+							{
+							};
+						};
+						if (!isV9b)
+						{
+							compatibleList.push(expName);
+							tryWarmExpansionGridArt(expName);
+						};
 					};
 				};
 				ei++;
@@ -1753,6 +1865,89 @@ package com.sbxmod.paletteMaker
 			{
 				delete paletteData["author"];
 				paletteData["info"] = costumeName;
+			};
+			try
+			{
+				var packPath:String = (Ssf2.ModHost && Ssf2.ModHost["door"] != null)
+					? String(Ssf2.ModHost["door"]("expansion.packFolderPath", [statsName], "") || "")
+					: "";
+				if (packPath)
+				{
+					var packDir:File = new File(packPath);
+					if (packDir.exists && packDir.isDirectory)
+					{
+						var packCostumesFile:File = packDir.resolvePath("costumes.json");
+						var rootObj:* = null;
+						var packList:Array = null;
+						if (packCostumesFile.exists)
+						{
+							var pfs:FileStream = new FileStream();
+							pfs.open(packCostumesFile, FileMode.READ);
+							var pRaw:String = pfs.readUTFBytes(pfs.bytesAvailable);
+							pfs.close();
+							try
+							{
+								rootObj = JSON.parse(pRaw);
+							}
+							catch (parsePackErr:*)
+							{
+								rootObj = null;
+							};
+						};
+						if (rootObj is Array)
+						{
+							packList = rootObj as Array;
+						}
+						else if (rootObj && (rootObj.costumes is Array))
+						{
+							packList = rootObj.costumes as Array;
+						}
+						else
+						{
+							packList = [];
+							rootObj = packList;
+						};
+						var savedPackIdx:int = -1;
+						var pi:int = 0;
+						while (pi < packList.length)
+						{
+							var existingPackItem:Object = packList[pi];
+							if (existingPackItem && !existingPackItem.base && !existingPackItem.team
+								&& String(existingPackItem.profile || "") == costumeName)
+							{
+								packList[pi] = paletteData;
+								savedPackIdx = pi;
+								break;
+							};
+							pi++;
+						};
+						if (savedPackIdx < 0)
+						{
+							if (atIndex >= 0 && atIndex < packList.length && packList[atIndex] && !packList[atIndex].base && !packList[atIndex].team)
+							{
+								packList[atIndex] = paletteData;
+								savedPackIdx = atIndex;
+							}
+							else
+							{
+								savedPackIdx = packList.length;
+								packList.push(paletteData);
+							};
+						};
+						var outFs:FileStream = new FileStream();
+						outFs.open(packCostumesFile, FileMode.WRITE);
+						outFs.writeUTFBytes(JSON.stringify(rootObj, null, 2));
+						outFs.close();
+						if (Ssf2.ModHost && Ssf2.ModHost["door"] != null)
+						{
+							Ssf2.ModHost["door"]("expansion.reloadPackCostumes", [statsName], null);
+						};
+						return savedPackIdx;
+					};
+				};
+			}
+			catch (packSaveErr:*)
+			{
 			};
 			if (!folder.exists) 
 			{

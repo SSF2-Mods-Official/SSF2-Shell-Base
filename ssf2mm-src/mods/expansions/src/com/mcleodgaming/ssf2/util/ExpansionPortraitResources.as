@@ -25,6 +25,10 @@ package com.mcleodgaming.ssf2.util
 
       public static function getExpansionStockBitmapData(statsName:String) : BitmapData
       {
+         if(!statsName || ExpansionPickReadyRules.isVanillaRosterId(statsName))
+         {
+            return null;
+         }
          if(Boolean(statsName) && Boolean(ResourceManager.m_expansionStockBitmapData[statsName]))
          {
             return ResourceManager.m_expansionStockBitmapData[statsName] as BitmapData;
@@ -43,6 +47,10 @@ package com.mcleodgaming.ssf2.util
 
       public static function getExpansionStockMC(statsName:String) : MovieClip
       {
+         if(!statsName || ExpansionPickReadyRules.isVanillaRosterId(statsName))
+         {
+            return null;
+         }
          var donorClip:MovieClip = ExpansionLibraryResources.donorLibraryMC(statsName,"_stock");
          var folderMc:MovieClip = null;
          if(Boolean(donorClip))
@@ -147,7 +155,7 @@ package com.mcleodgaming.ssf2.util
          mat.scale(scale,scale);
          mat.translate((targetW - sw) * 0.5,(targetH - sh) * 0.5);
          out = new BitmapData(int(Math.ceil(targetW)),int(Math.ceil(targetH)),true,0);
-         out.draw(cropped,mat,null,null,null,true);
+         out.draw(cropped,mat,null,null,null,false);
          cropped.dispose();
          wrap = new MovieClip();
          bmp = new Bitmap(out);
@@ -155,6 +163,7 @@ package com.mcleodgaming.ssf2.util
          bmp.x = -targetW * 0.5;
          bmp.y = -targetH * 0.5;
          wrap.addChild(bmp);
+         wrap["__isSelectTemp"] = true;
          GameLog.write("[real_expansions] stock temp via=select_src size=" + int(targetW) + "x" + int(targetH));
          return wrap;
       }
@@ -165,7 +174,7 @@ package com.mcleodgaming.ssf2.util
          {
             return null;
          }
-         if(!statsName)
+         if(!statsName || ExpansionPickReadyRules.isVanillaRosterId(statsName))
          {
             return null;
          }
@@ -783,7 +792,7 @@ package com.mcleodgaming.ssf2.util
          var bmp:Bitmap = null;
          var svg:String = null;
          var icon:MovieClip = null;
-         if(!statsName)
+         if(!statsName || ExpansionPickReadyRules.isVanillaRosterId(statsName))
          {
             return null;
          }

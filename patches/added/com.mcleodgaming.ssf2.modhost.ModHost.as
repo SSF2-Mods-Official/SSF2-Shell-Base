@@ -476,7 +476,7 @@ package com.mcleodgaming.ssf2.modhost
          {
             return folderInfoEnabled(_loc3_.folderPath);
          }
-         if(_loc3_.essential)
+         if(_loc3_.essential && param1 != "rumble")
          {
             return true;
          }
@@ -485,6 +485,10 @@ package com.mcleodgaming.ssf2.modhost
          if(Boolean(_loc2_) && _loc2_[param1] !== undefined)
          {
             return Boolean(_loc2_[param1]);
+         }
+         if(_loc3_.essential)
+         {
+            return true;
          }
          if(Boolean(_loc3_))
          {
@@ -1778,13 +1782,8 @@ package com.mcleodgaming.ssf2.modhost
          i = 0;
          var fn:Function = null;
          var list:Array = m_hookListeners[hookId] as Array;
-         if(hookId == "MATCH_START" && Boolean(ctx) && Boolean(ctx.stageData))
+         if(hookId == "MATCH_END" || hookId == "MODE_END")
          {
-            SpriteSheetFighter.onMatchStart(ctx.stageData);
-         }
-         else if(hookId == "MATCH_END" || hookId == "MODE_END")
-         {
-            SpriteSheetFighter.onMatchEnd();
             GameLogCtl.flush();
          }
          else if(hookId == "STATS_SYNC")

@@ -37,6 +37,7 @@ package com.mcleodgaming.ssf2.menus
     import com.mcleodgaming.ssf2.api.SSF2API;
     import com.mcleodgaming.ssf2.modes.AllStarMode;
     import com.mcleodgaming.ssf2.modes.ClassicMode;
+    import ssf2mm.shared.EngineRefs;
     import flash.display.MovieClip;
     import com.mcleodgaming.ssf2.util.*;
     import com.mcleodgaming.ssf2.engine.*;
@@ -405,6 +406,27 @@ package com.mcleodgaming.ssf2.menus
                 };
             };
             this.c.exit();
+        }
+
+        public function peril(... args):void
+        {
+            var modHostCls:* = ssf2mm.shared.EngineRefs.ModHost;
+            if (!modHostCls)
+            {
+                this.writeLine("Error, ModHost not available");
+                return;
+            };
+            var res:* = modHostCls.door("classic_plus.cmd", [args], null);
+            if (res == null)
+            {
+                this.writeLine("Error, classic_mode_plus mod is not loaded/enabled");
+                return;
+            };
+            var lines:Array = String(res).split("\n");
+            for (var i:int = 0; i < lines.length; i++)
+            {
+                this.writeLine(lines[i]);
+            };
         }
     }
 }

@@ -304,7 +304,7 @@ package com.sbxmod.paletteMaker
 			{
 				name = String(names[i]);
 				i++;
-				if (!name || name.indexOf("_fla::") != -1 || name.indexOf(".fla::") != -1)
+				if (!name || name == "Main" || name.indexOf("_fla::") != -1 || name.indexOf(".fla::") != -1)
 				{
 					continue;
 				};
@@ -436,6 +436,12 @@ package com.sbxmod.paletteMaker
 		private var warmIncrementalState:Object = null;
 
 		protected var warmIncrementalRestore:Object = null;
+
+		protected var studioUniqueScanState:Object = null;
+
+		protected var uniquePaScanStatsName:String = null;
+
+		protected var uniquePaScanMTime:Number = 0;
 
 		/**
 		 * Build/save discover color cache for a character without opening the editor.
@@ -801,6 +807,187 @@ package com.sbxmod.paletteMaker
 			statsName = prevStats;
 			persistUniqueSpriteCache(selected, mtime);
 			return selected;
+		}
+
+		/** Start time-sliced unique-sprite scan in studio; returns false on cache hit/complete. */
+		protected function beginStudioUniqueSpriteScan(forceRescan:Boolean):Boolean
+		{
+			var mtime:Number;
+			var cached:Array;
+			var hydrated:Array;
+			var scanName:String;
+			var linkages:Array;
+			var paletteColors:Array;
+			var res:*;
+			var charDomain:ApplicationDomain;
+			studioUniqueScanState = null;
+			if (!statsName)
+			{
+				uniquePaCoverCache = [];
+				return false;
+			};
+			scanName = PaletteMakerUtils.getUniqueSpriteScanStatsName(statsName);
+			mtime = PaletteMakerUtils.getCharacterResourceMTime(scanName);
+			if (!forceRescan)
+			{
+				cached = SpriteCacheStore.loadUniqueSpriteCacheForUse(statsName, mtime);
+				if (cached != null)
+				{
+					if (cached.length == 0)
+					{
+						PaletteMakerUtils.cacheDebugLog("unique EMPTY cache stats=" + statsName);
+						uniquePaCoverCache = [];
+						uniquePaScanStatsName = scanName;
+						uniquePaScanMTime = mtime;
+						return false;
+					};
+					hydrated = hydrateUniqueSpriteCache(cached);
+					if (hydrated && hydrated.length > 0)
+					{
+						hydrated = LinkedFormPaint.selectUniqueStrip(hydrated, collectPaColors());
+						if (!suppressUniqueSpriteNotify)
+						{
+							try
+							{
+								Ssf2.MultiplayerManager.notify("Unique sprites: loaded cache (" + hydrated.length + ")");
+							}
+							catch (notifyErr:Error)
+							{
+							};
+						};
+						uniquePaCoverCache = hydrated;
+						uniquePaScanStatsName = scanName;
+						uniquePaScanMTime = mtime;
+						return false;
+					};
+				};
+			};
+			PaletteMakerUtils.cacheDebugLog("RESCAN unique(inc) stats=" + statsName + " scanName=" + scanName
+				+ " forceRescan=" + forceRescan + " declinedBatch=" + PaletteMakerUtils.userDeclinedBatchCache);
+			linkages = buildCharacterLinkageList(scanName);
+			charDomain = null;
+			try
+			{
+				res = PaletteMakerUtils.getCharacterResource(scanName, true);
+				if (res && res.MC && res.MC.loaderInfo)
+				{
+					charDomain = res.MC.loaderInfo.applicationDomain;
+				};
+			}
+			catch (domErr:*)
+			{
+				charDomain = null;
+			};
+			try
+			{
+				paletteColors = collectUniquePaletteColors();
+			}
+			catch (colErr:Error)
+			{
+				paletteColors = [];
+			};
+			if (!paletteColors)
+			{
+				paletteColors = [];
+			};
+			if (!linkages || linkages.length == 0)
+			{
+				uniquePaCoverCache = [];
+				uniquePaScanStatsName = scanName;
+				uniquePaScanMTime = mtime;
+				persistUniqueSpriteCache([], mtime);
+				return false;
+			};
+			studioUniqueScanState = {
+				"scanName": scanName,
+				"origStatsName": statsName,
+				"mtime": mtime,
+				"paletteColors": paletteColors,
+				"linkages": linkages,
+				"linkageIndex": 0,
+				"out": [],
+				"seenBitmaps": new Dictionary(true),
+				"covered": {},
+				"need": paletteColors.length,
+				"charDomain": charDomain,
+				"t0": getTimer()
+			};
+			PaletteLoadingScreen.setProgress(0.88, "Scanning sprites (0/" + linkages.length + ")...");
+			return true;
+		}
+
+		/** Advance time-sliced studio unique-sprite scan; returns true while more frames remain. */
+		protected function stepStudioUniqueSpriteScan(budgetMs:int = 30):Boolean
+		{
+			var st:Object;
+			var linkages:Array;
+			var paletteColors:Array;
+			var out:Array;
+			var seenBitmaps:Dictionary;
+			var covered:Object;
+			var need:int;
+			var charDomain:ApplicationDomain;
+			var i:int;
+			var frameT0:int;
+			var linkage:String;
+			var prevStats:String;
+			var selected:Array;
+			var pct:Number;
+			st = studioUniqueScanState;
+			if (!st)
+			{
+				return false;
+			};
+			linkages = st.linkages as Array;
+			paletteColors = st.paletteColors as Array;
+			out = st.out as Array;
+			seenBitmaps = st.seenBitmaps as Dictionary;
+			covered = st.covered as Object;
+			need = int(st.need);
+			charDomain = st.charDomain as ApplicationDomain;
+			i = int(st.linkageIndex);
+			frameT0 = getTimer();
+			while (i < linkages.length)
+			{
+				linkage = String(linkages[i]);
+				scanLibraryLinkageBitmaps(linkage, paletteColors, out, seenBitmaps, covered, need, null, charDomain);
+				i++;
+				if ((getTimer() - frameT0) >= budgetMs)
+				{
+					break;
+				};
+			};
+			st.linkageIndex = i;
+			pct = 0.88 + 0.11 * (i / Math.max(1, linkages.length));
+			PaletteLoadingScreen.setProgress(pct, "Scanning sprites (" + i + "/" + linkages.length + ")...");
+			if (i < linkages.length)
+			{
+				return true;
+			};
+			prevStats = statsName;
+			statsName = String(st.scanName);
+			try
+			{
+				selected = selectCoveringFromCandidates(paletteColors, out);
+			}
+			catch (selErr:Error)
+			{
+				selected = [];
+			}
+			finally
+			{
+				statsName = prevStats;
+			};
+			persistUniqueSpriteCache(selected, Number(st.mtime));
+			uniquePaCoverCache = selected;
+			uniquePaScanStatsName = String(st.scanName);
+			uniquePaScanMTime = Number(st.mtime);
+			Ssf2.gameLog("[Palette Maker] unique scan stats=" + String(st.scanName)
+				+ " ms=" + (getTimer() - int(st.t0))
+				+ " scanned=" + i + "/" + linkages.length
+				+ " cands=" + out.length);
+			studioUniqueScanState = null;
+			return false;
 		}
 
 		/** True when Goku-family strip cache lacks library beam linkages (b1/b2/…). */
@@ -1806,7 +1993,7 @@ package com.sbxmod.paletteMaker
 			{
 				name = String(names[i]);
 				i++;
-				if (!name || name.indexOf("_fla::") != -1 || name.indexOf(".fla::") != -1)
+				if (!name || name == "Main" || name.indexOf("_fla::") != -1 || name.indexOf(".fla::") != -1)
 				{
 					continue;
 				};
@@ -1942,17 +2129,38 @@ package com.sbxmod.paletteMaker
 			var covered:Object;
 			var need:int;
 			var i:int;
+			var res:*;
+			var charDomain:ApplicationDomain;
+			var t0:int;
 			seenBitmaps = new Dictionary(true);
 			covered = {};
 			need = paletteColors ? paletteColors.length : 0;
 			linkages = buildCharacterLinkageList(statsName);
+			charDomain = null;
+			try
+			{
+				res = PaletteMakerUtils.getCharacterResource(statsName, true);
+				if (res && res.MC && res.MC.loaderInfo)
+				{
+					charDomain = res.MC.loaderInfo.applicationDomain;
+				};
+			}
+			catch (domErr:*)
+			{
+				charDomain = null;
+			};
+			t0 = getTimer();
 			i = 0;
 			while (i < linkages.length)
 			{
 				linkage = String(linkages[i]);
-				scanLibraryLinkageBitmaps(linkage, paletteColors, out, seenBitmaps, covered, need, null);
+				scanLibraryLinkageBitmaps(linkage, paletteColors, out, seenBitmaps, covered, need, null, charDomain);
 				i++;
 			};
+			Ssf2.gameLog("[Palette Maker] unique scan stats=" + statsName
+				+ " ms=" + (getTimer() - t0)
+				+ " scanned=" + i + "/" + linkages.length
+				+ " cands=" + out.length);
 			return out;
 		}
 
@@ -2149,7 +2357,7 @@ package com.sbxmod.paletteMaker
 			linkages.push(linkage);
 		}
 
-		private function scanLibraryLinkageBitmaps(linkage:String, paletteColors:Array, out:Array, seenBitmaps:Dictionary, covered:Object=null, need:int=0, paFingerprints:Object=null):void
+		private function scanLibraryLinkageBitmaps(linkage:String, paletteColors:Array, out:Array, seenBitmaps:Dictionary, covered:Object=null, need:int=0, paFingerprints:Object=null, charDomain:ApplicationDomain=null):void
 		{
 			var mc:MovieClip;
 			var bitmaps:Array;
@@ -2163,7 +2371,14 @@ package com.sbxmod.paletteMaker
 			};
 			try
 			{
-				cls = Ssf2.ResourceManager.getLibraryClass(linkage);
+				if (charDomain && charDomain.hasDefinition(linkage))
+				{
+					cls = charDomain.getDefinition(linkage) as Class;
+				}
+				else
+				{
+					cls = Ssf2.ResourceManager.getLibraryClass(linkage);
+				};
 			}
 			catch (clsErr:Error)
 			{

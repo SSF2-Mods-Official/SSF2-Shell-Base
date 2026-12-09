@@ -155,9 +155,9 @@ package com.sbxmod.paletteMaker
 		private static const SELECT_HIGHLIGHT_DURATION_MS:int = 1100;
 		
 		private var wasGamePaused:Boolean = false;
-		private var uniquePaScanStatsName:String = null;
-		private var uniquePaScanMTime:Number = 0;
 		private var pendingUniquePaRefresh:Boolean = false;
+		private var pendingStudioReveal:Boolean = false;
+		private var studioReadyFrames:int = 0;
 		private var s_lastLoggedBakedMc:String = "";
 		private var s_lastLoggedBakedHadPixels:Boolean = false;
 		private var fxGroupSeq:int = 1;
@@ -292,6 +292,9 @@ package com.sbxmod.paletteMaker
 			uniquePaCoverCache = null;
 			uniquePaScanStatsName = null;
 			uniquePaScanMTime = 0;
+			studioUniqueScanState = null;
+			pendingStudioReveal = false;
+			studioReadyFrames = 0;
 			var rmCostume:Object = null;
 			try { rmCostume = Ssf2.ResourceManager.getCostume(statsName, null); } catch(err:Error) { }
 			var loadedBaseCostumeData:Object = getPaletteMakerBaseCostumeData(statsName, rmCostume);
@@ -302,6 +305,7 @@ package com.sbxmod.paletteMaker
 				+ " declinedBatch=" + PaletteMakerUtils.userDeclinedBatchCache);
 			mixedBaseRgbSet = null;
 			invalidateHotPalettes();
+			PaletteLoadingScreen.setProgress(0.40, "Loading palettes...");
 			discoverAndMergeMissingSwatchColors();
 			refreshSheetPaletteOrder();
 			// One form on screen. Partner palette comes from pairing on save.
@@ -313,8 +317,9 @@ package com.sbxmod.paletteMaker
 			setAuthorNameText("");
 			refreshAllSwatchTriangles();
 			Ssf2.Utils.setBrightness(m_subMenu.save_btn, -75);
-			startGame(null);
 			sessionActive = true;
+			PaletteLoadingScreen.setProgress(0.65, "Loading studio...");
+			startGame(null);
 			pushPaletteMakerDiscordPresence();
 			if (settingAlwaysIsolate)
 			{
@@ -385,6 +390,8 @@ package com.sbxmod.paletteMaker
         {
             super.killEvents();
 			sessionActive = false;
+			studioUniqueScanState = null;
+			pendingStudioReveal = false;
 			endStudioErrorSuppress();
 			if (Ssf2.Main.Root && Ssf2.Main.Root.stage)
 			{
@@ -592,15 +599,42 @@ package com.sbxmod.paletteMaker
 				{
 					tryGenerateAutoGroups();
 				};
-				if (pendingUniquePaRefresh && settingShowUniquePaSprites && player)
+				if (studioUniqueScanState != null)
+				{
+					if (!stepStudioUniqueSpriteScan(60))
+					{
+						populateUniquePaSpritesFromCache();
+					};
+				}
+				else if (pendingUniquePaRefresh && settingShowUniquePaSprites && player)
 				{
 					pendingUniquePaRefresh = false;
-					refreshUniquePaSprites(false);
+					if (!recolorEffectsMode)
+					{
+						if (!beginStudioUniqueSpriteScan(false))
+						{
+							populateUniquePaSpritesFromCache();
+						};
+					}
+					else
+					{
+						refreshUniquePaSprites(false);
+					};
 				}
 				else if (uniquePaRelayoutFrames > 0 && uniquePaHost && uniquePaSprites && uniquePaSprites.length > 0)
 				{
 					uniquePaRelayoutFrames--;
 					layoutAllUniquePaSprites(null);
+				};
+				if (pendingStudioReveal && player != null && !pendingUniquePaRefresh && studioUniqueScanState == null)
+				{
+					studioReadyFrames++;
+					if (studioReadyFrames >= 3)
+					{
+						pendingStudioReveal = false;
+						PaletteLoadingScreen.setProgress(1.0, "Ready!");
+						PaletteLoadingScreen.revealStudioFromLoadingScreen();
+					};
 				};
 				if (unchangedHighlightsDirty && !draggingSlider && !pulseActive)
 				{
@@ -1476,13 +1510,14 @@ package com.sbxmod.paletteMaker
 				toLoad = toLoad.concat(PaletteMakerUtils.toCharacterResourceIds(charIds));
 			};
 			Ssf2.ResourceManager.queueResources(toLoad);
-			// Outro covers stage load (Vault already started intro with show=true).
-			PaletteMakerUtils.showPaletteMakerLoadingScreen(statsName, false);
+			PaletteLoadingScreen.ensurePaletteMakerLoadingScreenFront();
+			PaletteLoadingScreen.setProgress(0.70, "Loading stage...");
 			Ssf2.ResourceManager.load({"oncomplete":startMatch,"flushUnused":true});
 		}
 
 		private function startMatch(e:*=null):void
 		{
+			PaletteLoadingScreen.setProgress(0.85, "Preparing character...");
 			ensureRestAreaGlobals();
 			try {
 				Ssf2.GameController.startMatch(m_game);
@@ -1508,8 +1543,9 @@ package com.sbxmod.paletteMaker
 			{
 				matchRestAreaZoom();
 			};
-			// Studio ready — clear cover so entrance isn't buried by black outro frames.
-			PaletteLoadingScreen.revealStudioFromLoadingScreen();
+			PaletteLoadingScreen.setProgress(0.90, "Building sprites...");
+			pendingStudioReveal = true;
+			studioReadyFrames = 0;
 			pushPaletteMakerDiscordPresence();
 		}
 
@@ -3135,6 +3171,9 @@ package com.sbxmod.paletteMaker
 			uniquePaCoverCache = null;
 			uniquePaScanStatsName = null;
 			uniquePaScanMTime = 0;
+			studioUniqueScanState = null;
+			pendingStudioReveal = false;
+			studioReadyFrames = 0;
 			pendingUniquePaRefresh = false;
 			mixedBaseRgbSet = null;
 			invalidateHotPalettes();
@@ -7645,11 +7684,6 @@ package com.sbxmod.paletteMaker
 
 		private function refreshUniquePaSprites(forceRescan:Boolean=false):void
 		{
-			var selected:Array;
-			var i:int;
-			var disp:DisplayObject;
-			var cand:Object;
-			var anchor:Point;
 			clearUniquePaSprites();
 			if (!settingShowUniquePaSprites || !PAContainer || !currentPaletteData || !statsName)
 			{
@@ -7683,6 +7717,20 @@ package com.sbxmod.paletteMaker
 			else if (recolorEffectsMode && effectPaCoverCache)
 			{
 				uniquePaCoverCache = effectPaCoverCache;
+			};
+			populateUniquePaSpritesFromCache();
+		}
+
+		private function populateUniquePaSpritesFromCache():void
+		{
+			var selected:Array;
+			var i:int;
+			var disp:DisplayObject;
+			var cand:Object;
+			var anchor:Point;
+			if (!settingShowUniquePaSprites || !PAContainer || !currentPaletteData || !statsName || !player)
+			{
+				return;
 			};
 			// Shared scan SWF (zelda/sheik, bowser/giga) can hold both forms — keep opened form only.
 			if (!recolorEffectsMode && uniquePaCoverCache && statsName)

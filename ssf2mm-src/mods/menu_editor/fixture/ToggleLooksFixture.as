@@ -30,7 +30,7 @@ package
 		{
 			var stream:FileStream;
 			stream = new FileStream();
-			stream.open(new File("C:/Users/glwex/Documents/GitHub/SSF2 Shell Base/ssf2mm-src/mods/menu_editor/fixture/toggle-looks-log.txt"), FileMode.APPEND);
+			stream.open(File.applicationStorageDirectory.resolvePath("toggle-looks-log.txt"), FileMode.APPEND);
 			stream.writeUTFBytes(text + "\n");
 			stream.close();
 		}

@@ -972,6 +972,7 @@ package com.sbxmod.paletteMaker
 				return found;
 			};
 			n = vec.length;
+			var uniqCount:int = 0;
 			j = 0;
 			while (j < n)
 			{
@@ -987,6 +988,11 @@ package com.sbxmod.paletteMaker
 						else
 						{
 							counts[p] = 1;
+							uniqCount++;
+							if (uniqCount > 512)
+							{
+								return [];
+							};
 						};
 					};
 				}
@@ -999,6 +1005,11 @@ package com.sbxmod.paletteMaker
 					else
 					{
 						counts[p] = 1;
+						uniqCount++;
+						if (uniqCount > 512)
+						{
+							return [];
+						};
 					};
 				};
 				j++;

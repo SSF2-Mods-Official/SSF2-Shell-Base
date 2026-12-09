@@ -1,9 +1,9 @@
 # Same loadBytes call ModHost uses. Result file last line is OK when expansions reaches step=init.
 $here = $PSScriptRoot
 $root = Resolve-Path (Join-Path $here "..\..\..\..\..")
-$java = "C:\Users\glwex\Documents\GitHub\Next2Flash\toolchain\jre\bin\java.exe"
-$jar = "C:\Users\glwex\Documents\GitHub\Next2Flash\toolchain\asconfigc\asconfigc.jar"
-$sdk = "C:\Users\glwex\Documents\GitHub\Next2Flash\toolchain\aflex_lite"
+$java = "..\Next2Flash\toolchain\jre\bin\java.exe"
+$jar = "..\Next2Flash\toolchain\asconfigc\asconfigc.jar"
+$sdk = "..\Next2Flash\toolchain\aflex_lite"
 $adl = "C:\aflex_sdk\bin\adl.exe"
 if (-not (Test-Path $adl)) { $adl = Join-Path $sdk "bin\adl.exe" }
 Copy-Item -Force (Join-Path $root "shell\data\ssf2mm\expansions.swf") (Join-Path $here "expansions.swf")

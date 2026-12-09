@@ -232,6 +232,7 @@ package com.sbxmod.paletteMaker
 				});
 				invalidateUniqueCacheMemo(statsName);
 				updateCacheManifestUnique(statsName, mtime, characterHash(statsName));
+				writePackBinCache(statsName, null, items);
 			}
 			catch (err:Error)
 			{
@@ -915,6 +916,109 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
+		internal static function packBinCacheFile(statsName:String):File
+		{
+			var path:String;
+			var dir:File;
+			if (!statsName)
+			{
+				return null;
+			};
+			try
+			{
+				if (!Ssf2.ModHost || Ssf2.ModHost["door"] == null)
+				{
+					return null;
+				};
+				path = String(Ssf2.ModHost["door"]("expansion.packFolderPath", [statsName], "") || "");
+				if (!path)
+				{
+					return null;
+				};
+				dir = new File(path);
+				if (!dir.exists || !dir.isDirectory)
+				{
+					return null;
+				};
+				return dir.resolvePath("palette_cache.bin");
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		internal static function readPackBinCache(statsName:String):Object
+		{
+			var f:File;
+			var fs:FileStream;
+			var ba:ByteArray;
+			var obj:Object;
+			try
+			{
+				f = packBinCacheFile(statsName);
+				if (!f || !f.exists || f.size < 4)
+				{
+					return null;
+				};
+				ba = new ByteArray();
+				fs = new FileStream();
+				fs.open(f, FileMode.READ);
+				fs.readBytes(ba);
+				fs.close();
+				ba.uncompress();
+				ba.position = 0;
+				obj = ba.readObject();
+				if (obj && int(obj.version) == 1)
+				{
+					return obj;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		internal static function writePackBinCache(statsName:String, discoverObj:Object, uniqueArr:Array):void
+		{
+			var f:File;
+			var cur:Object;
+			var ba:ByteArray;
+			var fs:FileStream;
+			try
+			{
+				f = packBinCacheFile(statsName);
+				if (!f)
+				{
+					return;
+				};
+				cur = readPackBinCache(statsName);
+				if (!cur)
+				{
+					cur = { "version": 1 };
+				};
+				if (discoverObj)
+				{
+					cur.discover = discoverObj;
+				};
+				if (uniqueArr)
+				{
+					cur.unique = uniqueArr;
+				};
+				ba = new ByteArray();
+				ba.writeObject(cur);
+				ba.compress();
+				fs = new FileStream();
+				fs.open(f, FileMode.WRITE);
+				fs.writeBytes(ba);
+				fs.close();
+			}
+			catch (err:*)
+			{
+			};
+		}
+
 		internal static function discoverCacheFile(cacheKey:String):File
 		{
 			if (!cacheKey)
@@ -1153,6 +1257,11 @@ package com.sbxmod.paletteMaker
 				i++;
 			};
 			cacheDebugLog("discover MISS all keys stats=" + statsName + " declined=" + PaletteMakerUtils.userDeclinedBatchCache);
+			var binPack:Object = readPackBinCache(statsName);
+			if (binPack && binPack.discover)
+			{
+				return binPack.discover;
+			};
 			return loadDiscoverFromBuiltinPack(statsName);
 		}
 
@@ -1234,6 +1343,11 @@ package com.sbxmod.paletteMaker
 				i++;
 			};
 			cacheDebugLog("unique MISS all keys stats=" + statsName + " declined=" + PaletteMakerUtils.userDeclinedBatchCache);
+			var binPackU:Object = readPackBinCache(statsName);
+			if (binPackU && (binPackU.unique is Array))
+			{
+				return binPackU.unique as Array;
+			};
 			return loadUniqueFromBuiltinPack(statsName);
 		}
 
@@ -1380,6 +1494,11 @@ package com.sbxmod.paletteMaker
 				});
 				invalidateDiscoverCacheMemo(statsName);
 				updateCacheManifestDiscover(statsName, mtime, characterHash(statsName));
+				writePackBinCache(statsName, {
+					"swap": swap ? swap : [],
+					"swapPA": swapPA ? swapPA : [],
+					"alt": alt ? alt : []
+				}, null);
 			}
 			catch (err:Error)
 			{

@@ -9,12 +9,14 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
+	import flash.utils.ByteArray;
 	import flash.utils.getQualifiedClassName;
 	import com.mcleodgaming.ssf2.engine.Stats;
 	import com.mcleodgaming.ssf2.modhost.ModHost;
 	import com.mcleodgaming.ssf2.modhost.ModHooks;
 	import com.mcleodgaming.ssf2.util.ExpansionCharacterPacks;
 	import com.mcleodgaming.ssf2.util.ExpansionAudioResources;
+	import com.mcleodgaming.ssf2.util.ExpansionCostumeResources;
 	import com.mcleodgaming.ssf2.util.ExpansionFolderUi;
 	import com.mcleodgaming.ssf2.util.ExpansionMappingsOverlay;
 	import com.mcleodgaming.ssf2.util.ExpansionCssPaPaint;
@@ -64,6 +66,7 @@ package
 
 		/** One vanilla-library skip line per roster id (live: tails must not take Silver). */
 		private static var s_vanillaLibLogged:Object = {};
+		private static var s_v09bCache:Object = {};
 
 		private var m_host:*;
 
@@ -108,6 +111,13 @@ package
 						};
 						try
 						{
+							ExpansionCostumeResources.ensureLoadedForPack(rid);
+						}
+						catch (costumeErr:*)
+						{
+						};
+						try
+						{
 							ExpansionPickReady.ensureOnPick(rid, "costume-grid");
 						}
 						catch (pickErr:*)
@@ -124,6 +134,12 @@ package
 						{
 						};
 					});
+					host.patch("expansion.isV09b", isV09bId);
+					host.patch("expansion.betaRosterIds", getBetaRosterIds);
+					host.patch("expansion.packFolderPath", getPackFolderNativePath);
+					host.patch("expansion.reloadPackCostumes", reloadPackCostumes);
+					host.patch("expansion.whenRosterReady", whenRosterReady);
+					host.patch("expansion.getSeriesIconMC", getSeriesIconMC);
 					host.patch("expansion.whenCharselectReady", function (id:String, onReady:Function):void
 					{
 						var rid:String = String(id || "");
@@ -1808,6 +1824,359 @@ package
 				trace("[real_expansions] acceptCharacterGuid: " + err);
 			};
 			return (false);
+		}
+
+		private static function isV09bId(id:String):Boolean
+		{
+			var rid:String;
+			var st:*;
+			var RM:Class;
+			var res:*;
+			var mc:*;
+			var entry:Object;
+			var rel:String;
+			var f:File;
+			var fs:FileStream;
+			var raw:ByteArray;
+			var body:ByteArray;
+			var result:Boolean;
+			if (!id)
+			{
+				return false;
+			};
+			rid = String(id);
+			if (rid in s_v09bCache)
+			{
+				return Boolean(s_v09bCache[rid]);
+			};
+			try
+			{
+				if (ExpansionPickReadyRules.isVanillaRosterId(rid))
+				{
+					s_v09bCache[rid] = false;
+					return false;
+				};
+			}
+			catch (vanV9bErr:*)
+			{
+			};
+			try
+			{
+				st = Stats.getStats(rid);
+				if (st && ("V9B" in st) && Boolean(st.V9B))
+				{
+					s_v09bCache[rid] = true;
+					return true;
+				};
+			}
+			catch (stErr:*)
+			{
+			};
+			try
+			{
+				entry = ExpansionRosterIndex.getEntry(rid);
+				if (entry && ("IsV9b" in entry))
+				{
+					result = Boolean(entry.IsV9b);
+					s_v09bCache[rid] = result;
+					return result;
+				};
+			}
+			catch (entryErr:*)
+			{
+			};
+			try
+			{
+				RM = EngineRefs.ssf2("util.ResourceManager") as Class;
+				res = RM ? RM["getResourceByID"](rid) : null;
+				mc = res ? res["MC"] : null;
+				if (mc)
+				{
+					result = ("getChar1" in mc);
+					s_v09bCache[rid] = result;
+					return result;
+				};
+			}
+			catch (mcErr:*)
+			{
+			};
+			result = false;
+			try
+			{
+				f = null;
+				entry = ExpansionRosterIndex.getEntry(rid);
+				if (entry && entry.FighterRelative)
+				{
+					rel = String(entry.FighterRelative);
+					f = File.applicationDirectory.resolvePath(rel);
+				}
+				else if (res && res["File"])
+				{
+					rel = String(res["File"]);
+					f = new File(rel);
+					if (!f.exists)
+					{
+						f = File.applicationDirectory.resolvePath(rel);
+					};
+				};
+				if (f && f.exists)
+				{
+					raw = new ByteArray();
+					fs = new FileStream();
+					fs.open(f, FileMode.READ);
+					fs.readBytes(raw);
+					fs.close();
+					if (raw.length >= 8 && raw[0] == 0x43 && raw[1] == 0x57 && raw[2] == 0x53)
+					{
+						body = new ByteArray();
+						body.writeBytes(raw, 8, raw.length - 8);
+						body.uncompress();
+						result = byteArrayContainsAscii(body, "getChar1");
+					}
+					else if (raw.length >= 2 && raw[0] == 0x78 && (raw[1] == 0x9C || raw[1] == 0x01 || raw[1] == 0xDA))
+					{
+						raw.uncompress();
+						result = byteArrayContainsAscii(raw, "getChar1");
+					}
+					else
+					{
+						result = byteArrayContainsAscii(raw, "getChar1");
+					};
+				};
+			}
+			catch (fileErr:*)
+			{
+				result = false;
+			};
+			s_v09bCache[rid] = result;
+			return result;
+		}
+
+		private static function getBetaRosterIds():Array
+		{
+			var ids:Array;
+			var out:Array;
+			var i:int;
+			var id:String;
+			out = [];
+			try
+			{
+				ids = ExpansionRosterIndex.orderedIds();
+				if (ids)
+				{
+					i = 0;
+					while (i < ids.length)
+					{
+						id = String(ids[i] || "");
+						if (id && !ExpansionPickReadyRules.isVanillaRosterId(id) && !isV09bId(id))
+						{
+							var entry:Object = ExpansionRosterIndex.getEntry(id);
+							if (entry && Boolean(entry.HighColor))
+							{
+								i++;
+								continue;
+							};
+							out.push(id);
+						};
+						i++;
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return out;
+		}
+
+		private static function getPackFolderNativePath(id:String):String
+		{
+			var p:String;
+			if (!id)
+			{
+				return "";
+			};
+			try
+			{
+				p = packFolderPath(id);
+				if (p)
+				{
+					return p;
+				};
+			}
+			catch (e1:*)
+			{
+			};
+			try
+			{
+				p = ExpansionRosterIndex.folderNativePath(id);
+				if (p)
+				{
+					return p;
+				};
+			}
+			catch (e2:*)
+			{
+			};
+			return "";
+		}
+
+		private static function reloadPackCostumes(id:String):void
+		{
+			if (!id)
+			{
+				return;
+			};
+			try
+			{
+				ExpansionCostumeResources.ensureLoadedForPack(id);
+				ExpansionCostumeResources.clearMergedCostumeCache(id);
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		private function whenRosterReady(onDone:Function):void
+		{
+			var RM:Class;
+			var maps:Object;
+			if (onDone == null)
+			{
+				return;
+			};
+			try
+			{
+				if (ExpansionSoftExtract.active || !ExpansionRosterIndex.enabled() || ExpansionRosterIndex.applied())
+				{
+					onDone();
+					return;
+				};
+				RM = EngineRefs.ssf2("util.ResourceManager") as Class;
+				maps = RM ? RM["getResourceByID"]("mappings").getProp("metadata") : null;
+				if (!maps)
+				{
+					onDone();
+					return;
+				};
+				ExpansionRosterIndex.applyRegister(m_host, maps, function (ok:Boolean):void
+				{
+					onDone();
+				});
+				return;
+			}
+			catch (err:*)
+			{
+			};
+			onDone();
+		}
+
+		private static function getSeriesIconMC(statsName:String):MovieClip
+		{
+			var RM:Class;
+			var map:Object;
+			var blit:Object;
+			var bd:*;
+			var bmp:Bitmap;
+			var mc:MovieClip;
+			var sc:Number;
+			if (!statsName)
+			{
+				return null;
+			};
+			try
+			{
+				if (ExpansionPickReadyRules.isVanillaRosterId(statsName))
+				{
+					return null;
+				};
+			}
+			catch (vanErr:*)
+			{
+			};
+			try
+			{
+				RM = EngineRefs.ssf2("util.ResourceManager") as Class;
+				map = RM ? RM["m_rosterSeriesIconBlit"] : null;
+				blit = map ? map[statsName] : null;
+				if (!blit || !blit.bd)
+				{
+					try
+					{
+						ExpansionPickReady.ensureOnPick(statsName, "palette-series");
+					}
+					catch (pickErr:*)
+					{
+					};
+					map = RM ? RM["m_rosterSeriesIconBlit"] : null;
+					blit = map ? map[statsName] : null;
+				};
+				if (blit && blit.bd)
+				{
+					bd = blit.bd;
+					sc = Number(blit.scale);
+					if (!(sc > 0))
+					{
+						sc = 0.25;
+					};
+					bmp = new Bitmap(bd, "auto", true);
+					bmp.scaleX = sc;
+					bmp.scaleY = sc;
+					bmp.x = -Math.round(bd.width * sc * 0.5);
+					bmp.y = -Math.round(bd.height * sc * 0.5);
+					mc = new MovieClip();
+					mc.addChild(bmp);
+					return mc;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		private static function byteArrayContainsAscii(ba:ByteArray, needle:String):Boolean
+		{
+			var nlen:int;
+			var limit:int;
+			var c0:int;
+			var i:int;
+			var j:int;
+			var ok:Boolean;
+			if (!ba || !needle || needle.length == 0)
+			{
+				return false;
+			};
+			nlen = needle.length;
+			limit = ba.length - nlen;
+			if (limit < 0)
+			{
+				return false;
+			};
+			c0 = needle.charCodeAt(0);
+			i = 0;
+			while (i <= limit)
+			{
+				if (ba[i] == c0)
+				{
+					ok = true;
+					j = 1;
+					while (j < nlen)
+					{
+						if (ba[i + j] != needle.charCodeAt(j))
+						{
+							ok = false;
+							break;
+						};
+						j++;
+					};
+					if (ok)
+					{
+						return true;
+					};
+				};
+				i++;
+			};
+			return false;
 		}
 	}
 }

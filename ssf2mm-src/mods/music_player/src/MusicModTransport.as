@@ -182,6 +182,7 @@ package
 			if (stageMeta && stageMeta.v09bSound && stageMeta.v09bClass && !localPath)
 			{
 				m_playGen++;
+				mod.cancelPendingMenuLoad();
 				m_pendingLoadId = null;
 				mod.m_matchLoopMs = -1;
 				mod.m_expectAdvance = false;
@@ -200,6 +201,7 @@ package
 				|| (trackId && trackId.indexOf("bgm_v09b_") == 0))
 			{
 				m_playGen++;
+				mod.cancelPendingMenuLoad();
 				m_pendingLoadId = null;
 				mod.m_matchLoopMs = -1;
 				mod.m_expectAdvance = false;
@@ -227,9 +229,11 @@ package
 				return;
 			};
 			m_playGen++;
+			mod.cancelPendingMenuLoad();
 			gen = m_playGen;
 			m_pendingLoadId = trackId;
 			haltPlaybackForSkip();
+			mod.m_nowPlaying.setBgmHold(true);
 			// Free previous track before loading next so private RAM cannot stack.
 			if (prevId && prevId != trackId)
 			{
@@ -315,6 +319,7 @@ package
 					return;
 				};
 				m_pendingLoadId = null;
+				mod.m_nowPlaying.setBgmHold(false);
 				mod.notify("Music Player: failed to load " + trackId);
 			});
 		}
@@ -1114,12 +1119,17 @@ package
 					mod.m_expectAdvance = false;
 					if (SQ.instance.stopMusic)
 					{
+						m_ignoringStop = true;
 						try
 						{
 							SQ.instance.stopMusic();
 						}
 						catch (stopErr:*)
 						{
+						}
+						finally
+						{
+							m_ignoringStop = false;
 						};
 					};
 					// Playlist mode (loop < 0): play via local SoundChannel so SOUND_COMPLETE

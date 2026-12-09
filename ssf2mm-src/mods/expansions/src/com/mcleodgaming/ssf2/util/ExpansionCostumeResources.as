@@ -402,6 +402,21 @@ package com.mcleodgaming.ssf2.util
          {
             try
             {
+               path = ExpansionRosterIndex.folderNativePath(packId);
+               if(path)
+               {
+                  folder = new File(path);
+               }
+            }
+            catch(idxPathErr:*)
+            {
+               folder = null;
+            }
+         }
+         if(!folder || !folder.exists)
+         {
+            try
+            {
                folder = File.applicationDirectory.resolvePath("expansions/character/" + packId);
             }
             catch(dirErr:*)

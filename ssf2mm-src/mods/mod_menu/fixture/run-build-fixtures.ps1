@@ -1,5 +1,5 @@
 $ErrorActionPreference = "Stop"
-$sdk = "C:\Users\glwex\Documents\GitHub\Next2Flash\toolchain\aflex_lite"
+$sdk = "..\Next2Flash\toolchain\aflex_lite"
 $here = $PSScriptRoot
 $src = Join-Path (Split-Path $here -Parent) "src"
 $out = Join-Path $here "HubRowFixture.swf"

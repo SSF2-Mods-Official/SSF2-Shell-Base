@@ -578,6 +578,32 @@ package
 		/** Start a local BGM Sound at startMs on the bgm transform; SOUND_COMPLETE drives playlist advance / loop. */
 		internal function playLocalSound(snd:*, startMs:Number, loops:int):void
 		{
+			var SQ:*;
+			try
+			{
+				SQ = EngineRefs.ssf2("audio.SoundQueue");
+				if (SQ && SQ.instance && SQ.instance.stopMusic)
+				{
+					if (mod.m_transport)
+					{
+						mod.m_transport.setIgnoringStop(true);
+					};
+					try
+					{
+						SQ.instance.stopMusic();
+					}
+					finally
+					{
+						if (mod.m_transport)
+						{
+							mod.m_transport.setIgnoringStop(false);
+						};
+					};
+				};
+			}
+			catch (sqStopErr:*)
+			{
+			};
 			if (mod.m_localChannel)
 			{
 				try

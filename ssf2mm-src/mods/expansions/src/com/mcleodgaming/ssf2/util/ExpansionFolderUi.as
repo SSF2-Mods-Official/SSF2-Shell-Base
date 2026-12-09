@@ -833,7 +833,7 @@ package com.mcleodgaming.ssf2.util
          var i:int = 0;
          var kid:File = null;
          var sanitized:String = null;
-         if(!packId)
+         if(!packId || ExpansionPickReadyRules.isVanillaRosterId(packId))
          {
             return null;
          }

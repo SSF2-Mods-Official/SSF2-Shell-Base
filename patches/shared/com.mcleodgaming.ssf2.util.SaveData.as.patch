@@ -22,11 +22,66 @@
 ## why: compile fix for decompiled int cast; mods: SAVE_WRITE hook
 @@ 262 1 27984c49a67bbe83 1
 +         var timeDiff:int = int((new Date().getTime() - _lastPowerCheck.getTime()) / 1000 * Main.FRAMERATE);
+@@ 267 0 da39a3ee5e6b4b0d 2
++         var tmpFile:File = File.applicationStorageDirectory.resolvePath(m_currentSaveFileName + ".tmp");
++         var bakFile:File = File.applicationStorageDirectory.resolvePath(m_currentSaveFileName + ".bak");
+@@ 273 1 97a7f89890991f0c 1
++            fileWriter.open(tmpFile,FileMode.WRITE);
+@@ 276 0 da39a3ee5e6b4b0d 11
+=241
+=77
+=300
+=105
++                  saveFile.copyTo(bakFile,true);
+=177
++               catch(bakErr:*)
+=105
+=177
+=79
++            tmpFile.moveTo(saveFile,true);
 @@ 279 1 1afff17ff8ad230c 0
 @@ 281 1 91eb4bd64864f919 1
 +         ModHost.runHook(ModHooks.SAVE_WRITE,{"saveFile":m_currentSaveFileName});
 ## private static function importSaveFile(_:String) : Boolean
 ## why: mods: SAVE_CORRUPT hook when a save file fails to load
+@@ 287 0 da39a3ee5e6b4b0d 1
++         var bakFile:File = null;
+@@ 290 1 0ec8e59aa1ff7d9a 2
++         bakFile = File.applicationStorageDirectory.resolvePath(file + ".bak");
++         if(saveFile.exists || bakFile.exists)
+@@ 314 0 da39a3ee5e6b4b0d 32
++               if(bakFile.exists)
+=105
++                  try
+=724
++                     bArr = new ByteArray();
++                     fileReader = new FileStream();
++                     fileReader.open(bakFile,FileMode.READ);
++                     fileReader.readBytes(bArr);
++                     fileReader.close();
++                     bArr.uncompress();
++                     try
+=727
++                        m_localObject = JSON.parse(Base64.decode(bArr.readUTFBytes(bArr.length)));
+=729
++                     catch(e2:*)
+=727
++                        bArr.position = 0;
++                        m_localObject = JSON.parse(Base64.decode(bArr.readUTF()));
+=729
++                     try
+=727
++                        bakFile.copyTo(saveFile,true);
+=729
++                     catch(copyErr:*)
+=727
+=729
++                     return true;
+=730
++                  catch(bakErr:*)
+=724
+=730
+=177
 @@ 316 0 da39a3ee5e6b4b0d 1
 +               ModHost.runHook(ModHooks.SAVE_CORRUPT,{"saveFile":file});
 ## public static function loadGame(_:Boolean = true) : void

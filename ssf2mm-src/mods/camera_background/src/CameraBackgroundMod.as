@@ -201,9 +201,25 @@ package
 		 * Engine asks for BG stage id, then calls overlayBG. Return id and arm a
 		 * next-frame boot so Vcam.BGs already include the overlay sprites.
 		 */
+		private function isPaletteMakerActive():Boolean
+		{
+			try
+			{
+				return Boolean(m_host && m_host["door"]("palette.menu.isSessionActive", [], false));
+			}
+			catch (err:*)
+			{
+			};
+			return false;
+		}
+
 		private function onApplyBackgroundStage(sd:*):String
 		{
 			var id:String;
+			if (isPaletteMakerActive())
+			{
+				return (null);
+			};
 			id = resolveBgStageId();
 			if (id == MENU_SPACE)
 			{
@@ -304,7 +320,7 @@ package
 		{
 			var chords:Array;
 			var stageId:String;
-			if (!ctx)
+			if (!ctx || isPaletteMakerActive())
 			{
 				return;
 			};
@@ -357,7 +373,7 @@ package
 		private function onStageSelect(ctx:Object):void
 		{
 			var stageId:String;
-			if (!ctx)
+			if (!ctx || isPaletteMakerActive())
 			{
 				return;
 			};
@@ -520,7 +536,7 @@ package
 			var queue:*;
 			var matchStage:String;
 			var bgId:String;
-			if (!ctx)
+			if (!ctx || isPaletteMakerActive())
 			{
 				return;
 			};
@@ -721,7 +737,7 @@ package
 			var data:Object;
 			var id:String;
 			var flagged:*;
-			if (!ctx)
+			if (!ctx || isPaletteMakerActive())
 			{
 				return;
 			};

@@ -48,7 +48,7 @@ Classic / results call `narrator_<StatsName>` through `getLibrarySound` → `try
 | What | Path |
 | --- | --- |
 | Shared mp3 | `SSF2 Shell Base/shell/data/ssf2mm/expansions/narrator_expansion.mp3` → Build `data/ssf2mm/expansions/` |
-| Source wav (idk) | `ssf2-idk-…/src/sound/ssf2_audio.fla` → `LIBRARY/.../narrator_expansion.wav` |
+| Source wav (idk) | `source sound library` → `LIBRARY/.../narrator_expansion.wav` |
 | Loader | `ExpansionAudioResources.as` |
 | Template | `_Template Character/announcer.mp3` (same clip) |
 

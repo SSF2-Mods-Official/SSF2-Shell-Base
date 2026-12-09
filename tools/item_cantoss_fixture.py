@@ -6,8 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ITEM_PATCH = ROOT / "patches/overrides/installer-32/com.mcleodgaming.ssf2.items.Item.as.patch"
 CHAR_PATCH = ROOT / "patches/overrides/installer-32/com.mcleodgaming.ssf2.engine.Character.as.patch"
-ITEM_AS = Path(r"C:\Users\glwex\Documents\GitHub\expansions\decompiled\engine2\scripts\com\mcleodgaming\ssf2\items\Item.as")
-CHAR_AS = Path(r"C:\Users\glwex\Documents\GitHub\expansions\decompiled\engine2\scripts\com\mcleodgaming\ssf2\engine\Character.as")
+ITEM_AS = Path(__file__).resolve().parents[1] / "work/build/engine2/src/com/mcleodgaming/ssf2/items/Item.as"
+CHAR_AS = Path(__file__).resolve().parents[1] / "work/build/engine2/src/com/mcleodgaming/ssf2/engine/Character.as"
 
 
 def getters(text):

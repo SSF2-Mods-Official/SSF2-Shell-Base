@@ -497,33 +497,16 @@ package
 				playMusicDirect(soundName, loopLoc);
 				return;
 			};
-			// Menus re-request menumusic on every show — keep the current track if one is up.
-			if (isMusicActivelyPlaying())
+			// Menus re-request menumusic on every show — keep the current track if one is up or loading.
+			if ((m_pendingMusicId && m_pendingMusicId.length > 0) || isMusicActivelyPlaying())
 			{
 				return;
 			};
 			pickMenuTrack();
 			if (m_menuMusicId && m_menuMusicId.length > 0)
 			{
-				linkage = resolveMusicLinkage(m_menuMusicId);
-				if (linkage && linkage.length > 0)
-				{
-					playMusicDirect(linkage, m_menuMusicLoop);
-					return;
-				};
-				try
-				{
-					RM = EngineRefs.ResourceManager as Class;
-					if (RM)
-					{
-						RM["queueResources"]([m_menuMusicId]);
-						RM["load"]({"oncomplete": onMenuMusicLoaded});
-						return;
-					};
-				}
-				catch (err:*)
-				{
-				};
+				previewMusic(m_menuMusicId);
+				return;
 			};
 			playMusicDirect(soundName, loopLoc);
 		}
@@ -740,6 +723,10 @@ package
 				SQ = EngineRefs.SoundQueue as Class;
 				if (SQ && SQ["instance"])
 				{
+					if (SQ["instance"]["stopMusic"])
+					{
+						SQ["instance"]["stopMusic"]();
+					};
 					if (SQ["instance"]["playMusicStock"])
 					{
 						SQ["instance"]["playMusicStock"](id, loop);

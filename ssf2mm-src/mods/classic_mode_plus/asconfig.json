@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "source-path": ["src", ".."],
+    "output": "../../../shell/data/ssf2mm/classic_mode_plus.swf",
+    "target-player": "32.0",
+    "swf-version": 44,
+    "optimize": true,
+    "debug": false,
+    "warnings": true
+  },
+  "mainClass": "ClassicModePlusMod",
+  "config": "air"
+}

@@ -212,9 +212,39 @@ package com.mcleodgaming.ssf2.menus
 		{
 			var labels:Array;
 			var presses:Array;
-			labels = ["Turn mods on/off", "Edit stage select screen", "Edit character select screen", "Change menu background", "Change menu music", gameLogLabel()];
-			presses = [onMods, onStage, onCss, onBackground, onMenuMusic, onToggleGameLog];
+			labels = ["Turn mods on/off", "Edit stage select screen", "Edit character select screen", "Change menu background", "Change menu music"];
+			presses = [onMods, onStage, onCss, onBackground, onMenuMusic];
 			buildRows(labels, presses, onBack);
+		}
+
+		private function currentFocusIndex():int
+		{
+			var i:int;
+			var clip:MovieClip;
+			if (!m_pad || !m_pad.currentNode || !m_nodes)
+			{
+				return 0;
+			};
+			clip = m_pad.currentNode.clip;
+			i = 0;
+			while (i < m_nodes.length)
+			{
+				if (m_nodes[i].clip == clip)
+				{
+					return i;
+				};
+				i++;
+			};
+			return 0;
+		}
+
+		private function focusIndex(idx:int):void
+		{
+			if (m_pad && m_nodes && idx >= 0 && idx < m_nodes.length)
+			{
+				m_pad.currentNode = m_nodes[idx];
+				followPad();
+			};
 		}
 
 		private function isGameLogEnabled():Boolean
@@ -227,25 +257,17 @@ package com.mcleodgaming.ssf2.menus
 			return true;
 		}
 
-		private function gameLogLabel():String
-		{
-			return "Game log: " + (isGameLogEnabled() ? "On" : "Off");
-		}
-
 		private function onToggleGameLog(e:MouseEvent = null):void
 		{
+			var saved:int = currentFocusIndex();
 			var GL:* = EngineRefs.ssf2("util.GameLogCtl");
 			if (GL && ("setEnabled" in GL) && GL["setEnabled"] is Function)
 			{
 				GL["setEnabled"](!isGameLogEnabled());
 			};
 			SoundQueue.instance.playSoundEffect("menu_select");
-			var saved:int = m_index;
-			buildHub();
-			if (saved >= 0 && saved < m_nodes.length)
-			{
-				selectNode(saved);
-			};
+			showModList();
+			focusIndex(saved);
 		}
 
 		private function buildRows(labels:Array, presses:Array, back:Function):void
@@ -264,7 +286,7 @@ package com.mcleodgaming.ssf2.menus
 			i = 0;
 			while (i < labels.length)
 			{
-				clip = makeRow(String(labels[i]), i, step, m_page == "mods" ? HubRows.modsOrigin() : -80);
+				clip = makeRow(String(labels[i]), i, step, m_page == "mods" ? HubRows.modsOrigin() : -120);
 				node = new MenuMapperNode(clip);
 				m_nodes.push(node);
 				paintRow(clip, false);
@@ -308,7 +330,7 @@ package com.mcleodgaming.ssf2.menus
 			var view:int;
 			var origin:Number;
 			view = m_page == "mods" ? 6 : 7;
-			origin = m_page == "mods" ? HubRows.modsOrigin() : -80;
+			origin = m_page == "mods" ? HubRows.modsOrigin() : -120;
 			if (!m_list)
 			{
 				return;
@@ -575,7 +597,7 @@ package com.mcleodgaming.ssf2.menus
 			m_bar = null;
 		}
 
-		private function makeRow(label:String, index:int, step:Number, origin:Number = -80):MovieClip
+		private function makeRow(label:String, index:int, step:Number, origin:Number = -120):MovieClip
 		{
 			var clip:MovieClip;
 			var tf:TextField;
@@ -597,7 +619,7 @@ package com.mcleodgaming.ssf2.menus
 			{
 				paintRow(clip, true);
 				SoundQueue.instance.playSoundEffect("menu_hover");
-				setDesc(HubRows.blurb(int(clip.hubIndex)));
+				setDesc(rowBlurb(int(clip.hubIndex)));
 			});
 			clip.addEventListener(MouseEvent.MOUSE_OUT, function (e:MouseEvent):void
 			{
@@ -670,6 +692,7 @@ package com.mcleodgaming.ssf2.menus
 			var presses:Array;
 			var i:int;
 			var info:*;
+			var id:String;
 			MH = EngineRefs.ModHost;
 			list = [];
 			try
@@ -692,9 +715,16 @@ package com.mcleodgaming.ssf2.menus
 			{
 				info = list[i];
 				i++;
+				id = info ? String(info.id || "") : "";
+				if (id.toLowerCase() != "rumble")
+				{
+					continue;
+				};
 				labels.push((MH.isModEnabled(info.id) ? "On  " : "Off  ") + String(info.name || info.id));
 				presses.push(toggleMod(String(info.id)));
 			};
+			labels.push((isGameLogEnabled() ? "On  " : "Off  ") + "Game Log");
+			presses.push(onToggleGameLog);
 			EngineRefs.gameLog("[mod_menu] screen=mods via=hub-row n=" + labels.length);
 			m_page = "mods";
 			buildRows(labels, presses, onHub);
@@ -706,13 +736,39 @@ package com.mcleodgaming.ssf2.menus
 		{
 			return function (e:MouseEvent = null):void
 			{
+				var saved:int = currentFocusIndex();
 				var MH:* = EngineRefs.ModHost;
 				if (MH && MH["setModEnabled"] is Function)
 				{
 					MH["setModEnabled"](id, !MH["isModEnabled"](id));
 				};
+				SoundQueue.instance.playSoundEffect("menu_select");
 				showModList();
+				focusIndex(saved);
 			};
+		}
+
+		private function rowBlurb(index:int):String
+		{
+			if (m_page == "mods")
+			{
+				if (m_nodes && index >= 0 && index < m_nodes.length)
+				{
+					var clip:MovieClip = m_nodes[index].clip;
+					var tf:TextField = clip && clip.numChildren > 0 ? (clip.getChildAt(0) as TextField) : null;
+					var txt:String = tf ? tf.text.toLowerCase() : "";
+					if (txt.indexOf("game log") >= 0)
+					{
+						return "Turn game.log disk logging on or off.";
+					};
+					if (txt.indexOf("rumble") >= 0)
+					{
+						return "Turn controller rumble on or off.";
+					};
+				};
+				return "";
+			};
+			return HubRows.blurb(index);
 		}
 
 		private function onHub(e:MouseEvent = null):void
@@ -822,7 +878,7 @@ package com.mcleodgaming.ssf2.menus
 			var clip:MovieClip;
 			SoundQueue.instance.playSoundEffect("menu_hover");
 			clip = m_pad && m_pad.currentNode ? m_pad.currentNode.clip : null;
-			setDesc(clip ? HubRows.blurb(int(clip.hubIndex)) : "");
+			setDesc(clip ? rowBlurb(int(clip.hubIndex)) : "");
 			if (clip)
 			{
 				paintRow(clip, true);

@@ -1,0 +1,6 @@
+# com/mcleodgaming/ssf2/enums/Difficulty.as
+## class constants
+## why: classic_mode_plus: add PERIL_ROULETTE difficulty enum value
+@@ 17 0 da39a3ee5e6b4b0d 2
++      
++      public static const PERIL_ROULETTE:uint = 6;

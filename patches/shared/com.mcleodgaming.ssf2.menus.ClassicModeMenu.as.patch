@@ -7,6 +7,14 @@
 +   import com.mcleodgaming.ssf2.modhost.*;
 +   import com.mcleodgaming.ssf2.util.*;
 +   import flash.events.*;
+## override public function initMatch() : void
+## why: classic_mode_plus: flag perilRoulette session and pass Difficulty.HARD to stock ClassicMode matches so applyDifficulty() never indexes out of bounds
+@@ 88 0 da39a3ee5e6b4b0d 5
++         ModHost.setSessionFlag("perilRoulette",m_game.LevelData.difficulty == Difficulty.PERIL_ROULETTE);
++         if(m_game.LevelData.difficulty == Difficulty.PERIL_ROULETTE)
++         {
++            m_game.LevelData.difficulty = Difficulty.HARD;
++         }
 ## override public function backMain_CLICK(_:MouseEvent) : void
 ## why: rumble: stop menu vibration when leaving the menu
 @@ 94 0 da39a3ee5e6b4b0d 1
@@ -15,3 +23,9 @@
 ## why: rumble: stop menu vibration when leaving the menu
 @@ 100 0 da39a3ee5e6b4b0d 1
 +         ModHost.runHook(ModHooks.RUMBLE,{"kind":"menuStop"});
+## private function updateClassicModeDisplay() : void
+## why: classic_mode_plus: display Peril Roulette label
+@@ 140 0 da39a3ee5e6b4b0d 3
++            case Difficulty.PERIL_ROULETTE:
++               m_subMenu.difficulty_txt.text = "Peril Roulette";
++               break;

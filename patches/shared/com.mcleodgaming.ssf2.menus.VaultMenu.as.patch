@@ -1,7 +1,10 @@
 # com/mcleodgaming/ssf2/menus/VaultMenu.as
 ## class header
 ## why: vault: imports and state for the Palette Maker button, manage-costumes grid and cache-pick mode
-@@ 18 1 c7570dde85fbc2c1 10
+@@ 13 0 da39a3ee5e6b4b0d 1
++   import flash.display.Sprite;
+@@ 18 1 c7570dde85fbc2c1 11
++   import flash.utils.getQualifiedClassName;
 +   import com.mcleodgaming.ssf2.*;
 +   import com.mcleodgaming.ssf2.engine.*;
 +   import com.mcleodgaming.ssf2.enums.*;
@@ -19,7 +22,7 @@
 =21
 +      private var m_mainMenuMapper:MenuMapper;
 =21
-@@ 31 0 da39a3ee5e6b4b0d 14
+@@ 31 0 da39a3ee5e6b4b0d 44
 =21
 +      private var PaletteMakerButton:MovieClip = ResourceManager.getLibraryMC("PaletteMakerButton");
 =21
@@ -34,6 +37,36 @@
 +      private var cachePickMode:Boolean = false;
 =21
 +      private var cachePickSelected:Object = null;
+=21
++      private var m_gridScrollY:Number = 0;
+=21
++      private var m_gridMaxScroll:Number = 0;
+=21
++      private var m_gridViewH:Number = 260;
+=21
++      private var m_gridScrollTrack:Sprite = null;
+=21
++      private var m_gridScrollThumb:Sprite = null;
+=21
++      private var m_gridThumbH:Number = 24;
+=21
++      private var m_gridLoadingFill:Sprite = null;
+=21
++      private var m_gridLoadingMask:MovieClip = null;
+=21
++      private var m_gridBuildCancelled:Boolean = false;
+=21
++      private var m_gridDragging:Boolean = false;
+=21
++      private var m_gridDragStartY:Number = 0;
+=21
++      private var m_gridDragStartScroll:Number = 0;
+=21
++      private var m_pendingStockSlots:Array = null;
+=21
++      private var m_stockRefreshTicks:int = 0;
+=21
++      private var m_stockRefreshChecks:int = 0;
 ## override public function initMenuMappings() : void
 ## why: vault: add the Palette Maker button to controller navigation
 @@ 52 4 9aa9db22661a1ffc 12
@@ -88,8 +121,9 @@
 +            this.PaletteMakerButton.removeEventListener(MouseEvent.MOUSE_OUT,this.paletteMaker_MOUSE_OUT);
 +            this.PaletteMakerButton.removeEventListener(MouseEvent.CLICK,this.paletteMaker_CLICK);
 =72
-@@ 113 0 da39a3ee5e6b4b0d 256
+@@ 113 0 da39a3ee5e6b4b0d 257
 +         Main.Root.stage.removeEventListener(KeyboardEvent.KEY_DOWN,this.onVaultKeyDown);
++         this.cleanupGridScrollAndRefresh();
 =44
 =21
 +      private function onVaultKeyDown(param1:KeyboardEvent) : void
@@ -385,7 +419,7 @@
 +         });
 ## private function injectBnuys() : void
 ## why: vault: Palette Maker manage-costumes character grid (stock icons, controller nav, cache warm prompt)
-@@ 350 0 da39a3ee5e6b4b0d 346
+@@ 350 0 da39a3ee5e6b4b0d 682
 =21
 +      private function injectBnuys() : void
 =33
@@ -404,12 +438,14 @@
 +         var _loc2_:String = null;
 +         var _loc3_:MovieClip = null;
 +         var _loc4_:int = 14;
++         var totalRows:int = 0;
 +         this.characters = ModHost.door(ModPatches.PALETTE_GET_CHARS_COMPATIBLE_WITH_COSTUMES,[],[]);
 +         this.container = new MovieClip();
-+         this.container.x = -295;
-+         this.container.y = -120;
++         this.container.x = -317;
++         this.container.y = -140;
 +         this.containerButton = new Vector.<EventButton>();
 +         this.m_characterGridNodes = new Vector.<MenuMapperNode>();
++         this.m_pendingStockSlots = [];
 +         m_subMenu.addChild(this.container);
 +         var _loc5_:int = 0;
 +         while(_loc5_ < this.characters.length)
@@ -421,14 +457,308 @@
 +            this.container.addChild(_loc1_.ButtonInstance);
 +            _loc1_.ButtonInstance.x = _loc5_ % _loc4_ * 45;
 +            _loc1_.ButtonInstance.y = int(_loc5_ / _loc4_) * 40;
-+            _loc1_.ButtonInstance.self.ph.addChild(_loc3_);
++            if(Boolean(_loc3_))
+=123
++               _loc1_.ButtonInstance.self.ph.addChild(_loc3_);
++               if(getQualifiedClassName(_loc3_).indexOf("random_stock") >= 0)
+=234
++                  this.m_pendingStockSlots.push({
++                     "index":_loc5_,
++                     "id":_loc2_
++                  });
+=305
+=125
++            else
+=123
++               this.m_pendingStockSlots.push({
++                  "index":_loc5_,
++                  "id":_loc2_
++               });
+=125
 +            _loc1_.ButtonInstance.addEventListener(MouseEvent.MOUSE_OVER,this.containerButton_OVER);
 +            _loc1_.ButtonInstance.addEventListener(MouseEvent.CLICK,this.containerButton_CLICK);
 +            _loc1_.ButtonInstance.addEventListener(MouseEvent.MOUSE_OUT,this.containerButton_OUT);
 +            this.m_characterGridNodes.push(new MenuMapperNode(_loc1_.ButtonInstance));
 +            _loc5_++;
 =72
++         totalRows = Math.ceil(this.characters.length / _loc4_);
++         this.m_gridScrollY = 0;
++         this.m_gridViewH = 280;
++         this.m_gridMaxScroll = totalRows > 7 ? Math.max(0,totalRows * 40 - this.m_gridViewH) : 0;
++         this.container.scrollRect = new Rectangle(-22,-20,646,this.m_gridViewH + 4);
++         if(this.m_gridMaxScroll > 0)
+=69
++            this.buildGridScrollbar(totalRows);
+=72
++         if(this.m_pendingStockSlots.length > 0 && Boolean(Main.Root.stage))
+=69
++            this.m_stockRefreshTicks = 0;
++            this.m_stockRefreshChecks = 0;
++            Main.Root.stage.addEventListener(Event.ENTER_FRAME,this.onStockRefreshFrame);
+=72
 +         this.setupCharacterGridNavigation(_loc4_);
+=44
+=21
++      private function buildGridScrollbar(param1:int) : void
+=33
++         var totalH:Number = param1 * 40;
++         var trackH:Number = this.m_gridViewH - 4;
++         this.m_gridScrollTrack = new Sprite();
++         this.m_gridScrollTrack.x = 308;
++         this.m_gridScrollTrack.y = -136;
++         this.m_gridScrollTrack.graphics.beginFill(0x111118,0.65);
++         this.m_gridScrollTrack.graphics.lineStyle(1,0x444466,0.9);
++         this.m_gridScrollTrack.graphics.drawRoundRect(0,0,8,trackH,6,6);
++         this.m_gridScrollTrack.graphics.endFill();
++         this.m_gridScrollTrack.buttonMode = true;
++         this.m_gridScrollTrack.addEventListener(MouseEvent.MOUSE_DOWN,this.onGridTrackDown);
++         m_subMenu.addChild(this.m_gridScrollTrack);
++         this.m_gridThumbH = Math.max(24,Math.round(trackH * (this.m_gridViewH / totalH)));
++         this.m_gridScrollThumb = new Sprite();
++         this.m_gridScrollThumb.x = 308;
++         this.m_gridScrollThumb.y = -136;
++         this.m_gridScrollThumb.graphics.beginFill(0xCCCCEE,0.9);
++         this.m_gridScrollThumb.graphics.drawRoundRect(0,0,8,this.m_gridThumbH,6,6);
++         this.m_gridScrollThumb.graphics.endFill();
++         this.m_gridScrollThumb.buttonMode = true;
++         this.m_gridScrollThumb.addEventListener(MouseEvent.MOUSE_DOWN,this.onGridThumbDown);
++         m_subMenu.addChild(this.m_gridScrollThumb);
++         if(Boolean(Main.Root.stage))
+=69
++            Main.Root.stage.addEventListener(MouseEvent.MOUSE_WHEEL,this.onGridMouseWheel);
+=72
+=44
+=21
++      private function setGridScroll(param1:Number) : void
+=33
++         var trackH:Number = NaN;
++         var travel:Number = NaN;
++         this.m_gridScrollY = Math.max(0,Math.min(this.m_gridMaxScroll,param1));
++         if(Boolean(this.container))
+=69
++            this.container.scrollRect = new Rectangle(-22,this.m_gridScrollY - 20,646,this.m_gridViewH + 4);
+=72
++         if(Boolean(this.m_gridScrollThumb) && this.m_gridMaxScroll > 0)
+=69
++            trackH = this.m_gridViewH - 4;
++            travel = Math.max(1,trackH - this.m_gridThumbH);
++            this.m_gridScrollThumb.y = -136 + this.m_gridScrollY / this.m_gridMaxScroll * travel;
+=72
+=44
+=21
++      private function onGridMouseWheel(param1:MouseEvent) : void
+=33
++         if(this.m_gridMaxScroll <= 0 || !this.container)
+=69
++            return;
+=72
++         this.setGridScroll(this.m_gridScrollY - (param1.delta > 0 ? 40 : -40));
+=44
+=21
++      private function onGridTrackDown(param1:MouseEvent) : void
+=33
++         var trackH:Number = this.m_gridViewH - 4;
++         var travel:Number = Math.max(1,trackH - this.m_gridThumbH);
++         var ratio:Number = Math.max(0,Math.min(1,(param1.localY - this.m_gridThumbH * 0.5) / travel));
++         this.setGridScroll(ratio * this.m_gridMaxScroll);
+=44
+=21
++      private function onGridThumbDown(param1:MouseEvent) : void
+=33
++         if(!Main.Root.stage)
+=69
++            return;
+=72
++         this.m_gridDragging = true;
++         this.m_gridDragStartY = Main.Root.stage.mouseY;
++         this.m_gridDragStartScroll = this.m_gridScrollY;
++         Main.Root.stage.addEventListener(MouseEvent.MOUSE_MOVE,this.onGridThumbMove);
++         Main.Root.stage.addEventListener(MouseEvent.MOUSE_UP,this.onGridThumbUp);
+=44
+=21
++      private function onGridThumbMove(param1:MouseEvent) : void
+=33
++         var trackH:Number = NaN;
++         var travel:Number = NaN;
++         var dy:Number = NaN;
++         if(!this.m_gridDragging || !Main.Root.stage || this.m_gridMaxScroll <= 0)
+=69
++            return;
+=72
++         trackH = this.m_gridViewH - 4;
++         travel = Math.max(1,trackH - this.m_gridThumbH);
++         dy = Main.Root.stage.mouseY - this.m_gridDragStartY;
++         this.setGridScroll(this.m_gridDragStartScroll + dy / travel * this.m_gridMaxScroll);
+=44
+=21
++      private function onGridThumbUp(param1:MouseEvent) : void
+=33
++         this.m_gridDragging = false;
++         if(Boolean(Main.Root.stage))
+=69
++            Main.Root.stage.removeEventListener(MouseEvent.MOUSE_MOVE,this.onGridThumbMove);
++            Main.Root.stage.removeEventListener(MouseEvent.MOUSE_UP,this.onGridThumbUp);
+=72
+=44
+=21
++      private function onStockRefreshFrame(param1:Event) : void
+=33
++         var slot:Object = null;
++         var mc:MovieClip = null;
++         var btn:EventButton = null;
++         var ph:MovieClip = null;
++         var i:int = 0;
++         if(!this.container || !this.containerButton || !this.m_pendingStockSlots || this.m_pendingStockSlots.length == 0)
+=69
++            if(Boolean(Main.Root.stage))
+=123
++               Main.Root.stage.removeEventListener(Event.ENTER_FRAME,this.onStockRefreshFrame);
+=125
++            this.hideGridLoadingMask();
++            return;
+=72
++         if(!this.container.stage)
+=69
++            ++this.m_stockRefreshTicks;
++            if(this.m_stockRefreshTicks >= 120)
+=123
++               if(Boolean(Main.Root.stage))
+=234
++                  Main.Root.stage.removeEventListener(Event.ENTER_FRAME,this.onStockRefreshFrame);
+=305
++               this.hideGridLoadingMask();
+=125
++            return;
+=72
++         ++this.m_stockRefreshTicks;
++         if(this.m_stockRefreshTicks % 3 != 0)
+=69
++            return;
+=72
++         ++this.m_stockRefreshChecks;
++         i = this.m_pendingStockSlots.length - 1;
++         while(i >= 0)
+=69
++            slot = this.m_pendingStockSlots[i];
++            if(slot.index >= 0 && slot.index < this.containerButton.length)
+=123
++               mc = ModHost.door(ModPatches.PALETTE_GET_STOCK_ICON,[slot.id,slot.id != "peach"],null);
++               if(Boolean(mc) && getQualifiedClassName(mc).indexOf("random_stock") < 0)
+=234
++                  btn = this.containerButton[slot.index];
++                  ph = btn && btn.ButtonInstance && Boolean(btn.ButtonInstance.self) ? btn.ButtonInstance.self.ph as MovieClip : null;
++                  if(Boolean(ph))
+=240
++                     while(ph.numChildren > 0)
+=246
++                        ph.removeChildAt(ph.numChildren - 1);
+=248
++                     ph.addChild(mc);
+=242
++                  this.m_pendingStockSlots.splice(i,1);
+=305
+=125
++            else
+=123
++               this.m_pendingStockSlots.splice(i,1);
+=125
++            i--;
+=72
++         if(this.m_pendingStockSlots.length == 0 || this.m_stockRefreshChecks >= 45)
+=69
++            if(Boolean(Main.Root.stage))
+=123
++               Main.Root.stage.removeEventListener(Event.ENTER_FRAME,this.onStockRefreshFrame);
+=125
++            this.hideGridLoadingMask();
+=72
+=44
+=21
++      private function showGridLoadingMask() : void
+=33
++         var mask:MovieClip = null;
++         var fill:Sprite = null;
++         if(Boolean(this.m_gridLoadingMask))
+=69
++            return;
+=72
++         try
+=69
++            mask = ResourceManager.getLibraryMC("loadingMask");
++            if(!mask)
+=123
++               return;
+=125
++            mask.x = Main.Width / 2;
++            mask.y = Main.Height / 2;
++            fill = new Sprite();
++            fill.graphics.beginFill(0,0.8);
++            fill.graphics.drawRect(0,0,Main.Width,Main.Height);
++            fill.graphics.endFill();
++            if(Boolean(Main.Root))
+=123
++               Main.Root.addChild(fill);
++               Main.Root.addChild(mask);
+=125
++            this.m_gridLoadingFill = fill;
++            this.m_gridLoadingMask = mask;
+=72
++         catch(err:*)
+=69
+=72
+=44
+=21
++      private function hideGridLoadingMask() : void
+=33
++         if(Boolean(this.m_gridLoadingMask))
+=69
++            if(Boolean(this.m_gridLoadingMask.parent))
+=123
++               this.m_gridLoadingMask.parent.removeChild(this.m_gridLoadingMask);
+=125
++            this.m_gridLoadingMask = null;
+=72
++         if(Boolean(this.m_gridLoadingFill))
+=69
++            if(Boolean(this.m_gridLoadingFill.parent))
+=123
++               this.m_gridLoadingFill.parent.removeChild(this.m_gridLoadingFill);
+=125
++            this.m_gridLoadingFill = null;
+=72
+=44
+=21
++      private function cleanupGridScrollAndRefresh() : void
+=33
++         this.m_gridBuildCancelled = true;
++         this.hideGridLoadingMask();
++         this.m_gridDragging = false;
++         this.m_pendingStockSlots = null;
++         if(Boolean(Main.Root.stage))
+=69
++            Main.Root.stage.removeEventListener(Event.ENTER_FRAME,this.onStockRefreshFrame);
++            Main.Root.stage.removeEventListener(MouseEvent.MOUSE_WHEEL,this.onGridMouseWheel);
++            Main.Root.stage.removeEventListener(MouseEvent.MOUSE_MOVE,this.onGridThumbMove);
++            Main.Root.stage.removeEventListener(MouseEvent.MOUSE_UP,this.onGridThumbUp);
+=72
++         if(Boolean(this.m_gridScrollTrack))
+=69
++            this.m_gridScrollTrack.removeEventListener(MouseEvent.MOUSE_DOWN,this.onGridTrackDown);
++            if(Boolean(this.m_gridScrollTrack.parent))
+=123
++               this.m_gridScrollTrack.parent.removeChild(this.m_gridScrollTrack);
+=125
++            this.m_gridScrollTrack = null;
+=72
++         if(Boolean(this.m_gridScrollThumb))
+=69
++            this.m_gridScrollThumb.removeEventListener(MouseEvent.MOUSE_DOWN,this.onGridThumbDown);
++            if(Boolean(this.m_gridScrollThumb.parent))
+=123
++               this.m_gridScrollThumb.parent.removeChild(this.m_gridScrollThumb);
+=125
++            this.m_gridScrollThumb = null;
+=72
 =44
 =21
 +      private function setupCharacterGridNavigation(param1:int) : void
@@ -467,8 +797,23 @@
 =21
 +      private function containerButton_OVER_ByIndex(param1:int) : void
 =33
++         var rowTop:Number = NaN;
++         var rowBottom:Number = NaN;
 +         if(param1 >= 0 && param1 < this.characters.length)
 =69
++            if(this.m_gridMaxScroll > 0)
+=123
++               rowTop = int(param1 / 14) * 40;
++               rowBottom = rowTop + 40;
++               if(rowTop < this.m_gridScrollY)
+=234
++                  this.setGridScroll(rowTop);
+=305
++               else if(rowBottom > this.m_gridScrollY + this.m_gridViewH)
+=234
++                  this.setGridScroll(rowBottom - this.m_gridViewH);
+=305
+=125
 +            this.selectedCharacter = this.characters[param1];
 +            SoundQueue.instance.playSoundEffect("menu_hover");
 +            if(this.cachePickMode)
@@ -477,7 +822,8 @@
 =125
 +            else
 =123
-+               m_subMenu.desc_txt.text = "Manage costumes for " + Stats.getStats(this.characters[param1]).DisplayName + ".";
++               var st:* = Stats.getStats(this.characters[param1]);
++               m_subMenu.desc_txt.text = "Manage costumes for " + (Boolean(st) && Boolean(st.DisplayName) ? st.DisplayName : this.characters[param1]) + ".";
 =125
 =72
 =44
@@ -498,6 +844,7 @@
 +      private function removeStocksButtons() : void
 =33
 +         var _loc1_:EventButton = null;
++         this.cleanupGridScrollAndRefresh();
 +         this.exitCachePickMode(false);
 +         var _loc2_:int = 0;
 +         while(_loc2_ < this.containerButton.length)
@@ -601,10 +948,33 @@
 =72
 =97
 +         m_subMenu.bg_top.back_btn.addEventListener(MouseEvent.CLICK,this.back_CHARACTER_GRID);
-+         this.makeStocksButtons();
 +         this.gtfo(9999);
++         this.m_gridBuildCancelled = false;
++         this.showGridLoadingMask();
++         if(ModHost.hasPatch("expansion.whenRosterReady"))
+=69
++            ModHost.door("expansion.whenRosterReady",[this.buildCostumesGridAfterRoster],null);
+=72
+=128
+=69
++            this.buildCostumesGridAfterRoster();
+=72
+=44
+=21
++      private function buildCostumesGridAfterRoster() : void
+=33
++         if(this.m_gridBuildCancelled)
+=69
++            this.hideGridLoadingMask();
++            return;
+=72
++         this.makeStocksButtons();
 +         this.switchToCharacterGridMapper();
 +         this.startPaletteMakerCacheWarm();
++         if(!this.m_pendingStockSlots || this.m_pendingStockSlots.length == 0)
+=69
++            this.hideGridLoadingMask();
+=72
 =44
 =21
 +      private function startPaletteMakerCacheWarm() : void

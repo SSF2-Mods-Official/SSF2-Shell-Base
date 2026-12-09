@@ -553,7 +553,12 @@ package
 			list = null;
 			try
 			{
-				if (DiffCls)
+				var ClassicCls:Class = EngineRefs.ssf2("menus.ClassicModeMenu") as Class;
+				if (ClassicCls && ClassicCls["difficultyList"])
+				{
+					list = ClassicCls["difficultyList"] as Array;
+				}
+				else if (DiffCls)
 				{
 					list = [DiffCls["EASY"], DiffCls["NORMAL"], DiffCls["HARD"], DiffCls["INSANE"]];
 				};

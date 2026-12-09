@@ -70,6 +70,11 @@ package com.sbxmod.paletteMaker
 		/** Drop the cover if the closing animation does not reach its last frame. */
 		private static const LOADING_SCREEN_OUTRO_CAP_MS:int = 1000;
 
+		public static function isLoadingScreenVisible():Boolean
+		{
+			return Boolean(paletteMakerLoadingScreen && paletteMakerLoadingScreen.visible && paletteMakerLoadingScreen.parent);
+		}
+
 		private static function getPaletteMakerLoadingScreen():MovieClip
 		{
 			var mc:MovieClip;
@@ -184,6 +189,7 @@ package com.sbxmod.paletteMaker
 				loadingScreenShownAt = getTimer();
 				loadingScreenOutroAt = 0;
 				loadingScreenOutroStarted = false;
+				setProgress(0.15, "Loading character...");
 				try
 				{
 					screen.gotoAndStop(1);
@@ -281,48 +287,16 @@ package com.sbxmod.paletteMaker
 			beginLoadingScreenEarlyDismiss();
 		}
 
-		/** Start frame 34 once the logo has been up, then wait until that animation ends. */
+		/** Keep cover up through the minimum logo time, then dismiss directly (skipping black outro frames). */
 		private static function closingAnimationDone(screen:MovieClip):Boolean
 		{
 			var now:int;
-			var frame:int;
-			var total:int;
 			now = getTimer();
-			frame = int(screen.currentFrame);
-			total = int(screen.totalFrames);
-			if (!loadingScreenOutroStarted)
+			if (loadingScreenShownAt == 0)
 			{
-				if (loadingScreenShownAt == 0)
-				{
-					loadingScreenShownAt = now;
-				};
-				if (now - loadingScreenShownAt < LOADING_SCREEN_LOGO_MS && frame < LOADING_SCREEN_OUTRO_FRAME)
-				{
-					return (false);
-				};
-				loadingScreenOutroStarted = true;
-				loadingScreenOutroAt = now;
-				try
-				{
-					screen.gotoAndPlay(LOADING_SCREEN_OUTRO_FRAME);
-				}
-				catch (outroErr:Error)
-				{
-					trace("[PaletteMakerUtils] loading screen outro play failed: " + outroErr.message);
-				};
-				return (false);
+				loadingScreenShownAt = now;
 			};
-			frame = int(screen.currentFrame);
-			total = int(screen.totalFrames);
-			if (total > LOADING_SCREEN_OUTRO_FRAME && frame >= total - 1)
-			{
-				return (true);
-			};
-			if (!screen.isPlaying && frame >= LOADING_SCREEN_OUTRO_FRAME && now - loadingScreenOutroAt > 50)
-			{
-				return (true);
-			};
-			return (loadingScreenOutroAt > 0 && now - loadingScreenOutroAt >= LOADING_SCREEN_OUTRO_CAP_MS);
+			return (now - loadingScreenShownAt >= LOADING_SCREEN_LOGO_MS);
 		}
 
 		private static function onLoadingScreenEarlyDismiss(e:Event):void
@@ -361,6 +335,69 @@ package com.sbxmod.paletteMaker
 			{
 				screen.parent.removeChild(screen);
 			};
+			var oldBar:DisplayObject = screen.getChildByName("pmLoadBar");
+			if (oldBar && oldBar.parent)
+			{
+				oldBar.parent.removeChild(oldBar);
+			};
+			var oldLbl:DisplayObject = screen.getChildByName("pmLoadLabel");
+			if (oldLbl && oldLbl.parent)
+			{
+				oldLbl.parent.removeChild(oldLbl);
+			};
+		}
+
+		public static function setProgress(fraction:Number, statusText:String = ""):void
+		{
+			var screen:MovieClip;
+			var bar:Sprite;
+			var label:TextField;
+			var fmt:TextFormat;
+			var pct:int;
+			var clamped:Number;
+			screen = getPaletteMakerLoadingScreen();
+			if (!screen)
+			{
+				return;
+			};
+			clamped = Math.max(0, Math.min(1, fraction));
+			pct = Math.round(clamped * 100);
+			bar = screen.getChildByName("pmLoadBar") as Sprite;
+			if (!bar)
+			{
+				bar = new Sprite();
+				bar.name = "pmLoadBar";
+				bar.x = 180;
+				bar.y = 290;
+				screen.addChild(bar);
+			};
+			bar.graphics.clear();
+			bar.graphics.beginFill(0x181822, 0.85);
+			bar.graphics.lineStyle(1, 0x555577, 0.9);
+			bar.graphics.drawRoundRect(0, 0, 280, 10, 4, 4);
+			bar.graphics.endFill();
+			if (clamped > 0)
+			{
+				bar.graphics.beginFill(0x55CCFF, 0.95);
+				bar.graphics.drawRoundRect(1, 1, Math.max(4, Math.round(278 * clamped)), 8, 3, 3);
+				bar.graphics.endFill();
+			};
+			label = screen.getChildByName("pmLoadLabel") as TextField;
+			if (!label)
+			{
+				label = new TextField();
+				label.name = "pmLoadLabel";
+				label.selectable = false;
+				label.mouseEnabled = false;
+				label.width = 480;
+				label.height = 24;
+				fmt = new TextFormat("_sans", 13, 0xFFFFFF, true, false, false, null, null, TextFormatAlign.CENTER);
+				label.defaultTextFormat = fmt;
+				label.x = 80;
+				label.y = 266;
+				screen.addChild(label);
+			};
+			label.text = (statusText ? statusText + " " : "") + pct + "%";
 		}
 
 		private static var rootScanLabel:TextField;

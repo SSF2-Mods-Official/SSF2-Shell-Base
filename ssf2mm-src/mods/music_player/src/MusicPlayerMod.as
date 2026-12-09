@@ -744,6 +744,14 @@ package
 			catch (holdErr:*)
 			{
 			};
+			if (m_transport && m_transport.pendingLoadId)
+			{
+				return (true);
+			};
+			if (m_localChannel)
+			{
+				return (true);
+			};
 			m_store.syncMenuMusicFromDisk();
 			songs = m_store.songsForPlaylist(MusicPlaylistStore.MENU_PLAYLIST_ID);
 			if (!m_store.menuMusicEnabled())
@@ -895,6 +903,12 @@ package
 			return (true);
 		}
 
+		internal function cancelPendingMenuLoad():void
+		{
+			m_menuLoadGen++;
+			m_menuLoadingId = "";
+		}
+
 		/** Library Menu Music on a local channel so Event.SOUND_COMPLETE can advance the list. */
 		private function playMenuLibrary(id:String):Boolean
 		{
@@ -902,6 +916,29 @@ package
 			var snd:*;
 			var SQ:*;
 			var linkage:String;
+			var hold:*;
+			if (m_transport && m_transport.pendingLoadId)
+			{
+				return (true);
+			};
+			if (m_localChannel)
+			{
+				return (true);
+			};
+			try
+			{
+				if (m_host && m_host.getSessionFlag is Function)
+				{
+					hold = m_host.getSessionFlag("music_player.bgm_hold", null);
+					if (hold === true || hold === 1 || hold === "true")
+					{
+						return (true);
+					};
+				};
+			}
+			catch (holdErr:*)
+			{
+			};
 			try
 			{
 				RM = EngineRefs.ssf2("util.ResourceManager");
@@ -962,6 +999,10 @@ package
 				m_duration = Number(snd.length);
 			};
 			m_local.playLocalSound(snd, 0, 0);
+			if (m_nowPlaying)
+			{
+				m_nowPlaying.setBgmHold(true);
+			};
 			noteMenuPlaying(id);
 			if (m_repeatOne && m_catalog)
 			{

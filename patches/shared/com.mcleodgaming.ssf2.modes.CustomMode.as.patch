@@ -19,7 +19,8 @@
 =42
 @@ 107 4 9d777677e551f628 1
 +            ResourceManager.queuePlayerCharacterResource(this.m_currentGame.PlayerSettings[i],i);
-@@ 113 1 c1f2a3eb3d597a5a 4
+@@ 113 1 c1f2a3eb3d597a5a 5
++         ModHost.runHook(ModHooks.QUEUE_MATCH_RESOURCES,{"game":this.m_currentGame,"stage":this.m_currentGame.LevelData.stage});
 +         ResourceManager.load({
 +            "oncomplete":this.startCustomMatch,
 +            "flushUnused":true
