@@ -76,12 +76,20 @@ package com.mcleodgaming.ssf2.util
       private static function rememberAnnouncerId(statsName:String, id:String) : void
       {
          var sound:Sound = null;
+         var existing:Sound = null;
+         var fallback:Sound = null;
          if(!statsName || !id || id == statsName)
          {
             return;
          }
          sound = ResourceManager.m_expansionAnnouncerSound[statsName] as Sound;
          if(!sound || ResourceManager.m_expansionAnnouncerSound[id] === sound)
+         {
+            return;
+         }
+         existing = ResourceManager.m_expansionAnnouncerSound[id] as Sound;
+         fallback = ResourceManager.m_expansionAnnouncerSound[FALLBACK_STATS] as Sound;
+         if(Boolean(existing) && existing !== fallback && sound === fallback)
          {
             return;
          }
@@ -200,11 +208,16 @@ package com.mcleodgaming.ssf2.util
          var stream:FileStream = null;
          var bytes:ByteArray = null;
          var sound:Sound = null;
+         var existing:Sound = null;
+         var fallback:Sound = null;
+         var aliasedId:String = null;
          if(!statsName || !file || !file.exists)
          {
             return;
          }
-         if(Boolean(ResourceManager.m_expansionAnnouncerSound[statsName]))
+         existing = ResourceManager.m_expansionAnnouncerSound[statsName] as Sound;
+         fallback = ResourceManager.m_expansionAnnouncerSound[FALLBACK_STATS] as Sound;
+         if(Boolean(existing) && (statsName == FALLBACK_STATS || existing !== fallback))
          {
             return;
          }
@@ -215,13 +228,28 @@ package com.mcleodgaming.ssf2.util
             bytes = new ByteArray();
             stream.readBytes(bytes);
             stream.close();
+            if(bytes.length < 4)
+            {
+               GameLog.write("[ResourceManager] announcer.mp3 too short for " + statsName);
+               return;
+            }
             bytes.position = 0;
             sound = new Sound();
             sound.loadCompressedDataFromByteArray(bytes,bytes.length);
+            if(sound.length <= 0)
+            {
+               GameLog.write("[ResourceManager] announcer.mp3 decoded empty for " + statsName);
+               return;
+            }
             ResourceManager.m_expansionAnnouncerSound[statsName] = sound;
             if(statsName != FALLBACK_STATS)
             {
-               GameLog.write("[ResourceManager] Loaded expansion announcer.mp3 for " + statsName);
+               aliasedId = String(ResourceManager.m_expansionStatsToResourceId[statsName] || "");
+               if(aliasedId.length > 0 && aliasedId != statsName)
+               {
+                  ResourceManager.m_expansionAnnouncerSound[aliasedId] = sound;
+               }
+               GameLog.write("[ResourceManager] Loaded expansion announcer.mp3 for " + statsName + " len=" + Math.round(sound.length) + "ms");
             }
          }
          catch(err:Error)

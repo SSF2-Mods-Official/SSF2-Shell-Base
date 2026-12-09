@@ -22,6 +22,47 @@ package com.mcleodgaming.ssf2.util
 		public static var lastCostumeId:int = -1;
 		public static var lastCostumeApplied:Boolean = false;
 
+		private static const COSTUME_CACHE_MAX:int = 24;
+		private static var s_costumeCache:Object = {};
+		private static var s_costumeOrder:Array = [];
+
+		private static function getCachedCostume(key:String):Object
+		{
+			return s_costumeCache[key] as Object;
+		}
+
+		private static function putCachedCostume(key:String, bd:BitmapData, changed:Boolean, hits:int, hs:int):void
+		{
+			var old:Object;
+			var evictKey:String;
+			var evictObj:Object;
+			old = s_costumeCache[key] as Object;
+			if (old && old.bd && old.bd != bd)
+			{
+				try { BitmapData(old.bd).dispose(); } catch (dOld:*) {};
+			};
+			s_costumeCache[key] = {
+				"bd": bd ? bd.clone() : null,
+				"changed": changed,
+				"hits": hits,
+				"hs": hs
+			};
+			if (s_costumeOrder.indexOf(key) < 0)
+			{
+				s_costumeOrder.push(key);
+			};
+			while (s_costumeOrder.length > COSTUME_CACHE_MAX)
+			{
+				evictKey = String(s_costumeOrder.shift());
+				evictObj = s_costumeCache[evictKey] as Object;
+				delete s_costumeCache[evictKey];
+				if (evictObj && evictObj.bd)
+				{
+					try { BitmapData(evictObj.bd).dispose(); } catch (dEv:*) {};
+				};
+			};
+		}
+
 		/**
 		 * @return true when folder charselect was parked on the port (not Mario).
 		 */
@@ -232,30 +273,62 @@ package com.mcleodgaming.ssf2.util
 					if (costume)
 					{
 						src = bmp.bitmapData;
-						painted = src.clone();
-						bake = ExpansionSelectBake.paintCostumeOntoBd(painted, costume);
-						hits = bake && bake.hits != null ? int(bake.hits) : 0;
-						hs = bake && bake.hs ? 1 : 0;
-						if (bake && bake.changed)
+						var cacheKey:String = rosterId + ":" + costumeId + ":" + src.width + "x" + src.height;
+						var cachedEntry:Object = getCachedCostume(cacheKey);
+						if (cachedEntry != null)
 						{
-							try
+							hits = int(cachedEntry.hits);
+							hs = int(cachedEntry.hs);
+							if (cachedEntry.changed && cachedEntry.bd)
 							{
-								if (bmp.bitmapData && bmp.bitmapData != src)
+								painted = BitmapData(cachedEntry.bd).clone();
+								try
 								{
-									bmp.bitmapData.dispose();
+									if (bmp.bitmapData && bmp.bitmapData != src)
+									{
+										bmp.bitmapData.dispose();
+									};
+								}
+								catch (dispCacheErr:*)
+								{
 								};
+								bmp.bitmapData = painted;
+								applied = true;
 							}
-							catch (dispErr:*)
+							else
 							{
+								applied = costumeId <= 0;
 							};
-							bmp.bitmapData = painted;
-							applied = true;
 						}
 						else
 						{
-							try { painted.dispose(); } catch (d0:*) {};
-							/* Base / identity costume — park without remap still ok. */
-							applied = costumeId <= 0;
+							painted = src.clone();
+							bake = ExpansionSelectBake.paintCostumeOntoBd(painted, costume);
+							hits = bake && bake.hits != null ? int(bake.hits) : 0;
+							hs = bake && bake.hs ? 1 : 0;
+							if (bake && bake.changed)
+							{
+								putCachedCostume(cacheKey, painted, true, hits, hs);
+								try
+								{
+									if (bmp.bitmapData && bmp.bitmapData != src)
+									{
+										bmp.bitmapData.dispose();
+									};
+								}
+								catch (dispErr:*)
+								{
+								};
+								bmp.bitmapData = painted;
+								applied = true;
+							}
+							else
+							{
+								putCachedCostume(cacheKey, null, false, hits, hs);
+								try { painted.dispose(); } catch (d0:*) {};
+								/* Base / identity costume — park without remap still ok. */
+								applied = costumeId <= 0;
+							};
 						};
 					};
 				}

@@ -140,6 +140,7 @@ package
 			host.addHook("BEFORE_INITIAL_MENU", onBeforeMenu);
 			host.addHook("CSS_LOAD_BAKE", onCssLoadBake);
 			host.addHook("MENU_SHOW", onCssMenuShow);
+			host.addHook("MENU_HIDE", onCssMenuHide);
 			host.patch("css.prepareLoadRoster", function ():Boolean
 			{
 				return prepareLoadRoster();
@@ -408,6 +409,29 @@ package
 			};
 		}
 
+		private function onCssMenuHide(ctx:Object):void
+		{
+			var menu:*;
+			try
+			{
+				menu = ctx ? ctx["menu"] : null;
+				if (menu && m_menu && menu != m_menu && menuOnScreen(m_menu))
+				{
+					return;
+				};
+				if (m_rosterArmed || m_rosterMask || m_rosterFill || m_rosterLoadUsed)
+				{
+					m_rosterRetries = 0;
+					stopRosterRetry();
+					hideRosterLoad(cssHashCount(m_menu), savedRosterIdCount());
+					m_rosterLoadUsed = false;
+				};
+			}
+			catch (hideErr:*)
+			{
+			};
+		}
+
 		/**
 		 * During load (after MenuController.init, before preloader 100%):
 		 * apply save, bake fit into mappings, construct VS+Training so CharMCHash exists.
@@ -615,6 +639,10 @@ package
 			var root:*;
 			var w:Number;
 			var h:Number;
+			if (m_rosterMask || m_rosterFill)
+			{
+				hideRosterLoad(hashN, need);
+			};
 			m_rosterLoadUsed = true;
 			try
 			{
@@ -754,8 +782,55 @@ package
 			{
 				m_rosterRetries = 0;
 				stopRosterRetry();
+				snapActiveChipsToIcons(menu);
 				/* Layout can finish the last icon in this same call. Retry never runs, so the mask stays. */
 				hideRosterLoad(hashN, need);
+			};
+		}
+
+		/** Keep active player chips parked on their icons after deferred icon fill / layout. */
+		private function snapActiveChipsToIcons(menu:*):void
+		{
+			var chips:*;
+			var settings:*;
+			var hash:Object;
+			var i:int;
+			var charId:String;
+			var chip:*;
+			var icon:*;
+			if (!menu)
+			{
+				return;
+			};
+			try
+			{
+				chips = menu["PlayerChips"];
+				settings = menu["GameObj"] ? menu["GameObj"]["PlayerSettings"] : null;
+				hash = menu["CharMCHash"] as Object;
+				if (!chips || !settings || !hash)
+				{
+					return;
+				};
+				i = 0;
+				while (i < settings["length"] && i < chips["length"])
+				{
+					if (settings[i] && settings[i]["exist"])
+					{
+						charId = String(settings[i]["character"] || "");
+						chip = chips[i];
+						icon = charId.length > 0 ? (hash[charId] || hash["c" + charId]) : null;
+						if (chip && chip["MC"] && icon)
+						{
+							chip["LastHit"] = charId;
+							chip["MC"].x = icon.x;
+							chip["MC"].y = icon.y;
+						};
+					};
+					i++;
+				};
+			}
+			catch (snapErr:*)
+			{
 			};
 		}
 
@@ -840,6 +915,13 @@ package
 			};
 			if (!menu || !menuOnScreen(menu))
 			{
+				if (m_rosterMask || m_rosterFill || m_rosterLoadUsed)
+				{
+					m_rosterRetries = 0;
+					hideRosterLoad(-1, -1);
+					m_rosterLoadUsed = false;
+					stopRosterRetry();
+				};
 				return;
 			};
 			retryIncompleteRoster(menu);
@@ -873,6 +955,7 @@ package
 				if (need > 0 && prev >= need)
 				{
 					layoutSavedOnce(menu);
+					snapActiveChipsToIcons(menu);
 					if (m_rosterLive)
 					{
 						m_loadBaked = true;
@@ -907,6 +990,7 @@ package
 			};
 			if (m_rosterRetries < 1 || (need > 0 && hashN >= need))
 			{
+				snapActiveChipsToIcons(menu);
 				hideRosterLoad(hashN, need);
 			};
 		}

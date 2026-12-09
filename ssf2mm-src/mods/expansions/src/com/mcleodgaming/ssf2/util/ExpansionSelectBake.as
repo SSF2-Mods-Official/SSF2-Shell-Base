@@ -211,31 +211,36 @@ package com.mcleodgaming.ssf2.util
 			var colors:Array;
 			var reps:Array;
 			var map:Object;
-			var srcList:Array;
+			var resolved:Object;
+			var srcR:Vector.<int>;
+			var srcG:Vector.<int>;
+			var srcB:Vector.<int>;
+			var srcDst:Vector.<uint>;
+			var srcCount:int;
 			var i:int;
 			var src:uint;
 			var dst:uint;
 			var srcRgb:uint;
-			var x:int;
-			var y:int;
+			var pixels:Vector.<uint>;
+			var len:int;
+			var idx:int;
 			var px:uint;
 			var rgb:uint;
 			var a:uint;
 			var hits:int;
 			var near:int;
-			var w:int;
-			var h:int;
-			var best:uint;
+			var bestDst:uint;
 			var bestD:int;
 			var d:int;
 			var pr:int;
 			var pg:int;
 			var pb:int;
-			var sr:int;
-			var sg:int;
-			var sb:int;
+			var dr:int;
+			var dg:int;
+			var db:int;
 			var j:int;
-			var cand:uint;
+			var slack3:int;
+			var cached:*;
 			if (!bd || !pal || !(pal.colors is Array) || !(pal.replacements is Array))
 			{
 				return 0;
@@ -243,7 +248,10 @@ package com.mcleodgaming.ssf2.util
 			colors = pal.colors as Array;
 			reps = pal.replacements as Array;
 			map = {};
-			srcList = [];
+			srcR = new Vector.<int>();
+			srcG = new Vector.<int>();
+			srcB = new Vector.<int>();
+			srcDst = new Vector.<uint>();
 			for (i = 0; i < colors.length && i < reps.length; i++)
 			{
 				src = uint(colors[i]);
@@ -253,67 +261,104 @@ package com.mcleodgaming.ssf2.util
 				{
 					continue;
 				};
+				if (map[srcRgb] === undefined)
+				{
+					srcR.push((srcRgb >> 16) & 0xFF);
+					srcG.push((srcRgb >> 8) & 0xFF);
+					srcB.push(srcRgb & 0xFF);
+					srcDst.push(dst);
+				};
 				map[srcRgb] = dst;
-				srcList.push(srcRgb);
 			};
+			srcCount = srcDst.length;
+			if (srcCount == 0)
+			{
+				return 0;
+			};
+			pixels = bd.getVector(bd.rect);
+			len = pixels.length;
+			resolved = {};
+			slack3 = NEAR_RGB_SLACK * 3;
 			hits = 0;
 			near = 0;
-			w = bd.width;
-			h = bd.height;
-			for (y = 0; y < h; y++)
+			for (idx = 0; idx < len; idx++)
 			{
-				for (x = 0; x < w; x++)
+				px = pixels[idx];
+				a = (px >>> 24) & 0xFF;
+				if (a < 8)
 				{
-					px = bd.getPixel32(x, y);
-					a = (px >> 24) & 0xFF;
-					if (a < 8)
+					continue;
+				};
+				rgb = px & 0x00FFFFFF;
+				cached = map[rgb];
+				if (cached !== undefined)
+				{
+					dst = uint(cached);
+					if (((dst >>> 24) & 0xFF) != 0)
+					{
+						a = (dst >>> 24) & 0xFF;
+					};
+					pixels[idx] = (a << 24) | (dst & 0x00FFFFFF);
+					hits++;
+					continue;
+				};
+				cached = resolved[rgb];
+				if (cached !== undefined)
+				{
+					if (cached === -1)
 					{
 						continue;
 					};
-					rgb = px & 0x00FFFFFF;
-					if (map[rgb] !== undefined)
+					dst = uint(cached);
+					if (((dst >>> 24) & 0xFF) != 0)
 					{
-						dst = uint(map[rgb]);
-						if (((dst >> 24) & 0xFF) != 0)
-						{
-							a = (dst >> 24) & 0xFF;
-						};
-						bd.setPixel32(x, y, (a << 24) | (dst & 0x00FFFFFF));
-						hits++;
-						continue;
+						a = (dst >>> 24) & 0xFF;
 					};
-					// Soft match for AA fringe — keep mask alpha.
-					pr = (rgb >> 16) & 0xFF;
-					pg = (rgb >> 8) & 0xFF;
-					pb = rgb & 0xFF;
-					bestD = 9999;
-					best = 0;
-					for (j = 0; j < srcList.length; j++)
-					{
-						cand = uint(srcList[j]);
-						sr = (cand >> 16) & 0xFF;
-						sg = (cand >> 8) & 0xFF;
-						sb = cand & 0xFF;
-						d = Math.abs(pr - sr) + Math.abs(pg - sg) + Math.abs(pb - sb);
-						if (d < bestD)
-						{
-							bestD = d;
-							best = cand;
-						};
-					};
-					if (bestD > NEAR_RGB_SLACK * 3 || map[best] === undefined)
-					{
-						continue;
-					};
-					dst = uint(map[best]);
-					if (((dst >> 24) & 0xFF) != 0)
-					{
-						a = (dst >> 24) & 0xFF;
-					};
-					bd.setPixel32(x, y, (a << 24) | (dst & 0x00FFFFFF));
+					pixels[idx] = (a << 24) | (dst & 0x00FFFFFF);
 					hits++;
 					near++;
+					continue;
 				};
+				// Soft match for AA fringe — memoized per unique RGB.
+				pr = (rgb >> 16) & 0xFF;
+				pg = (rgb >> 8) & 0xFF;
+				pb = rgb & 0xFF;
+				bestD = slack3 + 1;
+				bestDst = 0;
+				for (j = 0; j < srcCount; j++)
+				{
+					dr = pr - srcR[j];
+					if (dr < 0) dr = -dr;
+					if (dr >= bestD) continue;
+					dg = pg - srcG[j];
+					if (dg < 0) dg = -dg;
+					if (dr + dg >= bestD) continue;
+					db = pb - srcB[j];
+					if (db < 0) db = -db;
+					d = dr + dg + db;
+					if (d < bestD)
+					{
+						bestD = d;
+						bestDst = srcDst[j];
+					};
+				};
+				if (bestD > slack3)
+				{
+					resolved[rgb] = -1;
+					continue;
+				};
+				resolved[rgb] = bestDst;
+				if (((bestDst >>> 24) & 0xFF) != 0)
+				{
+					a = (bestDst >>> 24) & 0xFF;
+				};
+				pixels[idx] = (a << 24) | (bestDst & 0x00FFFFFF);
+				hits++;
+				near++;
+			};
+			if (hits > 0)
+			{
+				bd.setVector(bd.rect, pixels);
 			};
 			if (near > 0)
 			{

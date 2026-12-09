@@ -66,7 +66,10 @@ package
 				};
 				refreshRosterNames(menu);
 				snapPlayerChipsToGrid(menu);
-				scheduleArmCssMatchReady(menu);
+				if (!core.cssCtl.wantImmediateMatch())
+				{
+					scheduleArmCssMatchReady(menu);
+				};
 				applyRulesFromMatch(game);
 				log("applied roster from launch prefs");
 			}
@@ -325,9 +328,19 @@ package
 		private function armCssMatchReady(menu:*):void
 		{
 			var delay:*;
-			if (!menu)
+			if (!menu || core.m_didMatch || core.m_matchQueued)
 			{
 				return;
+			};
+			try
+			{
+				if (menu["isOnscreen"] && !menu["isOnscreen"]())
+				{
+					return;
+				};
+			}
+			catch (visErr:*)
+			{
 			};
 			try
 			{
