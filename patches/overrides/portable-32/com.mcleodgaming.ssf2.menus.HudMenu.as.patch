@@ -32,8 +32,8 @@
 =136
 +         if(Boolean(sd.FreezeKeys) && Boolean(sd.GameRef.GameMode == Mode.TRAINING) && this.m_speedNode != null)
 ## private function spaceHealthBoxes() : void
-## why: HUD: optional centered player HUDs (center_player_huds session flag) for any player count
-@@ 219 7 eaf0a80347353529 10
+## why: HUD: optional centered player HUDs; FMC v9b child offset so 0.9b PA stays in portrait mask
+@@ 219 7 eaf0a80347353529 14
 +         var _loc1_:int = 0;
 +         var _loc2_:Number = -275;
 +         var _loc3_:Number = 300;
@@ -43,24 +43,44 @@
 +         var _loc7_:int = int(this.m_healthBoxes.length);
 +         var _loc8_:Number = _loc2_;
 +         var _loc9_:Number = 125;
++         var _loc10_:Number = 6;
++         var _loc11_:Number = 10;
++         var _loc12_:int = 0;
++         var _loc13_:* = null;
 +         if(_loc7_ > 4)
-@@ 227 2 d6338152f83e4940 3
+@@ 227 2 d6338152f83e4940 5
 +            _loc4_ = (_loc3_ - _loc2_) / _loc7_;
 +            _loc5_ = 1 - 0.4 * ((_loc7_ - 4) / 4);
 +            _loc9_ = _loc4_;
++            _loc10_ *= _loc5_;
++            _loc11_ *= _loc5_;
 @@ 230 1 b34e5028e40589c2 1
 +         if(_loc7_ > 0 && Boolean(ModHost.getSessionFlag("center_player_huds",false)))
-@@ 232 6 a9cb11d214bd8e2e 12
+@@ 232 6 a9cb11d214bd8e2e 26
 +            _loc8_ = -((_loc7_ - 1) * _loc4_ + _loc9_ * _loc5_) / 2;
 =136
 +         _loc1_ = 0;
 +         while(_loc1_ < _loc7_)
 =134
-+            this.m_healthBoxes[_loc1_].x = _loc8_ + _loc6_ * _loc4_;
-+            this.m_healthBoxes[_loc1_].y = 133.5;
-+            this.m_healthBoxes[_loc1_].scaleX = _loc5_;
-+            this.m_healthBoxes[_loc1_].scaleY = _loc5_;
-+            this.m_damageCounterContainer.addChild(this.m_healthBoxes[_loc1_]);
++            _loc13_ = this.m_healthBoxes[_loc1_];
++            _loc13_.x = _loc8_ + _loc6_ * _loc4_;
++            _loc13_.y = 133.5;
++            _loc13_.scaleX = _loc5_;
++            _loc13_.scaleY = _loc5_;
++            if(Boolean(_loc13_.v9b))
++            {
++               _loc12_ = 0;
++               while(_loc12_ < _loc13_.numChildren && Boolean(_loc13_.firstTime))
++               {
++                  _loc13_.getChildAt(_loc12_).x += _loc10_;
++                  _loc13_.getChildAt(_loc12_).y += _loc11_;
++                  _loc12_++;
++               }
++               _loc13_.firstTime = false;
++               _loc13_.x -= _loc10_;
++               _loc13_.y -= _loc11_;
++            }
++            this.m_damageCounterContainer.addChild(_loc13_);
 +            _loc6_++;
 +            _loc1_++;
 ## override public function killEvents() : void

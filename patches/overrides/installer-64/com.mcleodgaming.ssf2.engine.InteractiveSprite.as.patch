@@ -201,6 +201,38 @@
 +            flipXHandler = function(param1:Event):void
 @@ 4550 1 c68649215a383295 1
 +            hitStuncheckHandler = function(param1:Event):void
+## public function destroyTimer(_:Function) : void
+## why: 9b FSmash/FinalSmash call destroyTimer(1,0,func); pick Function among args (V09bActor already does)
+@@ 4712 11 d39bd30825c6bd7c 29
++      public function destroyTimer(a:* = null, b:* = null, c:* = null) : void
++      {
++         var func:Function = null;
++         var i:int = 0;
++         if(a is Function)
++         {
++            func = a as Function;
++         }
++         else if(b is Function)
++         {
++            func = b as Function;
++         }
++         else if(c is Function)
++         {
++            func = c as Function;
++         }
++         if(func == null)
++         {
++            return;
++         }
++         for(i = 0; i < this.m_timers.length; i++)
++         {
++            if(this.m_timers[i].Callback == func)
++            {
++               this.m_timers[i].disableProcess();
++               this.m_timers.splice(i--,1);
++            }
++         }
++      }
 ## public function applyKnockbackSpeed(_:Number, _:Number) : void
 ## why: BEFORE/AFTER_APPLY_KNOCKBACK hooks so mods can alter or cancel knockback
 @@ 4749 0 da39a3ee5e6b4b0d 13
@@ -234,35 +266,3 @@
 =224
 =1528
 =327
-## public function destroyTimer(_:Function) : void
-## why: 9b FSmash/FinalSmash call destroyTimer(1,0,func); pick Function among args (V09bActor already does)
-@@ 4811 11 8c10d279c793fa91 28
-+      public function destroyTimer(a:* = null, b:* = null, c:* = null) : void
-+      {
-+         var func:Function = null;
-+         var i:int = 0;
-+         if(a is Function)
-+         {
-+            func = a as Function;
-+         }
-+         else if(b is Function)
-+         {
-+            func = b as Function;
-+         }
-+         else if(c is Function)
-+         {
-+            func = c as Function;
-+         }
-+         if(func == null)
-+         {
-+            return;
-+         }
-+         for(i = 0; i < this.m_timers.length; i++)
-+         {
-+            if(this.m_timers[i].Callback == func)
-+            {
-+               this.m_timers[i].disableProcess();
-+               this.m_timers.splice(i--,1);
-+            }
-+         }
-+      }

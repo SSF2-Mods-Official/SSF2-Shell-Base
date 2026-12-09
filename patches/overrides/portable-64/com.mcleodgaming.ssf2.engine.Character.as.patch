@@ -27,7 +27,7 @@
 +      public var studioDeepPalettePaint:Boolean = false;
 =27
 +      private var m_cachedInheritProjectilePaint:Object;
-@@ 570 0 da39a3ee5e6b4b0d 14
+@@ 570 0 da39a3ee5e6b4b0d 16
 +      private var m_v9bItemAliasLogged:Object;
 =27
 +      private var m_v9bItemForceDepth:int;
@@ -41,6 +41,8 @@
 +      private var m_v9bItemChargeLogged:int;
 =27
 +      private var m_v9bItemAllowEnd:Boolean;
+=27
++      private static var s_v9bLog:Boolean = false;
 =27
 @@ 606 1 bb05f96dbabc95de 5
 +      private var m_frozenInTime:Boolean;
@@ -2404,6 +2406,15 @@
 +                  _loc5_.y = OverlayY + Utils.safeRandomInteger(-8,8);
 +                  _loc5_.rotation = Utils.safeRandomInteger(0,360);
 +                  _loc5_.alpha = 0.5;
+## public function isStandBy() : Boolean
+## why: public function isStandBy() : Boolean
+@@ 6351 0 da39a3ee5e6b4b0d 6
++      // FMC / 0.9b timelines (Pikachu_C moveTelly) call isStandBy on getCharacter result.
++      public function isStandBy() : Boolean
+=607
++         return this.isStandby();
+=1056
+=27
 ## public function releaseOpponent(_:int = -1) : void
 ## why: public function releaseOpponent(_:int = -1) : void
 @@ 6362 1 19bb266219b8265a 1
@@ -2611,7 +2622,7 @@
 +                     this.m_grabbed[_loc2_].dealDamage(6);
 +                     _loc2_++;
 @@ 6848 1 6fcd0bd27ecb6695 1
-+         if(Boolean(this.m_characterStats.V9B) && this.HoldingItem && inState(CState.ATTACKING))
++         if(Boolean(this.m_characterStats.V9B) && inState(CState.ATTACKING))
 @@ 6850 0 da39a3ee5e6b4b0d 1
 +            this.v9bTickHeldItemAttack();
 @@ 6857 1 736d368cb49c9d7c 1
@@ -2821,6 +2832,11 @@
 +                        _loc18_ = STAGEDATA.HudForegroundRef.localToGlobal(_loc18_);
 +                        _loc18_ = STAGE.globalToLocal(_loc18_);
 +                        this.fireProjectile("fs_proj_2",_loc18_.x,_loc18_.y,true);
+@@ 7580 0 da39a3ee5e6b4b0d 4
++               else if(Boolean(this.m_characterStats.V9B) && this.m_grabbed.length > 0 && !STAGEDATA.FSCutscene && !HasGrabBox)
+=1112
++                  this.triggerFSCutscene();
+=1127
 ## private function updateCutscenePlaceholders() : void
 ## why: private function updateCutscenePlaceholders() : void
 @@ 7587 5 cd567b019c309521 8
@@ -2860,10 +2876,15 @@
 +                  if(Boolean(this.m_grabbed[_loc3_].PaletteSwapData))
 @@ 7623 1 8563b095e485abfb 1
 +                     Utils.replacePalette(_loc2_,this.m_grabbed[_loc3_].PaletteSwapData,2);
-@@ 7625 2 ab4269aa390d2af4 2
+@@ 7625 2 ab4269aa390d2af4 1
++                  if(Boolean(this.m_characterStats.V9B))
+@@ 7628 1 50bd822866fd6e67 7
++                     _loc2_.scaleX = 2;
++                     _loc2_.scaleY = 2;
+=1118
 +                  _loc2_.bypassTicker = true;
 +                  if(Boolean(this.m_attachedFPS["p" + (_loc1_ + 1)]))
-@@ 7628 1 50bd822866fd6e67 1
+=1114
 +                     this.m_attachedFPS["p" + (_loc1_ + 1)].addChild(_loc2_);
 @@ 7632 1 63400d239b0548f4 1
 +                     this.m_attachedFPS["p1"].addChild(_loc2_);
@@ -2879,10 +2900,25 @@
 +         var _loc2_:int = 0;
 +         _loc1_ = null;
 +         _loc2_ = 0;
-@@ 7654 3 004b2dd3ddb06bfd 3
+@@ 7649 1 c119fdb03def570b 10
++            var hudMC:MovieClip = ResourceManager.getLibraryMC(this.m_characterStats.LinkageID + "_hud");
++            if(!hudMC && Boolean(this.m_characterStats.V9B))
++            {
++               hudMC = ModHost.door("v09b.fsHud",[this.m_characterStats.LinkageID],null) as MovieClip;
++            }
++            if(!hudMC)
++            {
++               return;
++            }
++            this.m_attachedFPS = STAGEDATA.CutsceneRef.addChild(hudMC) as MovieClip;
+@@ 7654 3 004b2dd3ddb06bfd 7
 +            _loc1_ = new Point(Main.Width / 2,Main.Height);
 +            this.m_attachedFPS.x = STAGEDATA.CutsceneRef.globalToLocal(_loc1_).x;
 +            this.m_attachedFPS.y = STAGEDATA.CutsceneRef.globalToLocal(_loc1_).y;
++            if(Boolean(this.m_characterStats.V9B))
+=987
++               CAM.killDarkener(true);
+=989
 @@ 7661 1 8503bffa02a98af0 2
 +               _loc2_ = 0;
 +               while(_loc2_ < this.m_grabbed.length)
@@ -2993,9 +3029,13 @@
 +               _loc5_ = m_attackData.getAttack(m_attack.Frame).ChargeTime;
 @@ 8027 1 1daf33e788d3ffe4 1
 +               m_attackData.setAttackVar(m_attack.Frame,"chargetime",_loc5_);
-@@ 8029 2 07721aa1a8d13a29 2
+@@ 8029 2 07721aa1a8d13a29 6
 +               _loc6_ = HasStance ? m_sprite.stance.xframeLink || null : null;
 +               _loc7_ = HasStance ? m_sprite.stance.xframe || null : null;
++               if(Boolean(this.m_characterStats.V9B))
+=1112
++                  _loc6_ = _loc7_;
+=1127
 @@ 8032 1 a28a911b168a0fae 1
 +               if(HasStance && _loc6_ != null)
 @@ 8034 1 6a5aef6fc773664b 1
@@ -3008,9 +3048,13 @@
 +               _loc8_ = m_attackData.getAttack(m_attack.Frame).ChargeTime;
 @@ 8047 1 315ddc0cb68053cd 1
 +               m_attackData.setAttackVar(m_attack.Frame,"chargetime",_loc8_);
-@@ 8049 2 1828af4200996365 2
+@@ 8049 2 1828af4200996365 6
 +               _loc9_ = HasStance ? m_sprite.stance.xframeLink : null;
 +               _loc10_ = HasStance ? m_sprite.stance.xframe || null : null;
++               if(Boolean(this.m_characterStats.V9B))
+=1112
++                  _loc9_ = _loc10_;
+=1127
 @@ 8052 1 089bb0d80fb1d08e 1
 +               if(HasStance && _loc9_ != null)
 @@ 8054 1 fa140d843c892d5a 1
@@ -3206,12 +3250,12 @@
 =612
 +         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && Boolean(m_attack.Frame) && Boolean(this.v9bItemIsChargeAttack(m_attack.Frame)) && !this.m_v9bItemAllowEnd)
 =610
-+            if(false) GameLog.write("[v09b] item endAttack skipped frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime);
++            if(s_v9bLog) GameLog.write("[v09b] item endAttack skipped frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime);
 =2046
 =612
 +         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && Boolean(m_attack.Frame) && m_attack.Frame.indexOf("item_") == 0)
 =610
-+            if(false) GameLog.write("[v09b] item endAttack frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime + " st=" + (inState(CState.ATTACKING) ? 1 : 0));
++            if(s_v9bLog) GameLog.write("[v09b] item endAttack frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime + " st=" + (inState(CState.ATTACKING) ? 1 : 0));
 @@ 8372 3 e837f8310fca24cd 3
 +         _loc1_ = m_state;
 +         _loc2_ = uint(CState.IDLE);
@@ -3433,16 +3477,37 @@
 +                  if(param2 != 0 || param3 != 0)
 @@ 8685 1 db61e96afc8378cb 1
 +                     if(param4)
-@@ 8687 4 febeda5f69ed7486 4
+@@ 8687 4 febeda5f69ed7486 19
 +                        this.m_projectile[_loc8_].X = param2;
 +                        this.m_projectile[_loc8_].Y = param3;
-+                        this.m_projectile[_loc8_].safeMove(0,_loc7_.YOffset * m_sizeRatio);
-+                        this.m_projectile[_loc8_].safeMove(m_facingForward ? _loc7_.XOffset * m_sizeRatio : -_loc7_.XOffset * m_sizeRatio,0);
++                        if(Boolean(this.m_characterStats.V9B))
+=2159
++                           this.m_projectile[_loc8_].X += m_facingForward ? _loc7_.XOffset * m_sizeRatio : -_loc7_.XOffset * m_sizeRatio;
++                           this.m_projectile[_loc8_].Y += _loc7_.YOffset * m_sizeRatio;
+=2161
+=4384
+=2159
++                           this.m_projectile[_loc8_].safeMove(0,_loc7_.YOffset * m_sizeRatio);
++                           this.m_projectile[_loc8_].safeMove(m_facingForward ? _loc7_.XOffset * m_sizeRatio : -_loc7_.XOffset * m_sizeRatio,0);
+=2161
+=2162
++                     else if(Boolean(this.m_characterStats.V9B))
+=2157
++                        this.m_projectile[_loc8_].X += m_facingForward ? param2 : -param2;
++                        this.m_projectile[_loc8_].Y += param3 * m_sizeRatio;
++                        this.m_projectile[_loc8_].X += m_facingForward ? _loc7_.XOffset * m_sizeRatio : -_loc7_.XOffset * m_sizeRatio;
++                        this.m_projectile[_loc8_].Y += _loc7_.YOffset * m_sizeRatio;
 @@ 8694 4 6953ea287c3d281d 4
 +                        this.m_projectile[_loc8_].safeMove(0,param3 * m_sizeRatio);
 +                        this.m_projectile[_loc8_].safeMove(m_facingForward ? param2 : -param2,0);
 +                        this.m_projectile[_loc8_].safeMove(0,_loc7_.YOffset * m_sizeRatio);
 +                        this.m_projectile[_loc8_].safeMove(m_facingForward ? _loc7_.XOffset * m_sizeRatio : -_loc7_.XOffset * m_sizeRatio,0);
+@@ 8699 0 da39a3ee5e6b4b0d 5
+=1118
++                  else if(Boolean(this.m_characterStats.V9B))
+=1114
++                     this.m_projectile[_loc8_].X += m_facingForward ? _loc7_.XOffset * m_sizeRatio : -_loc7_.XOffset * m_sizeRatio;
++                     this.m_projectile[_loc8_].Y += _loc7_.YOffset * m_sizeRatio;
 @@ 8702 2 e4683e1a390f9ab4 2
 +                     this.m_projectile[_loc8_].safeMove(0,_loc7_.YOffset * m_sizeRatio);
 +                     this.m_projectile[_loc8_].safeMove(m_facingForward ? _loc7_.XOffset * m_sizeRatio : -_loc7_.XOffset * m_sizeRatio,0);
@@ -4433,7 +4498,7 @@
 @@ 9749 1 d254ac5f22635331 1
 +         if(!_loc6_ || _loc6_.IsDisabled)
 @@ 9753 1 8562c6a26ea17ba6 1
-+         if(!_loc8_ && !inState(CState.HOVER) && !(Boolean(this.m_itemJustPickedUp) && (param1 === "a_forward" || param1 === "a_air")) && Boolean(this.checkItemInterrupt(param1,1,param3)))
++         if(!_loc8_ && !inState(CState.HOVER) && !(Boolean(this.m_itemJustPickedUp) && (param1 === "a_forward" || param1 === "a_air")) && Boolean(this.v9bItemInterrupt(param1,param3)))
 @@ 9761 1 6ee420fd8fe7dcfc 1
 +               if(param1 === this.m_lastAttackUsedTurbo || param1 + "_air" === this.m_lastAttackUsedTurbo || param1 === this.m_lastAttackUsedTurbo + "_air")
 @@ 9777 1 5b8d8dcdb60a8279 1
@@ -5217,13 +5282,13 @@
 +            _loc5_ = Boolean(this.itemPickupAnimationCheck());
 +            if(Boolean(this.m_characterStats.V9B))
 =987
-+               if(false) GameLog.write("[v09b] pickup try id=" + this.m_characterStats.LinkageID + " btn=1 free=1 can=1 ok=" + (_loc5_ ? 1 : 0) + " type=" + this.m_itemPrePickup.ItemStats.Type);
++               if(s_v9bLog) GameLog.write("[v09b] pickup try id=" + this.m_characterStats.LinkageID + " btn=1 free=1 can=1 ok=" + (_loc5_ ? 1 : 0) + " type=" + this.m_itemPrePickup.ItemStats.Type);
 =989
 +            return _loc5_;
 =612
 +         if(Boolean(this.m_characterStats.V9B) && _loc4_)
 =610
-+            if(false) GameLog.write("[v09b] pickup miss id=" + this.m_characterStats.LinkageID + " free=" + (_loc3_ ? 1 : 0) + " hold=" + (this.m_characterStats.CanHoldItems ? 1 : 0) + " can=" + (this.m_itemPrePickup.CanPickup ? 1 : 0) + " own=" + (this.m_item == null ? 0 : 1) + " dead=" + (this.m_itemPrePickup.Dead ? 1 : 0) + " taken=" + (this.m_itemPrePickup.PickedUp ? 1 : 0));
++            if(s_v9bLog) GameLog.write("[v09b] pickup miss id=" + this.m_characterStats.LinkageID + " free=" + (_loc3_ ? 1 : 0) + " hold=" + (this.m_characterStats.CanHoldItems ? 1 : 0) + " can=" + (this.m_itemPrePickup.CanPickup ? 1 : 0) + " own=" + (this.m_item == null ? 0 : 1) + " dead=" + (this.m_itemPrePickup.Dead ? 1 : 0) + " taken=" + (this.m_itemPrePickup.PickedUp ? 1 : 0));
 ## private function itemPickupAnimationCheck() : Boolean
 ## why: private function itemPickupAnimationCheck() : Boolean
 @@ 10808 1 dffbff13afb36bac 1
@@ -5260,6 +5325,8 @@
 =989
 @@ 10841 1 38ffde31a8b4643b 1
 +               if((Boolean(this.m_heldControls.LEFT) || Boolean(this.m_heldControls.RIGHT) || Boolean(this.m_heldControls.C_LEFT) || Boolean(this.m_heldControls.C_RIGHT)) && Boolean(this.m_pressedControls.BUTTON2) && (Boolean(this.m_runningSpeedLevel) || inState(CState.DASH)))
+@@ 10845 1 2a358aa9a8710ad4 1
++               else if(!inState(CState.ITEM_PICKUP) && !Boolean(this.m_characterStats.V9B))
 @@ 10850 0 da39a3ee5e6b4b0d 5
 +            ModHost.runHook(ModHooks.AFTER_ITEM_PICKUP,{
 +               "cancel":false,
@@ -5270,6 +5337,8 @@
 +         if(Boolean(this.m_itemPrePickup.ItemStats.Type === "consumable" && _loc2_) && Boolean(this.m_itemPrePickup.FrameInterrupt) && Boolean(this.m_itemPrePickup.FrameInterrupt({"character":this.APIInstance.instance})))
 @@ 10857 1 38ffde31a8b4643b 1
 +               if((Boolean(this.m_heldControls.LEFT) || Boolean(this.m_heldControls.RIGHT) || Boolean(this.m_heldControls.C_LEFT) || Boolean(this.m_heldControls.C_RIGHT)) && Boolean(this.m_pressedControls.BUTTON2) && (Boolean(this.m_runningSpeedLevel) || inState(CState.DASH)))
+@@ 10861 1 2a358aa9a8710ad4 1
++               else if(!inState(CState.ITEM_PICKUP) && !Boolean(this.m_characterStats.V9B))
 @@ 10866 0 da39a3ee5e6b4b0d 5
 +            ModHost.runHook(ModHooks.AFTER_ITEM_PICKUP,{
 +               "cancel":false,
@@ -5458,17 +5527,28 @@
 +            if(this.m_v9bItemSameLogged != param1)
 =987
 +               this.m_v9bItemSameLogged = param1;
-+               if(false) GameLog.write("[v09b] forceAttack value=" + param1 + " same=1");
++               if(s_v9bLog) GameLog.write("[v09b] forceAttack value=" + param1 + " same=1");
 =989
 =1267
 =612
 +         _loc4_ = this.inFreeState(CFreeState.ATTACKING | CFreeState.GRABBING);
 +         if(Boolean(this.m_characterStats.V9B) && param1 != null && param1.indexOf("item_") == 0)
 =610
-+            if(false) GameLog.write("[v09b] forceAttack value=" + param1 + " same=0 st=" + (inState(CState.ATTACKING) ? 1 : 0) + " frame=" + (m_attack.Frame != null ? m_attack.Frame : "null") + " free=" + (_loc4_ ? 1 : 0));
++            if(s_v9bLog) GameLog.write("[v09b] forceAttack value=" + param1 + " same=0 st=" + (inState(CState.ATTACKING) ? 1 : 0) + " frame=" + (m_attack.Frame != null ? m_attack.Frame : "null") + " free=" + (_loc4_ ? 1 : 0));
 =612
 +         if(_loc4_ && param1 != null)
-@@ 11166 1 787e5697733dd790 5
+@@ 11166 1 787e5697733dd790 16
++            if(Boolean(this.m_characterStats.V9B))
+=987
+=11184
+=1112
+=11186
+=1127
+=11188
+=1112
+=10356
+=1127
+=989
 +            if(Boolean(this.m_characterStats.V9B) && param1.indexOf("item_") == 0)
 =987
 +               ++this.m_v9bItemForceDepth;
@@ -5485,7 +5565,7 @@
 +            if(Boolean(this.m_characterStats.V9B) && param1.indexOf("item_") == 0)
 =987
 +               this.m_v9bItemSameLogged = null;
-+               if(false) GameLog.write("[v09b] forceAttack value=" + param1 + " free=" + (_loc4_ ? 1 : 0) + " ok=" + (_loc5_ ? 1 : 0) + " atk=" + (m_attackData.getAttack(param1) != null ? 1 : 0) + " type=" + m_attack.AttackType);
++               if(s_v9bLog) GameLog.write("[v09b] forceAttack value=" + param1 + " free=" + (_loc4_ ? 1 : 0) + " ok=" + (_loc5_ ? 1 : 0) + " atk=" + (m_attackData.getAttack(param1) != null ? 1 : 0) + " type=" + m_attack.AttackType);
 =989
 +            if(_loc5_)
 =987
@@ -5496,7 +5576,7 @@
 =612
 +         else if(Boolean(this.m_characterStats.V9B) && param1 != null && param1.indexOf("item_") == 0)
 =610
-+            if(false) GameLog.write("[v09b] forceAttack value=" + param1 + " free=0 ok=0 atk=" + (m_attackData.getAttack(param1) != null ? 1 : 0));
++            if(s_v9bLog) GameLog.write("[v09b] forceAttack value=" + param1 + " free=0 ok=0 atk=" + (m_attackData.getAttack(param1) != null ? 1 : 0));
 ## public function stealStock() : void
 ## why: route stock gain through STOCK_CHANGE hook so mods/modes can override stock counts
 @@ 11221 0 da39a3ee5e6b4b0d 1
@@ -5595,34 +5675,58 @@
 @@ 11308 2 82b699c3528bdf04 2
 +            _loc7_.x = m_sprite.x + HitBoxSprite(this.CurrentAnimation.getHitBoxes(CurrentFrameNum,HitBoxSprite.ITEM)[0]).xreg * m_sprite.scaleX;
 +            _loc7_.y = m_sprite.y + HitBoxSprite(this.CurrentAnimation.getHitBoxes(CurrentFrameNum,HitBoxSprite.ITEM)[0]).yreg * m_sprite.scaleY;
-@@ 11311 1 20c04448685a243c 1
-+         if(param3)
-@@ 11315 1 c746f1c6ef104ce5 2
-+               _loc5_ = 0;
-+               while(_loc5_ < STAGEDATA.Players.length)
+@@ 11311 1 20c04448685a243c 2
++         Item.s_spawnOwnerChar = this;
++         try
+@@ 11313 1 525eb500cbafcfac 1
++            if(param3)
+@@ 11315 1 c746f1c6ef104ce5 1
++               if(this.m_characterStats.StatsName === "kirby" && Boolean(this.m_currentPower))
 @@ 11317 2 c3c46c61c6986beb 2
-+                  _loc8_ = STAGEDATA.Players[_loc5_];
-+                  if(Boolean(_loc8_) && _loc8_.StatsName === this.m_currentPower)
-@@ 11320 1 d68a4d17b42e5e88 1
-+                     _loc6_ = STAGEDATA.ItemsRef.generateItemObj(_loc8_.AttackDataObj.getItem(param1),_loc7_.x,_loc7_.y);
-@@ 11323 0 da39a3ee5e6b4b0d 1
-+                  _loc5_++;
-@@ 11325 1 9bc40d5841b3caa9 1
-+            _loc6_ = _loc6_ || STAGEDATA.ItemsRef.generateItemObj(m_attackData.getItem(param1),_loc7_.x,_loc7_.y);
++                  _loc5_ = 0;
++                  while(_loc5_ < STAGEDATA.Players.length)
+@@ 11320 2 e14e6c294240dce5 7
++                     _loc8_ = STAGEDATA.Players[_loc5_];
++                     if(Boolean(_loc8_) && _loc8_.StatsName === this.m_currentPower)
+=2157
++                        _loc6_ = STAGEDATA.ItemsRef.generateItemObj(_loc8_.AttackDataObj.getItem(param1),_loc7_.x,_loc7_.y);
++                        break;
+=2162
++                     _loc5_++;
+@@ 11324 0 da39a3ee5e6b4b0d 1
++               _loc6_ = _loc6_ || STAGEDATA.ItemsRef.generateItemObj(m_attackData.getItem(param1),_loc7_.x,_loc7_.y);
+@@ 11325 1 9bc40d5841b3caa9 8
++            else if(param1 === "random")
+=987
++               _loc6_ = STAGEDATA.ItemsRef.makeItem(_loc7_.x,_loc7_.y);
+=989
+=2826
+=987
++               _loc6_ = STAGEDATA.ItemsRef.generateItemObj(STAGEDATA.ItemsRef.getItemByLinkage(param1,!param4),_loc7_.x,_loc7_.y);
+=989
 @@ 11327 1 94ccbc1e27a337f7 1
-+         else if(param1 === "random")
++         finally
 @@ 11329 1 a9bcd56d0f55fbcd 1
-+            _loc6_ = STAGEDATA.ItemsRef.makeItem(_loc7_.x,_loc7_.y);
-@@ 11333 1 65752a9b16761434 1
-+            _loc6_ = STAGEDATA.ItemsRef.generateItemObj(STAGEDATA.ItemsRef.getItemByLinkage(param1,!param4),_loc7_.x,_loc7_.y);
-@@ 11335 1 21d11e0b71af839f 1
++            Item.s_spawnOwnerChar = null;
+@@ 11331 1 82da0e41f1155653 1
 +         if(_loc6_ != null)
-@@ 11337 2 9ffe152b53ec573c 2
+@@ 11333 6 b86f658688caa7f7 2
 +            _loc6_.OriginalPlayerID = m_player_id;
 +            if(param2 && this.m_item == null)
-@@ 11340 1 ead6a41a85d9af8c 1
+@@ 11340 1 ead6a41a85d9af8c 5
 +               this.m_item = _loc6_;
-@@ 11347 1 6376e41ec3698bab 1
+=11341
+=11342
+=11343
+=8230
+@@ 11347 1 6376e41ec3698bab 8
++         try
+=610
++            GameLog.write("[SSF2API] char generateItem id=" + param1 + " hold=" + (param2 ? 1 : 0) + " ok=" + (_loc6_ != null ? 1 : 0) + " pid=" + m_player_id + " held=" + (this.m_item != null ? 1 : 0) + " data=" + (param3 && m_attackData && m_attackData.getItem(param1) != null ? 1 : 0) + " picked=" + (_loc6_ != null && Boolean(_loc6_.PickedUp) ? 1 : 0) + " toss=" + (_loc6_ != null && Boolean(_loc6_.CanToss) ? 1 : 0) + " speed=" + (_loc6_ != null ? _loc6_.TossSpeed : -1) + " frame=" + m_currentAnimationID);
+=612
++         catch(genLogErr:*)
+=610
+=612
 +         return _loc6_;
 ## public function generateCharacterItem(_:String, _:String, _:Boolean = false) : Item
 ## why: public function generateCharacterItem(_:String, _:String, _:Boolean = false) : Item
@@ -5659,8 +5763,11 @@
 @@ 11378 2 9ffe152b53ec573c 2
 +            _loc5_.OriginalPlayerID = m_player_id;
 +            if(param3 && this.m_item == null)
-@@ 11381 1 ead6a41a85d9af8c 1
+@@ 11381 1 ead6a41a85d9af8c 4
 +               this.m_item = _loc5_;
+=11341
+=11342
+=8230
 @@ 11387 1 6376e41ec3698bab 1
 +         return _loc5_;
 ## public function setAttackEnabled(_:Boolean, _:String = null, _:int = -1) : void
@@ -6357,6 +6464,16 @@
 +                  param1.HasEffect = _loc17_;
 +                  param1.Power = _loc18_;
 +                  param1.KBConstant = _loc19_;
+@@ 12309 0 da39a3ee5e6b4b0d 9
+=989
++            if(Boolean(this.m_characterStats.V9B))
+=987
++               m_eventManager.dispatchEvent(new SSF2Event("charHurt",{
+=1648
++                  "opponent":(Boolean(param1.Owner) && Boolean(param1.Owner.APIInstance) ? param1.Owner.APIInstance.instance : null),
++                  "attackBoxData":param1.exportAttackDamageData(),
++                  "collisionRect":(Boolean(param2) ? param2.BoundingBox : null)
+=1258
 @@ 12314 1 95f3c5ac0b2e80c4 1
 +            this.m_disableHurtFallOff = param1.DisableHurtFallOff;
 @@ 12323 1 aed6ebd28a988c9c 1
@@ -6617,6 +6734,8 @@
 +            if(inState(CState.INJURED) || isHitStunOrParalysis() && !_loc32_)
 @@ 12807 1 963623c599d7f4c6 1
 +               if(param1.Shock)
+@@ 12811 1 6ee450360184b753 1
++                  if(HasStance && !Boolean(this.m_characterStats.V9B))
 @@ 12821 1 53b2366e25342358 1
 +               else if(param1.Burn)
 @@ 12834 1 981a92c10fabd70b 1
@@ -7010,6 +7129,8 @@
 +            if(m_collision.ground && !_loc4_)
 @@ 13533 1 54ddc80d7b417f33 1
 +            m_collision.ground = _loc4_;
+@@ 13555 1 20ae1806c4a8b0f5 1
++                  this.setState(Boolean(this.m_characterStats.V9B) ? CState.LAND : CState.HEAVY_LAND);
 @@ 13562 1 7eea6408cb8bd63f 1
 +            if(_loc3_ && !m_collision.ground && (inState(CState.IDLE) || inState(CState.CRASH_GETUP) || inState(CState.CRASH_LAND)) && inKnockback())
 @@ 13577 1 3ab2dbe613b3eafc 1
@@ -7707,7 +7828,7 @@
 ## why: smash/homerun charge without character item_* charging stance
 @@ 14689 1 7b4ebd38051b3e8b 1
 +      private function v9bItemIsChargeAttack(param1:String) : Boolean
-@@ 14691 2 7612da9b311e1c28 134
+@@ 14691 2 7612da9b311e1c28 166
 +         return param1 == "item_smash" || param1 == "item_homerun";
 =1056
 =27
@@ -7731,25 +7852,49 @@
 +               inst.activateItem();
 +               this.m_v9bItemActivated = true;
 +               this.m_v9bItemSwingFrames = 0;
-+               if(false) GameLog.write("[v09b] item activate frame=" + m_attack.Frame);
++               if(s_v9bLog) GameLog.write("[v09b] item activate frame=" + m_attack.Frame);
 =989
 =612
 +         catch(err:*)
 =610
-+            if(false) GameLog.write("[v09b] item activate fail frame=" + m_attack.Frame + " err=" + err);
++            if(s_v9bLog) GameLog.write("[v09b] item activate fail frame=" + m_attack.Frame + " err=" + err);
 =612
 =1056
 =27
++      private function v9bItemInterrupt(param1:String, param2:Boolean) : Boolean
++      {
++         var _loc3_:String = inState(CState.ATTACKING) ? m_attack.Frame : null;
++         var _loc4_:Boolean = Boolean(this.checkItemInterrupt(param1,1,param2));
++         if(_loc4_ || !Boolean(this.m_characterStats.V9B))
++         {
++            return _loc4_;
++         }
++         if(inState(CState.ATTACKING) && m_attack.Frame != null && m_attack.Frame.indexOf("item_") == 0 && m_attack.Frame != _loc3_)
++         {
++            if(s_v9bLog) GameLog.write("[v09b] item interrupt claimed by item attack input=" + param1 + " item=" + m_attack.Frame);
++            return true;
++         }
++         return false;
++      }
++
 +      private function v9bTickHeldItemAttack() : void
 =607
 +         var _loc1_:AttackObject = null;
 +         var _loc2_:int = 0;
 +         _loc1_ = null;
 +         _loc2_ = 0;
-+         if(!Boolean(this.m_characterStats.V9B) || !this.HoldingItem || !inState(CState.ATTACKING) || m_attack.Frame == null || m_attack.Frame.indexOf("item_") != 0)
++         if(!Boolean(this.m_characterStats.V9B) || !inState(CState.ATTACKING) || m_attack.Frame == null || m_attack.Frame.indexOf("item_") != 0)
 =610
 =2046
 =612
++         if(!this.HoldingItem)
++         {
++            this.m_safeToEndAttack = true;
++            this.m_v9bItemAllowEnd = true;
++            this.endAttack();
++            this.m_v9bItemAllowEnd = false;
++            return;
++         }
 +         _loc1_ = m_attackData.getAttack(m_attack.Frame);
 +         if(this.v9bItemIsChargeAttack(m_attack.Frame))
 =610
@@ -7763,18 +7908,19 @@
 +               if(_loc2_ != this.m_v9bItemChargeLogged && (_loc2_ == 1 || _loc2_ % 10 == 0 || _loc1_ != null && _loc2_ >= _loc1_.ChargeTimeMax))
 =1112
 +                  this.m_v9bItemChargeLogged = _loc2_;
-+                  if(false) GameLog.write("[v09b] item charge n=" + _loc2_ + " max=" + (_loc1_ != null ? int(_loc1_.ChargeTimeMax) : 0) + " hold=1 type=" + m_attack.AttackType + " frame=" + m_attack.Frame);
++                  if(s_v9bLog) GameLog.write("[v09b] item charge n=" + _loc2_ + " max=" + (_loc1_ != null ? int(_loc1_.ChargeTimeMax) : 0) + " hold=1 type=" + m_attack.AttackType + " frame=" + m_attack.Frame);
 =1127
 =1223
 =989
 +            if(!this.m_v9bItemActivated)
 =987
-+               if(false) GameLog.write("[v09b] item charge release hold=0 type=" + m_attack.AttackType + " n=" + (_loc1_ != null ? int(_loc1_.ChargeTime) : 0) + " frame=" + m_attack.Frame);
++               if(s_v9bLog) GameLog.write("[v09b] item charge release hold=0 type=" + m_attack.AttackType + " n=" + (_loc1_ != null ? int(_loc1_.ChargeTime) : 0) + " frame=" + m_attack.Frame);
 +               this.v9bActivateHeldItem();
 =989
 +            ++this.m_v9bItemSwingFrames;
 +            if(this.m_v9bItemSwingFrames >= 20)
 =987
++               this.m_safeToEndAttack = true;
 +               this.m_v9bItemAllowEnd = true;
 =11500
 +               this.m_v9bItemAllowEnd = false;
@@ -7785,6 +7931,13 @@
 =610
 +            this.v9bActivateHeldItem();
 =612
++         if(++this.m_v9bItemSwingFrames >= 450)
++         {
++            this.m_safeToEndAttack = true;
++            this.m_v9bItemAllowEnd = true;
++            this.endAttack();
++            this.m_v9bItemAllowEnd = false;
++         }
 =1056
 =27
 +      private function v9bItemFrameAlias(param1:String) : String
@@ -7826,7 +7979,7 @@
 +            if(!this.m_v9bItemAliasLogged[param1 + ">" + _loc2_])
 =987
 +               this.m_v9bItemAliasLogged[param1 + ">" + _loc2_] = 1;
-+               if(false) GameLog.write("[v09b] item frame from=" + param1 + " to=" + _loc2_);
++               if(s_v9bLog) GameLog.write("[v09b] item frame from=" + param1 + " to=" + _loc2_);
 =989
 =612
 +         return _loc2_;
@@ -8423,6 +8576,10 @@
 +         else if((inState(CState.FLYING) || inState(CState.TUMBLE_FALL)) && Boolean(this.m_canTech) && !this.m_hasBounced && Boolean(this.m_techReady) && !isHitStunOrParalysis())
 @@ 15769 1 d7d0cf2c43089545 1
 +         else if(inState(CState.FLYING) && Boolean(this.m_canBounce) && this.netYSpeed() >= m_max_ySpeed - 1)
+## public function initiateCrash() : void
+## why: TODO
+@@ 15805 1 ee535432fc0b20aa 1
++         if(inState(CState.FLYING) && !Boolean(this.m_characterStats.V9B))
 ## private function checkEdgeLean() : void
 ## why: private function checkEdgeLean() : void
 @@ 15821 1 f113c31778d7a2e4 2
@@ -8585,7 +8742,7 @@
 @@ 16338 0 da39a3ee5e6b4b0d 5
 +         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B) && inState(CState.ATTACKING) && Boolean(m_attack.Frame) && Boolean(this.v9bItemIsChargeAttack(m_attack.Frame)))
 =610
-+            if(false) GameLog.write("[v09b] item toIdle skipped frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime);
++            if(s_v9bLog) GameLog.write("[v09b] item toIdle skipped frame=" + m_attack.Frame + " exec=" + m_attack.ExecTime);
 =2046
 =612
 ## public function toGrabbing(_:* = null) : void
@@ -8614,7 +8771,7 @@
 ## why: V9B hold-toss diag — log once when toToss is entered with an item
 @@ 16393 1 f56d965766dffb02 1
 +      public function toToss(param1:* = null) : void
-@@ 16395 9 6bcd70de8365a522 18
+@@ 16395 9 6bcd70de8365a522 21
 +         var _loc2_:Boolean = false;
 +         var _loc3_:Boolean = false;
 +         var _loc4_:Boolean = false;
@@ -8633,6 +8790,9 @@
 +         _loc8_ = Number(NaN);
 +         _loc9_ = null;
 +         _loc10_ = Number(NaN);
+=3559
+=610
+=612
 @@ 16408 6 ad565deb51f922c3 6
 +         _loc3_ = false;
 +         _loc4_ = false;

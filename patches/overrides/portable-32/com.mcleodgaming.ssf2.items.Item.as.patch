@@ -7,6 +7,29 @@
 +   import com.mcleodgaming.ssf2.controllers.*;
 +   import com.mcleodgaming.ssf2.modhost.*;
 +   import flash.geom.*;
+@@ 78 0 da39a3ee5e6b4b0d 6
+=16
++      /** Set around Attack→playFrame so nested clips with parent=null still resolve getItem. */
++      public static var s_playFrameOwner:Item = null;
+=16
++      /** Character.generateItem sets this around Item ctor so getCharacter(uid<=0) can resolve. */
++      public static var s_spawnOwnerChar:Character = null;
+## public function Attack(_:String, _:Boolean) : void
+## why: public function Attack(_:String, _:Boolean) : void
+@@ 489 1 e4f600bed96867c2 13
++         s_playFrameOwner = this;
++         try
+=140
+=2035
++            if(Boolean(this.m_itemStats) && this.m_itemStats.StatsName == "trophystand")
++            {
++               ModHost.applyPatch("expansions.trophyStandPose",[this,frame],null);
++            }
+=142
++         finally
+=140
++            s_playFrameOwner = null;
+=142
 ## override public function reactionHit(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 ## why: BEFORE_ITEM_HIT hook so mods can cancel item hits
 @@ 797 0 da39a3ee5e6b4b0d 11

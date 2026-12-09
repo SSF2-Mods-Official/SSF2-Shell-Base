@@ -375,7 +375,7 @@
 +            if(s_getCharacterMissLog < 8)
 =84
 +               s_getCharacterMissLog++;
-+               GameLog.write("[SSF2API] getCharacter miss uid=" + id + " live=" + (isApiLive() ? 1 : 0));
++               GameLog.write("[SSF2API] getCharacter miss uid=" + id + " live=" + (isApiLive() ? 1 : 0) + " spawn=" + (Item.s_spawnOwnerChar ? 1 : 0) + " play=" + (Item.s_playFrameOwner ? 1 : 0));
 =86
 =75
 =76

@@ -13,11 +13,13 @@
 +   import com.mcleodgaming.ssf2.util.*;
 +   import flash.display.*;
 +   import flash.geom.*;
-@@ 32 0 da39a3ee5e6b4b0d 4
+@@ 32 0 da39a3ee5e6b4b0d 6
 =30
 +      private static var _menuPreview:Object;
 =30
 +      private static var s_getCharacterMissLog:int = 0;
+=30
++      private static var s_getItemMissLog:int = 0;
 ## public static function deinit() : void
 ## why: menu preview: enable/disable with stub camera and stage for character scripts
 @@ 53 1 cf53903569af5bd7 126
@@ -156,13 +158,17 @@
 @@ 128 1 905b491a866fc34c 2
 +            _loc0_ = subject_mc;
 +            while(Boolean(_loc0_) && id < 0)
-@@ 130 1 583c92c4102d3fa1 9
+@@ 130 1 583c92c4102d3fa1 13
 +               if(_loc0_ is MovieClip)
 =522
 +                  if(MovieClip(_loc0_).uid != undefined)
 +                  {
-+                     id = int(MovieClip(_loc0_).uid);
-+                     break;
++                     // uid 0 is unset on nested clips — do not stop the walk.
++                     if(int(MovieClip(_loc0_).uid) > 0)
++                     {
++                        id = int(MovieClip(_loc0_).uid);
++                        break;
++                     }
 +                  }
 =524
 +               _loc0_ = _loc0_.parent;
@@ -189,7 +195,29 @@
 +                     _loc0_ = _loc0_.parent;
 +                  }
 =524
-@@ 161 1 7123377a51bd9a2e 45
+@@ 153 1 e4046b689ca4f6b3 2
++         // uid 0 is unset on item/bomb timeline clips — not a real Character.UID.
++         if(id > 0)
+@@ 160 0 da39a3ee5e6b4b0d 18
+=91
+=84
++               // Projectile UID / timeline uid — resolve owner Character.
++               var go:InteractiveSprite = _api.getGameObjectByUID(id);
++               if(go is Projectile)
+=522
++                  var own:* = Projectile(go).getOwner();
++                  if(own is Character)
++                  {
++                     gameObject = Character(own).APIInstance;
++                     if(s_getCharacterMissLog < 8)
++                     {
++                        s_getCharacterMissLog++;
++                        GameLog.write("[SSF2API] getCharacter via=proj-uid uid=" + id);
++                     }
++                  }
+=524
+=86
+@@ 161 1 7123377a51bd9a2e 167
 +         // Timeline clips often carry a stale uid that is not Character.UID — MC walk.
 +         if(!gameObject && Boolean(subject_mc))
 =74
@@ -218,6 +246,128 @@
 =84
 =97
 =86
++            if(!gameObject)
+=84
++               var proj:Projectile = _api.getProjectileByMC(subject_mc);
++               if(!proj)
+=522
++                  _loc0_ = subject_mc.parent;
++                  while(Boolean(_loc0_) && !proj)
++                  {
++                     if(_loc0_ is MovieClip)
++                     {
++                        proj = _api.getProjectileByMC(MovieClip(_loc0_));
++                     }
++                     _loc0_ = _loc0_.parent;
++                  }
+=524
++               if(Boolean(proj))
+=522
++                  var own2:* = proj.getOwner();
++                  if(own2 is Character)
++                  {
++                     gameObject = Character(own2).APIInstance;
++                     if(s_getCharacterMissLog < 8)
++                     {
++                        s_getCharacterMissLog++;
++                        GameLog.write("[SSF2API] getCharacter via=proj-owner uid=" + id);
++                     }
++                  }
+=524
+=86
+=76
++         // Marth-style scripts stamp player slot as uid when Character.UID differs.
++         if(!gameObject && id >= 1 && id <= 8)
+=74
++            instance = _api.getPlayerByID(id);
+=95
+=84
+=97
++               if(s_getCharacterMissLog < 8)
+=522
++                  s_getCharacterMissLog++;
++                  GameLog.write("[SSF2API] getCharacter via=player-id uid=" + id);
+=524
+=86
+=76
++         // Bomb / item frame scripts call getCharacter(this.uid) with uid=0 during Item ctor
++         // (holder not set yet) or on nested clips — resolve via spawn owner / item holder.
++         if(!gameObject)
+=74
++            var itemChar:Character = null;
++            var itemVia:String = null;
++            var itemRef:Item = null;
++            var pidTry:int = 0;
++            if(Boolean(Item.s_spawnOwnerChar))
+=84
++               itemChar = Item.s_spawnOwnerChar;
++               itemVia = "item-spawn";
+=86
++            if(!itemChar)
+=84
++               itemRef = Item.s_playFrameOwner;
++               if(!itemRef && Boolean(subject_mc) && Boolean(_api.ItemsRef) && Boolean(_api.ItemsRef.ItemsInUse))
+=522
++                  var itemsArr:* = _api.ItemsRef.ItemsInUse;
++                  var ii:int = 0;
++                  var tryIt:Item = null;
++                  var tryRoot:MovieClip = null;
++                  for(ii = 0; ii < itemsArr.length; ii++)
++                  {
++                     tryIt = itemsArr[ii] as Item;
++                     if(!tryIt)
++                     {
++                        continue;
++                     }
++                     tryRoot = tryIt.MC;
++                     if(Boolean(tryRoot) && (tryRoot == subject_mc || tryRoot.contains(subject_mc)))
++                     {
++                        itemRef = tryIt;
++                        break;
++                     }
++                     tryRoot = tryIt.Stance;
++                     if(Boolean(tryRoot) && (tryRoot == subject_mc || tryRoot.contains(subject_mc)))
++                     {
++                        itemRef = tryIt;
++                        break;
++                     }
++                  }
+=524
++               if(Boolean(itemRef))
+=522
++                  itemChar = itemRef.getHolder();
++                  if(Boolean(itemChar))
++                  {
++                     itemVia = "item-holder";
++                  }
++                  else if(itemRef.getOwner() is Character)
++                  {
++                     itemChar = Character(itemRef.getOwner());
++                     itemVia = "item-owner";
++                  }
++                  else
++                  {
++                     pidTry = itemRef.OriginalPlayerID > 0 ? itemRef.OriginalPlayerID : itemRef.PlayerID;
++                     if(pidTry >= 1 && pidTry <= 8)
++                     {
++                        itemChar = _api.getPlayerByID(pidTry) as Character;
++                        if(Boolean(itemChar))
++                        {
++                           itemVia = "item-pid";
++                        }
++                     }
++                  }
+=524
+=86
++            if(Boolean(itemChar))
+=84
++               gameObject = itemChar.APIInstance;
++               if(s_getCharacterMissLog < 8)
+=522
++                  s_getCharacterMissLog++;
++                  GameLog.write("[SSF2API] getCharacter via=" + itemVia + " uid=" + id);
+=524
+=86
 =76
 +         // Prefer Ext (.instance); wrapper-only return flooded Shadow with #1009.
 +         if(!gameObject)
@@ -225,7 +375,7 @@
 +            if(s_getCharacterMissLog < 8)
 =84
 +               s_getCharacterMissLog++;
-+               GameLog.write("[SSF2API] getCharacter miss uid=" + id + " live=" + (isApiLive() ? 1 : 0));
++               GameLog.write("[SSF2API] getCharacter miss uid=" + id + " live=" + (isApiLive() ? 1 : 0) + " spawn=" + (Item.s_spawnOwnerChar ? 1 : 0) + " play=" + (Item.s_playFrameOwner ? 1 : 0));
 =86
 =75
 =76
@@ -235,6 +385,133 @@
 +            GameLog.write("[SSF2API] getCharacter no-ext uid=" + id);
 =76
 +         return gameObject.instance || gameObject;
+## public static function getItem(_:*) : *
+## why: public static function getItem(_:*) : *
+@@ 265 0 da39a3ee5e6b4b0d 8
++         var _loc0_:DisplayObject = null;
++         var uidVal:int = 0;
++         var parentDepth:int = 0;
++         var via:String = null;
++         var items:* = null;
+=516
++         var it:Item = null;
++         var root:MovieClip = null;
+@@ 275 1 905b491a866fc34c 3
++            // Nested attack clips often carry uid=0; 0 is not a real Item.UID — keep walking.
++            _loc0_ = subject_mc;
++            while(Boolean(_loc0_) && id < 0)
+@@ 277 1 583c92c4102d3fa1 11
++               if(_loc0_ is MovieClip && MovieClip(_loc0_).uid != undefined)
+=522
++                  uidVal = int(MovieClip(_loc0_).uid);
++                  if(uidVal > 0)
++                  {
++                     id = uidVal;
++                     break;
++                  }
+=524
++               _loc0_ = _loc0_.parent;
++               parentDepth++;
+@@ 279 1 cd5d0db524b9f4e8 1
++            if(id < 0)
+@@ 281 5 5ba2823a9ff2831e 13
++               _loc0_ = subject_mc;
++               while(Boolean(_loc0_) && !instance)
+=522
++                  if(_loc0_ is MovieClip)
++                  {
++                     instance = _api.getItemByMC(MovieClip(_loc0_));
++                     if(Boolean(instance))
++                     {
++                        via = "parent-mc";
++                     }
++                  }
++                  _loc0_ = _loc0_.parent;
+=524
+@@ 300 1 e4046b689ca4f6b3 1
++         if(id > 0)
+@@ 306 0 da39a3ee5e6b4b0d 6
++               via = via || "uid";
+=86
+=91
+=84
++               // Stale / non-item uid on a parent — do not skip MC lookup.
++               id = -1;
+@@ 308 1 7123377a51bd9a2e 74
++         // Timeline clip uid missed ByUID — still try MC / parent walk.
++         if(!gameObject && Boolean(subject_mc))
+=74
++            _loc0_ = subject_mc;
++            while(Boolean(_loc0_) && !instance)
+=84
++               if(_loc0_ is MovieClip)
+=522
++                  instance = _api.getItemByMC(MovieClip(_loc0_));
++                  if(Boolean(instance))
++                  {
++                     via = "parent-mc";
++                  }
+=524
++               _loc0_ = _loc0_.parent;
+=86
+=95
+=84
+=97
+=86
+=76
++         // Nested bomb_held often is not MC/Stance equality; scan contains.
++         if(!gameObject && Boolean(subject_mc) && Boolean(_api.ItemsRef) && Boolean(_api.ItemsRef.ItemsInUse))
+=74
++            items = _api.ItemsRef.ItemsInUse;
++            for(i = 0; i < items.length; i++)
+=84
++               it = items[i] as Item;
++               if(!it)
+=522
++                  continue;
+=524
++               root = it.MC;
++               if(Boolean(root) && (root == subject_mc || root.contains(subject_mc)))
+=522
++                  instance = it;
++                  via = "mc-contains";
++                  break;
+=524
++               root = it.Stance;
++               if(Boolean(root) && (root == subject_mc || root.contains(subject_mc)))
+=522
++                  instance = it;
++                  via = "stance-contains";
++                  break;
+=524
+=86
+=95
+=84
+=97
+=86
+=76
++         // bomb_held frame1 during Item.Attack: clip parent is still null — contains cannot see it.
++         if(!gameObject && Boolean(Item.s_playFrameOwner))
+=74
++            instance = Item.s_playFrameOwner;
++            gameObject = instance.APIInstance;
++            via = "attack-ctor";
+=76
++         if(Boolean(gameObject))
+=74
++            if(s_getItemMissLog < 0 && Boolean(via))
+=84
++               s_getItemMissLog++;
++               GameLog.write("[SSF2API] getItem via=" + via + " uid=" + (instance ? instance.UID : id) + " depth=" + parentDepth);
+=86
++            return Boolean(gameObject.instance) ? gameObject.instance : gameObject;
+=76
++         if(Boolean(subject_mc) && s_getItemMissLog < 0)
+=74
++            s_getItemMissLog++;
++            GameLog.write("[SSF2API] getItem miss parent=" + (subject_mc.parent ? 1 : 0) + " depth=" + parentDepth + " uidTry=" + id + " inUse=" + (Boolean(_api.ItemsRef) && Boolean(_api.ItemsRef.ItemsInUse) ? _api.ItemsRef.ItemsInUse.length : -1));
+=76
+=592
 ## public static function getStage() : *
 ## why: menu preview: return stub stage; null-safe outside a match
 @@ 463 1 0612b330549ba675 1

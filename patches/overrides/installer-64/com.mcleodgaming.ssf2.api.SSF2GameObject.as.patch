@@ -1,0 +1,7 @@
+# com/mcleodgaming/ssf2/api/SSF2GameObject.as
+## public function setYSpeed(_:Number) : void
+## why: 0.9b TrophyStand releaseFoe calls setYSpeed(speed, absolute); setXSpeed already takes both
+@@ 410 3 b3a61cd5dbb37a2a 3
++      public function setYSpeed(value:Number, absolute:Boolean = true) : void
++      {
++         this._ownerCastedBase.setYSpeed(value,absolute);

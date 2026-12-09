@@ -7,7 +7,7 @@
 @@ 10 1 183152728039aea5 1
 +      private static var m_statObjects:Object = {};
 ## public static function init() : void
-## why: skip mappings entries without a file; split expansion loading into syncExpansionsFromResources
+## why: skip mappings without file; skip music ids already pooled (mode/music collision); syncExpansionsFromResources
 @@ 20 2 48bccbc9f4960bc7 0
 @@ 25 5 8171f5a44675485d 8
 +            if(!(!mappings.character[k] || !mappings.character[k].file))
@@ -23,6 +23,12 @@
 =57
 +               ResourceManager.addResource(new Resource(k,mappings.character[k].file,mappings.character[k].file_pub,mappings.character[k].guid,Resource.CHARACTER));
 +               ResourceManager.manifestJSONData.character[k] = mappings.character[k];
+=63
+@@ 43 0 da39a3ee5e6b4b0d 5
++            if(Boolean(ResourceManager.getResourceByID(k)))
+=57
++               GameLog.write("[ResourceManager] skip music id=" + k + " via=already-pooled");
++               continue;
 =63
 @@ 51 0 da39a3ee5e6b4b0d 7
 +         Stats.syncExpansionsFromResources();
