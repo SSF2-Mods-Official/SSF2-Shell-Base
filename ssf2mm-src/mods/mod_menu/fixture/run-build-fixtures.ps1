@@ -8,10 +8,10 @@ java -jar (Join-Path $sdk "lib\mxmlc.jar") +flexlib=frameworks "-load-config+=$s
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $mods = Split-Path (Split-Path $here -Parent) -Parent
 $padLib = Join-Path $here "pad-src"
-$padShared = Join-Path $padLib "_shared"
+$padShared = Join-Path $padLib "ssf2mm\shared"
 New-Item -ItemType Directory -Force -Path $padShared | Out-Null
-Copy-Item -LiteralPath (Join-Path $mods "_shared\OptionsPad.as") -Destination (Join-Path $padShared "OptionsPad.as") -Force
-Copy-Item -LiteralPath (Join-Path $mods "_shared\LogOnce.as") -Destination (Join-Path $padShared "LogOnce.as") -Force
+Copy-Item -LiteralPath (Join-Path $mods "ssf2mm\shared\OptionsPad.as") -Destination (Join-Path $padShared "OptionsPad.as") -Force
+Copy-Item -LiteralPath (Join-Path $mods "ssf2mm\shared\LogOnce.as") -Destination (Join-Path $padShared "LogOnce.as") -Force
 $padOut = Join-Path $here "OptionsPadFixture.swf"
 java -jar (Join-Path $sdk "lib\mxmlc.jar") +flexlib=frameworks "-load-config+=$sdk\frameworks\air-config.xml" "-source-path=$padLib" "-output=$padOut" (Join-Path $here "OptionsPadFixture.as")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

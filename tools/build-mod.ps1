@@ -51,11 +51,22 @@ if ($dirs.Count -eq 0) { throw "no mods to build under ssf2mm-src/mods" }
 foreach ($dir in $dirs) {
 	Write-Host "[build-mod] $($dir.Name)"
 	Push-Location $dir.FullName
+	$tmpCfg = $null
 	try {
-		& $python $n2f asconfig --project asconfig.json
+		$proj = "asconfig.json"
+		$engSrc = Join-Path $root "work\build\engine2\src"
+		if ($dir.Name -eq "debug" -and (Test-Path -LiteralPath $engSrc)) {
+			$cfg = Get-Content -LiteralPath "asconfig.json" -Raw | ConvertFrom-Json
+			$cfg.compilerOptions.'source-path' += "../../../work/build/engine2/src"
+			$tmpCfg = Join-Path $dir.FullName "_tmp_asconfig.json"
+			[System.IO.File]::WriteAllText($tmpCfg, ($cfg | ConvertTo-Json -Depth 10))
+			$proj = "_tmp_asconfig.json"
+		}
+		& $python $n2f asconfig --project $proj
 		if ($LASTEXITCODE -ne 0) { throw "compile failed $($dir.Name) (exit $LASTEXITCODE)" }
 	}
 	finally {
+		if ($tmpCfg -and (Test-Path -LiteralPath $tmpCfg)) { Remove-Item -LiteralPath $tmpCfg -Force }
 		Pop-Location
 	}
 	$text = [System.IO.File]::ReadAllText((Join-Path $dir.FullName "asconfig.json"))
