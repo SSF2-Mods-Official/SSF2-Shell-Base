@@ -129,6 +129,22 @@ package
 						finish();
 					};
 				}
+				else if (core.m_screen == "menubg")
+				{
+					if (core.m_attract)
+					{
+						core.m_attract.holdForDeepLink();
+					};
+					if (core.cssCtl.tryOpenMenuSoft("home"))
+					{
+						if (core.m_host)
+						{
+							core.m_host.emit("menu_background.hubPick", {});
+						};
+						log("menubg deep link — picker opened");
+						finish();
+					};
+				}
 				else if (core.cssCtl.tryOpenMenuSoft(LaunchScreen.menuKey(core.m_screen)))
 				{
 					notifyStageEdit();
