@@ -34,7 +34,8 @@ package
 				"Change the stages on the stage select screen.",
 				"Change the characters on the character select screen.",
 				"Pick the picture behind the menus.",
-				"Change the songs that play on the menus."
+				"Change the songs that play on the menus.",
+				"Turn game.log disk logging on or off."
 			];
 			if (index < 0 || index >= lines.length)
 			{

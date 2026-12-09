@@ -79,6 +79,7 @@ package
 			{
 				ExpansionRosterIndex.resetSession();
 				ExpansionPickReady.resetSession();
+				ExpansionFolderUi.tryLoadSelectAtlas();
 			}
 			catch (idxResetErr:*)
 			{
@@ -484,7 +485,7 @@ package
 				{
 					child = cont.getChildAt(i);
 					cn = getQualifiedClassName(child);
-					if (cn && cn.indexOf("menu_classic_congratulations") >= 0)
+					if (cn && (cn.indexOf("menu_classic_congratulations") >= 0 || cn.indexOf("menu_allstar_congratulations") >= 0))
 					{
 						mc = child as MovieClip;
 						break;
@@ -548,7 +549,8 @@ package
 						};
 						if (cid)
 						{
-							ExpansionFolderUi.loadClassicCongratsPng(cid, sf);
+							var isAllStar:Boolean = (getQualifiedClassName(mc).indexOf("menu_allstar_congratulations") >= 0);
+							ExpansionFolderUi.loadClassicCongratsPng(cid, sf, isAllStar);
 						};
 					}
 					catch (frameErr:*)

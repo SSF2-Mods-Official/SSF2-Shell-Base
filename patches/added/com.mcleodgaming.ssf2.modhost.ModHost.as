@@ -102,6 +102,9 @@ package com.mcleodgaming.ssf2.modhost
 
       /** folderPath -> enabled (from info.json). Avoids re-reading JSON for every pack on boot/CSS. */
       private static var s_folderInfoEnabledCache:Object = {};
+
+      /** Memoized String->Boolean results for hot per-frame palette.shouldCombineFormPalette door calls. */
+      private static var s_combineFormPaletteCache:Object = {};
       
       public function ModHost()
       {
@@ -1775,13 +1778,26 @@ package com.mcleodgaming.ssf2.modhost
          i = 0;
          var fn:Function = null;
          var list:Array = m_hookListeners[hookId] as Array;
+         if(hookId == "MATCH_START" && Boolean(ctx) && Boolean(ctx.stageData))
+         {
+            SpriteSheetFighter.onMatchStart(ctx.stageData);
+         }
+         else if(hookId == "MATCH_END" || hookId == "MODE_END")
+         {
+            SpriteSheetFighter.onMatchEnd();
+            GameLogCtl.flush();
+         }
+         else if(hookId == "STATS_SYNC")
+         {
+            s_combineFormPaletteCache = {};
+         }
+         if(!list || list.length == 0)
+         {
+            return Boolean(ctx && ctx.cancel);
+         }
          if(!ctx)
          {
             ctx = {};
-         }
-         if(!list)
-         {
-            return Boolean(ctx.cancel);
          }
          i = 0;
          while(i < list.length)
@@ -1893,39 +1909,44 @@ package com.mcleodgaming.ssf2.modhost
       public static function patch(param1:String, param2:Function) : void
       {
          m_patches[param1] = param2;
+         if(param1 == "palette.shouldCombineFormPalette")
+         {
+            s_combineFormPaletteCache = {};
+         }
       }
       
       public static function unpatch(param1:String) : void
       {
          delete m_patches[param1];
+         if(param1 == "palette.shouldCombineFormPalette")
+         {
+            s_combineFormPaletteCache = {};
+         }
       }
       
       public static function hasPatch(param1:String) : Boolean
       {
          return m_patches[param1] != null;
       }
+
+      private static function callFnFast(fn:Function, args:Array) : *
+      {
+         return fn.apply(null,args);
+      }
       
       public static function applyPatch(param1:String, param2:Array, param3:Function) : *
       {
          var op:String = null;
          var stack:String = null;
-         var id:String = null;
-         var args:Array = null;
-         op = null;
-         stack = null;
-         id = null;
-         args = null;
-         op = null;
-         stack = null;
-         id = param1;
-         args = param2;
+         var id:String = param1;
+         var args:Array = param2;
          var defaultFn:Function = param3;
          var fn:Function = m_patches[id] as Function;
          if(fn != null)
          {
             try
             {
-               return fn.apply(null,args);
+               return callFnFast(fn,args);
             }
             catch(err:Error)
             {
@@ -1943,27 +1964,43 @@ package com.mcleodgaming.ssf2.modhost
          }
          if(defaultFn != null)
          {
-            return defaultFn.apply(null,args);
+            return callFnFast(defaultFn,args);
          }
          return null;
       }
       
       public static function door(param1:String, param2:Array = null, param3:* = undefined) : *
       {
-         var defaultVal:* = undefined;
-         defaultVal = undefined;
-         var id:String = param1;
-         var args:Array = param2;
-         defaultVal = param3;
-         if(m_patches[id] == null)
+         var fn:Function = m_patches[param1] as Function;
+         if(fn == null)
          {
-            return defaultVal;
+            return param3;
          }
-         var a:Array = args || [];
-         return applyPatch(id,a,function(... rest):*
+         return callDoorSafe(param1,fn,param2,param3);
+      }
+
+      private static function callDoorSafe(id:String, fn:Function, args:Array, defaultVal:*) : *
+      {
+         var op:String = null;
+         var stack:String = null;
+         try
          {
-            return defaultVal;
-         });
+            return callFnFast(fn,args);
+         }
+         catch(err:Error)
+         {
+            op = args != null && args.length > 0 ? String(args[0]) : "";
+            stack = "";
+            try
+            {
+               stack = err.getStackTrace();
+            }
+            catch(stackErr:*)
+            {
+            }
+            GameLog.write("[ModHost] patch " + id + (op ? " " + op : "") + " error: " + err.message + formatFlashError(err) + (stack ? " " + stack : ""));
+         }
+         return defaultVal;
       }
       
       public static function isReady() : Boolean
@@ -1979,7 +2016,7 @@ package com.mcleodgaming.ssf2.modhost
       
       public static function appendGameLog(param1:String) : void
       {
-         GameLog.write(param1 == null ? "" : String(param1));
+         GameLogCtl.write(param1 == null ? "" : String(param1));
       }
       
       public static function print(param1:String) : void

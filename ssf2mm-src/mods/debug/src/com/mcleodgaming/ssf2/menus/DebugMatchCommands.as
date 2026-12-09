@@ -34,6 +34,10 @@ package com.mcleodgaming.ssf2.menus
     import com.mcleodgaming.ssf2.controllers.UnlockController;
     import com.mcleodgaming.ssf2.controllers.Unlockable;
     import com.mcleodgaming.ssf2.util.Vcam;
+    import com.mcleodgaming.ssf2.api.SSF2API;
+    import com.mcleodgaming.ssf2.modes.AllStarMode;
+    import com.mcleodgaming.ssf2.modes.ClassicMode;
+    import flash.display.MovieClip;
     import com.mcleodgaming.ssf2.util.*;
     import com.mcleodgaming.ssf2.engine.*;
     import com.mcleodgaming.ssf2.items.*;
@@ -300,6 +304,107 @@ package com.mcleodgaming.ssf2.menus
                     };
                 };
             };
+        }
+
+        /** Immediately wins the active Classic or All-Star mode run and opens its Congratulations screen. */
+        public function winmode(... args):void
+        {
+            var flags:Array = this.parseFlags(args);
+            var modeObj:* = (GameController.currentGame) ? GameController.currentGame.CustomModeObj : null;
+            var resId:String = null;
+            var clsName:String = null;
+            var isClassic:Boolean = false;
+            if (modeObj is ClassicMode)
+            {
+                resId = "classic_mode";
+                clsName = "ClassicModeMenuCongratulations";
+                isClassic = true;
+            }
+            else if (modeObj is AllStarMode)
+            {
+                resId = "allstar_mode";
+                clsName = "AllstarModeMenuCongratulations";
+                isClassic = false;
+            }
+            else
+            {
+                this.writeLine("Error, winmode requires an active Classic or All-Star mode match");
+                return;
+            };
+            var res:Resource = ResourceManager.getResourceByID(resId);
+            if (!res || !res.MC || !res.MC.loaderInfo || !res.MC.loaderInfo.applicationDomain)
+            {
+                this.writeLine("Error, mode SWF not loaded: " + resId);
+                return;
+            };
+            var congratsCls:Class = null;
+            try
+            {
+                congratsCls = res.MC.loaderInfo.applicationDomain.getDefinition(clsName) as Class;
+            }
+            catch (defErr:*)
+            {
+                this.writeLine("Error, class not found: " + clsName);
+                return;
+            };
+            var modeInst:* = (modeObj.APIInstance) ? modeObj.APIInstance.instance : null;
+            var gs:Object = null;
+            try
+            {
+                if (modeInst && ("getCurrentMatch" in modeInst) && modeInst.getCurrentMatch())
+                {
+                    gs = modeInst.getCurrentMatch().getGameSettings();
+                }
+                else if (modeObj.InitialGameSettings)
+                {
+                    gs = modeObj.InitialGameSettings.exportData();
+                };
+            }
+            catch (gsErr:*)
+            {
+            };
+            try
+            {
+                if (GameController.stageData != null || GameController.matchStarted)
+                {
+                    GameController.endMatch();
+                };
+            }
+            catch (endErr:*)
+            {
+            };
+            MenuController.removeAllMenus();
+            var congrats:* = SSF2API.createCustomMenu(congratsCls);
+            if (modeInst)
+            {
+                congrats.setModeInstance(modeInst);
+            };
+            congrats.show();
+            SSF2API.stopMusic();
+            SSF2API.playMusic("classic_complete_music", -1);
+            if (isClassic)
+            {
+                congrats.showCountDown({
+                    "maxMatches": 10,
+                    "matchNum": 9,
+                    "gameSettings": gs
+                });
+            }
+            else
+            {
+                congrats.showCountDown({
+                    "gameSettings": gs
+                });
+            };
+            if (flags.indexOf("-trophy") < 0 && congrats.getMC() && congrats.getMC().numChildren > 0)
+            {
+                var inner:MovieClip = congrats.getMC().getChildAt(0) as MovieClip;
+                if (inner)
+                {
+                    inner.gotoAndPlay("congrats");
+                };
+            };
+            this.c.exit();
         }
     }
 }

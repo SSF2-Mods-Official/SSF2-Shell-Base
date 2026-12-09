@@ -5,6 +5,7 @@ package com.mcleodgaming.ssf2.util
    import flash.display.BitmapData;
    import flash.display.Loader;
    import flash.display.MovieClip;
+   import flash.display.PNGEncoderOptions;
    import flash.events.Event;
    import flash.events.IOErrorEvent;
    import flash.filesystem.File;
@@ -226,6 +227,7 @@ package com.mcleodgaming.ssf2.util
          var i:int = 0;
          var id:String = null;
          var root:* = undefined;
+         tryLoadSelectAtlas();
          pageIds = cssRosterPackIds();
          seen = {};
          s_warmQueue = [];
@@ -301,6 +303,7 @@ package com.mcleodgaming.ssf2.util
             }
             s_warmListening = false;
             GameLog.write("[real_expansions] css warm budget done n=" + s_warmQueue.length);
+            maybeSaveAtlasAfterDecode();
          }
       }
 
@@ -310,6 +313,10 @@ package com.mcleodgaming.ssf2.util
 
       private static function warmBudgetSlice() : void
       {
+         if(s_atlasLoading)
+         {
+            return;
+         }
          var t0:int = getTimer();
          var id:String = null;
          var kicked:int = 0;
@@ -318,7 +325,13 @@ package com.mcleodgaming.ssf2.util
          {
             id = String(s_warmQueue[s_warmI]);
             s_warmI++;
+            if(s_bd[cacheKey(id, "select")])
+            {
+               s_warmedIds[id] = true;
+               continue;
+            }
             s_warmedIds[id] = true;
+            s_atlasDirty = true;
             if(ensureLoading(id, "select"))
             {
                kicked++;
@@ -1211,11 +1224,19 @@ package com.mcleodgaming.ssf2.util
                   }
                   delete s_loading[key];
                   finishWaiters(key);
+                  if(slot == "select")
+                  {
+                     maybeSaveAtlasAfterDecode();
+                  }
                });
                loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function(e:IOErrorEvent):void
                {
                   delete s_loading[key];
                   finishWaiters(key);
+                  if(slot == "select")
+                  {
+                     maybeSaveAtlasAfterDecode();
+                  }
                });
                ctx = new LoaderContext();
                ctx.checkPolicyFile = false;
@@ -1242,8 +1263,8 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
-      /** Populate ClassicModeMenuCongratulations.snapshotFrame from assets/classic.png when congrats_<id> is absent. */
-      public static function loadClassicCongratsPng(charId:String, target:MovieClip) : void
+      /** Populate Classic/All-Star ModeMenuCongratulations.snapshotFrame from assets/classic.png or assets/allstar.png. */
+      public static function loadClassicCongratsPng(charId:String, target:MovieClip, preferAllstar:Boolean = false) : void
       {
          var folder:File = null;
          var file:File = null;
@@ -1259,7 +1280,16 @@ package com.mcleodgaming.ssf2.util
             {
                return;
             }
-            file = folder.resolvePath("assets/classic.png");
+            if(preferAllstar)
+            {
+               file = folder.resolvePath("assets/allstar.png");
+               if(!file || !file.exists) file = folder.resolvePath("allstar.png");
+               if(!file || !file.exists) file = folder.resolvePath("assets/allstar_congrats.png");
+            }
+            if(!file || !file.exists)
+            {
+               file = folder.resolvePath("assets/classic.png");
+            }
             if(!file || !file.exists)
             {
                file = folder.resolvePath("classic.png");
@@ -1338,6 +1368,245 @@ package com.mcleodgaming.ssf2.util
                }
             });
             stream.openAsync(file, FileMode.READ);
+         }
+         catch(err:*)
+         {
+         }
+      }
+
+      private static var s_atlasLoaded:Boolean = false;
+      private static var s_atlasLoading:Boolean = false;
+      private static var s_atlasDirty:Boolean = false;
+      private static const ATLAS_PNG_REL:String = "expansions/cache/css_select_atlas.png";
+      private static const ATLAS_JSON_REL:String = "expansions/cache/css_select_atlas.json";
+
+      public static function tryLoadSelectAtlas() : void
+      {
+         var jf:File = null;
+         var pf:File = null;
+         var js:FileStream = null;
+         var ps:FileStream = null;
+         var meta:Object = null;
+         var bytes:ByteArray = null;
+         var loader:Loader = null;
+         var ctx:LoaderContext = null;
+         if(s_atlasLoaded || s_atlasLoading)
+         {
+            return;
+         }
+         s_atlasLoaded = true;
+         try
+         {
+            jf = File.applicationDirectory.resolvePath(ATLAS_JSON_REL);
+            pf = File.applicationDirectory.resolvePath(ATLAS_PNG_REL);
+            if(!jf.exists || !pf.exists)
+            {
+               s_atlasDirty = true;
+               return;
+            }
+            js = new FileStream();
+            js.open(jf, FileMode.READ);
+            meta = JSON.parse(js.readUTFBytes(js.bytesAvailable));
+            js.close();
+            if(!meta || !meta.items)
+            {
+               s_atlasDirty = true;
+               return;
+            }
+            s_atlasLoading = true;
+            ps = new FileStream();
+            ps.addEventListener(Event.COMPLETE, function(ev:Event):void
+            {
+               try
+               {
+                  bytes = new ByteArray();
+                  ps.readBytes(bytes, 0, ps.bytesAvailable);
+                  ps.close();
+                  loader = new Loader();
+                  loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function(le:Event):void
+                  {
+                     var sheet:BitmapData = null;
+                     var items:Object = meta.items;
+                     var id:String = null;
+                     var entry:Object = null;
+                     var cell:BitmapData = null;
+                     var n:int = 0;
+                     var t0:int = getTimer();
+                     try
+                     {
+                        if(loader.content is Bitmap)
+                        {
+                           sheet = (loader.content as Bitmap).bitmapData;
+                        }
+                        if(sheet)
+                        {
+                           for(id in items)
+                           {
+                              entry = items[id];
+                              if(!entry || !(entry.w > 0) || !(entry.h > 0))
+                              {
+                                 continue;
+                              }
+                              if(s_bd[cacheKey(id, "select")])
+                              {
+                                 s_warmedIds[id] = true;
+                                 continue;
+                              }
+                              cell = new BitmapData(int(entry.w), int(entry.h), true, 0);
+                              cell.copyPixels(sheet, new Rectangle(int(entry.x), int(entry.y), int(entry.w), int(entry.h)), new Point(0, 0));
+                              s_bd[cacheKey(id, "select")] = cell;
+                              s_warmedIds[id] = true;
+                              n++;
+                           }
+                           sheet.dispose();
+                        }
+                        GameLog.write("[real_expansions] css_atlas load n=" + n + " ms=" + (getTimer() - t0));
+                     }
+                     catch(sliceErr:*)
+                     {
+                     }
+                     s_atlasLoading = false;
+                  });
+                  loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function(ioe:IOErrorEvent):void
+                  {
+                     s_atlasLoading = false;
+                     s_atlasDirty = true;
+                  });
+                  ctx = new LoaderContext();
+                  ctx.checkPolicyFile = false;
+                  loader.loadBytes(bytes, ctx);
+               }
+               catch(readErr:*)
+               {
+                  s_atlasLoading = false;
+                  s_atlasDirty = true;
+               }
+            });
+            ps.addEventListener(IOErrorEvent.IO_ERROR, function(ioEv:IOErrorEvent):void
+            {
+               try
+               {
+                  ps.close();
+               }
+               catch(cErr:*)
+               {
+               }
+               s_atlasLoading = false;
+               s_atlasDirty = true;
+            });
+            ps.openAsync(pf, FileMode.READ);
+         }
+         catch(err:*)
+         {
+            s_atlasLoading = false;
+            s_atlasDirty = true;
+         }
+      }
+
+      private static function maybeSaveAtlasAfterDecode() : void
+      {
+         var k:String = null;
+         if(!s_atlasDirty || s_warmListening)
+         {
+            return;
+         }
+         for(k in s_loading)
+         {
+            if(k.indexOf(":select") == k.length - 7 && k.indexOf(":select_src") < 0)
+            {
+               return;
+            }
+         }
+         saveSelectAtlas();
+      }
+
+      private static function saveSelectAtlas() : void
+      {
+         var keys:Array = [];
+         var key:String = null;
+         var id:String = null;
+         var bd:BitmapData = null;
+         var maxW:int = 2048;
+         var curX:int = 0;
+         var curY:int = 0;
+         var rowH:int = 0;
+         var totalH:int = 0;
+         var items:Object = {};
+         var idx:int = 0;
+         var sheet:BitmapData = null;
+         var pngBytes:ByteArray = null;
+         var pf:File = null;
+         var jf:File = null;
+         var fs:FileStream = null;
+         var t0:int = getTimer();
+         s_atlasDirty = false;
+         try
+         {
+            for(key in s_bd)
+            {
+               if(key.indexOf(":select") == key.length - 7 && key.indexOf(":select_src") < 0)
+               {
+                  bd = s_bd[key] as BitmapData;
+                  if(bd && bd.width > 0 && bd.height > 0 && bd.width <= 512 && bd.height <= 512)
+                  {
+                     id = key.substr(0, key.length - 7);
+                     keys.push({"id":id, "bd":bd});
+                  }
+               }
+            }
+            if(keys.length < 1)
+            {
+               return;
+            }
+            for(idx = 0; idx < keys.length; idx++)
+            {
+               bd = keys[idx].bd as BitmapData;
+               if(curX + bd.width > maxW)
+               {
+                  curX = 0;
+                  curY += rowH;
+                  rowH = 0;
+               }
+               items[keys[idx].id] = {"x":curX, "y":curY, "w":bd.width, "h":bd.height};
+               curX += bd.width;
+               if(bd.height > rowH)
+               {
+                  rowH = bd.height;
+               }
+            }
+            totalH = curY + rowH;
+            if(totalH <= 0 || totalH > 4096)
+            {
+               return;
+            }
+            sheet = new BitmapData(maxW, totalH, true, 0);
+            for(idx = 0; idx < keys.length; idx++)
+            {
+               var rec:Object = items[keys[idx].id];
+               bd = keys[idx].bd as BitmapData;
+               sheet.copyPixels(bd, bd.rect, new Point(int(rec.x), int(rec.y)));
+            }
+            pngBytes = sheet.encode(sheet.rect, new PNGEncoderOptions(true));
+            sheet.dispose();
+            if(!pngBytes || pngBytes.length < 1)
+            {
+               return;
+            }
+            pf = new File(File.applicationDirectory.resolvePath(ATLAS_PNG_REL).nativePath);
+            jf = new File(File.applicationDirectory.resolvePath(ATLAS_JSON_REL).nativePath);
+            if(pf.parent && !pf.parent.exists)
+            {
+               pf.parent.createDirectory();
+            }
+            fs = new FileStream();
+            fs.open(pf, FileMode.WRITE);
+            fs.writeBytes(pngBytes);
+            fs.close();
+            fs = new FileStream();
+            fs.open(jf, FileMode.WRITE);
+            fs.writeUTFBytes(JSON.stringify({"items":items}));
+            fs.close();
+            GameLog.write("[real_expansions] css_atlas save n=" + keys.length + " h=" + totalH + " ms=" + (getTimer() - t0));
          }
          catch(err:*)
          {

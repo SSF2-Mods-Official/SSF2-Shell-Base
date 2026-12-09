@@ -34,6 +34,7 @@ package
 			host.patch("v09b.prepareStage", V09bLoad.prepareStage);
 			host.patch("v09b.dressStage", V09bStage.dress);
 			host.patch("v09b.clankDamage", V09bClank.damage);
+			host.patch("v09b.fsHud", V09bLoad.fsHud);
 			host.patch("v09b.stageMusic", V09bStage.currentMusic);
 			host.patch("v09b.backgroundClips", V09bStage.backgroundClips);
 			host.addHook("RESOURCE_LOADED", V09bHooks.onResourceLoaded);
@@ -52,6 +53,7 @@ package
 			m_host["unpatch"]("v09b.prepareStage");
 			m_host["unpatch"]("v09b.dressStage");
 			m_host["unpatch"]("v09b.clankDamage");
+			m_host["unpatch"]("v09b.fsHud");
 			m_host["unpatch"]("v09b.stageMusic");
 			m_host["unpatch"]("v09b.backgroundClips");
 			m_host["removeHook"]("RESOURCE_LOADED", V09bHooks.onResourceLoaded);

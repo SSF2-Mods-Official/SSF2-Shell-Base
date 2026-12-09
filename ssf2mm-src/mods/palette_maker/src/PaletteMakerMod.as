@@ -107,9 +107,12 @@ package
 			};
 			toName = String(ctx.statsName);
 			character = ctx.character;
-			trace("[palette_maker] stance enter stats=" + toName);
-			paintStockPortrait(character, toName, ctx.paletteSwapData, ctx.paletteSwapPAData);
 			if (LinkedFormPaint.matchUsesStockTransform(toName))
+			{
+				paintStockPortrait(character, toName, ctx.paletteSwapData, ctx.paletteSwapPAData);
+				return;
+			};
+			if (!PaletteMakerUtils.isFormLinked(toName))
 			{
 				return;
 			};
