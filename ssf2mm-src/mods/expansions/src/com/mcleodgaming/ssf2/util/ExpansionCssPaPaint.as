@@ -132,16 +132,27 @@ package com.mcleodgaming.ssf2.util
 					return false;
 				};
 				old = pic.getChildByName("mc_pa");
+				if (old && old["__expPaChar"] == rosterId && (old is MovieClip))
+				{
+					applyPortCostume(menu, port, rosterId, old as MovieClip, via);
+					return true;
+				};
 				if (old && old.parent == pic)
 				{
 					pic.removeChild(old);
 				};
 				old = pic.getChildByName("mc");
+				if (old && old["__expPaChar"] == rosterId && (old is MovieClip))
+				{
+					applyPortCostume(menu, port, rosterId, old as MovieClip, via);
+					return true;
+				};
 				if (old && old.parent == pic)
 				{
 					pic.removeChild(old);
 				};
 				mc.name = "mc";
+				mc["__expPaChar"] = rosterId;
 				mc.mouseChildren = false;
 				mc.mouseEnabled = false;
 				pic.addChild(mc);

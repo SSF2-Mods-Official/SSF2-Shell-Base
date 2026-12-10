@@ -25,8 +25,11 @@ package
 		private var core:Ssf2StreamMod;
 		private var m_introProbeLeft:int;
 		private var m_customIntroSkipArmed:Boolean;
-		/** After custom/skip intro: "vault" | "title" | "". */
+		/** After custom/skip intro: "vault" | "title" | "mod_menu_intros" | "". */
 		private var m_postIntroMenu:String;
+		private var m_previewReturnActive:Boolean = false;
+		private var m_savedPreviewIntro:String = "";
+		private var m_savedPreviewPath:String = "";
 
 		public function StreamBootIntro(owner:Ssf2StreamMod)
 		{
@@ -250,12 +253,86 @@ package
 			{
 				return;
 			};
+			if (m_postIntroMenu == "mod_menu_intros" || m_previewReturnActive)
+			{
+				returnToModMenuIntros();
+				return;
+			};
 			if (m_postIntroMenu == "vault")
 			{
 				core.cssCtl.tryOpenMenuSoft("vault");
 				return;
 			};
 			showTitleAfterBootSkip();
+		}
+
+		internal function onIntroPreviewEvent(e:*):void
+		{
+			var data:Object = e && e.data ? e.data : {};
+			var intro:String = String(data.bootIntro || "default").toLowerCase();
+			var path:String = String(data.bootIntroPath || "");
+			m_savedPreviewIntro = core.m_bootIntro;
+			m_savedPreviewPath = core.m_bootIntroPath;
+			m_previewReturnActive = true;
+			m_postIntroMenu = "mod_menu_intros";
+			if (intro == "default" || intro == "skip" || intro == "none")
+			{
+				intro = "intro3";
+				path = "";
+			}
+			else if (intro == "random")
+			{
+				core.m_bootIntro = "random";
+				pickRandomBootIntroIfNeeded();
+				intro = core.m_bootIntro;
+				path = core.m_bootIntroPath;
+			};
+			core.m_bootIntro = intro;
+			core.m_bootIntroPath = path;
+			if (!playIntroByName(intro, false))
+			{
+				returnToModMenuIntros();
+			};
+		}
+
+		internal function handlePreviewMenuReturn(menu:*):Boolean
+		{
+			if (!m_previewReturnActive || core.m_customIntroActive)
+			{
+				return false;
+			};
+			var MC:Class = core.cssCtl.menuController();
+			if (MC && (menu == MC["titleMenu"] || menu == MC["mainMenu"] || menu == MC["vaultMenu"]))
+			{
+				returnToModMenuIntros();
+				return true;
+			};
+			return false;
+		}
+
+		private function returnToModMenuIntros():void
+		{
+			m_previewReturnActive = false;
+			m_postIntroMenu = "";
+			core.m_bootIntro = m_savedPreviewIntro || "default";
+			core.m_bootIntroPath = m_savedPreviewPath || "";
+			try
+			{
+				var MC:Class = core.cssCtl.menuController();
+				var opt:* = MC ? MC["optionsMenu"] : null;
+				if (opt && opt["show"])
+				{
+					opt["show"]();
+				};
+				if (core.m_host)
+				{
+					core.m_host.emit("mod_menu.openIntros", {});
+				};
+			}
+			catch (err:*)
+			{
+				log("returnToModMenuIntros: " + err);
+			};
 		}
 
 		/** Skip disclaimer/intro when deep-linking or bootIntro=skip; optionally play a chosen intro. */

@@ -637,7 +637,7 @@ package
 			};
 		}
 
-		private function clearInMatchBossSpin():void
+		public function clearInMatchBossSpin():void
 		{
 			if (m_bossSpinOverlay && m_bossSpinOverlay.parent)
 			{
@@ -662,7 +662,7 @@ package
 		 * Attaches half-size (11x11) black-outlined peril icons directly to each fighter/boss HealthBox,
 		 * keyed by HealthBox instance so P2's icons never attach to P1 and multi-spawn clones & Master Hand work cleanly.
 		 */
-		public function tickMatchHudIcons(stageData:*, playerPerils:Array, opponentPerils:Array):void
+		public function tickMatchHudIcons(stageData:*, playerPerils:Array, opponentPerils:Array, perilsResolver:Function = null):void
 		{
 			if (!stageData) return;
 
@@ -698,7 +698,7 @@ package
 				var hb:DisplayObjectContainer = ("HealthBox" in ent) ? (ent.HealthBox as DisplayObjectContainer) : null;
 				if (!hb || !hb.stage) continue;
 
-				var perils:Array = isEnemy ? opponentPerils : (PerilEffects.isPlayerSide(ent, stageData) ? playerPerils : opponentPerils);
+				var perils:Array = isEnemy ? opponentPerils : (perilsResolver != null ? (perilsResolver(ent, playerPerils) as Array) : (PerilEffects.isPlayerSide(ent, stageData) ? playerPerils : opponentPerils));
 				var sig:String = formatPerilIds(perils);
 				var slotKey:String = isEnemy ? "boss" : ("p" + ((("ID" in ent) && int(ent.ID) > 0) ? int(ent.ID) : (int(entities[i].idx) + 1)));
 
@@ -914,7 +914,7 @@ package
 			m_hudByHb = new Dictionary(true);
 		}
 
-		private function getPerilIconBitmapData(peril:Object):BitmapData
+		public function getPerilIconBitmapData(peril:Object):BitmapData
 		{
 			if (!peril) return null;
 			var id:String = String(peril.id);

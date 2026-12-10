@@ -145,6 +145,22 @@ package
 						finish();
 					};
 				}
+				else if (core.m_screen == "mod_menu_intros")
+				{
+					if (core.m_attract)
+					{
+						core.m_attract.holdForDeepLink();
+					};
+					if (core.cssCtl.tryOpenMenuSoft("options"))
+					{
+						if (core.m_host)
+						{
+							core.m_host.emit("mod_menu.openIntros", {});
+						};
+						log("mod_menu_intros deep link — opened");
+						finish();
+					};
+				}
 				else if (core.cssCtl.tryOpenMenuSoft(LaunchScreen.menuKey(core.m_screen)))
 				{
 					notifyStageEdit();

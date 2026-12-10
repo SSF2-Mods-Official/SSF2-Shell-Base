@@ -30,6 +30,7 @@ package
 		public var bossInitialPlayerPerils:Array = [];
 		public var bossRemainingBadPool:Array = [];
 		public var bossTransferredCount:int = 0;
+		public var equippedThisRun:Object = {};
 
 		public function resetRun():void
 		{
@@ -45,6 +46,19 @@ package
 			bossInitialPlayerPerils = [];
 			bossRemainingBadPool = [];
 			bossTransferredCount = 0;
+			equippedThisRun = {};
+		}
+
+		public function recordEquipped(perils:Array):void
+		{
+			if (!perils) return;
+			for (var i:int = 0; i < perils.length; i++)
+			{
+				if (perils[i] && perils[i].id)
+				{
+					equippedThisRun[String(perils[i].id)] = true;
+				};
+			};
 		}
 
 		public function isPerilClassicRun():Boolean

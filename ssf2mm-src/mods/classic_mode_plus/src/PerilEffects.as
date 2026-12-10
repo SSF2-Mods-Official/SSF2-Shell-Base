@@ -50,6 +50,21 @@ package
 		private var m_bossMusicActive:Boolean = false;
 		private var m_bossMusicHudShown:Boolean = false;
 		private var m_bossHpSet:Boolean = false;
+		private var m_fighterPerilsResolver:Function = null;
+
+		public function setFighterPerilsResolver(fn:Function):void
+		{
+			m_fighterPerilsResolver = fn;
+		}
+
+		private function perilsFor(c:*, stageData:*, playerPerils:Array, opponentPerils:Array):Array
+		{
+			if (m_fighterPerilsResolver != null)
+			{
+				return m_fighterPerilsResolver(c, playerPerils) as Array;
+			};
+			return isPlayerSide(c, stageData) ? playerPerils : opponentPerils;
+		}
 
 		public static function isPlayerSide(c:*, stageData:*):Boolean
 		{
@@ -213,7 +228,7 @@ package
 			var playerPerils:Array = runState.playerPerils;
 			var opponentPerils:Array = runState.opponentPerils;
 
-			if ((!playerPerils || playerPerils.length == 0) && (!opponentPerils || opponentPerils.length == 0))
+			if (m_fighterPerilsResolver == null && (!playerPerils || playerPerils.length == 0) && (!opponentPerils || opponentPerils.length == 0))
 			{
 				return;
 			};
@@ -236,7 +251,7 @@ package
 				var c:* = entities[i];
 				if (!c) continue;
 				var pSide:Boolean = isPlayerSide(c, stageData);
-				var perils:Array = pSide ? playerPerils : opponentPerils;
+				var perils:Array = perilsFor(c, stageData, playerPerils, opponentPerils);
 				if (!perils || perils.length == 0)
 				{
 					setBurnClipActive(c, false);
@@ -820,7 +835,7 @@ package
 
 			try
 			{
-				var targetPerils:Array = isPlayerSide(target, sd) ? playerPerils : opponentPerils;
+				var targetPerils:Array = perilsFor(target, sd, playerPerils, opponentPerils);
 				var key:String = (("ID" in target) && int(target.ID) > 0) ? ("c" + int(target.ID)) : "e0";
 				if (hasPerilId(targetPerils, "stealth") || hasPerilId(targetPerils, "invisible"))
 				{
@@ -857,7 +872,7 @@ package
 				if (!attacker || attacker === target) return;
 
 				var atkSideIsPlayer:Boolean = isPlayerSide(attacker, sd);
-				var atkPerils:Array = atkSideIsPlayer ? playerPerils : opponentPerils;
+				var atkPerils:Array = perilsFor(attacker, sd, playerPerils, opponentPerils);
 				var mult:Number = 1.0;
 				if (hasPerilId(atkPerils, "overpowered")) mult *= 1.4;
 				if (hasPerilId(atkPerils, "powering_up")) mult *= Number(m_powerUpMult[atkSideIsPlayer ? "p" : "o"] || 1.0);
@@ -918,7 +933,7 @@ package
 			{
 				var gc:* = EngineRefs.GameController;
 				var sd:* = gc ? gc.stageData : null;
-				var perils:Array = isPlayerSide(e.character, sd) ? playerPerils : opponentPerils;
+				var perils:Array = perilsFor(e.character, sd, playerPerils, opponentPerils);
 				if (hasPerilId(perils, "disarmed"))
 				{
 					e.cancel = true;
@@ -1136,7 +1151,7 @@ package
 				if (!sd || sd.FreezeKeys || sd.StageEvent || sd.Paused || sd.GameEnded) return;
 				var c:* = e.character;
 				if (!("IsHuman" in c) || !c.IsHuman) return;
-				var perils:Array = isPlayerSide(c, sd) ? playerPerils : opponentPerils;
+				var perils:Array = perilsFor(c, sd, playerPerils, opponentPerils);
 				if (!hasPerilId(perils, "reverse")) return;
 
 				var sdCls:* = EngineRefs.SaveData;

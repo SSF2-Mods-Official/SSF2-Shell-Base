@@ -11,7 +11,7 @@ package
 	{
 		public static function screens():Array
 		{
-			return ["mods", "stage", "css", "background", "music"];
+			return ["mods", "stage", "css", "background", "music", "intros"];
 		}
 
 		public static function screenFor(index:int):String
@@ -34,7 +34,8 @@ package
 				"Change the stages on the stage select screen.",
 				"Change the characters on the character select screen.",
 				"Pick the picture behind the menus.",
-				"Change the songs that play on the menus."
+				"Change the songs that play on the menus.",
+				"Pick which boot intros play, preview them, or open the intros folder."
 			];
 			if (index < 0 || index >= lines.length)
 			{

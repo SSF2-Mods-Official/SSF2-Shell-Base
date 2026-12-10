@@ -290,6 +290,7 @@ package
 					host.addHook("MENU_SHOW", onMenuShow);
 					host.addHook("MENU_MUSIC", musicCtl.onMenuMusicHook);
 					host.addHook("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
+					host.addEventListener("intro.preview", introCtl.onIntroPreviewEvent);
 				}
 				catch (bootHookErr:*)
 				{
@@ -398,6 +399,10 @@ package
 				return;
 			};
 			if (introCtl.isIntroPresentationMenu(menu))
+			{
+				return;
+			};
+			if (introCtl.handlePreviewMenuReturn(menu))
 			{
 				return;
 			};
