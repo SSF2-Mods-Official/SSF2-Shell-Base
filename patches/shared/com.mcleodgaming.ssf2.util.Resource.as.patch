@@ -412,7 +412,7 @@
 =474
 +               this.m_loader = null;
 @@ 474 1 b1187998125aca94 0
-@@ 481 0 da39a3ee5e6b4b0d 27
+@@ 481 0 da39a3ee5e6b4b0d 28
 +               if(Boolean(_loc1_))
 =306
 +                  try
@@ -439,4 +439,5 @@
 +                  SwfRelease.release(_loc0_);
 +                  _loc0_ = null;
 =308
++               this.m_metadata = {};
 =472

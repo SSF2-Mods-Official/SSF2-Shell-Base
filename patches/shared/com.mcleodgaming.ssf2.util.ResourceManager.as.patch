@@ -585,7 +585,7 @@
 +                  if(Boolean(Main.DEBUG) && Boolean(MenuController.debugConsole) && Boolean(MenuController.debugConsole.Alerts))
 @@ 571 1 b5fc53ede791121b 1
 +               if(Boolean(Main.DEBUG) && Boolean(MenuController.debugConsole) && Boolean(MenuController.debugConsole.Alerts))
-@@ 577 0 da39a3ee5e6b4b0d 53
+@@ 577 0 da39a3ee5e6b4b0d 63
 +         if(Boolean(resource.MC) && "initModAPI" in resource.MC)
 =66
 +            try
@@ -610,6 +610,16 @@
 +            expansionMetalCostume = resource.getProp("metal_costume_data");
 +            if(Boolean(expansionChars) && expansionChars.length > 0)
 =130
++               if(Boolean(expansionChars[0]) && Boolean(expansionChars[0]["cData"]) && Boolean(expansionChars[0]["cData"]["statsName"]))
++               {
++                  for(j = m_expansionData.length - 1; j >= 0; j--)
++                  {
++                     if(Boolean(m_expansionData[j]) && m_expansionData[j].length > 0 && Boolean(m_expansionData[j][0]) && Boolean(m_expansionData[j][0]["cData"]) && m_expansionData[j][0]["cData"]["statsName"] == expansionChars[0]["cData"]["statsName"])
++                     {
++                        m_expansionData.splice(j,1);
++                     }
++                  }
++               }
 +               m_expansionData.push(new Vector.<Object>());
 +               j = 0;
 +               while(j < expansionChars.length)
@@ -706,7 +716,7 @@
 ## why: memory: release SWF via SwfRelease, deinitModAPI, keep expansion entries, log Flash memory before/after to game.log
 @@ 634 1 7e65a582546cdb5e 1
 +      public static function unloadResource(param1:Resource) : void
-@@ 636 4 5596029337f4d9e9 11
+@@ 636 4 5596029337f4d9e9 15
 +         var res:Resource = null;
 +         var flashBefore:int = 0;
 +         var parented:int = 0;
@@ -715,6 +725,10 @@
 +         var mc:DisplayObject = null;
 +         var _loc2_:* = undefined;
 +         var _loc3_:Function = null;
++         var expIdx:int = 0;
++         var expEntryIdx:int = 0;
++         var expVec:Vector.<Object> = null;
++         var expItem:Object = null;
 +         res = param1;
 +         var _loc4_:int = int(ResourceManager.resources.indexOf(res));
 +         if(_loc4_ >= 0)
@@ -753,7 +767,7 @@
 =132
 +                  GameLog.write("[ResourceManager] Warning: Error deinitializing ModAPI for " + res.ID + ": " + error.message);
 =134
-@@ 647 0 da39a3ee5e6b4b0d 12
+@@ 647 0 da39a3ee5e6b4b0d 40
 +            if(res.Type === Resource.STAGE_EXPANSION || res.Type === Resource.CHARACTER_EXPANSION)
 =130
 +               try
@@ -762,9 +776,37 @@
 =134
 +               catch(expLoadedErr:*)
 =132
-=132
 =134
-=134
++               if(res.Type === Resource.CHARACTER_EXPANSION)
++               {
++                  try
++                  {
++                     for(expIdx = 0; expIdx < m_expansionData.length; expIdx++)
++                     {
++                        expVec = m_expansionData[expIdx];
++                        if(!expVec)
++                        {
++                           continue;
++                        }
++                        for(expEntryIdx = 0; expEntryIdx < expVec.length; expEntryIdx++)
++                        {
++                           expItem = expVec[expEntryIdx];
++                           if(Boolean(expItem) && Boolean(expItem["cData"]) && expItem["cData"]["statsName"] == res.ID)
++                           {
++                              delete expItem["cData"]["classAPI"];
++                              delete expItem["aData"];
++                              delete expItem["pData"];
++                              delete expItem["iData"];
++                           }
++                        }
++                     }
++                     Stats.clearStats(res.ID);
++                     Stats.syncExpansionsFromResources();
++                  }
++                  catch(expClearErr:*)
++                  {
++                  }
++               }
 =135
 @@ 648 3 8177eb7f2dbf0832 3
 +            ResourceManager.resources[_loc4_] = null;

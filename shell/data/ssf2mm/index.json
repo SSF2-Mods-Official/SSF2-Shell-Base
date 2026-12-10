@@ -16,16 +16,6 @@
       "swf": "camera_background.swf"
     },
     {
-      "id": "classic_clear_preview",
-      "name": "Classic Clear Preview",
-      "description": "JUMP on CSS: edit Classic map / All-Star / results / select-mask placement. Saves info.json portraits; select re-bakes select.png.",
-      "version": "2.0.0",
-      "lifetime": "boot",
-      "entryClass": "ClassicClearPreviewMod",
-      "enabledByDefault": true,
-      "swf": "classic_clear_preview.swf"
-    },
-    {
       "id": "classic_mode_plus",
       "name": "Classic Mode Plus",
       "description": "Adds Classic Plus difficulty to Classic Mode.",

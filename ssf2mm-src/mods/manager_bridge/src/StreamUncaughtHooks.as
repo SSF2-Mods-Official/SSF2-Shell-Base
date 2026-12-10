@@ -405,11 +405,15 @@ package
 			};
 			try
 			{
+				var isRes:Boolean = (tag && tag.indexOf("res:") == 0);
 				li.uncaughtErrorEvents.addEventListener(
-					UncaughtErrorEvent.UNCAUGHT_ERROR, core.crashCtl.onUncaughtError, false, int.MAX_VALUE, false);
+					UncaughtErrorEvent.UNCAUGHT_ERROR, core.crashCtl.onUncaughtError, false, int.MAX_VALUE, isRes);
 				li.uncaughtErrorEvents.addEventListener(
-					UncaughtErrorEvent.UNCAUGHT_ERROR, core.crashCtl.onUncaughtError, true, int.MAX_VALUE, false);
-				m_uncaughtTargets.push(li.uncaughtErrorEvents);
+					UncaughtErrorEvent.UNCAUGHT_ERROR, core.crashCtl.onUncaughtError, true, int.MAX_VALUE, isRes);
+				if (!isRes)
+				{
+					m_uncaughtTargets.push(li.uncaughtErrorEvents);
+				};
 				m_uncaughtLiKeys[key] = true;
 				return (true);
 			}
