@@ -80,6 +80,11 @@ package
 		private var m_bossSpinLanded:Boolean = false;
 		private var m_bossSpinBaseScale:Number = 0.30;
 		private var m_bossSpinBounds:Rectangle = null;
+		private var m_bossSpinKeep:Boolean = false;
+		private var m_bossSpinFallback:Sprite = null;
+		private var m_bossSpinFallbackIcon:Sprite = null;
+		private var m_bossSpinFallbackLabel:TextField = null;
+		private var m_bossSpinFallbackSub:TextField = null;
 		private var m_microFontAvailable:int = -1;
 
 		// Pause panel & scroll state
@@ -533,17 +538,67 @@ package
 		/**
 		 * In-match roulette spin for Master Hand's 10-second bad peril drops.
 		 */
-		public function startInMatchBossSpin(targetPeril:Object, onLand:Function):void
+		public function startInMatchBossSpin(targetPeril:Object, onLand:Function, keepUntilCleared:Boolean = false):void
 		{
 			clearInMatchBossSpin();
 			if (!targetPeril) return;
 
+			m_bossSpinKeep = keepUntilCleared;
 			var mainCls:* = EngineRefs.Main;
 			var root:DisplayObjectContainer = mainCls ? mainCls.Root as DisplayObjectContainer : null;
-			var dom:* = getClassicDomain();
-			if (!root || !dom || !dom.hasDefinition(ROULETTE_CLASS))
+			if (!root)
 			{
 				if (onLand != null) onLand();
+				return;
+			};
+
+			var allPerils:Array = PerilCatalog.PERILS;
+			var dom:* = getClassicDomain();
+			if (!dom || !dom.hasDefinition(ROULETTE_CLASS))
+			{
+				var fbOverlay:Sprite = new Sprite();
+				fbOverlay.mouseEnabled = false;
+				fbOverlay.mouseChildren = false;
+				fbOverlay.x = 320;
+				fbOverlay.y = 40;
+				root.addChild(fbOverlay);
+
+				var fbIcon:Sprite = new Sprite();
+				fbIcon.x = -62;
+				fbIcon.y = 0;
+				fbOverlay.addChild(fbIcon);
+
+				var fbLbl:TextField = new TextField();
+				fbLbl.selectable = false;
+				fbLbl.autoSize = TextFieldAutoSize.NONE;
+				fbLbl.width = 136;
+				fbLbl.height = 20;
+				fbLbl.defaultTextFormat = new TextFormat("_sans", 11.5, 0xFFFFFF, true, null, null, null, null, TextFormatAlign.CENTER);
+				fbLbl.x = -46;
+				fbLbl.y = -15;
+				fbOverlay.addChild(fbLbl);
+
+				var fbSub:TextField = new TextField();
+				fbSub.selectable = false;
+				fbSub.autoSize = TextFieldAutoSize.NONE;
+				fbSub.width = 136;
+				fbSub.height = 16;
+				fbSub.defaultTextFormat = new TextFormat("_sans", 8.5, 0xFFCC00, true, null, null, null, null, TextFormatAlign.CENTER);
+				fbSub.x = -46;
+				fbSub.y = 2;
+				fbOverlay.addChild(fbSub);
+
+				m_bossSpinOverlay = fbOverlay;
+				m_bossSpinFallback = fbOverlay;
+				m_bossSpinFallbackIcon = fbIcon;
+				m_bossSpinFallbackLabel = fbLbl;
+				m_bossSpinFallbackSub = fbSub;
+				m_bossSpinTarget = targetPeril;
+				m_bossSpinOnLand = onLand;
+				m_bossSpinTick = 0;
+				m_bossSpinNextStep = 2;
+				m_bossSpinLanded = false;
+				applyFallbackWheel(allPerils[int(Math.random() * allPerils.length)], false);
 				return;
 			};
 
@@ -555,7 +610,6 @@ package
 				return;
 			};
 
-			var allPerils:Array = PerilCatalog.PERILS;
 			clip.gotoAndStop(66);
 			clip.stop();
 			hideOverlayMask(clip);
@@ -600,9 +654,51 @@ package
 			m_bossSpinBounds = b;
 		}
 
+		private function applyFallbackWheel(peril:Object, landed:Boolean):void
+		{
+			if (!m_bossSpinFallback || !peril) return;
+			var colBorder:uint = landed ? (Boolean(peril.good) ? 0x66BB6A : 0xEF5350) : 0xFFCC00;
+			var colFill:uint = landed ? (Boolean(peril.good) ? 0x102A14 : 0x2F1010) : 0x111622;
+			m_bossSpinFallback.graphics.clear();
+			m_bossSpinFallback.graphics.lineStyle(2, colBorder, 0.95);
+			m_bossSpinFallback.graphics.beginFill(colFill, 0.90);
+			m_bossSpinFallback.graphics.drawRoundRect(-88, -22, 176, 44, 10, 10);
+			m_bossSpinFallback.graphics.endFill();
+
+			if (m_bossSpinFallbackIcon)
+			{
+				while (m_bossSpinFallbackIcon.numChildren > 0)
+				{
+					m_bossSpinFallbackIcon.removeChildAt(0);
+				};
+				var bd:BitmapData = getPerilIconBitmapData(peril);
+				if (bd)
+				{
+					var bmp:Bitmap = new Bitmap(bd, "auto", true);
+					bmp.width = 24;
+					bmp.height = 24;
+					bmp.x = -12;
+					bmp.y = -12;
+					bmp.transform.colorTransform = landed ? (Boolean(peril.good) ? GOOD_CT : BAD_CT) : NEUTRAL_CT;
+					bmp.filters = [ICON_OUTLINE];
+					m_bossSpinFallbackIcon.addChild(bmp);
+				};
+			};
+			if (m_bossSpinFallbackLabel)
+			{
+				m_bossSpinFallbackLabel.text = String(peril.name || "");
+				m_bossSpinFallbackLabel.textColor = landed ? (Boolean(peril.good) ? 0xA5D6A7 : 0xFFCDD2) : 0xFFFFFF;
+			};
+			if (m_bossSpinFallbackSub)
+			{
+				m_bossSpinFallbackSub.text = landed ? "NEXT HIT CLAIMS!" : "SPINNING...";
+				m_bossSpinFallbackSub.textColor = landed ? 0xFFCC00 : 0xB0BEC5;
+			};
+		}
+
 		public function tickInMatchSpin():void
 		{
-			if (!m_bossSpinOverlay || !m_bossSpinClip || !m_bossSpinTarget) return;
+			if (!m_bossSpinOverlay || (!m_bossSpinClip && !m_bossSpinFallback) || !m_bossSpinTarget) return;
 
 			m_bossSpinTick++;
 			if (!m_bossSpinLanded)
@@ -610,7 +706,14 @@ package
 				if (m_bossSpinTick >= 45)
 				{
 					m_bossSpinLanded = true;
-					applyPerilToWheel(m_bossSpinClip, m_bossSpinCustomOverlay, m_bossSpinTarget, Boolean(m_bossSpinTarget.good) ? GOOD_CT : BAD_CT);
+					if (m_bossSpinClip)
+					{
+						applyPerilToWheel(m_bossSpinClip, m_bossSpinCustomOverlay, m_bossSpinTarget, Boolean(m_bossSpinTarget.good) ? GOOD_CT : BAD_CT);
+					}
+					else
+					{
+						applyFallbackWheel(m_bossSpinTarget, true);
+					};
 					playTickSfx();
 					if (m_bossSpinOnLand != null)
 					{
@@ -623,7 +726,14 @@ package
 				{
 					var allPerils:Array = PerilCatalog.PERILS;
 					var rp:Object = allPerils[int(Math.random() * allPerils.length)];
-					applyPerilToWheel(m_bossSpinClip, m_bossSpinCustomOverlay, rp, NEUTRAL_CT);
+					if (m_bossSpinClip)
+					{
+						applyPerilToWheel(m_bossSpinClip, m_bossSpinCustomOverlay, rp, NEUTRAL_CT);
+					}
+					else
+					{
+						applyFallbackWheel(rp, false);
+					};
 					var rem:int = 45 - m_bossSpinTick;
 					m_bossSpinNextStep = m_bossSpinTick + ((rem < 12) ? 4 : 2);
 					playTickSfx();
@@ -631,11 +741,11 @@ package
 			}
 			else
 			{
-				if (m_bossSpinClip.currentFrame != int(m_bossSpinTarget.frame))
+				if (m_bossSpinClip && m_bossSpinClip.currentFrame != int(m_bossSpinTarget.frame))
 				{
 					applyPerilToWheel(m_bossSpinClip, m_bossSpinCustomOverlay, m_bossSpinTarget, Boolean(m_bossSpinTarget.good) ? GOOD_CT : BAD_CT);
 				};
-				if (m_bossSpinTick >= 90)
+				if (!m_bossSpinKeep && m_bossSpinTick >= 90)
 				{
 					clearInMatchBossSpin();
 				};
@@ -651,10 +761,15 @@ package
 			m_bossSpinOverlay = null;
 			m_bossSpinClip = null;
 			m_bossSpinCustomOverlay = null;
+			m_bossSpinFallback = null;
+			m_bossSpinFallbackIcon = null;
+			m_bossSpinFallbackLabel = null;
+			m_bossSpinFallbackSub = null;
 			m_bossSpinTarget = null;
 			m_bossSpinOnLand = null;
 			m_bossSpinTick = 0;
 			m_bossSpinLanded = false;
+			m_bossSpinKeep = false;
 		}
 
 		public function initMatchHudIcons():void
@@ -1010,7 +1125,35 @@ package
 			{
 				EngineRefs.gameLog("[classic_mode_plus] icon extract err=" + err);
 			};
-			return null;
+			try
+			{
+				var fbIconBd:BitmapData = PerilCustomIcons.renderIconBitmapData(id, 24);
+				if (fbIconBd)
+				{
+					m_iconCache[id] = fbIconBd;
+					return fbIconBd;
+				};
+			}
+			catch (fbCustomErr:*)
+			{
+			};
+			// Final fallback badge (e.g. Special Smash Versus when classic_mode SWF isn't loaded)
+			var badge:Sprite = new Sprite();
+			badge.graphics.beginFill(0xFFFFFF, 1);
+			badge.graphics.drawCircle(12, 12, 10);
+			badge.graphics.endFill();
+			var ltf:TextField = new TextField();
+			ltf.selectable = false;
+			ltf.width = 24;
+			ltf.height = 20;
+			ltf.defaultTextFormat = new TextFormat("_sans", 13, 0x000000, true, null, null, null, null, TextFormatAlign.CENTER);
+			ltf.text = String(peril.name || "?").substr(0, 1).toUpperCase();
+			ltf.y = 2;
+			badge.addChild(ltf);
+			var genBd:BitmapData = new BitmapData(24, 24, true, 0x00000000);
+			genBd.draw(badge);
+			m_iconCache[id] = genBd;
+			return genBd;
 		}
 
 		private function applyPerilToWheel(clip:MovieClip, customOverlay:Sprite, peril:Object, ct:ColorTransform):void

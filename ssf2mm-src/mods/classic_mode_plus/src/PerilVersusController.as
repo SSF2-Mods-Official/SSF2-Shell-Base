@@ -112,13 +112,13 @@ package
 				var pool:Array = PerilCatalog.PERILS;
 				var picked:Object = pool[int(Math.random() * pool.length)];
 				m_spinning = true;
-				ui.startInMatchBossSpin(picked, function(landed:Object):void
+				ui.startInMatchBossSpin(picked, function():void
 				{
 					m_spinning = false;
-					m_pendingPeril = landed;
+					m_pendingPeril = picked;
 					m_pendingSince = m_elapsed;
-					EngineRefs.gameLog("[peril_versus] roulette landed on " + landed.name + " (" + (landed.good ? "GOOD" : "BAD") + ") — next hit claims!");
-				});
+					EngineRefs.gameLog("[peril_versus] roulette landed on " + picked.name + " (" + (picked.good ? "GOOD" : "BAD") + ") — next hit claims!");
+				}, true);
 			};
 		}
 

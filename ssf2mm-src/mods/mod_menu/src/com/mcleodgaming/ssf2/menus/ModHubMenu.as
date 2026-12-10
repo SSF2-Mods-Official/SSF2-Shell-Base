@@ -6,6 +6,8 @@ package com.mcleodgaming.ssf2.menus
 	import com.mcleodgaming.ssf2.util.ResourceManager;
 
 	import flash.display.MovieClip;
+	import flash.display.Shape;
+	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.events.MouseEvent;
 	import flash.filesystem.File;
@@ -14,6 +16,7 @@ package com.mcleodgaming.ssf2.menus
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
+	import flash.text.TextFormatAlign;
 	import flash.utils.getTimer;
 
 	import ssf2mm.shared.EngineRefs;
@@ -40,6 +43,10 @@ package com.mcleodgaming.ssf2.menus
 		private var m_aOk:Boolean;
 		private var m_bOk:Boolean;
 		private var m_confirmCooldownUntil:int;
+		private var m_introPanel:Sprite;
+		private var m_introSelectedKey:String = "";
+		private var m_introScroll:int = 0;
+		private var m_introMaxScroll:int = 0;
 
 		public function ModHubMenu(host:*)
 		{
@@ -207,6 +214,7 @@ package com.mcleodgaming.ssf2.menus
 		override public function killEvents():void
 		{
 			super.killEvents();
+			clearIntroPanel();
 			if (m_host && ("setSessionFlag" in m_host))
 			{
 				try { m_host.setSessionFlag("mod_menu.open", false); } catch (sfErr:*) {};
@@ -504,6 +512,20 @@ package com.mcleodgaming.ssf2.menus
 		private function onWheel(e:MouseEvent):void
 		{
 			var i:int;
+			if (m_page == "intros" && m_introPanel && m_introMaxScroll > 0)
+			{
+				if (e.delta < 0 && m_introScroll < m_introMaxScroll)
+				{
+					m_introScroll++;
+					showIntrosList(0);
+				}
+				else if (e.delta > 0 && m_introScroll > 0)
+				{
+					m_introScroll--;
+					showIntrosList(0);
+				};
+				return;
+			};
 			if (!m_pad || !m_nodes || m_nodes.length <= (m_page == "mods" ? 6 : 7))
 			{
 				return;
@@ -574,9 +596,19 @@ package com.mcleodgaming.ssf2.menus
 			EngineRefs.gameLog("[mod_menu] pad=hub options=" + on);
 		}
 
+		private function clearIntroPanel():void
+		{
+			if (m_introPanel && m_introPanel.parent)
+			{
+				m_introPanel.parent.removeChild(m_introPanel);
+			};
+			m_introPanel = null;
+		}
+
 		private function clearRows():void
 		{
 			var i:int;
+			clearIntroPanel();
 			if (!m_nodes)
 			{
 				return;
@@ -1029,89 +1061,74 @@ package com.mcleodgaming.ssf2.menus
 			p.randomPool = out;
 		}
 
+		private function makeIntroText(txt:String, sz:Number, col:uint, bold:Boolean, w:Number, align:String = "left", wrap:Boolean = false):TextField
+		{
+			var tf:TextField = new TextField();
+			tf.width = w;
+			tf.selectable = false;
+			tf.mouseEnabled = false;
+			tf.wordWrap = wrap;
+			tf.multiline = wrap;
+			tf.autoSize = wrap ? TextFieldAutoSize.LEFT : TextFieldAutoSize.NONE;
+			if (!wrap) tf.height = sz + 8;
+			tf.defaultTextFormat = new TextFormat("_sans", sz, col, bold, null, null, null, null, align);
+			tf.text = txt;
+			return tf;
+		}
+
+		private function makeIntroBtn(label:String, w:Number, h:Number, fillCol:uint, borderCol:uint, textCol:uint, onClick:Function, blurb:String):Sprite
+		{
+			var btn:Sprite = new Sprite();
+			btn.buttonMode = true;
+			btn.mouseChildren = false;
+			btn.graphics.lineStyle(1.5, borderCol, 0.95);
+			btn.graphics.beginFill(fillCol, 0.94);
+			btn.graphics.drawRoundRect(0, 0, w, h, 8, 8);
+			btn.graphics.endFill();
+			var tf:TextField = makeIntroText(label, 11, textCol, true, w - 8, TextFormatAlign.CENTER, false);
+			tf.x = 4;
+			tf.y = Math.max(2, (h - tf.height) * 0.5 + 1);
+			btn.addChild(tf);
+			btn.addEventListener(MouseEvent.MOUSE_OVER, function(e:MouseEvent):void
+			{
+				SoundQueue.instance.playSoundEffect("menu_hover");
+				btn.alpha = 1.0;
+				btn.scaleX = 1.015;
+				btn.scaleY = 1.015;
+				setDesc(blurb);
+			});
+			btn.addEventListener(MouseEvent.MOUSE_OUT, function(e:MouseEvent):void
+			{
+				btn.alpha = 0.96;
+				btn.scaleX = 1.0;
+				btn.scaleY = 1.0;
+				setDesc("");
+			});
+			btn.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				onClick();
+			});
+			return btn;
+		}
+
 		private function showIntrosList(focusIdx:int = 0):void
 		{
+			clearRows();
+			m_pad = null;
+			m_page = "intros";
+
 			var prefs:Object = readBootPrefsObj();
 			var customs:Array = scanCustomIntros(prefs);
 			var curBoot:String = String(prefs.bootIntro || "default").toLowerCase();
+			if (curBoot == "intro3" || curBoot == "beta") curBoot = "default";
 			var isRandomMode:Boolean = (curBoot == "random");
+			var isSkipMode:Boolean = (curBoot == "skip" || curBoot == "none");
 			var pool:Array = prefs.randomPoolKeys as Array;
-			var activeLabel:String = introLabelForBoot(prefs, customs);
-			var labels:Array = [];
-			var presses:Array = [];
-
-			labels.push("Mode: " + activeLabel);
-			presses.push(function (e:MouseEvent = null):void
-			{
-				var saved:int = currentFocusIndex();
-				var p:Object = readBootPrefsObj();
-				var cs:Array = scanCustomIntros(p);
-				var modes:Array = [
-					{"k": "default", "p": "", "l": "Default (Beta)"},
-					{"k": "skip", "p": "", "l": "Skip Intro"},
-					{"k": "random", "p": "", "l": "Random"},
-					{"k": "intro2", "p": "", "l": "SSF2 v0.9b"},
-					{"k": "intro1", "p": "", "l": "SSF2 v0.8b"}
-				];
-				for (var ci:int = 0; ci < cs.length; ci++)
-				{
-					modes.push({"k": "custom:" + cs[ci].id, "p": cs[ci].path, "l": cs[ci].label});
-				};
-				var curK:String = String(p.bootIntro || "default").toLowerCase();
-				if (curK == "intro3" || curK == "beta") curK = "default";
-				var curIdx:int = 0;
-				for (var mi:int = 0; mi < modes.length; mi++)
-				{
-					if (String(modes[mi].k).toLowerCase() == curK)
-					{
-						curIdx = mi;
-						break;
-					};
-				};
-				var next:Object = modes[(curIdx + 1) % modes.length];
-				p.bootIntro = next.k;
-				p.bootIntroPath = next.p;
-				p.bootIntroLabel = next.l;
-				writeBootPrefsObj(p);
-				SoundQueue.instance.playSoundEffect("menu_select");
-				showIntrosList(saved);
-			});
-
-			labels.push("Preview: " + activeLabel);
-			presses.push(function (e:MouseEvent = null):void
-			{
-				var p:Object = readBootPrefsObj();
-				SoundQueue.instance.playSoundEffect("menu_select");
-				removeSelf();
-				if (m_host)
-				{
-					m_host.emit("intro.preview", {
-						"bootIntro": String(p.bootIntro || "default"),
-						"bootIntroPath": String(p.bootIntroPath || "")
-					});
-				};
-			});
-
-			labels.push("Open Intros Folder");
-			presses.push(function (e:MouseEvent = null):void
-			{
-				SoundQueue.instance.playSoundEffect("menu_select");
-				try
-				{
-					var dir:File = File.applicationDirectory.resolvePath("expansions/intros");
-					if (!dir.exists) dir.createDirectory();
-					dir.openWithDefaultApplication();
-				}
-				catch (openErr:*)
-				{
-					EngineRefs.gameLog("[mod_menu] open intros folder err " + openErr);
-				};
-			});
 
 			var entries:Array = [
-				{"bootKey": "default", "poolKey": "default", "label": "Default (Beta)", "path": ""},
-				{"bootKey": "intro2", "poolKey": "v09", "label": "SSF2 v0.9b", "path": ""},
-				{"bootKey": "intro1", "poolKey": "v08", "label": "SSF2 v0.8b", "path": ""}
+				{"bootKey": "default", "poolKey": "default", "label": "Default (Beta)", "path": "", "custom": false},
+				{"bootKey": "intro2", "poolKey": "v09", "label": "SSF2 v0.9b", "path": "", "custom": false},
+				{"bootKey": "intro1", "poolKey": "v08", "label": "SSF2 v0.8b", "path": "", "custom": false}
 			];
 			for (var k:int = 0; k < customs.length; k++)
 			{
@@ -1119,20 +1136,196 @@ package com.mcleodgaming.ssf2.menus
 					"bootKey": "custom:" + customs[k].id,
 					"poolKey": "custom:" + customs[k].id,
 					"label": customs[k].label,
-					"path": customs[k].path
+					"path": customs[k].path,
+					"custom": true
 				});
 			};
-			for (var pi:int = 0; pi < entries.length; pi++)
+
+			// Pick selected card
+			var selEntry:Object = null;
+			for (var si:int = 0; si < entries.length; si++)
 			{
-				(function (entry:Object):void
+				if (m_introSelectedKey && String(entries[si].bootKey).toLowerCase() == m_introSelectedKey.toLowerCase())
 				{
+					selEntry = entries[si];
+					break;
+				};
+			};
+			if (!selEntry)
+			{
+				for (var bi:int = 0; bi < entries.length; bi++)
+				{
+					if (String(entries[bi].bootKey).toLowerCase() == curBoot)
+					{
+						selEntry = entries[bi];
+						break;
+					};
+				};
+			};
+			if (!selEntry) selEntry = entries[0];
+			m_introSelectedKey = String(selEntry.bootKey);
+
+			var panel:Sprite = new Sprite();
+			panel.x = -255;
+			panel.y = -112;
+			m_subMenu.addChild(panel);
+			m_introPanel = panel;
+
+			// Top mode pills (SINGLE INTRO | RANDOM POOL | SKIP INTRO)
+			var modeY:Number = 0;
+			var modeW:Number = 162;
+			var modeH:Number = 30;
+			var singleBtn:Sprite = makeIntroBtn(
+				"SINGLE INTRO", modeW, modeH,
+				(!isRandomMode && !isSkipMode) ? 0xFFCC00 : 0x161B26,
+				(!isRandomMode && !isSkipMode) ? 0xFFE57F : 0x3D4866,
+				(!isRandomMode && !isSkipMode) ? 0x000000 : 0xE2E8F0,
+				function():void
+				{
+					var p:Object = readBootPrefsObj();
+					p.bootIntro = selEntry.bootKey;
+					p.bootIntroPath = selEntry.path;
+					p.bootIntroLabel = selEntry.label;
+					writeBootPrefsObj(p);
+					SoundQueue.instance.playSoundEffect("menu_select");
+					showIntrosList(0);
+				},
+				"Play one chosen intro every time the game boots."
+			);
+			singleBtn.x = 0;
+			singleBtn.y = modeY;
+			panel.addChild(singleBtn);
+
+			var randomBtn:Sprite = makeIntroBtn(
+				"RANDOM POOL", modeW, modeH,
+				isRandomMode ? 0xFFCC00 : 0x161B26,
+				isRandomMode ? 0xFFE57F : 0x3D4866,
+				isRandomMode ? 0x000000 : 0xE2E8F0,
+				function():void
+				{
+					var p:Object = readBootPrefsObj();
+					var cs:Array = scanCustomIntros(p);
+					p.bootIntro = "random";
+					p.bootIntroPath = "";
+					p.bootIntroLabel = "Random";
+					syncRandomPoolObjects(p, cs);
+					writeBootPrefsObj(p);
+					SoundQueue.instance.playSoundEffect("menu_select");
+					showIntrosList(0);
+				},
+				"Pick a random intro from your enabled pool on each boot."
+			);
+			randomBtn.x = modeW + 12;
+			randomBtn.y = modeY;
+			panel.addChild(randomBtn);
+
+			var skipBtn:Sprite = makeIntroBtn(
+				"SKIP INTRO", modeW, modeH,
+				isSkipMode ? 0xFFCC00 : 0x161B26,
+				isSkipMode ? 0xFFE57F : 0x3D4866,
+				isSkipMode ? 0x000000 : 0xE2E8F0,
+				function():void
+				{
+					var p:Object = readBootPrefsObj();
+					p.bootIntro = "skip";
+					p.bootIntroPath = "";
+					p.bootIntroLabel = "Skip Intro";
+					writeBootPrefsObj(p);
+					SoundQueue.instance.playSoundEffect("menu_select");
+					showIntrosList(0);
+				},
+				"Skip the startup intro video and jump straight to the Title Screen."
+			);
+			skipBtn.x = (modeW + 12) * 2;
+			skipBtn.y = modeY;
+			panel.addChild(skipBtn);
+
+			// Left intro cards container (w = 276, h = 198)
+			var listX:Number = 0;
+			var listY:Number = 40;
+			var listW:Number = 276;
+			var listH:Number = 196;
+			var listBg:Sprite = new Sprite();
+			listBg.x = listX;
+			listBg.y = listY;
+			listBg.graphics.lineStyle(1.5, 0x2F3952, 0.9);
+			listBg.graphics.beginFill(0x0B0E17, 0.85);
+			listBg.graphics.drawRoundRect(0, 0, listW, listH, 10, 10);
+			listBg.graphics.endFill();
+			panel.addChild(listBg);
+
+			var visibleCards:int = 5;
+			m_introMaxScroll = Math.max(0, entries.length - visibleCards);
+			if (m_introScroll > m_introMaxScroll) m_introScroll = m_introMaxScroll;
+			if (m_introScroll < 0) m_introScroll = 0;
+
+			var cardW:Number = listW - (m_introMaxScroll > 0 ? 22 : 14);
+			var cardH:Number = 33;
+			var cardGap:Number = 5;
+			for (var ci:int = 0; ci < visibleCards && (ci + m_introScroll) < entries.length; ci++)
+			{
+				(function(entry:Object, rowIdx:int):void
+				{
+					var isSel:Boolean = (String(entry.bootKey).toLowerCase() == m_introSelectedKey.toLowerCase());
+					var isActiveSingle:Boolean = (!isRandomMode && !isSkipMode && curBoot == String(entry.bootKey).toLowerCase());
+					var inPool:Boolean = (pool.indexOf(entry.poolKey) >= 0);
+
+					var card:Sprite = new Sprite();
+					card.buttonMode = true;
+					card.mouseChildren = false;
+					card.x = 7;
+					card.y = 6 + rowIdx * (cardH + cardGap);
+					card.graphics.lineStyle(isSel ? 2 : 1, isSel ? 0xFFCC00 : 0x334155, 0.95);
+					card.graphics.beginFill(isSel ? 0x1E293B : 0x111827, 0.94);
+					card.graphics.drawRoundRect(0, 0, cardW, cardH, 7, 7);
+					card.graphics.endFill();
+
+					var titleTf:TextField = makeIntroText(String(entry.label), 11.5, isSel ? 0xFFFFFF : 0xCBD5E1, true, cardW - 68, TextFormatAlign.LEFT, false);
+					titleTf.x = 10;
+					titleTf.y = 7;
+					card.addChild(titleTf);
+
+					// Status badge on right of card
+					var badgeText:String = "";
+					var badgeFill:uint = 0x334155;
+					var badgeTxtCol:uint = 0x94A3B8;
 					if (isRandomMode)
 					{
-						var inPool:Boolean = pool.indexOf(entry.poolKey) >= 0;
-						labels.push((inPool ? "[ON]  " : "[OFF] ") + entry.label);
-						presses.push(function (e:MouseEvent = null):void
+						badgeText = inPool ? "ON" : "OFF";
+						badgeFill = inPool ? 0x166534 : 0x1F2937;
+						badgeTxtCol = inPool ? 0x86EFAC : 0x9CA3AF;
+					}
+					else if (isActiveSingle)
+					{
+						badgeText = "ACTIVE";
+						badgeFill = 0xFFCC00;
+						badgeTxtCol = 0x000000;
+					};
+					if (badgeText != "")
+					{
+						var pill:Sprite = new Sprite();
+						pill.x = cardW - 56;
+						pill.y = 7;
+						pill.graphics.beginFill(badgeFill, 1);
+						pill.graphics.drawRoundRect(0, 0, 48, 19, 6, 6);
+						pill.graphics.endFill();
+						var btf:TextField = makeIntroText(badgeText, 9.5, badgeTxtCol, true, 48, TextFormatAlign.CENTER, false);
+						btf.y = 2;
+						pill.addChild(btf);
+						card.addChild(pill);
+					};
+
+					card.addEventListener(MouseEvent.MOUSE_OVER, function(e:MouseEvent):void
+					{
+						SoundQueue.instance.playSoundEffect("menu_hover");
+						card.alpha = 1.0;
+						setDesc(isRandomMode ? "Click to select and toggle this intro in the Random pool." : "Click to select this intro.");
+					});
+					card.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+					{
+						m_introSelectedKey = String(entry.bootKey);
+						if (isRandomMode)
 						{
-							var saved:int = currentFocusIndex();
 							var p:Object = readBootPrefsObj();
 							var cs:Array = scanCustomIntros(p);
 							var arr:Array = (p.randomPoolKeys is Array) ? (p.randomPoolKeys as Array) : [];
@@ -1142,37 +1335,107 @@ package com.mcleodgaming.ssf2.menus
 							p.randomPoolKeys = arr;
 							syncRandomPoolObjects(p, cs);
 							writeBootPrefsObj(p);
-							SoundQueue.instance.playSoundEffect("menu_select");
-							showIntrosList(saved);
-						});
-					}
-					else
-					{
-						var bKeyLow:String = String(entry.bootKey).toLowerCase();
-						var isCur:Boolean = (curBoot == bKeyLow) || (bKeyLow == "default" && (curBoot == "intro3" || curBoot == "beta"));
-						labels.push((isCur ? "[*] " : "    ") + entry.label);
-						presses.push(function (e:MouseEvent = null):void
+						}
+						else if (!isSkipMode)
 						{
-							var saved:int = currentFocusIndex();
-							var p:Object = readBootPrefsObj();
-							p.bootIntro = entry.bootKey;
-							p.bootIntroPath = entry.path;
-							p.bootIntroLabel = entry.label;
-							writeBootPrefsObj(p);
-							SoundQueue.instance.playSoundEffect("menu_select");
-							showIntrosList(saved);
-						});
-					};
-				})(entries[pi]);
+							var p2:Object = readBootPrefsObj();
+							p2.bootIntro = entry.bootKey;
+							p2.bootIntroPath = entry.path;
+							p2.bootIntroLabel = entry.label;
+							writeBootPrefsObj(p2);
+						};
+						SoundQueue.instance.playSoundEffect("menu_select");
+						showIntrosList(0);
+					});
+					listBg.addChild(card);
+				})(entries[ci + m_introScroll], ci);
 			};
 
-			m_page = "intros";
-			buildRows(labels, presses, onHub);
-			placeGroup();
-			if (focusIdx > 0 && focusIdx < m_nodes.length)
+			if (m_introMaxScroll > 0)
 			{
-				focusIndex(focusIdx);
+				var trackH:Number = listH - 16;
+				listBg.graphics.beginFill(0x1E293B, 0.9);
+				listBg.graphics.drawRoundRect(listW - 11, 8, 5, trackH, 3, 3);
+				listBg.graphics.endFill();
+				var thumbH:Number = Math.max(24, trackH * (visibleCards / entries.length));
+				var thumbY:Number = 8 + (trackH - thumbH) * (m_introScroll / m_introMaxScroll);
+				listBg.graphics.beginFill(0xFFCC00, 0.95);
+				listBg.graphics.drawRoundRect(listW - 11, thumbY, 5, thumbH, 3, 3);
+				listBg.graphics.endFill();
 			};
+
+			// Right Inspector & Actions panel (w = 222, h = 196)
+			var inspX:Number = listW + 12;
+			var inspW:Number = 222;
+			var inspBg:Sprite = new Sprite();
+			inspBg.x = inspX;
+			inspBg.y = listY;
+			inspBg.graphics.lineStyle(1.5, 0x2F3952, 0.9);
+			inspBg.graphics.beginFill(0x0B0E17, 0.85);
+			inspBg.graphics.drawRoundRect(0, 0, inspW, listH, 10, 10);
+			inspBg.graphics.endFill();
+			panel.addChild(inspBg);
+
+			var selTitle:TextField = makeIntroText(String(selEntry.label), 13.5, 0xFFFFFF, true, inspW - 24, TextFormatAlign.LEFT, true);
+			selTitle.x = 12;
+			selTitle.y = 12;
+			inspBg.addChild(selTitle);
+
+			var srcTxt:String = Boolean(selEntry.custom) ? "Custom Video (.flv / .mp4)" : "Stock SSF2 Intro";
+			var selSub:TextField = makeIntroText(srcTxt, 10, 0x94A3B8, false, inspW - 24, TextFormatAlign.LEFT, false);
+			selSub.x = 12;
+			selSub.y = selTitle.y + selTitle.height + 4;
+			inspBg.addChild(selSub);
+
+			var modeNote:String = isSkipMode
+				? "Startup intros are skipped."
+				: (isRandomMode ? ("Random pool: " + pool.length + " enabled") : ("Startup mode: " + introLabelForBoot(prefs, customs)));
+			var noteTf:TextField = makeIntroText(modeNote, 10, 0xFFCC00, true, inspW - 24, TextFormatAlign.LEFT, true);
+			noteTf.x = 12;
+			noteTf.y = selSub.y + 20;
+			inspBg.addChild(noteTf);
+
+			var previewBtn:Sprite = makeIntroBtn(
+				"PREVIEW INTRO", inspW - 24, 32, 0xB45309, 0xFFCC00, 0xFFFFFF,
+				function():void
+				{
+					SoundQueue.instance.playSoundEffect("menu_select");
+					removeSelf();
+					if (m_host)
+					{
+						m_host.emit("intro.preview", {
+							"bootIntro": String(selEntry.bootKey),
+							"bootIntroPath": String(selEntry.path || "")
+						});
+					};
+				},
+				"Play '" + selEntry.label + "' right now."
+			);
+			previewBtn.x = 12;
+			previewBtn.y = 112;
+			inspBg.addChild(previewBtn);
+
+			var folderBtn:Sprite = makeIntroBtn(
+				"OPEN INTROS FOLDER", inspW - 24, 30, 0x1E293B, 0x475569, 0xE2E8F0,
+				function():void
+				{
+					SoundQueue.instance.playSoundEffect("menu_select");
+					try
+					{
+						var dir:File = File.applicationDirectory.resolvePath("expansions/intros");
+						if (!dir.exists) dir.createDirectory();
+						dir.openWithDefaultApplication();
+					}
+					catch (openErr:*)
+					{
+						EngineRefs.gameLog("[mod_menu] open intros folder err " + openErr);
+					};
+				},
+				"Open expansions/intros in Explorer to add .flv or .mp4 videos."
+			);
+			folderBtn.x = 12;
+			folderBtn.y = 152;
+			inspBg.addChild(folderBtn);
 		}
 
 		private function onHub(e:MouseEvent = null):void

@@ -6,6 +6,7 @@ package
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.events.MouseEvent;
+	import flash.filters.ColorMatrixFilter;
 	import flash.filters.GlowFilter;
 	import flash.geom.ColorTransform;
 	import flash.geom.Rectangle;
@@ -18,15 +19,21 @@ package
 	/**
 	 * Adds the Extra Peril Modes + Peril Versus panel onto the open right half of SpecialModeMenu,
 	 * matching the vanilla Special Smash visual style (rounded black frame, flat grey grid tiles,
-	 * black text & silhouette icons with white glow, crimson ON state) without overlapping vanilla buttons.
+	 * visible icons + bold black text with white glow, crimson ON state with bold black outline).
 	 */
 	public class PerilSpecialSmashMenu
 	{
-		private static const WHITE_GLOW:GlowFilter = new GlowFilter(0xFFFFFF, 0.92, 4.5, 4.5, 2.6, 2);
-		private static const BLACK_GLOW:GlowFilter = new GlowFilter(0x000000, 0.95, 4.0, 4.0, 2.4, 2);
-		private static const BLACK_ICON_CT:ColorTransform = new ColorTransform(0, 0, 0, 1, 0, 0, 0, 0);
-		private static const WHITE_ICON_CT:ColorTransform = new ColorTransform(0, 0, 0, 1, 255, 255, 255, 0);
-		private static const DIM_ICON_CT:ColorTransform = new ColorTransform(0, 0, 0, 0.45, 95, 95, 95, 0);
+		private static const WHITE_GLOW:GlowFilter = new GlowFilter(0xFFFFFF, 0.96, 5.0, 5.0, 3.0, 2);
+		private static const BLACK_OUTLINE:GlowFilter = new GlowFilter(0x000000, 1.0, 3.4, 3.4, 10, 2);
+		private static const GRAY_ICON_FILTER:ColorMatrixFilter = new ColorMatrixFilter([
+			0.33, 0.33, 0.33, 0, 0,
+			0.33, 0.33, 0.33, 0, 0,
+			0.33, 0.33, 0.33, 0, 0,
+			0,    0,    0,    1, 0
+		]);
+		private static const INACTIVE_ICON_CT:ColorTransform = new ColorTransform(0.95, 0.95, 0.95, 1, 0, 0, 0, 0);
+		private static const ACTIVE_ICON_CT:ColorTransform = new ColorTransform(1.05, 1.05, 1.05, 1, 10, 10, 10, 0);
+		private static const DIM_ICON_CT:ColorTransform = new ColorTransform(0.35, 0.35, 0.35, 0.45, 0, 0, 0, 0);
 
 		private var m_store:PerilSpecialSmashStore;
 		private var m_getIconFn:Function;
@@ -118,8 +125,8 @@ package
 		private function buildPanel(sub:MovieClip):void
 		{
 			var vb:Object = measureVanillaBox(sub);
-			var panelX:Number = Math.round(Number(vb.right) + 12);
-			var panelW:Number = Math.max(196, Math.min(228, Math.round(312 - panelX)));
+			var panelX:Number = Math.round(Number(vb.right) + 10);
+			var panelW:Number = Math.max(194, Math.min(218, Math.round(308 - panelX)));
 			var panelY:Number = Math.round(Number(vb.top) - 6);
 			var panelH:Number = Math.max(220, Math.round((Number(vb.bottom) - Number(vb.top)) + 12));
 
@@ -133,7 +140,7 @@ package
 			m_panel.graphics.drawRoundRect(0, 0, panelW, panelH, 14);
 			m_panel.graphics.endFill();
 
-			var pad:Number = 8;
+			var pad:Number = 7;
 			var gap:Number = 3;
 			var totalRows:int = 10; // 9 rows of 2 modes + 1 bottom row for Peril Versus
 			var innerW:Number = panelW - pad * 2;
@@ -182,18 +189,23 @@ package
 				if (bd)
 				{
 					bmp = new Bitmap(bd, "auto", true);
-					var iSz:Number = Math.min(13, h - 6);
+					var iSz:Number = Math.min(14, h - 5);
 					bmp.width = iSz;
 					bmp.height = iSz;
-					bmp.x = 5;
+					bmp.x = 4;
 					bmp.y = (h - iSz) * 0.5;
 					btn.addChild(bmp);
 				};
 			};
 
-			var tf:TextField = makeText(unlocked ? String(meta.name) : "???", 8.5, 0x000000, true, w - 22, TextFormatAlign.CENTER);
-			tf.x = 18;
-			tf.y = Math.max(1, (h - tf.height) * 0.5 + 1);
+			var availW:Number = w - 21;
+			var tf:TextField = makeText(unlocked ? String(meta.name) : "???", 10.5, 0x000000, true, availW, TextFormatAlign.CENTER);
+			if (tf.textWidth > availW - 2 && tf.textWidth > 1)
+			{
+				tf.scaleX = (availW - 2) / tf.textWidth;
+			};
+			tf.x = 19 + (availW - tf.width) * 0.5;
+			tf.y = Math.max(0, (h - tf.height) * 0.5 + 1);
 			btn.addChild(tf);
 
 			var overFn:Function = function(e:MouseEvent):void
@@ -243,9 +255,9 @@ package
 			btn.buttonMode = true;
 			btn.mouseChildren = false;
 			var unlocked:Boolean = m_store.isPerilVersusUnlocked();
-			var tf:TextField = makeText(unlocked ? "PERIL VERSUS" : "??? (UNLOCK ALL 18)", 10, 0x000000, true, w - 8, TextFormatAlign.CENTER);
+			var tf:TextField = makeText(unlocked ? "PERIL VERSUS" : "??? (UNLOCK ALL 18)", 12, 0x000000, true, w - 8, TextFormatAlign.CENTER);
 			tf.x = 4;
-			tf.y = Math.max(1, (h - tf.height) * 0.5 + 1);
+			tf.y = Math.max(0, (h - tf.height) * 0.5 + 1);
 			btn.addChild(tf);
 
 			var overFn:Function = function(e:MouseEvent):void
@@ -334,7 +346,7 @@ package
 					else if (active)
 					{
 						tf.textColor = 0xFFFFFF;
-						tf.filters = [BLACK_GLOW];
+						tf.filters = [BLACK_OUTLINE];
 					}
 					else
 					{
@@ -353,13 +365,13 @@ package
 					}
 					else if (active)
 					{
-						bmp.transform.colorTransform = WHITE_ICON_CT;
-						bmp.filters = [BLACK_GLOW];
+						bmp.transform.colorTransform = ACTIVE_ICON_CT;
+						bmp.filters = [BLACK_OUTLINE];
 					}
 					else
 					{
-						bmp.transform.colorTransform = BLACK_ICON_CT;
-						bmp.filters = [WHITE_GLOW];
+						bmp.transform.colorTransform = INACTIVE_ICON_CT;
+						bmp.filters = [GRAY_ICON_FILTER, WHITE_GLOW];
 					};
 				};
 			};
