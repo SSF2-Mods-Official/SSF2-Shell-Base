@@ -156,11 +156,12 @@ package
 					m_versus.onTick(sd, m_ui, m_runState.playerPerils);
 					m_effects.onTick(sd, m_runState, m_ui);
 					m_ui.tickInMatchSpin();
+					m_ui.tickMatchStartCard();
 					if (m_runState.hasAnyActive() || m_versus.active)
 					{
 						var hudResolver:Function = m_versus.active ? m_versus.getPerilsForCharacter : null;
 						m_ui.tickMatchHudIcons(sd, m_runState.playerPerils, m_runState.opponentPerils, hudResolver);
-						m_ui.updatePauseOverlay(sd, m_runState.playerPerils, m_runState.opponentPerils);
+						m_ui.updatePauseOverlay(sd, m_runState.playerPerils, m_runState.opponentPerils, hudResolver);
 					};
 				};
 				return;
@@ -263,6 +264,10 @@ package
 			var sd:* = gc ? gc.stageData : null;
 			m_effects.onMatchStart(sd, m_runState);
 			m_ui.initMatchHudIcons();
+			if (m_runState.isPerilClassicRun() && m_runState.hasAnyActive())
+			{
+				m_ui.showMatchStartCard(sd, m_runState.playerPerils, m_runState.opponentPerils);
+			};
 			if (m_runState.hasAnyActive())
 			{
 				EngineRefs.gameLog("[classic_mode_plus] match start player=[" + formatPerilNames(m_runState.playerPerils)
@@ -373,7 +378,17 @@ package
 			{
 				var gc:* = EngineRefs.GameController;
 				var sd:* = gc ? gc.stageData : null;
-				var atk:* = e.attack.Owner ? e.attack.Owner : ((int(e.attack.PlayerID) > 0 && sd) ? sd.getPlayerByID(int(e.attack.PlayerID)) : null);
+				var atk:* = null;
+				try
+				{
+					if ("Owner" in e.attack && e.attack.Owner) atk = e.attack.Owner;
+					else if ("attacker" in e && e.attacker) atk = e.attacker;
+					else if ("getOwner" in e.attack && e.attack.getOwner is Function) atk = e.attack.getOwner();
+					else if ("PlayerID" in e.attack && int(e.attack.PlayerID) > 0 && sd && sd.getPlayerByID) atk = sd.getPlayerByID(int(e.attack.PlayerID));
+				}
+				catch (atkErr:*)
+				{
+				};
 				if (atk && atk !== e.character)
 				{
 					m_versus.onHit(atk, e.character, m_ui);

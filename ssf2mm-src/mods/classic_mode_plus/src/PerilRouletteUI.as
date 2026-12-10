@@ -106,6 +106,11 @@ package
 		private var m_dragSlotKey:String = "p1";
 		private var m_dragStage:* = null;
 
+		// Match-start slide-in info card state (Classic Plus)
+		private var m_matchCard:Sprite = null;
+		private var m_matchCardTick:int = 0;
+		private var m_matchCardTargetX:Number = 380;
+
 		public function PerilRouletteUI()
 		{
 			loadHudOffsets();
@@ -896,6 +901,7 @@ package
 		public function removeMatchHudIcons():void
 		{
 			clearInMatchBossSpin();
+			removeMatchStartCard();
 			removePauseOverlay();
 			stopDragListeners();
 			for (var i:int = 0; i < m_hudRows.length; i++)
@@ -1142,7 +1148,7 @@ package
 		 * - Grouped by team with costume-recolored stock icons side-by-side
 		 * - Vertical scrollbar + mouse wheel when > ~15 lines
 		 */
-		public function updatePauseOverlay(stageData:*, playerPerils:Array, opponentPerils:Array):void
+		public function updatePauseOverlay(stageData:*, playerPerils:Array, opponentPerils:Array, perilsResolver:Function = null):void
 		{
 			var paused:Boolean = false;
 			try
@@ -1154,13 +1160,67 @@ package
 				paused = false;
 			};
 
-			if (!paused || ((!playerPerils || playerPerils.length == 0) && (!opponentPerils || opponentPerils.length == 0)))
+			if (!paused)
 			{
 				removePauseOverlay();
 				return;
 			};
 
-			var sig:String = formatPerilIds(playerPerils) + "|" + formatPerilIds(opponentPerils);
+			// Collect fighters sorted P1..P4
+			var playerEnts:Array = [];
+			var oppEnts:Array = [];
+			var charsList:Array = [];
+			try
+			{
+				var rawChars:* = stageData.Characters;
+				if (rawChars)
+				{
+					for (var ci:int = 0; ci < rawChars.length; ci++)
+					{
+						if (rawChars[ci]) charsList.push(rawChars[ci]);
+					};
+				};
+				charsList.sort(function(a:*, b:*):Number
+				{
+					return int(a.ID) - int(b.ID);
+				});
+			}
+			catch (errSort:*)
+			{
+			};
+
+			var sigParts:Array = [];
+			var fighterSections:Array = [];
+			if (perilsResolver != null)
+			{
+				for (var fi:int = 0; fi < charsList.length; fi++)
+				{
+					var fch:* = charsList[fi];
+					var fp:Array = perilsResolver(fch, playerPerils) as Array;
+					if (fp && fp.length > 0)
+					{
+						var fid:int = ("ID" in fch) ? int(fch.ID) : (fi + 1);
+						sigParts.push("P" + fid + ":" + formatPerilIds(fp));
+						fighterSections.push({ "ent": fch, "perils": fp, "isPlayer": PerilEffects.isPlayerSide(fch, stageData) });
+					};
+				};
+				if (fighterSections.length == 0)
+				{
+					removePauseOverlay();
+					return;
+				};
+			}
+			else
+			{
+				if ((!playerPerils || playerPerils.length == 0) && (!opponentPerils || opponentPerils.length == 0))
+				{
+					removePauseOverlay();
+					return;
+				};
+				sigParts.push(formatPerilIds(playerPerils) + "|" + formatPerilIds(opponentPerils));
+			};
+
+			var sig:String = sigParts.join(";");
 			if (m_pausePanel && m_pausePanel.parent && m_pauseSig == sig)
 			{
 				return;
@@ -1190,47 +1250,34 @@ package
 			hdr.y = 6;
 			panel.addChild(hdr);
 
-			// Collect fighters sorted P1..P4
-			var playerEnts:Array = [];
-			var oppEnts:Array = [];
-			var charsList:Array = [];
-			try
+			if (perilsResolver == null)
 			{
-				var rawChars:* = stageData.Characters;
-				if (rawChars)
+				try
 				{
-					for (var ci:int = 0; ci < rawChars.length; ci++)
+					for (var si:int = 0; si < charsList.length; si++)
 					{
-						if (rawChars[ci]) charsList.push(rawChars[ci]);
+						var ch:* = charsList[si];
+						if (PerilEffects.isPlayerSide(ch, stageData))
+						{
+							playerEnts.push(ch);
+						}
+						else
+						{
+							oppEnts.push(ch);
+						};
 					};
-				};
-				charsList.sort(function(a:*, b:*):Number
-				{
-					return int(a.ID) - int(b.ID);
-				});
-				for (var si:int = 0; si < charsList.length; si++)
-				{
-					var ch:* = charsList[si];
-					if (PerilEffects.isPlayerSide(ch, stageData))
+					var enemies:* = stageData.Enemies;
+					if (enemies)
 					{
-						playerEnts.push(ch);
-					}
-					else
-					{
-						oppEnts.push(ch);
+						for (var ei:int = 0; ei < enemies.length; ei++)
+						{
+							if (enemies[ei] && isMasterHandEnemy(enemies[ei])) oppEnts.push(enemies[ei]);
+						};
 					};
-				};
-				var enemies:* = stageData.Enemies;
-				if (enemies)
+				}
+				catch (errList:*)
 				{
-					for (var ei:int = 0; ei < enemies.length; ei++)
-					{
-						if (enemies[ei] && isMasterHandEnemy(enemies[ei])) oppEnts.push(enemies[ei]);
-					};
 				};
-			}
-			catch (errList:*)
-			{
 			};
 
 			var content:Sprite = new Sprite();
@@ -1238,13 +1285,24 @@ package
 			content.y = 0;
 
 			var curY:Number = 2;
-			if (playerPerils && playerPerils.length > 0)
+			if (perilsResolver != null)
 			{
-				curY = addPauseTeamSection(content, playerEnts, playerPerils, true, curY, panelW - 18, stageData);
-			};
-			if (opponentPerils && opponentPerils.length > 0)
+				for (var fsIdx:int = 0; fsIdx < fighterSections.length; fsIdx++)
+				{
+					var sec:Object = fighterSections[fsIdx];
+					curY = addPauseTeamSection(content, [sec.ent], sec.perils as Array, Boolean(sec.isPlayer), curY, panelW - 18, stageData);
+				};
+			}
+			else
 			{
-				curY = addPauseTeamSection(content, oppEnts, opponentPerils, false, curY, panelW - 18, stageData);
+				if (playerPerils && playerPerils.length > 0)
+				{
+					curY = addPauseTeamSection(content, playerEnts, playerPerils, true, curY, panelW - 18, stageData);
+				};
+				if (opponentPerils && opponentPerils.length > 0)
+				{
+					curY = addPauseTeamSection(content, oppEnts, opponentPerils, false, curY, panelW - 18, stageData);
+				};
 			};
 
 			var contentH:Number = Math.max(20, curY);
@@ -1602,6 +1660,134 @@ package
 			{
 			};
 			return false;
+		}
+
+		public function showMatchStartCard(stageData:*, playerPerils:Array, opponentPerils:Array):void
+		{
+			removeMatchStartCard();
+			if ((!playerPerils || playerPerils.length == 0) && (!opponentPerils || opponentPerils.length == 0))
+			{
+				return;
+			};
+			var mainCls:* = EngineRefs.Main;
+			var root:DisplayObjectContainer = mainCls ? mainCls.Root as DisplayObjectContainer : null;
+			if (!root) return;
+
+			var cardW:Number = 252;
+			var card:Sprite = new Sprite();
+			card.mouseEnabled = false;
+			card.mouseChildren = false;
+
+			var hdr:TextField = new TextField();
+			hdr.defaultTextFormat = new TextFormat("_sans", 10.5, 0xFFA726, true);
+			hdr.autoSize = TextFieldAutoSize.LEFT;
+			hdr.selectable = false;
+			hdr.text = "ACTIVE PERILS";
+			hdr.x = 10;
+			hdr.y = 6;
+			card.addChild(hdr);
+
+			var curY:Number = 24;
+			var sides:Array = [
+				{ "label": "YOU", "col": "#90CAF9", "list": playerPerils },
+				{ "label": "OPPONENT", "col": "#FFAB91", "list": opponentPerils }
+			];
+			for (var s:int = 0; s < sides.length; s++)
+			{
+				var list:Array = sides[s].list as Array;
+				if (!list || list.length == 0) continue;
+				var sh:TextField = new TextField();
+				sh.autoSize = TextFieldAutoSize.LEFT;
+				sh.selectable = false;
+				sh.htmlText = "<font face='_sans' size='9.5' color='" + sides[s].col + "'><b>" + sides[s].label + "</b></font>";
+				sh.x = 10;
+				sh.y = curY;
+				card.addChild(sh);
+				curY += 15;
+
+				for (var i:int = 0; i < list.length; i++)
+				{
+					var p:Object = list[i];
+					var bd:BitmapData = getPerilIconBitmapData(p);
+					if (bd)
+					{
+						var bmp:Bitmap = new Bitmap(bd, "auto", true);
+						bmp.width = 13;
+						bmp.height = 13;
+						bmp.x = 12;
+						bmp.y = curY + 1;
+						bmp.transform.colorTransform = Boolean(p.good) ? GOOD_CT : BAD_CT;
+						bmp.filters = [ICON_OUTLINE];
+						card.addChild(bmp);
+					};
+					var tf:TextField = new TextField();
+					tf.wordWrap = true;
+					tf.multiline = true;
+					tf.width = cardW - 36;
+					tf.autoSize = TextFieldAutoSize.LEFT;
+					tf.selectable = false;
+					var cHex:String = Boolean(p.good) ? "#81C784" : "#E57373";
+					tf.htmlText = "<font face='_sans' size='9.5' color='" + cHex + "'><b>" + p.name + "</b></font>"
+						+ "<font face='_sans' size='9.5' color='#ECEFF1'> - " + p.description + "</font>";
+					tf.x = 29;
+					tf.y = curY - 1;
+					card.addChild(tf);
+					curY += Math.max(15, tf.height + 2);
+				};
+				curY += 3;
+			};
+
+			var cardH:Number = curY + 5;
+			card.graphics.beginFill(0x0D1017, 0.88);
+			card.graphics.lineStyle(1.5, 0xFFFFFF, 0.88);
+			card.graphics.drawRoundRect(0, 0, cardW, cardH, 8, 8);
+			card.graphics.endFill();
+
+			m_matchCardTargetX = 640 - cardW - 10;
+			card.x = 650;
+			card.y = 48;
+			root.addChild(card);
+			m_matchCard = card;
+			m_matchCardTick = 0;
+		}
+
+		public function tickMatchStartCard():void
+		{
+			if (!m_matchCard) return;
+			m_matchCardTick++;
+			var slideInFrames:int = 14;
+			var holdEndFrame:int = 14 + 135;
+			var slideOutEndFrame:int = holdEndFrame + 14;
+			if (m_matchCardTick <= slideInFrames)
+			{
+				var tIn:Number = m_matchCardTick / slideInFrames;
+				var easeIn:Number = 1 - Math.pow(1 - tIn, 3);
+				m_matchCard.x = 650 + (m_matchCardTargetX - 650) * easeIn;
+			}
+			else if (m_matchCardTick <= holdEndFrame)
+			{
+				m_matchCard.x = m_matchCardTargetX;
+			}
+			else if (m_matchCardTick <= slideOutEndFrame)
+			{
+				var tOut:Number = (m_matchCardTick - holdEndFrame) / 14;
+				var easeOut:Number = tOut * tOut * tOut;
+				m_matchCard.x = m_matchCardTargetX + (650 - m_matchCardTargetX) * easeOut;
+			}
+			else
+			{
+				removeMatchStartCard();
+			};
+		}
+
+		public function removeMatchStartCard():void
+		{
+			if (m_matchCard && m_matchCard.parent)
+			{
+				m_matchCard.parent.removeChild(m_matchCard);
+			};
+			m_matchCard = null;
+			m_matchCardTick = 0;
 		}
 
 		private static function formatPerilIds(list:Array):String

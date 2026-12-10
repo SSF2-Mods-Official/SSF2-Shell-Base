@@ -12,13 +12,15 @@ package
 	 */
 	public class PerilVersusController
 	{
-		private static const INITIAL_SPIN_FRAMES:int = 90;
-		private static const RESPIN_COOLDOWN_FRAMES:int = 600;
+		private static const INITIAL_SPIN_FRAMES:int = 60;
+		private static const RESPIN_COOLDOWN_FRAMES:int = 360;
+		private static const MAX_UNCLAIMED_FRAMES:int = 600;
 
 		public var active:Boolean = false;
 		public var fighterPerils:Object = {};
 		private var m_prevLives:Object = {};
 		private var m_pendingPeril:Object = null;
+		private var m_pendingSince:int = 0;
 		private var m_spinning:Boolean = false;
 		private var m_nextSpinAt:int = 0;
 		private var m_elapsed:int = 0;
@@ -29,9 +31,20 @@ package
 			fighterPerils = {};
 			m_prevLives = {};
 			m_pendingPeril = null;
+			m_pendingSince = 0;
 			m_spinning = false;
 			m_elapsed = 0;
 			m_nextSpinAt = INITIAL_SPIN_FRAMES;
+		}
+
+		public function hasAnyPerils():Boolean
+		{
+			for (var k:String in fighterPerils)
+			{
+				var arr:Array = fighterPerils[k] as Array;
+				if (arr && arr.length > 0) return true;
+			};
+			return false;
 		}
 
 		public function getPerilsForCharacter(c:*, basePerils:Array):Array
@@ -85,6 +98,14 @@ package
 				};
 			};
 
+			// Timeout unclaimed peril after 20s so roulette keeps spinning at least every 20s
+			if (!m_spinning && m_pendingPeril && (m_elapsed - m_pendingSince) >= MAX_UNCLAIMED_FRAMES)
+			{
+				m_pendingPeril = null;
+				ui.clearInMatchBossSpin();
+				m_nextSpinAt = m_elapsed;
+			};
+
 			// Trigger next roulette spin when idle & no unclaimed peril waiting
 			if (!m_spinning && !m_pendingPeril && m_elapsed >= m_nextSpinAt)
 			{
@@ -95,6 +116,7 @@ package
 				{
 					m_spinning = false;
 					m_pendingPeril = landed;
+					m_pendingSince = m_elapsed;
 					EngineRefs.gameLog("[peril_versus] roulette landed on " + landed.name + " (" + (landed.good ? "GOOD" : "BAD") + ") — next hit claims!");
 				});
 			};
@@ -134,6 +156,8 @@ package
 		{
 			if (!c) return "";
 			if (("ID" in c) && int(c.ID) > 0) return "c" + int(c.ID);
+			if (("PlayerID" in c) && int(c.PlayerID) > 0) return "c" + int(c.PlayerID);
+			if (("m_id" in c) && int(c.m_id) > 0) return "c" + int(c.m_id);
 			return "";
 		}
 	}

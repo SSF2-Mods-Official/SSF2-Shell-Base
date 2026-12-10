@@ -2,9 +2,13 @@ package
 {
 	import flash.display.Bitmap;
 	import flash.display.BitmapData;
+	import flash.display.DisplayObject;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.events.MouseEvent;
+	import flash.filters.GlowFilter;
+	import flash.geom.ColorTransform;
+	import flash.geom.Rectangle;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
@@ -12,17 +16,24 @@ package
 	import ssf2mm.shared.EngineRefs;
 
 	/**
-	 * Adds the Extra Peril Modes + Peril Versus panel onto the right half of SpecialModeMenu
-	 * without altering the vanilla Special Smash layout on the left.
+	 * Adds the Extra Peril Modes + Peril Versus panel onto the open right half of SpecialModeMenu,
+	 * matching the vanilla Special Smash visual style (rounded black frame, flat grey grid tiles,
+	 * black text & silhouette icons with white glow, crimson ON state) without overlapping vanilla buttons.
 	 */
 	public class PerilSpecialSmashMenu
 	{
+		private static const WHITE_GLOW:GlowFilter = new GlowFilter(0xFFFFFF, 0.92, 4.5, 4.5, 2.6, 2);
+		private static const BLACK_GLOW:GlowFilter = new GlowFilter(0x000000, 0.95, 4.0, 4.0, 2.4, 2);
+		private static const BLACK_ICON_CT:ColorTransform = new ColorTransform(0, 0, 0, 1, 0, 0, 0, 0);
+		private static const WHITE_ICON_CT:ColorTransform = new ColorTransform(0, 0, 0, 1, 255, 255, 255, 0);
+		private static const DIM_ICON_CT:ColorTransform = new ColorTransform(0, 0, 0, 0.45, 95, 95, 95, 0);
+
 		private var m_store:PerilSpecialSmashStore;
 		private var m_getIconFn:Function;
 		private var m_panel:Sprite = null;
 		private var m_subMenu:MovieClip = null;
 		private var m_rows:Array = [];
-		private var m_versusBtn:Sprite = null;
+		private var m_hoveredId:String = "";
 
 		public function PerilSpecialSmashMenu(store:PerilSpecialSmashStore, getIconFn:Function)
 		{
@@ -64,10 +75,7 @@ package
 				};
 			};
 			m_rows = [];
-			if (m_versusBtn)
-			{
-				m_versusBtn = null;
-			};
+			m_hoveredId = "";
 			if (m_panel && m_panel.parent)
 			{
 				m_panel.parent.removeChild(m_panel);
@@ -76,54 +84,89 @@ package
 			m_subMenu = null;
 		}
 
+		private function measureVanillaBox(sub:MovieClip):Object
+		{
+			var rightEdge:Number = 76;
+			var topEdge:Number = -132;
+			var bottomEdge:Number = 122;
+			var names:Array = ["mega_btn", "lightning_btn", "vengeance_btn", "egg_btn", "turbo_btn", "heavy_btn", "metal_btn", "ssf1_btn", "size_toggle"];
+			var foundRight:Number = -9999;
+			var foundTop:Number = 9999;
+			var foundBottom:Number = -9999;
+			for (var i:int = 0; i < names.length; i++)
+			{
+				try
+				{
+					var ch:DisplayObject = sub[names[i]] as DisplayObject;
+					if (!ch) continue;
+					var b:Rectangle = ch.getBounds(sub);
+					if (b.width <= 0 || b.height <= 0) continue;
+					if (b.right > foundRight) foundRight = b.right;
+					if (b.top < foundTop) foundTop = b.top;
+					if (b.bottom > foundBottom) foundBottom = b.bottom;
+				}
+				catch (err:*)
+				{
+				};
+			};
+			if (foundRight > -9000) rightEdge = foundRight;
+			if (foundTop < 9000) topEdge = foundTop;
+			if (foundBottom > -9000) bottomEdge = foundBottom;
+			return { "right": rightEdge, "top": topEdge, "bottom": bottomEdge };
+		}
+
 		private function buildPanel(sub:MovieClip):void
 		{
+			var vb:Object = measureVanillaBox(sub);
+			var panelX:Number = Math.round(Number(vb.right) + 12);
+			var panelW:Number = Math.max(196, Math.min(228, Math.round(312 - panelX)));
+			var panelY:Number = Math.round(Number(vb.top) - 6);
+			var panelH:Number = Math.max(220, Math.round((Number(vb.bottom) - Number(vb.top)) + 12));
+
 			m_panel = new Sprite();
 			m_panel.name = "__peril_special_smash_panel";
-			// Open right half of SpecialModeMenu (x: 24..304, y: -136..118 in centered subMenu coords)
-			m_panel.x = 24;
-			m_panel.y = -134;
+			m_panel.x = panelX;
+			m_panel.y = panelY;
 
-			var panelW:Number = 278;
-			var panelH:Number = 250;
-			m_panel.graphics.lineStyle(2, 0x3C4256, 0.9);
-			m_panel.graphics.beginFill(0x0B0E17, 0.88);
-			m_panel.graphics.drawRoundRect(0, 0, panelW, panelH, 12);
+			// Vanilla-matched outer rounded black frame (no blue border)
+			m_panel.graphics.beginFill(0x000000, 0.86);
+			m_panel.graphics.drawRoundRect(0, 0, panelW, panelH, 14);
 			m_panel.graphics.endFill();
 
-			var hdr:TextField = makeText("EXTRA PERIL MODES", 10, 0xFFA726, true, panelW, TextFormatAlign.CENTER);
-			hdr.x = 0;
-			hdr.y = 5;
-			m_panel.addChild(hdr);
+			var pad:Number = 8;
+			var gap:Number = 3;
+			var totalRows:int = 10; // 9 rows of 2 modes + 1 bottom row for Peril Versus
+			var innerW:Number = panelW - pad * 2;
+			var innerH:Number = panelH - pad * 2;
+			var rowH:Number = Math.floor((innerH - gap * (totalRows - 1)) / totalRows);
+			var colW:Number = Math.floor((innerW - gap) * 0.5);
 
-			var colW:Number = 130;
-			var rowH:Number = 20;
-			var startY:Number = 24;
 			for (var i:int = 0; i < PerilSpecialSmashStore.EXTRA_MODES.length; i++)
 			{
 				var meta:Object = PerilSpecialSmashStore.EXTRA_MODES[i];
 				var col:int = i % 2;
 				var row:int = int(i / 2);
-				var bx:Number = 7 + col * (colW + 4);
-				var by:Number = startY + row * (rowH + 2);
-				var btn:Sprite = buildModeButton(meta, colW, rowH);
+				var bx:Number = pad + col * (colW + gap);
+				var by:Number = pad + row * (rowH + gap);
+				var wUse:Number = (col == 1) ? (innerW - colW - gap) : colW;
+				var btn:Sprite = buildModeButton(meta, wUse, rowH, col == 0 && row == 0, col == 1 && row == 0);
 				btn.x = bx;
 				btn.y = by;
 				m_panel.addChild(btn);
 			};
 
-			// Bottom Peril Versus banner button
-			var vBtn:Sprite = buildVersusButton(panelW - 14, 24);
-			vBtn.x = 7;
-			vBtn.y = panelH - 30;
+			// Full-width bottom row for Peril Versus (matches SUPER SMASH FLASH wide row)
+			var vBy:Number = pad + 9 * (rowH + gap);
+			var vBtn:Sprite = buildVersusButton(innerW, Math.max(rowH, innerH - 9 * (rowH + gap)));
+			vBtn.x = pad;
+			vBtn.y = vBy;
 			m_panel.addChild(vBtn);
-			m_versusBtn = vBtn;
 
 			sub.addChild(m_panel);
 			refreshVisuals();
 		}
 
-		private function buildModeButton(meta:Object, w:Number, h:Number):Sprite
+		private function buildModeButton(meta:Object, w:Number, h:Number, roundTL:Boolean, roundTR:Boolean):Sprite
 		{
 			var btn:Sprite = new Sprite();
 			btn.buttonMode = true;
@@ -131,29 +174,33 @@ package
 			var id:String = String(meta.id);
 			var unlocked:Boolean = m_store.isModeUnlocked(id);
 
+			var bmp:Bitmap = null;
 			if (unlocked && m_getIconFn != null)
 			{
 				var pObj:Object = PerilCatalog.findById(id);
 				var bd:BitmapData = pObj ? (m_getIconFn(pObj) as BitmapData) : null;
 				if (bd)
 				{
-					var bmp:Bitmap = new Bitmap(bd, "auto", true);
-					bmp.width = 14;
-					bmp.height = 14;
-					bmp.x = 4;
-					bmp.y = (h - 14) * 0.5;
+					bmp = new Bitmap(bd, "auto", true);
+					var iSz:Number = Math.min(13, h - 6);
+					bmp.width = iSz;
+					bmp.height = iSz;
+					bmp.x = 5;
+					bmp.y = (h - iSz) * 0.5;
 					btn.addChild(bmp);
 				};
 			};
 
-			var tf:TextField = makeText(unlocked ? String(meta.name) : "???", 9.5, unlocked ? 0xE8EAF0 : 0x6B7280, true, w - 24, TextFormatAlign.LEFT);
-			tf.x = 20;
-			tf.y = 2;
+			var tf:TextField = makeText(unlocked ? String(meta.name) : "???", 8.5, 0x000000, true, w - 22, TextFormatAlign.CENTER);
+			tf.x = 18;
+			tf.y = Math.max(1, (h - tf.height) * 0.5 + 1);
 			btn.addChild(tf);
 
 			var overFn:Function = function(e:MouseEvent):void
 			{
+				m_hoveredId = id;
 				playSfx("menu_hover");
+				refreshVisuals();
 				if (m_subMenu && m_subMenu.modeDesc)
 				{
 					m_subMenu.modeDesc.text = unlocked ? String(meta.desc) : "Beat Classic Plus with this peril to unlock!";
@@ -161,6 +208,8 @@ package
 			};
 			var outFn:Function = function(e:MouseEvent):void
 			{
+				if (m_hoveredId == id) m_hoveredId = "";
+				refreshVisuals();
 				if (m_subMenu && m_subMenu.modeDesc)
 				{
 					m_subMenu.modeDesc.text = "";
@@ -180,7 +229,11 @@ package
 			btn.addEventListener(MouseEvent.MOUSE_OVER, overFn);
 			btn.addEventListener(MouseEvent.MOUSE_OUT, outFn);
 			btn.addEventListener(MouseEvent.CLICK, clickFn);
-			m_rows.push({ "id": id, "btn": btn, "w": w, "h": h, "tf": tf, "over": overFn, "out": outFn, "click": clickFn });
+			m_rows.push({
+				"id": id, "btn": btn, "w": w, "h": h, "tf": tf, "bmp": bmp,
+				"tl": roundTL ? 8 : 0, "tr": roundTR ? 8 : 0, "bl": 0, "br": 0,
+				"over": overFn, "out": outFn, "click": clickFn
+			});
 			return btn;
 		}
 
@@ -190,25 +243,30 @@ package
 			btn.buttonMode = true;
 			btn.mouseChildren = false;
 			var unlocked:Boolean = m_store.isPerilVersusUnlocked();
-			var tf:TextField = makeText(unlocked ? "PERIL VERSUS" : "??? (UNLOCK ALL 18 MODES)", 10.5, unlocked ? 0xFFFFFF : 0x6B7280, true, w - 8, TextFormatAlign.CENTER);
+			var tf:TextField = makeText(unlocked ? "PERIL VERSUS" : "??? (UNLOCK ALL 18)", 10, 0x000000, true, w - 8, TextFormatAlign.CENTER);
 			tf.x = 4;
-			tf.y = 3;
+			tf.y = Math.max(1, (h - tf.height) * 0.5 + 1);
 			btn.addChild(tf);
-			btn.addEventListener(MouseEvent.MOUSE_OVER, function(e:MouseEvent):void
+
+			var overFn:Function = function(e:MouseEvent):void
 			{
+				m_hoveredId = "__versus__";
 				playSfx("menu_hover");
+				refreshVisuals();
 				if (m_subMenu && m_subMenu.modeDesc)
 				{
 					m_subMenu.modeDesc.text = m_store.isPerilVersusUnlocked()
 						? "Roulette spins mid-match! Next hit claims the peril — lose all perils on KO!"
 						: "Unlock all 18 Extra Peril Modes in Classic Plus to unlock Peril Versus!";
 				};
-			});
-			btn.addEventListener(MouseEvent.MOUSE_OUT, function(e:MouseEvent):void
+			};
+			var outFn:Function = function(e:MouseEvent):void
 			{
+				if (m_hoveredId == "__versus__") m_hoveredId = "";
+				refreshVisuals();
 				if (m_subMenu && m_subMenu.modeDesc) m_subMenu.modeDesc.text = "";
-			});
-			btn.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			};
+			var clickFn:Function = function(e:MouseEvent):void
 			{
 				if (!m_store.isPerilVersusUnlocked())
 				{
@@ -218,8 +276,15 @@ package
 				playSfx("menu_select");
 				m_store.perilVersusSelected = !m_store.perilVersusSelected;
 				refreshVisuals();
+			};
+			btn.addEventListener(MouseEvent.MOUSE_OVER, overFn);
+			btn.addEventListener(MouseEvent.MOUSE_OUT, outFn);
+			btn.addEventListener(MouseEvent.CLICK, clickFn);
+			m_rows.push({
+				"id": "__versus__", "btn": btn, "w": w, "h": h, "tf": tf, "bmp": null,
+				"tl": 0, "tr": 0, "bl": 8, "br": 8,
+				"over": overFn, "out": outFn, "click": clickFn
 			});
-			m_rows.push({ "id": "__versus__", "btn": btn, "w": w, "h": h, "tf": tf, "over": null, "out": null, "click": null });
 			return btn;
 		}
 
@@ -230,30 +295,72 @@ package
 				var r:Object = m_rows[i];
 				var btn:Sprite = r.btn as Sprite;
 				if (!btn) continue;
-				var isVersus:Boolean = (r.id == "__versus__");
-				var unlocked:Boolean = isVersus ? m_store.isPerilVersusUnlocked() : m_store.isModeUnlocked(String(r.id));
-				var active:Boolean = isVersus ? m_store.perilVersusSelected : Boolean(m_store.selectedModeIds[r.id]);
+				var id:String = String(r.id);
+				var isVersus:Boolean = (id == "__versus__");
+				var unlocked:Boolean = isVersus ? m_store.isPerilVersusUnlocked() : m_store.isModeUnlocked(id);
+				var active:Boolean = isVersus ? m_store.perilVersusSelected : Boolean(m_store.selectedModeIds[id]);
+				var hovered:Boolean = (m_hoveredId == id);
+
 				btn.graphics.clear();
+				var fillCol:uint = 0x3B3535;
+				var fillAlpha:Number = 0.78;
 				if (!unlocked)
 				{
-					btn.graphics.beginFill(0x141926, 0.75);
-					btn.graphics.lineStyle(1, 0x283044, 0.6);
+					fillCol = 0x1D1A1A;
+					fillAlpha = 0.75;
 				}
 				else if (active)
 				{
-					btn.graphics.beginFill(isVersus ? 0xB91C1C : 0xA81818, 0.95);
-					btn.graphics.lineStyle(1.5, 0xFFCC00, 0.95);
+					fillCol = 0xB80000;
+					fillAlpha = hovered ? 1.0 : 0.94;
 				}
-				else
+				else if (hovered)
 				{
-					btn.graphics.beginFill(0x1B2234, 0.92);
-					btn.graphics.lineStyle(1, 0x3D4866, 0.85);
+					fillCol = 0x564E4E;
+					fillAlpha = 0.90;
 				};
-				btn.graphics.drawRoundRect(0, 0, Number(r.w), Number(r.h), 5);
+				btn.graphics.beginFill(fillCol, fillAlpha);
+				btn.graphics.drawRoundRectComplex(0, 0, Number(r.w), Number(r.h), Number(r.tl), Number(r.tr), Number(r.bl), Number(r.br));
 				btn.graphics.endFill();
-				if (r.tf is TextField)
+
+				var tf:TextField = r.tf as TextField;
+				if (tf)
 				{
-					TextField(r.tf).textColor = !unlocked ? 0x6B7280 : (active ? 0xFFFFFF : 0xD1D5DB);
+					if (!unlocked)
+					{
+						tf.textColor = 0x626262;
+						tf.filters = [];
+					}
+					else if (active)
+					{
+						tf.textColor = 0xFFFFFF;
+						tf.filters = [BLACK_GLOW];
+					}
+					else
+					{
+						tf.textColor = 0x000000;
+						tf.filters = [WHITE_GLOW];
+					};
+				};
+
+				var bmp:Bitmap = r.bmp as Bitmap;
+				if (bmp)
+				{
+					if (!unlocked)
+					{
+						bmp.transform.colorTransform = DIM_ICON_CT;
+						bmp.filters = [];
+					}
+					else if (active)
+					{
+						bmp.transform.colorTransform = WHITE_ICON_CT;
+						bmp.filters = [BLACK_GLOW];
+					}
+					else
+					{
+						bmp.transform.colorTransform = BLACK_ICON_CT;
+						bmp.filters = [WHITE_GLOW];
+					};
 				};
 			};
 		}
@@ -265,7 +372,7 @@ package
 			tf.selectable = false;
 			tf.mouseEnabled = false;
 			tf.autoSize = TextFieldAutoSize.NONE;
-			tf.height = sz + 8;
+			tf.height = sz + 6;
 			var fmt:TextFormat = new TextFormat("_sans", sz, col, bold, null, null, null, null, align);
 			tf.defaultTextFormat = fmt;
 			tf.text = txt;

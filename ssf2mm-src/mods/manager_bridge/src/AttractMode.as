@@ -362,6 +362,33 @@ package
 		private function isTitleOnscreen():Boolean
 		{
 			var menu:*;
+			var MC:*;
+			var otherKeys:Array;
+			var i:int;
+			var om:*;
+			try
+			{
+				if (m_host && m_host.getSessionFlag is Function && Boolean(m_host.getSessionFlag("mod_menu.open")))
+				{
+					return (false);
+				};
+				MC = EngineRefs.MenuController;
+				if (MC)
+				{
+					otherKeys = ["optionsMenu", "mainMenu", "groupMenu", "soloMenu", "vaultMenu", "dataMenu", "onlineMenu"];
+					for (i = 0; i < otherKeys.length; i++)
+					{
+						om = MC[otherKeys[i]];
+						if (om && om["isOnscreen"] is Function && Boolean(om["isOnscreen"]()))
+						{
+							return (false);
+						};
+					};
+				};
+			}
+			catch (chkErr:*)
+			{
+			};
 			menu = m_titleMenuRef;
 			if (menu)
 			{
@@ -1136,7 +1163,7 @@ package
 			};
 		}
 
-		private function stopAll(advanceIdle:Boolean):void
+		internal function stopAll(advanceIdle:Boolean):void
 		{
 			if (m_busy && m_kind == "demo")
 			{

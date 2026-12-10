@@ -316,6 +316,10 @@ package
 			m_postIntroMenu = "";
 			core.m_bootIntro = m_savedPreviewIntro || "default";
 			core.m_bootIntroPath = m_savedPreviewPath || "";
+			if (core.m_attract)
+			{
+				core.m_attract.stopAll(false);
+			};
 			try
 			{
 				var MC:Class = core.cssCtl.menuController();

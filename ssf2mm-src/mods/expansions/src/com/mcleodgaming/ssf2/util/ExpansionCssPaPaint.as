@@ -243,6 +243,12 @@ package com.mcleodgaming.ssf2.util
 				};
 				if (bmp && bmp.bitmapData)
 				{
+					var baseBd:BitmapData = mc["__expPaBaseBd"] as BitmapData;
+					if (!baseBd)
+					{
+						baseBd = bmp.bitmapData.clone();
+						mc["__expPaBaseBd"] = baseBd;
+					};
 					/* Folder PA is Bitmap — palette must hit pixels (filters alone stay natural). */
 					RM = EngineRefs.ssf2("util.ResourceManager");
 					if (!RM)
@@ -280,10 +286,15 @@ package com.mcleodgaming.ssf2.util
 					{
 						logLine("costume_apply nocostume id=" + rosterId
 							+ " costume=" + costumeId + " via=" + via);
+						if (bmp.bitmapData && bmp.bitmapData != baseBd)
+						{
+							try { bmp.bitmapData.dispose(); } catch (dispNcErr:*) {};
+						};
+						bmp.bitmapData = baseBd.clone();
 					};
 					if (costume)
 					{
-						src = bmp.bitmapData;
+						src = baseBd;
 						var cacheKey:String = rosterId + ":" + costumeId + ":" + src.width + "x" + src.height;
 						var cachedEntry:Object = getCachedCostume(cacheKey);
 						if (cachedEntry != null)
@@ -295,7 +306,7 @@ package com.mcleodgaming.ssf2.util
 								painted = BitmapData(cachedEntry.bd).clone();
 								try
 								{
-									if (bmp.bitmapData && bmp.bitmapData != src)
+									if (bmp.bitmapData && bmp.bitmapData != baseBd)
 									{
 										bmp.bitmapData.dispose();
 									};
@@ -308,6 +319,11 @@ package com.mcleodgaming.ssf2.util
 							}
 							else
 							{
+								if (bmp.bitmapData && bmp.bitmapData != baseBd)
+								{
+									try { bmp.bitmapData.dispose(); } catch (dispC0Err:*) {};
+								};
+								bmp.bitmapData = baseBd.clone();
 								applied = costumeId <= 0;
 							};
 						}
@@ -322,7 +338,7 @@ package com.mcleodgaming.ssf2.util
 								putCachedCostume(cacheKey, painted, true, hits, hs);
 								try
 								{
-									if (bmp.bitmapData && bmp.bitmapData != src)
+									if (bmp.bitmapData && bmp.bitmapData != baseBd)
 									{
 										bmp.bitmapData.dispose();
 									};
@@ -337,6 +353,11 @@ package com.mcleodgaming.ssf2.util
 							{
 								putCachedCostume(cacheKey, null, false, hits, hs);
 								try { painted.dispose(); } catch (d0:*) {};
+								if (bmp.bitmapData && bmp.bitmapData != baseBd)
+								{
+									try { bmp.bitmapData.dispose(); } catch (dispB0Err:*) {};
+								};
+								bmp.bitmapData = baseBd.clone();
 								/* Base / identity costume — park without remap still ok. */
 								applied = costumeId <= 0;
 							};
