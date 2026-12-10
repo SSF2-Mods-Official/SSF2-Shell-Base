@@ -67,6 +67,7 @@ package
 			mod.m_pageLabel = pageLabel();
 			mod.m_bgBtn = makeBarButton("SET STAGE BG", onBgButtonClick, 108);
 			mod.m_spaceBtn = makeBarButton("SPACE BG", onSpaceButtonClick);
+			mod.m_mediaBtn = makeBarButton("MEDIA", onMediaButtonClick, 76);
 			try
 			{
 				sub.addChild(mod.m_pageBtn);
@@ -83,6 +84,7 @@ package
 				sub.addChild(mod.m_pageNext);
 				sub.addChild(mod.m_bgBtn);
 				sub.addChild(mod.m_spaceBtn);
+				sub.addChild(mod.m_mediaBtn);
 			}
 			catch (addErr:*)
 			{
@@ -102,6 +104,8 @@ package
 			mod.m_layout.hookSssHandClip(mod.m_pagePrev);
 			mod.m_layout.hookSssHandClip(mod.m_pageNext);
 			mod.m_layout.hookSssHandClip(mod.m_bgBtn);
+			mod.m_layout.hookSssHandClip(mod.m_spaceBtn);
+			mod.m_layout.hookSssHandClip(mod.m_mediaBtn);
 		}
 
 		internal function makeBarButton(label:String, click:Function, w:int = 0):Sprite
@@ -202,6 +206,14 @@ package
 				mod.m_spaceBtn.visible = !mod.m_editing && mod.m_bgPicking;
 				mod.m_spaceBtn.alpha = 1;
 				paint(mod.m_spaceBtn, false);
+			};
+			if (mod.m_mediaBtn)
+			{
+				mod.m_mediaBtn.x = (mod.m_spaceBtn ? mod.m_spaceBtn.x + BAR_W + 8 : leftClusterX() + 108 + 8);
+				mod.m_mediaBtn.y = clusterY;
+				mod.m_mediaBtn.visible = !mod.m_editing && mod.m_bgPicking;
+				mod.m_mediaBtn.alpha = 1;
+				paint(mod.m_mediaBtn, false);
 			};
 			placeMenuBgButtons(clusterY);
 			layoutPageArrows(clusterY);
@@ -333,7 +345,7 @@ package
 			var i:int;
 			var ch:DisplayObject;
 			var tf:TextField;
-			if (!mc || mc == mod.m_editBtn || mc == mod.m_backBtn || mc == mod.m_pagePrev || mc == mod.m_pageNext || mc == mod.m_pageLabel || mc == mod.m_bgBtn || mc == mod.m_sortBtn || mc == mod.m_removeBtn || mc == mod.m_restoreBtn || mc == mod.m_addBtn || mc == mod.m_pageBtn || mc == mod.m_confirmBtn || mc == mod.m_removeAllBtn)
+			if (!mc || mc == mod.m_editBtn || mc == mod.m_backBtn || mc == mod.m_pagePrev || mc == mod.m_pageNext || mc == mod.m_pageLabel || mc == mod.m_bgBtn || mc == mod.m_spaceBtn || mc == mod.m_mediaBtn || mc == mod.m_sortBtn || mc == mod.m_removeBtn || mc == mod.m_restoreBtn || mc == mod.m_addBtn || mc == mod.m_pageBtn || mc == mod.m_confirmBtn || mc == mod.m_removeAllBtn)
 			{
 				return (false);
 			};
@@ -382,6 +394,7 @@ package
 		{
 			closeSure();
 			mod.m_addUi.closeAddPopup();
+			mod.m_bgMediaUi.close();
 			detachBarButton(mod.m_editBtn, onEditButtonClick);
 			detachBarButton(mod.m_backBtn, onBackClick);
 			detachBarButton(mod.m_pagePrev, onPagePrev);
@@ -392,6 +405,7 @@ package
 			};
 			detachBarButton(mod.m_bgBtn, onBgButtonClick);
 			detachBarButton(mod.m_spaceBtn, onSpaceButtonClick);
+			detachBarButton(mod.m_mediaBtn, onMediaButtonClick);
 			detachBarButton(mod.m_sortBtn, onSortButtonClick);
 			detachBarButton(mod.m_removeBtn, onRemoveButtonClick);
 			detachBarButton(mod.m_restoreBtn, onRestoreClick);
@@ -406,6 +420,7 @@ package
 			mod.m_pageLabel = null;
 			mod.m_bgBtn = null;
 			mod.m_spaceBtn = null;
+			mod.m_mediaBtn = null;
 			mod.m_sortBtn = null;
 			mod.m_removeBtn = null;
 			mod.m_restoreBtn = null;
@@ -436,6 +451,8 @@ package
 			{
 				return;
 			};
+			mod.m_bgMediaUi.close();
+			StageBackgroundPlayer.remember("");
 			cancelBgPick();
 			try
 			{
@@ -448,6 +465,16 @@ package
 			catch (emitErr:*)
 			{
 			};
+		}
+
+		private function onMediaButtonClick(e:MouseEvent):void
+		{
+			e.stopPropagation();
+			if (mod.m_editing)
+			{
+				return;
+			};
+			mod.m_bgMediaUi.open();
 		}
 
 		private function onBgButtonClick(e:MouseEvent):void
@@ -690,7 +717,7 @@ package
 			groupW = 108 + 8 + ARROW_W + 8 + labelW + 8 + ARROW_W;
 			if (mod.m_bgPicking)
 			{
-				groupW = groupW + BAR_W + 8;
+				groupW = groupW + BAR_W + 8 + 76 + 8;
 			};
 			x = jukeX - 12 - groupW;
 			if (x < LEFT_X)
@@ -711,6 +738,10 @@ package
 			if (mod.m_spaceBtn && mod.m_spaceBtn.visible)
 			{
 				x = mod.m_spaceBtn.x + BAR_W + 8;
+			};
+			if (mod.m_mediaBtn && mod.m_mediaBtn.visible)
+			{
+				x = mod.m_mediaBtn.x + 76 + 8;
 			};
 			return (x);
 		}

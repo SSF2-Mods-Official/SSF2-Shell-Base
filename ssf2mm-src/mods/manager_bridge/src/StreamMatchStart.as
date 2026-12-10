@@ -727,6 +727,7 @@ package
 						game["LevelData"]["musicOverride"] = String(core.m_match["music"]);
 					};
 					core.cssCtl.applyModeStatics(core.cssCtl.cssScreenKey());
+					armSandbagSpawnPatch();
 					core.rosterCtl.scheduleArmCssMatchReady(menu);
 				};
 				log("patchMatch applied screen=" + core.m_screen);
@@ -794,9 +795,12 @@ package
 		private function characterClassForId(id:String):Class
 		{
 			var RM:Class;
+			var resId:String;
 			var res:*;
 			var chars:*;
+			var i:int;
 			var row:*;
+			var want:String;
 			RM = core.getRM();
 			if (!RM || !id || id.length < 1)
 			{
@@ -804,7 +808,19 @@ package
 			};
 			try
 			{
-				res = RM["getResourceByID"](id);
+				res = null;
+				if (RM["getResourceIdForCharacter"] is Function)
+				{
+					resId = String(RM["getResourceIdForCharacter"](id) || "");
+					if (resId.length > 0)
+					{
+						res = RM["getResourceByID"](resId);
+					};
+				};
+				if (!res)
+				{
+					res = RM["getResourceByID"](id);
+				};
 				if (!res || !res["getProp"])
 				{
 					return (null);
@@ -813,6 +829,20 @@ package
 				if (!chars || int(chars["length"]) < 1)
 				{
 					return (null);
+				};
+				want = id.toLowerCase();
+				i = 0;
+				while (i < int(chars["length"]))
+				{
+					row = chars[i];
+					if (row && row["cData"] && row["cData"]["classAPI"])
+					{
+						if (String(row["linkage_id"] || row["id"] || "").toLowerCase() == want)
+						{
+							return (row["cData"]["classAPI"] as Class);
+						};
+					};
+					i++;
 				};
 				row = chars[0];
 				if (!row || !row["cData"] || !row["cData"]["classAPI"])

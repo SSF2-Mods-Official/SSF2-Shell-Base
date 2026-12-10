@@ -532,9 +532,18 @@ package
 			{
 				try
 				{
-					if (DiffCls && DiffCls[String(raw)] !== undefined)
+					var key:String = String(raw).toUpperCase();
+					if (key == "CLASSIC_PLUS" || key == "CLASSICPLUS")
+					{
+						val = (DiffCls && DiffCls["PERIL_ROULETTE"] !== undefined) ? int(DiffCls["PERIL_ROULETTE"]) : 6;
+					}
+					else if (DiffCls && DiffCls[String(raw)] !== undefined)
 					{
 						val = int(DiffCls[String(raw)]);
+					}
+					else if (DiffCls && DiffCls[key] !== undefined)
+					{
+						val = int(DiffCls[key]);
 					}
 					else
 					{

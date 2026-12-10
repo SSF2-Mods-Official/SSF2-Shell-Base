@@ -752,7 +752,7 @@
 =113
 =93
 ## public function hasVisibleKeypad() : Boolean
-## why: TODO
+## why: CSS: null-guard selection boxes and keypad lookup
 @@ 1431 0 da39a3ee5e6b4b0d 4
 +         if(!this.m_charSelectionBoxes)
 =87

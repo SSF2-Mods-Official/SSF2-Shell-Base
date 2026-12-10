@@ -102,5 +102,93 @@ package ssf2mm.shared
 		{
 			return StageBackgroundPick.resolve(id, map());
 		}
+
+		public static function isSupportedMediaExt(ext:String):Boolean
+		{
+			var e:String = String(ext || "").toLowerCase();
+			return (e == "png" || e == "jpg" || e == "jpeg" || e == "gif" || e == "mp4" || e == "flv" || e == "swf");
+		}
+
+		/** Lists loose media files in expansions/stage_backgrounds plus any legacy subfolder pack assets. */
+		public static function listLooseMedia():Array
+		{
+			var out:Array = [];
+			var seen:Object = {};
+			var root:File = dir();
+			var list:Array;
+			var i:int;
+			var f:File;
+			var dot:int;
+			var ext:String;
+			var packs:Object;
+			var key:String;
+			var pack:Object;
+			var assetPath:String;
+			try
+			{
+				if (!root.exists)
+				{
+					root.createDirectory();
+				};
+			}
+			catch (mkErr:*)
+			{
+			};
+			if (root && root.exists)
+			{
+				try
+				{
+					list = root.getDirectoryListing();
+					i = 0;
+					while (list && i < list.length)
+					{
+						f = list[i] as File;
+						i++;
+						if (!f || f.isDirectory)
+						{
+							continue;
+						};
+						dot = f.name ? f.name.lastIndexOf(".") : -1;
+						ext = dot >= 0 ? f.name.substr(dot + 1).toLowerCase() : "";
+						if (!isSupportedMediaExt(ext))
+						{
+							continue;
+						};
+						seen[f.nativePath.toLowerCase()] = true;
+						out.push({
+							"name": f.name,
+							"path": f.nativePath,
+							"ext": ext
+						});
+					};
+				}
+				catch (listErr:*)
+				{
+				};
+			};
+			// Also expose legacy subfolder pack assets so existing users keep their backgrounds.
+			packs = reload();
+			for (key in packs)
+			{
+				pack = packs[key];
+				assetPath = pack ? String(pack.asset || "") : "";
+				if (assetPath.length > 0 && !seen[assetPath.toLowerCase()])
+				{
+					dot = assetPath.lastIndexOf(".");
+					ext = dot >= 0 ? assetPath.substr(dot + 1).toLowerCase() : "";
+					if (isSupportedMediaExt(ext))
+					{
+						seen[assetPath.toLowerCase()] = true;
+						out.push({
+							"name": String(pack.name || key),
+							"path": assetPath,
+							"ext": ext
+						});
+					};
+				};
+			};
+			out.sortOn("name", Array.CASEINSENSITIVE);
+			return (out);
+		}
 	}
 }

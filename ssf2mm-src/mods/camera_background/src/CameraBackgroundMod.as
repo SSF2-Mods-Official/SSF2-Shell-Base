@@ -216,9 +216,21 @@ package
 		private function onApplyBackgroundStage(sd:*):String
 		{
 			var id:String;
+			var mediaBg:*;
 			if (isPaletteMakerActive())
 			{
 				return (null);
+			};
+			try
+			{
+				mediaBg = m_host ? m_host.getSessionFlag("stage_background.path", null) : null;
+				if (mediaBg != null && String(mediaBg).length > 0 && String(mediaBg) != "null")
+				{
+					return (null);
+				};
+			}
+			catch (mediaErr:*)
+			{
 			};
 			id = resolveBgStageId();
 			if (id == MENU_SPACE)
@@ -925,6 +937,10 @@ package
 			try
 			{
 				m_host.setSessionFlag(FLAG, id);
+				if (id != null && id.length > 0)
+				{
+					m_host.setSessionFlag("stage_background.path", null);
+				};
 			}
 			catch (err:*)
 			{

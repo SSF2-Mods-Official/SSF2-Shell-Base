@@ -8577,7 +8577,7 @@
 @@ 15769 1 d7d0cf2c43089545 1
 +         else if(inState(CState.FLYING) && Boolean(this.m_canBounce) && this.netYSpeed() >= m_max_ySpeed - 1)
 ## public function initiateCrash() : void
-## why: TODO
+## why: 0.9b characters: skip beta crash state check
 @@ 15805 1 ee535432fc0b20aa 1
 +         if(inState(CState.FLYING) && !Boolean(this.m_characterStats.V9B))
 ## private function checkEdgeLean() : void

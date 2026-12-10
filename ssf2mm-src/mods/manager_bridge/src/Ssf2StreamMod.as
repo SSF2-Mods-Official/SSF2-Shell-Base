@@ -289,6 +289,7 @@ package
 					host.addHook("BEFORE_INITIAL_MENU", introCtl.onBeforeInitialMenu);
 					host.addHook("MENU_SHOW", onMenuShow);
 					host.addHook("MENU_MUSIC", musicCtl.onMenuMusicHook);
+					host.addHook("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
 				}
 				catch (bootHookErr:*)
 				{
@@ -330,6 +331,7 @@ package
 					m_host["removeHook"]("MATCH_START", cursorCtl.onMatchStartCursor);
 					m_host["removeHook"]("MATCH_END", cursorCtl.onMatchEndCursor);
 					m_host["removeHook"]("BEFORE_INITIAL_MENU", introCtl.onBeforeInitialMenu);
+					m_host["removeHook"]("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
 					m_host["unpatch"]("playMusic");
 					m_host["unpatch"]("api.spawnCharacter");
 				}
@@ -492,6 +494,12 @@ package
 			{
 			};
 			return ("?");
+		}
+
+		/** Ensures Sandbag override character is queued even when launching a match manually from CSS. */
+		private function onQueueMatchResources(ctx:Object):void
+		{
+			matchCtl.queueSandbagOverride(getRM());
 		}
 
 		/** Writable expansions/state via absolute path (AIR blocks writes under applicationDirectory). */

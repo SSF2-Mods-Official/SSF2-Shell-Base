@@ -38,6 +38,7 @@ package
 		internal var m_sxpUi:StageSxp;
 		internal var m_input:StageEditInput;
 		internal var m_addUi:StageAddPopup;
+		internal var m_bgMediaUi:StageBgMediaPopup;
 		internal var m_extra:StageExtraMatch;
 		internal var m_host:*;
 		internal var m_editing:Boolean;
@@ -54,6 +55,7 @@ package
 		internal var m_bgBtn:Sprite;
 		internal var m_uploadBtn:Sprite;
 		internal var m_spaceBtn:Sprite;
+		internal var m_mediaBtn:Sprite;
 		internal var m_defaultBtn:Sprite;
 		internal var m_bgPicking:Boolean;
 		internal var m_sortBtn:Sprite;
@@ -103,6 +105,7 @@ package
 			m_sxpUi = new StageSxp(this);
 			m_input = new StageEditInput(this);
 			m_addUi = new StageAddPopup(this);
+			m_bgMediaUi = new StageBgMediaPopup(this);
 			m_extra = new StageExtraMatch(this);
 			m_editing = false;
 			m_mode = MODE_SORT;
@@ -155,6 +158,8 @@ package
 				host.addHook("BEFORE_CHIP_UPDATE", onChipBack);
 				host.addHook("STAGE_SELECT", m_book.onStageSelectHook);
 				host.addHook("STAGE_SELECT_GESTURE", m_book.onPageGesture);
+				host.addHook("MATCH_START", onMatchStartStageBg);
+				host.addHook("MODE_END", onModeEndStageBg);
 				host.addEventListener("mod_menu.ready", onMenuReady);
 				host.addEventListener("stage_editor.open", onStageEditOpen);
 				host.addEventListener("menu_background.hubPick", onMenuBgPick);
@@ -185,6 +190,8 @@ package
 					m_host["removeHook"]("MENU_HIDE", onMenuHide);
 					m_host["removeHook"]("STAGE_SELECT", m_book.onStageSelectHook);
 					m_host["removeHook"]("STAGE_SELECT_GESTURE", m_book.onPageGesture);
+					m_host["removeHook"]("MATCH_START", onMatchStartStageBg);
+					m_host["removeHook"]("MODE_END", onModeEndStageBg);
 					m_host["removeEventListener"]("mod_menu.ready", onMenuReady);
 					m_host["removeEventListener"]("stage_editor.open", onStageEditOpen);
 					m_host.emit("mod_menu.unregister", {"id": "stage_editor"});
@@ -195,6 +202,28 @@ package
 				};
 			};
 			m_host = null;
+		}
+
+		private function onMatchStartStageBg(ctx:Object):void
+		{
+			try
+			{
+				StageBackgroundPlayer.arm(ctx ? ctx.stageData : null);
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		private function onModeEndStageBg(ctx:Object):void
+		{
+			try
+			{
+				StageBackgroundPlayer.clear();
+			}
+			catch (err:*)
+			{
+			};
 		}
 
 		private function onAfterBoot(ctx:Object):void
@@ -403,7 +432,7 @@ package
 		private function ourHandClip(clip:*):Boolean
 		{
 			return (clip == m_backBtn || clip == m_hubBack || clip == m_editBtn || clip == m_bgBtn
-				|| clip == m_pagePrev || clip == m_pageNext || clip == m_spaceBtn
+				|| clip == m_pagePrev || clip == m_pageNext || clip == m_spaceBtn || clip == m_mediaBtn
 				|| clip == m_sortBtn || clip == m_removeBtn || clip == m_restoreBtn || clip == m_addBtn
 				|| clip == m_pageBtn || clip == m_confirmBtn || clip == m_removeAllBtn
 				|| clip == m_uploadBtn || clip == m_defaultBtn || clip == m_xpBtn);

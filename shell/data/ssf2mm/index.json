@@ -28,7 +28,7 @@
     {
       "id": "classic_mode_plus",
       "name": "Classic Mode Plus",
-      "description": "Adds Peril Roulette difficulty to Classic Mode.",
+      "description": "Adds Classic Plus difficulty to Classic Mode.",
       "version": "1.0.0",
       "lifetime": "boot",
       "entryClass": "ClassicModePlusMod",

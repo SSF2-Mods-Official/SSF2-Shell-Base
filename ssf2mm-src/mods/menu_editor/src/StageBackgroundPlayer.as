@@ -15,6 +15,8 @@ package
 	import flash.net.NetConnection;
 	import flash.net.NetStream;
 	import flash.net.URLRequest;
+	import flash.system.ApplicationDomain;
+	import flash.system.LoaderContext;
 	import flash.utils.ByteArray;
 
 	import ssf2mm.shared.EngineRefs;
@@ -28,6 +30,7 @@ package
 		private static var s_layer:Sprite;
 		private static var s_stream:NetStream;
 		private static var s_conn:NetConnection;
+		private static var s_swfLoader:Loader;
 		private static var s_frames:Array;
 		private static var s_frame:int;
 		private static var s_wait:int;
@@ -50,6 +53,11 @@ package
 			catch (err:*)
 			{
 			};
+		}
+
+		public static function activePath():String
+		{
+			return (currentPath());
 		}
 
 		public static function arm(stageData:*):void
@@ -98,6 +106,17 @@ package
 				};
 			};
 			s_conn = null;
+			if (s_swfLoader)
+			{
+				try
+				{
+					s_swfLoader.unloadAndStop(true);
+				}
+				catch (swfErr:*)
+				{
+				};
+			};
+			s_swfLoader = null;
 			s_frames = null;
 			if (s_layer && s_layer.parent)
 			{
@@ -153,7 +172,7 @@ package
 			parent.addChildAt(s_layer, 0);
 			file = new File(path);
 			ext = extension(file.name);
-			if (ext == "mp4")
+			if (ext == "mp4" || ext == "flv")
 			{
 				playVideo(file);
 			}
@@ -161,10 +180,28 @@ package
 			{
 				playGif(file);
 			}
+			else if (ext == "swf")
+			{
+				playSwf(file);
+			}
 			else
 			{
 				playStill(file);
 			};
+		}
+
+		private static function playSwf(file:File):void
+		{
+			var loader:Loader = new Loader();
+			var ctx:LoaderContext = new LoaderContext(false, new ApplicationDomain(null));
+			ctx.allowCodeImport = true;
+			s_swfLoader = loader;
+			loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function (e:Event):void
+			{
+				fit(loader);
+			});
+			loader.load(new URLRequest(file.url), ctx);
+			s_layer.addChild(loader);
 		}
 
 		private static function playStill(file:File):void

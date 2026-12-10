@@ -45,7 +45,8 @@ SHELL = ROOT / "shell"
 # Large shell files shipped in their own release zip (shell-assets-<id>), so a new release does not resend them.
 ASSET_PATHS = ("data/video/how_to_play.flv", "install/VC_redist.x64.exe")
 PACK_FORMAT = 1
-PACK_CORE = ("tools/shellbase.py", "patches", "shell")
+PACK_CORE = ("tools/shellbase.py", "patches", "shell", "ssf2mm-src/engine")
+PACK_SKIP = {"shell/data/ssf2mm/css_sprite_preview.swf"}
 
 MAIN_CLASS = "com.mcleodgaming.ssf2.Main"
 MG_PREFIX = "com/mcleodgaming/"
@@ -1895,7 +1896,7 @@ def cmd_pack(a):
                {"format": PACK_FORMAT, "kind": "core", "version": a.version, "assets": aid,
                 "vanilla_ssf2_sha256": meta["vanilla_ssf2_sha256"],
                 "next2flash_commit": meta["next2flash_commit"], "created": stamp},
-               pack_files(ROOT, PACK_CORE, {"shell/" + rel for rel in ASSET_PATHS}))
+               pack_files(ROOT, PACK_CORE, {"shell/" + rel for rel in ASSET_PATHS} | PACK_SKIP))
     log("pack version=%s assets=%s -> %s" % (a.version, aid, out))
 
 

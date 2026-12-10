@@ -6,6 +6,7 @@ package
 	import flash.display.Sprite;
 	import flash.display.Stage;
 	import flash.events.Event;
+	import flash.events.MouseEvent;
 	import flash.filesystem.File;
 	import flash.media.SoundMixer;
 	import flash.media.Video;
@@ -65,34 +66,67 @@ package
 				&& String(core.m_vaultAction || "").toLowerCase() == "manage");
 		}
 
-		/** Opens the manage-costumes character grid on the vault menu. */
+		/** Opens the manage-costumes character grid on the vault menu once VaultMenu finishes its transition. */
 		internal function openManageCostumesGrid():void
 		{
-			setTimeout(function():void
+			attemptOpenManageCostumesGrid(0);
+		}
+
+		private function attemptOpenManageCostumesGrid(tries:int):void
+		{
+			var MC:Class;
+			var menu:*;
+			var sub:*;
+			var ready:Boolean;
+			try
 			{
-				var MC:Class;
-				var menu:*;
-				try
+				MC = core.cssCtl.menuController();
+				menu = MC ? MC["vaultMenu"] : null;
+				sub = menu ? menu["SubMenu"] : null;
+				ready = Boolean(menu && menu.showManageCostumesGrid != null && sub && sub.stage != null && sub["bg_top"] && sub["intro_btn"]);
+				if (ready)
 				{
-					MC = core.cssCtl.menuController();
-					menu = MC ? MC["vaultMenu"] : null;
-					if (menu && menu.showManageCostumesGrid != null)
+					// Wait for VaultMenu.makeEvents() (which attaches CLICK to intro_btn) before hiding vault buttons.
+					if (sub["intro_btn"].hasEventListener(MouseEvent.CLICK) || tries >= 20)
 					{
 						menu.showManageCostumesGrid();
 						holdCostumeGrid(menu);
-						log("manage costumes grid");
-						log("costume grid hold");
-					}
-					else
-					{
-						log("manage costumes grid missing");
+						log("manage costumes grid (tries=" + tries + ")");
+						setTimeout(function():void
+						{
+							try
+							{
+								var subNow:* = menu ? menu["SubMenu"] : null;
+								if (subNow && subNow.stage != null && subNow["intro_btn"] && Number(subNow["intro_btn"].y) < 1000)
+								{
+									menu.showManageCostumesGrid();
+									holdCostumeGrid(menu);
+									log("manage costumes grid re-applied");
+								};
+							}
+							catch (reErr:*)
+							{
+							};
+						}, 250);
+						return;
 					};
-				}
-				catch (err:*)
-				{
-					log("manage costumes grid: " + err);
 				};
-			}, 200);
+			}
+			catch (err:*)
+			{
+				log("manage costumes grid: " + err);
+			};
+			if (tries < 40)
+			{
+				setTimeout(function():void
+				{
+					attemptOpenManageCostumesGrid(tries + 1);
+				}, 80);
+			}
+			else
+			{
+				log("manage costumes grid timeout");
+			};
 		}
 
 		/** Calls palette.holdCostumeGrid so the icon under the cursor is not confirmed. */

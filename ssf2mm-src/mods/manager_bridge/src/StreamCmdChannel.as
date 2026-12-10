@@ -397,6 +397,7 @@ package
 				core.m_wantFullscreen = Boolean(data.fullscreen);
 				core.prefsCtl.applyFullscreenIfNeeded();
 			};
+			core.matchCtl.armSandbagSpawnPatch();
 		}
 
 		/** Vault intro, vault costumes and home need no CSS. True when one of them handled the apply. */
