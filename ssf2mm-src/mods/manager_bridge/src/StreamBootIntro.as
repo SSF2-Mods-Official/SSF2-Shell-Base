@@ -555,16 +555,17 @@ package
 					showPostIntroDestination();
 					return;
 				};
+				var MainSzCls:Class = EngineRefs.Main as Class;
 				st = root.stage as Stage;
-				w = st ? st.stageWidth : 850;
-				h = st ? st.stageHeight : 480;
+				w = MainSzCls ? Number(MainSzCls["Width"]) || 640 : 640;
+				h = MainSzCls ? Number(MainSzCls["Height"]) || 360 : 360;
 				if (w < 64)
 				{
-					w = 850;
+					w = 640;
 				};
 				if (h < 64)
 				{
-					h = 480;
+					h = 360;
 				};
 				core.m_customIntroActive = true;
 				if (st && tryPlayCustomIntroNet(file, st, w, h))
@@ -634,10 +635,8 @@ package
 			ext = file.extension ? String(file.extension).toLowerCase() : "";
 			overlay = new VideoOverlay(log);
 			core.m_introOverlay = overlay;
-			if (!overlay.play(st, file, w, h, onCustomIntroDone, {
+			if (!overlay.play(st, file, gameW, gameH, onCustomIntroDone, {
 				"copyName": ext == "mp4" ? "boot_intro.mp4" : "boot_intro.flv",
-				"pillarWidth": gameW,
-				"pillarHeight": gameH,
 				"watchdogMs": 3000,
 				"stopRequiresStart": true,
 				"onInput": onCustomIntroInput,

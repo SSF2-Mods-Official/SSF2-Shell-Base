@@ -13,6 +13,7 @@ package com.mcleodgaming.ssf2.menus
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
+	import flash.net.FileFilter;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
@@ -760,11 +761,11 @@ package com.mcleodgaming.ssf2.menus
 				i++;
 				id = info ? String(info.id || "") : "";
 				var idLow:String = id.toLowerCase();
-				if (idLow != "rumble" && idLow != "css_sprite_preview")
+				if (idLow != "rumble")
 				{
 					continue;
 				};
-				labels.push((isModToggleOn(info.id) ? "On  " : "Off  ") + String(info.name || info.id));
+				labels.push((MH.isModEnabled(info.id) ? "On  " : "Off  ") + String(info.name || info.id));
 				presses.push(toggleMod(String(info.id)));
 			};
 			labels.push((isGameLogEnabled() ? "On  " : "Off  ") + "Game Log");
@@ -776,58 +777,13 @@ package com.mcleodgaming.ssf2.menus
 			EngineRefs.gameLog("[mod_menu] mods x=0 y=34");
 		}
 
-		private function isModToggleOn(id:String):Boolean
-		{
-			var idLow:String = String(id || "").toLowerCase();
-			if (idLow == "css_sprite_preview")
-			{
-				try
-				{
-					var SD:* = EngineRefs.SaveData;
-					if (SD && SD.ModEnabled && SD.ModEnabled["css_sprite_preview"] === false)
-					{
-						return false;
-					};
-					return true;
-				}
-				catch (err:*)
-				{
-					return true;
-				};
-			};
-			var MH:* = EngineRefs.ModHost;
-			return MH ? Boolean(MH.isModEnabled(id)) : false;
-		}
-
 		private function toggleMod(id:String):Function
 		{
 			return function (e:MouseEvent = null):void
 			{
 				var saved:int = currentFocusIndex();
 				var MH:* = EngineRefs.ModHost;
-				var idLow:String = String(id || "").toLowerCase();
-				if (idLow == "css_sprite_preview")
-				{
-					var nextVal:Boolean = !isModToggleOn(id);
-					try
-					{
-						var SD:* = EngineRefs.SaveData;
-						if (SD)
-						{
-							if (!SD.ModEnabled) SD.ModEnabled = {};
-							SD.ModEnabled["css_sprite_preview"] = nextVal;
-							if (SD.saveGame is Function) SD.saveGame();
-						};
-					}
-					catch (sdErr:*)
-					{
-					};
-					if (MH && ("emit" in MH))
-					{
-						try { MH.emit("modEnabledChanged", { "id": "css_sprite_preview", "enabled": nextVal }); } catch (emErr:*) {};
-					};
-				}
-				else if (MH && MH["setModEnabled"] is Function)
+				if (MH && MH["setModEnabled"] is Function)
 				{
 					MH["setModEnabled"](id, !MH["isModEnabled"](id));
 				};
@@ -929,13 +885,19 @@ package com.mcleodgaming.ssf2.menus
 			return obj;
 		}
 
+		private function writableAppFile(relPath:String):File
+		{
+			var appRef:File = File.applicationDirectory.resolvePath(relPath);
+			return new File(appRef.nativePath);
+		}
+
 		private function writeBootPrefsObj(obj:Object):void
 		{
 			var f:File;
 			var s:FileStream;
 			try
 			{
-				f = File.applicationDirectory.resolvePath("expansions/state/boot.json");
+				f = writableAppFile("expansions/state/boot.json");
 				if (f.parent && !f.parent.exists)
 				{
 					f.parent.createDirectory();
@@ -1076,32 +1038,40 @@ package com.mcleodgaming.ssf2.menus
 			return tf;
 		}
 
-		private function makeIntroBtn(label:String, w:Number, h:Number, fillCol:uint, borderCol:uint, textCol:uint, onClick:Function, blurb:String):Sprite
+		private function makeIntroBtn(label:String, w:Number, h:Number, isActive:Boolean, onClick:Function, blurb:String):Sprite
 		{
 			var btn:Sprite = new Sprite();
 			btn.buttonMode = true;
 			btn.mouseChildren = false;
-			btn.graphics.lineStyle(1.5, borderCol, 0.95);
-			btn.graphics.beginFill(fillCol, 0.94);
-			btn.graphics.drawRoundRect(0, 0, w, h, 8, 8);
-			btn.graphics.endFill();
-			var tf:TextField = makeIntroText(label, 11, textCol, true, w - 8, TextFormatAlign.CENTER, false);
+			var drawState:Function = function(hot:Boolean):void
+			{
+				var bg:uint = hot ? 0xFFCC00 : (isActive ? 0xFFFFFF : 0x0A0A0A);
+				var brd:uint = hot ? 0xFFCC00 : 0xFFFFFF;
+				var fg:uint = (hot || isActive) ? 0x000000 : 0xFFFFFF;
+				btn.graphics.clear();
+				btn.graphics.lineStyle(1.5, brd, (hot || isActive) ? 1.0 : 0.70);
+				btn.graphics.beginFill(bg, 0.96);
+				btn.graphics.drawRoundRect(0, 0, w, h, 6, 6);
+				btn.graphics.endFill();
+				if (btn.numChildren > 0 && (btn.getChildAt(0) is TextField))
+				{
+					TextField(btn.getChildAt(0)).textColor = fg;
+				};
+			};
+			var tf:TextField = makeIntroText(label, 10.5, isActive ? 0x000000 : 0xFFFFFF, true, w - 8, TextFormatAlign.CENTER, false);
 			tf.x = 4;
 			tf.y = Math.max(2, (h - tf.height) * 0.5 + 1);
 			btn.addChild(tf);
+			drawState(false);
 			btn.addEventListener(MouseEvent.MOUSE_OVER, function(e:MouseEvent):void
 			{
 				SoundQueue.instance.playSoundEffect("menu_hover");
-				btn.alpha = 1.0;
-				btn.scaleX = 1.015;
-				btn.scaleY = 1.015;
+				drawState(true);
 				setDesc(blurb);
 			});
 			btn.addEventListener(MouseEvent.MOUSE_OUT, function(e:MouseEvent):void
 			{
-				btn.alpha = 0.96;
-				btn.scaleX = 1.0;
-				btn.scaleY = 1.0;
+				drawState(false);
 				setDesc("");
 			});
 			btn.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
@@ -1109,6 +1079,59 @@ package com.mcleodgaming.ssf2.menus
 				onClick();
 			});
 			return btn;
+		}
+
+		private function startUploadIntro():void
+		{
+			try
+			{
+				var picker:File = new File();
+				picker.addEventListener(Event.SELECT, function(ev:Event):void
+				{
+					try
+					{
+						var src:File = ev.target as File;
+						if (!src || !src.exists) return;
+						var dir:File = writableAppFile("expansions/intros");
+						if (!dir.exists) dir.createDirectory();
+						var dest:File = dir.resolvePath(src.name);
+						src.copyTo(dest, true);
+						var dot:int = src.name.lastIndexOf(".");
+						var stem:String = dot > 0 ? src.name.substr(0, dot) : src.name;
+						var p:Object = readBootPrefsObj();
+						var cs:Array = (p.customs is Array) ? (p.customs as Array) : [];
+						var found:Boolean = false;
+						for (var i:int = 0; i < cs.length; i++)
+						{
+							if (cs[i] && String(cs[i].id).toLowerCase() == stem.toLowerCase())
+							{
+								cs[i].label = stem;
+								cs[i].path = dest.nativePath;
+								found = true;
+								break;
+							};
+						};
+						if (!found)
+						{
+							cs.push({ "id": stem, "label": stem, "path": dest.nativePath });
+						};
+						p.customs = cs;
+						writeBootPrefsObj(p);
+						m_introSelectedKey = "custom:" + stem;
+						SoundQueue.instance.playSoundEffect("menu_select");
+						showIntrosList(0);
+					}
+					catch (cpErr:*)
+					{
+						EngineRefs.gameLog("[mod_menu] upload intro copy err " + cpErr);
+					};
+				});
+				picker.browseForOpen("Select Intro Video (.flv or .mp4)", [new FileFilter("Intro Videos (*.flv;*.mp4)", "*.flv;*.mp4")]);
+			}
+			catch (err:*)
+			{
+				EngineRefs.gameLog("[mod_menu] upload intro err " + err);
+			};
 		}
 
 		private function showIntrosList(focusIdx:int = 0):void
@@ -1123,6 +1146,7 @@ package com.mcleodgaming.ssf2.menus
 			if (curBoot == "intro3" || curBoot == "beta") curBoot = "default";
 			var isRandomMode:Boolean = (curBoot == "random");
 			var isSkipMode:Boolean = (curBoot == "skip" || curBoot == "none");
+			var isSingleMode:Boolean = (!isRandomMode && !isSkipMode);
 			var pool:Array = prefs.randomPoolKeys as Array;
 
 			var entries:Array = [
@@ -1174,12 +1198,9 @@ package com.mcleodgaming.ssf2.menus
 			// Top mode pills (SINGLE INTRO | RANDOM POOL | SKIP INTRO)
 			var modeY:Number = 0;
 			var modeW:Number = 162;
-			var modeH:Number = 30;
+			var modeH:Number = 28;
 			var singleBtn:Sprite = makeIntroBtn(
-				"SINGLE INTRO", modeW, modeH,
-				(!isRandomMode && !isSkipMode) ? 0xFFCC00 : 0x161B26,
-				(!isRandomMode && !isSkipMode) ? 0xFFE57F : 0x3D4866,
-				(!isRandomMode && !isSkipMode) ? 0x000000 : 0xE2E8F0,
+				(isSingleMode ? "● " : "") + "SINGLE INTRO", modeW, modeH, isSingleMode,
 				function():void
 				{
 					var p:Object = readBootPrefsObj();
@@ -1197,10 +1218,7 @@ package com.mcleodgaming.ssf2.menus
 			panel.addChild(singleBtn);
 
 			var randomBtn:Sprite = makeIntroBtn(
-				"RANDOM POOL", modeW, modeH,
-				isRandomMode ? 0xFFCC00 : 0x161B26,
-				isRandomMode ? 0xFFE57F : 0x3D4866,
-				isRandomMode ? 0x000000 : 0xE2E8F0,
+				(isRandomMode ? "● " : "") + "RANDOM POOL", modeW, modeH, isRandomMode,
 				function():void
 				{
 					var p:Object = readBootPrefsObj();
@@ -1220,10 +1238,7 @@ package com.mcleodgaming.ssf2.menus
 			panel.addChild(randomBtn);
 
 			var skipBtn:Sprite = makeIntroBtn(
-				"SKIP INTRO", modeW, modeH,
-				isSkipMode ? 0xFFCC00 : 0x161B26,
-				isSkipMode ? 0xFFE57F : 0x3D4866,
-				isSkipMode ? 0x000000 : 0xE2E8F0,
+				(isSkipMode ? "● " : "") + "SKIP INTRO", modeW, modeH, isSkipMode,
 				function():void
 				{
 					var p:Object = readBootPrefsObj();
@@ -1242,15 +1257,15 @@ package com.mcleodgaming.ssf2.menus
 
 			// Left intro cards container (w = 276, h = 198)
 			var listX:Number = 0;
-			var listY:Number = 40;
+			var listY:Number = 36;
 			var listW:Number = 276;
-			var listH:Number = 196;
+			var listH:Number = 200;
 			var listBg:Sprite = new Sprite();
 			listBg.x = listX;
 			listBg.y = listY;
-			listBg.graphics.lineStyle(1.5, 0x2F3952, 0.9);
-			listBg.graphics.beginFill(0x0B0E17, 0.85);
-			listBg.graphics.drawRoundRect(0, 0, listW, listH, 10, 10);
+			listBg.graphics.lineStyle(1.5, 0xFFFFFF, 0.75);
+			listBg.graphics.beginFill(0x000000, 0.88);
+			listBg.graphics.drawRoundRect(0, 0, listW, listH, 8, 8);
 			listBg.graphics.endFill();
 			panel.addChild(listBg);
 
@@ -1260,14 +1275,14 @@ package com.mcleodgaming.ssf2.menus
 			if (m_introScroll < 0) m_introScroll = 0;
 
 			var cardW:Number = listW - (m_introMaxScroll > 0 ? 22 : 14);
-			var cardH:Number = 33;
+			var cardH:Number = 34;
 			var cardGap:Number = 5;
 			for (var ci:int = 0; ci < visibleCards && (ci + m_introScroll) < entries.length; ci++)
 			{
 				(function(entry:Object, rowIdx:int):void
 				{
 					var isSel:Boolean = (String(entry.bootKey).toLowerCase() == m_introSelectedKey.toLowerCase());
-					var isActiveSingle:Boolean = (!isRandomMode && !isSkipMode && curBoot == String(entry.bootKey).toLowerCase());
+					var isActiveSingle:Boolean = (isSingleMode && curBoot == String(entry.bootKey).toLowerCase());
 					var inPool:Boolean = (pool.indexOf(entry.poolKey) >= 0);
 
 					var card:Sprite = new Sprite();
@@ -1275,51 +1290,63 @@ package com.mcleodgaming.ssf2.menus
 					card.mouseChildren = false;
 					card.x = 7;
 					card.y = 6 + rowIdx * (cardH + cardGap);
-					card.graphics.lineStyle(isSel ? 2 : 1, isSel ? 0xFFCC00 : 0x334155, 0.95);
-					card.graphics.beginFill(isSel ? 0x1E293B : 0x111827, 0.94);
-					card.graphics.drawRoundRect(0, 0, cardW, cardH, 7, 7);
-					card.graphics.endFill();
 
-					var titleTf:TextField = makeIntroText(String(entry.label), 11.5, isSel ? 0xFFFFFF : 0xCBD5E1, true, cardW - 68, TextFormatAlign.LEFT, false);
+					var titleTf:TextField = makeIntroText(String(entry.label), 11, 0xFFFFFF, true, cardW - 68, TextFormatAlign.LEFT, false);
 					titleTf.x = 10;
 					titleTf.y = 7;
 					card.addChild(titleTf);
 
 					// Status badge on right of card
 					var badgeText:String = "";
-					var badgeFill:uint = 0x334155;
-					var badgeTxtCol:uint = 0x94A3B8;
+					var badgeFill:uint = 0x1A1A1A;
+					var badgeTxtCol:uint = 0x999999;
 					if (isRandomMode)
 					{
-						badgeText = inPool ? "ON" : "OFF";
-						badgeFill = inPool ? 0x166534 : 0x1F2937;
-						badgeTxtCol = inPool ? 0x86EFAC : 0x9CA3AF;
+						badgeText = inPool ? "IN POOL" : "OFF";
+						badgeFill = inPool ? 0xFFFFFF : 0x1A1A1A;
+						badgeTxtCol = inPool ? 0x000000 : 0x888888;
 					}
 					else if (isActiveSingle)
 					{
 						badgeText = "ACTIVE";
-						badgeFill = 0xFFCC00;
+						badgeFill = 0xFFFFFF;
 						badgeTxtCol = 0x000000;
 					};
 					if (badgeText != "")
 					{
 						var pill:Sprite = new Sprite();
-						pill.x = cardW - 56;
+						pill.x = cardW - 60;
 						pill.y = 7;
 						pill.graphics.beginFill(badgeFill, 1);
-						pill.graphics.drawRoundRect(0, 0, 48, 19, 6, 6);
+						pill.graphics.drawRoundRect(0, 0, 52, 20, 4, 4);
 						pill.graphics.endFill();
-						var btf:TextField = makeIntroText(badgeText, 9.5, badgeTxtCol, true, 48, TextFormatAlign.CENTER, false);
+						var btf:TextField = makeIntroText(badgeText, 9, badgeTxtCol, true, 52, TextFormatAlign.CENTER, false);
 						btf.y = 2;
 						pill.addChild(btf);
 						card.addChild(pill);
 					};
 
+					var paintCard:Function = function(hot:Boolean):void
+					{
+						card.graphics.clear();
+						card.graphics.lineStyle(isSel ? 2 : 1, hot ? 0xFFCC00 : (isSel ? 0xFFFFFF : 0x555555), 0.95);
+						card.graphics.beginFill(hot ? 0xFFCC00 : (isSel ? 0x1C1C1C : 0x080808), 0.95);
+						card.graphics.drawRoundRect(0, 0, cardW, cardH, 6, 6);
+						card.graphics.endFill();
+						titleTf.textColor = hot ? 0x000000 : 0xFFFFFF;
+					};
+					paintCard(false);
+
 					card.addEventListener(MouseEvent.MOUSE_OVER, function(e:MouseEvent):void
 					{
 						SoundQueue.instance.playSoundEffect("menu_hover");
-						card.alpha = 1.0;
-						setDesc(isRandomMode ? "Click to select and toggle this intro in the Random pool." : "Click to select this intro.");
+						paintCard(true);
+						setDesc(isRandomMode ? "Click to toggle this intro in the Random Pool." : "Click to select this intro.");
+					});
+					card.addEventListener(MouseEvent.MOUSE_OUT, function(e:MouseEvent):void
+					{
+						paintCard(false);
+						setDesc("");
 					});
 					card.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
 					{
@@ -1335,14 +1362,6 @@ package com.mcleodgaming.ssf2.menus
 							p.randomPoolKeys = arr;
 							syncRandomPoolObjects(p, cs);
 							writeBootPrefsObj(p);
-						}
-						else if (!isSkipMode)
-						{
-							var p2:Object = readBootPrefsObj();
-							p2.bootIntro = entry.bootKey;
-							p2.bootIntroPath = entry.path;
-							p2.bootIntroLabel = entry.label;
-							writeBootPrefsObj(p2);
 						};
 						SoundQueue.instance.playSoundEffect("menu_select");
 						showIntrosList(0);
@@ -1354,49 +1373,83 @@ package com.mcleodgaming.ssf2.menus
 			if (m_introMaxScroll > 0)
 			{
 				var trackH:Number = listH - 16;
-				listBg.graphics.beginFill(0x1E293B, 0.9);
+				listBg.graphics.beginFill(0x222222, 0.9);
 				listBg.graphics.drawRoundRect(listW - 11, 8, 5, trackH, 3, 3);
 				listBg.graphics.endFill();
 				var thumbH:Number = Math.max(24, trackH * (visibleCards / entries.length));
 				var thumbY:Number = 8 + (trackH - thumbH) * (m_introScroll / m_introMaxScroll);
-				listBg.graphics.beginFill(0xFFCC00, 0.95);
+				listBg.graphics.beginFill(0xFFFFFF, 0.95);
 				listBg.graphics.drawRoundRect(listW - 11, thumbY, 5, thumbH, 3, 3);
 				listBg.graphics.endFill();
 			};
 
-			// Right Inspector & Actions panel (w = 222, h = 196)
+			// Right Inspector & Actions panel (w = 222, h = 200)
 			var inspX:Number = listW + 12;
 			var inspW:Number = 222;
 			var inspBg:Sprite = new Sprite();
 			inspBg.x = inspX;
 			inspBg.y = listY;
-			inspBg.graphics.lineStyle(1.5, 0x2F3952, 0.9);
-			inspBg.graphics.beginFill(0x0B0E17, 0.85);
-			inspBg.graphics.drawRoundRect(0, 0, inspW, listH, 10, 10);
+			inspBg.graphics.lineStyle(1.5, 0xFFFFFF, 0.75);
+			inspBg.graphics.beginFill(0x000000, 0.88);
+			inspBg.graphics.drawRoundRect(0, 0, inspW, listH, 8, 8);
 			inspBg.graphics.endFill();
 			panel.addChild(inspBg);
 
-			var selTitle:TextField = makeIntroText(String(selEntry.label), 13.5, 0xFFFFFF, true, inspW - 24, TextFormatAlign.LEFT, true);
-			selTitle.x = 12;
-			selTitle.y = 12;
+			var selTitle:TextField = makeIntroText(String(selEntry.label), 12.5, 0xFFFFFF, true, inspW - 20, TextFormatAlign.LEFT, true);
+			selTitle.x = 10;
+			selTitle.y = 8;
 			inspBg.addChild(selTitle);
 
 			var srcTxt:String = Boolean(selEntry.custom) ? "Custom Video (.flv / .mp4)" : "Stock SSF2 Intro";
-			var selSub:TextField = makeIntroText(srcTxt, 10, 0x94A3B8, false, inspW - 24, TextFormatAlign.LEFT, false);
-			selSub.x = 12;
-			selSub.y = selTitle.y + selTitle.height + 4;
+			var selSub:TextField = makeIntroText(srcTxt, 9.5, 0xAAAAAA, false, inspW - 20, TextFormatAlign.LEFT, false);
+			selSub.x = 10;
+			selSub.y = selTitle.y + selTitle.height + 2;
 			inspBg.addChild(selSub);
 
 			var modeNote:String = isSkipMode
-				? "Startup intros are skipped."
-				: (isRandomMode ? ("Random pool: " + pool.length + " enabled") : ("Startup mode: " + introLabelForBoot(prefs, customs)));
-			var noteTf:TextField = makeIntroText(modeNote, 10, 0xFFCC00, true, inspW - 24, TextFormatAlign.LEFT, true);
-			noteTf.x = 12;
-			noteTf.y = selSub.y + 20;
+				? "Mode: Skip Intro"
+				: (isRandomMode ? ("Mode: Random (" + pool.length + " in pool)") : ("Active: " + introLabelForBoot(prefs, customs)));
+			var noteTf:TextField = makeIntroText(modeNote, 9.5, 0xFFCC00, true, inspW - 20, TextFormatAlign.LEFT, false);
+			noteTf.x = 10;
+			noteTf.y = selSub.y + 16;
 			inspBg.addChild(noteTf);
 
+			var selInPool:Boolean = (pool.indexOf(selEntry.poolKey) >= 0);
+			var primaryLabel:String = isRandomMode ? (selInPool ? "REMOVE FROM POOL" : "ADD TO POOL") : "SET ACTIVE INTRO";
+			var primaryBlurb:String = isRandomMode ? "Add or remove this intro from the Random Pool." : "Set this intro as the active startup intro.";
+			var primaryBtn:Sprite = makeIntroBtn(
+				primaryLabel, inspW - 20, 26, false,
+				function():void
+				{
+					var p:Object = readBootPrefsObj();
+					if (isRandomMode)
+					{
+						var cs:Array = scanCustomIntros(p);
+						var arr:Array = (p.randomPoolKeys is Array) ? (p.randomPoolKeys as Array) : [];
+						var idx:int = arr.indexOf(selEntry.poolKey);
+						if (idx >= 0) arr.splice(idx, 1);
+						else arr.push(selEntry.poolKey);
+						p.randomPoolKeys = arr;
+						syncRandomPoolObjects(p, cs);
+					}
+					else
+					{
+						p.bootIntro = selEntry.bootKey;
+						p.bootIntroPath = selEntry.path;
+						p.bootIntroLabel = selEntry.label;
+					};
+					writeBootPrefsObj(p);
+					SoundQueue.instance.playSoundEffect("menu_select");
+					showIntrosList(0);
+				},
+				primaryBlurb
+			);
+			primaryBtn.x = 10;
+			primaryBtn.y = 74;
+			inspBg.addChild(primaryBtn);
+
 			var previewBtn:Sprite = makeIntroBtn(
-				"PREVIEW INTRO", inspW - 24, 32, 0xB45309, 0xFFCC00, 0xFFFFFF,
+				"PREVIEW INTRO", inspW - 20, 26, false,
 				function():void
 				{
 					SoundQueue.instance.playSoundEffect("menu_select");
@@ -1411,18 +1464,31 @@ package com.mcleodgaming.ssf2.menus
 				},
 				"Play '" + selEntry.label + "' right now."
 			);
-			previewBtn.x = 12;
-			previewBtn.y = 112;
+			previewBtn.x = 10;
+			previewBtn.y = 105;
 			inspBg.addChild(previewBtn);
 
+			var uploadBtn:Sprite = makeIntroBtn(
+				"UPLOAD INTRO", inspW - 20, 26, false,
+				function():void
+				{
+					SoundQueue.instance.playSoundEffect("menu_select");
+					startUploadIntro();
+				},
+				"Import an .flv or .mp4 intro video into expansions/intros."
+			);
+			uploadBtn.x = 10;
+			uploadBtn.y = 136;
+			inspBg.addChild(uploadBtn);
+
 			var folderBtn:Sprite = makeIntroBtn(
-				"OPEN INTROS FOLDER", inspW - 24, 30, 0x1E293B, 0x475569, 0xE2E8F0,
+				"OPEN INTROS FOLDER", inspW - 20, 26, false,
 				function():void
 				{
 					SoundQueue.instance.playSoundEffect("menu_select");
 					try
 					{
-						var dir:File = File.applicationDirectory.resolvePath("expansions/intros");
+						var dir:File = writableAppFile("expansions/intros");
 						if (!dir.exists) dir.createDirectory();
 						dir.openWithDefaultApplication();
 					}
@@ -1431,10 +1497,10 @@ package com.mcleodgaming.ssf2.menus
 						EngineRefs.gameLog("[mod_menu] open intros folder err " + openErr);
 					};
 				},
-				"Open expansions/intros in Explorer to add .flv or .mp4 videos."
+				"Open expansions/intros in Explorer."
 			);
-			folderBtn.x = 12;
-			folderBtn.y = 152;
+			folderBtn.x = 10;
+			folderBtn.y = 167;
 			inspBg.addChild(folderBtn);
 		}
 

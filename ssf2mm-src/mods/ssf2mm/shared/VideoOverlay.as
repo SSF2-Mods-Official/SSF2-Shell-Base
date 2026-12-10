@@ -112,7 +112,7 @@ package ssf2mm.shared
 				url = m_localCopy.url;
 				m_layer = new Sprite();
 				m_layer.graphics.beginFill(0, 1);
-				m_layer.graphics.drawRect(0, 0, w, h);
+				m_layer.graphics.drawRect(-400, -400, w + 800, h + 800);
 				m_layer.graphics.endFill();
 				pw = Number(m_opts.pillarWidth) || 0;
 				ph = Number(m_opts.pillarHeight) || h;
@@ -136,6 +136,10 @@ package ssf2mm.shared
 				m_ns.client = {"onMetaData": onMetaData, "onPlayStatus": onPlayStatus};
 				m_ns.addEventListener(NetStatusEvent.NET_STATUS, onNetStatus);
 				m_video = new Video(int(w), int(h));
+				m_video.width = w;
+				m_video.height = h;
+				m_video.x = 0;
+				m_video.y = 0;
 				m_video.smoothing = true;
 				m_video.attachNetStream(m_ns);
 				m_layer.addChild(m_video);

@@ -15,11 +15,6 @@ package
 		private var m_runState:PerilRunState;
 		private var m_effects:PerilEffects;
 		private var m_ui:PerilRouletteUI;
-		private var m_store:PerilSpecialSmashStore;
-		private var m_unlockScreen:PerilUnlockScreen;
-		private var m_specialMenu:PerilSpecialSmashMenu;
-		private var m_versus:PerilVersusController;
-		private var m_pendingVictoryUnlocks:Boolean = false;
 		private var m_inMatch:Boolean = false;
 		private var m_stageListening:Boolean = false;
 
@@ -29,10 +24,6 @@ package
 			m_runState = new PerilRunState();
 			m_effects = new PerilEffects();
 			m_ui = new PerilRouletteUI();
-			m_store = new PerilSpecialSmashStore();
-			m_unlockScreen = new PerilUnlockScreen(m_ui.getPerilIconBitmapData);
-			m_specialMenu = new PerilSpecialSmashMenu(m_store, m_ui.getPerilIconBitmapData);
-			m_versus = new PerilVersusController();
 		}
 
 		public function onBoot(host:*):void
@@ -67,9 +58,6 @@ package
 			m_effects.onMatchEnd();
 			m_ui.removeMatchHudIcons();
 			m_ui.resetMenuState();
-			m_specialMenu.detach();
-			m_unlockScreen.closeCurrent();
-			m_versus.reset(false);
 			m_runState.resetRun();
 			m_inMatch = false;
 
@@ -153,15 +141,13 @@ package
 				var sd:* = gc ? gc.stageData : null;
 				if (sd)
 				{
-					m_versus.onTick(sd, m_ui, m_runState.playerPerils);
 					m_effects.onTick(sd, m_runState, m_ui);
 					m_ui.tickInMatchSpin();
 					m_ui.tickMatchStartCard();
-					if (m_runState.hasAnyActive() || m_versus.active)
+					if (m_runState.hasAnyActive())
 					{
-						var hudResolver:Function = m_versus.active ? m_versus.getPerilsForCharacter : null;
-						m_ui.tickMatchHudIcons(sd, m_runState.playerPerils, m_runState.opponentPerils, hudResolver);
-						m_ui.updatePauseOverlay(sd, m_runState.playerPerils, m_runState.opponentPerils, hudResolver);
+						m_ui.tickMatchHudIcons(sd, m_runState.playerPerils, m_runState.opponentPerils);
+						m_ui.updatePauseOverlay(sd, m_runState.playerPerils, m_runState.opponentPerils);
 					};
 				};
 				return;
@@ -178,33 +164,15 @@ package
 			var game:* = (e && e.game) ? e.game : null;
 			var isClassicPeril:Boolean = m_runState.isPerilClassicRun();
 			var hasForced:Boolean = m_runState.forcedPlayerPerils.length > 0 || m_runState.forcedOpponentPerils.length > 0;
-			var specialExtra:Array = (!isClassicPeril && !hasForced) ? m_store.getSelectedPerilObjects() : [];
-			var specialVersusOn:Boolean = (!isClassicPeril && !hasForced) && m_store.perilVersusSelected;
-			if (!isClassicPeril && !hasForced && specialExtra.length == 0 && !specialVersusOn)
+			if (!isClassicPeril && !hasForced)
 			{
 				m_runState.runActive = false;
 				m_runState.bossMode = false;
 				m_runState.playerPerils = [];
 				m_runState.opponentPerils = [];
-				m_versus.reset(false);
-				m_effects.setFighterPerilsResolver(null);
 				return;
 			};
 
-			if (!isClassicPeril && !hasForced)
-			{
-				m_runState.runActive = false;
-				m_runState.bossMode = false;
-				m_runState.playerPerils = specialExtra.slice();
-				m_runState.opponentPerils = specialExtra.slice();
-				m_versus.reset(specialVersusOn);
-				m_effects.setFighterPerilsResolver(specialVersusOn ? m_versus.getPerilsForCharacter : null);
-				m_effects.applyOnModeStart(game, m_runState.playerPerils, m_runState.opponentPerils, false, 0, m_runState);
-				return;
-			};
-
-			m_versus.reset(false);
-			m_effects.setFighterPerilsResolver(null);
 			m_runState.runActive = isClassicPeril;
 			var matchIndex:int = 0;
 			var matchType:String = "";
@@ -249,8 +217,6 @@ package
 			if (isClassicPeril)
 			{
 				m_runState.checkContinueMercy(continues);
-				m_runState.recordEquipped(m_runState.playerPerils);
-				m_runState.recordEquipped(m_runState.opponentPerils);
 			};
 
 			m_effects.applyOnModeStart(game, m_runState.playerPerils, m_runState.opponentPerils, isClassicPeril, matchIndex, m_runState);
@@ -280,34 +246,6 @@ package
 		private function onMatchEnd(e:Object):void
 		{
 			m_inMatch = false;
-			if (m_runState.runActive && m_runState.bossMode)
-			{
-				try
-				{
-					var gc:* = EngineRefs.GameController;
-					var sd:* = gc ? gc.stageData : null;
-					var bossDead:Boolean = false;
-					if (sd && sd.Enemies)
-					{
-						for (var ei:int = 0; ei < sd.Enemies.length; ei++)
-						{
-							var en:* = sd.Enemies[ei];
-							if (en && (("Dead" in en && en.Dead) || ("HP" in en && Number(en.HP) <= 0)))
-							{
-								bossDead = true;
-								break;
-							};
-						};
-					};
-					if (bossDead)
-					{
-						m_pendingVictoryUnlocks = true;
-					};
-				}
-				catch (winErr:*)
-				{
-				};
-			};
 			m_effects.onMatchEnd();
 			m_ui.removeMatchHudIcons();
 			if (!m_runState.runActive && m_runState.forcedPlayerPerils.length == 0 && m_runState.forcedOpponentPerils.length == 0)
@@ -329,33 +267,10 @@ package
 		{
 			if (!e || !e.menu) return;
 			var qn:String = getQualifiedClassName(e.menu);
-			if (qn.indexOf("SpecialModeMenu") >= 0)
-			{
-				m_specialMenu.attachIfSpecialMenu(e.menu);
-			}
-			else
-			{
-				m_specialMenu.detach();
-			};
 			if (qn.indexOf("ClassicModeMenu") >= 0 || qn.indexOf("SoloMenu") >= 0
 				|| qn.indexOf("TitleMenu") >= 0 || qn.indexOf("MainMenu") >= 0
 				|| qn.indexOf("VSMenu") >= 0 || qn.indexOf("VersusMenu") >= 0)
 			{
-				if (m_pendingVictoryUnlocks && qn.indexOf("PreUnlockMenu") < 0 && qn.indexOf("PostUnlockMenu") < 0 && qn.indexOf("CreditsMenu") < 0)
-				{
-					m_pendingVictoryUnlocks = false;
-					var unlockQueue:Array = m_store.recordRunClear(m_runState.equippedThisRun);
-					if (unlockQueue.length > 0)
-					{
-						m_unlockScreen.showQueue(unlockQueue);
-					};
-				};
-				if (qn.indexOf("CharacterSelectMenu") < 0)
-				{
-					m_store.clearSelections();
-				};
-				m_versus.reset(false);
-				m_effects.setFighterPerilsResolver(null);
 				m_runState.resetRun();
 				m_runState.runActive = false;
 				try
@@ -374,27 +289,7 @@ package
 
 		private function onBeforeApplyDamage(e:Object):void
 		{
-			if (m_inMatch && m_versus.active && e && e.character && e.attack)
-			{
-				var gc:* = EngineRefs.GameController;
-				var sd:* = gc ? gc.stageData : null;
-				var atk:* = null;
-				try
-				{
-					if ("Owner" in e.attack && e.attack.Owner) atk = e.attack.Owner;
-					else if ("attacker" in e && e.attacker) atk = e.attacker;
-					else if ("getOwner" in e.attack && e.attack.getOwner is Function) atk = e.attack.getOwner();
-					else if ("PlayerID" in e.attack && int(e.attack.PlayerID) > 0 && sd && sd.getPlayerByID) atk = sd.getPlayerByID(int(e.attack.PlayerID));
-				}
-				catch (atkErr:*)
-				{
-				};
-				if (atk && atk !== e.character)
-				{
-					m_versus.onHit(atk, e.character, m_ui);
-				};
-			};
-			if (m_inMatch && (m_runState.hasAnyActive() || m_versus.active))
+			if (m_inMatch && m_runState.hasAnyActive())
 			{
 				m_effects.onBeforeApplyDamage(e, m_runState.playerPerils, m_runState.opponentPerils);
 			};
@@ -402,7 +297,7 @@ package
 
 		private function onBeforeShieldOrGrab(e:Object):void
 		{
-			if (m_inMatch && (m_runState.hasAnyActive() || m_versus.active))
+			if (m_inMatch && m_runState.hasAnyActive())
 			{
 				m_effects.onBeforeShieldOrGrab(e, m_runState.playerPerils, m_runState.opponentPerils);
 			};
@@ -410,7 +305,7 @@ package
 
 		private function onBeforeInputApply(e:Object):void
 		{
-			if (m_inMatch && (m_runState.hasAnyActive() || m_versus.active))
+			if (m_inMatch && m_runState.hasAnyActive())
 			{
 				m_effects.onBeforeInputApply(e, m_runState.playerPerils, m_runState.opponentPerils);
 			};
@@ -420,27 +315,9 @@ package
 		{
 			if (!args || args.length == 0)
 			{
-				return "Usage: peril <list|status|clear|hud|unlock [all|reset|screen [id]]|random [n]|boss|stage <0-14>|p <ids...>|o <ids...>|<ids...>>";
+				return "Usage: peril <list|status|clear|hud|random [n]|boss|stage <0-14>|p <ids...>|o <ids...>|<ids...>>";
 			};
 			var sub:String = String(args[0]).toLowerCase();
-
-			if (sub == "unlock")
-			{
-				var uSub:String = args.length >= 2 ? String(args[1]).toLowerCase() : "all";
-				if (uSub == "reset" || uSub == "off")
-				{
-					m_store.tempUnlockAll = false;
-					return "Cleared temporary Special Smash unlocks.";
-				};
-				if (uSub == "screen" || uSub == "preview")
-				{
-					var key:String = args.length >= 3 ? String(args[2]) : "modes";
-					m_unlockScreen.showQueue([m_store.buildUnlockPreviewEntry(key)]);
-					return "Showing unlock screen preview for '" + key + "'.";
-				};
-				m_store.tempUnlockAll = true;
-				return "Temporarily unlocked all 18 Extra Special Smash modes + Peril Versus (session-only).";
-			};
 
 			if (sub == "list")
 			{
