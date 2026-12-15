@@ -104,6 +104,9 @@ package
 			if (CustomColorsDev.magZoom(109, -3) != 109) return "zoom passed the widest view";
 			if (CustomColorsDev.magPixel(11) * 11 > 110) return "default loupe leaves the window";
 			if (CustomColorsDev.magPixel(55) != 2) return "wider view did not shrink pixels";
+			if (CustomColorsDev.testCameraMode() != "zoom") return "test camera was not zoom";
+			if (CustomColorsDev.testCpuCount() != 0) return "test CPUs were not 0";
+			if (source.indexOf("applyTestTrainingDefaults") < 0) return "test defaults are not applied";
 			if (CustomColorsDev.magGroupLabel("Gauntlets & Gloves", 0) != "Gauntlets & Gloves") return "group name was cut";
 			if (CustomColorsDev.magGroupLabel("Gauntlets & Gloves", 1) != "Gauntlets & Gloves +1") return "extra groups dropped";
 			if (CustomColorsDev.copyLine(false, "Hat", "#112233", "sprite_a") != "#112233") return "copy kept more than the hex";

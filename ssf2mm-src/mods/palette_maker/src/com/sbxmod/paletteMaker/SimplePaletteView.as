@@ -263,6 +263,7 @@ package com.sbxmod.paletteMaker
 		// Training Mode Test state (static watcher survives disposeAllMenus when Training exits)
 		private static var s_testActive:Boolean = false;
 		private static var s_testSawStage:Boolean = false;
+		private static var s_testDefaultsApplied:Boolean = false;
 		private static var s_testPayload:Object = null;
 		private static var s_testPartnerName:String = null;
 		private static var s_testPartnerPayload:Object = null;
@@ -7513,6 +7514,7 @@ package com.sbxmod.paletteMaker
 				s_testApplied = false;
 				s_testLastPlayerForm = "";
 				s_testSawStage = false;
+				s_testDefaultsApplied = false;
 				s_testWasPaused = false;
 				s_testHudHidden = false;
 				s_testActive = true;
@@ -7659,6 +7661,7 @@ package com.sbxmod.paletteMaker
 			if (sd)
 			{
 				s_testSawStage = true;
+				applyTestTrainingDefaults(sd);
 				// Apply active or linked-form partner palette (re-applies automatically when transforming Zelda <-> Sheik / Bowser <-> Giga!)
 				try
 				{
@@ -7774,6 +7777,35 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
+		private static function applyTestTrainingDefaults(sd:*):void
+		{
+			if (s_testDefaultsApplied || !sd) return;
+			var hud:* = Ssf2.GameController ? Ssf2.GameController.hud : null;
+			var cam:* = sd.CamRef;
+			var p0:* = (sd.Players && sd.Players.length > 0) ? sd.Players[0] : null;
+			if (!hud || !cam || !p0 || !p0.MC) return;
+			if (CustomColorsDev.testCpuCount() == 0)
+			{
+				try
+				{
+					hud.prev_cpuNum_CLICK(null);
+				}
+				catch (cpuErr:*)
+				{
+					var bag:* = null;
+					try { bag = sd.getPlayerByID(2); } catch (idErr:*) {};
+					if (bag) bag.StandBy = true;
+				};
+			};
+			if (CustomColorsDev.testCameraMode() == "zoom")
+			{
+				var vcam:* = Ssf2.cls("com.mcleodgaming.ssf2.util.Vcam");
+				if (vcam) cam.forceSetMode(int(vcam.ZOOM_MODE));
+			};
+			s_testDefaultsApplied = true;
+			Ssf2.gameLog("[SimplePaletteView] test camera=" + CustomColorsDev.testCameraMode() + " cpus=" + CustomColorsDev.testCpuCount());
+		}
+
 		private static function onTestToggleHideHud(hidden:Boolean):void
 		{
 			s_testHudHidden = hidden;
@@ -7863,6 +7895,7 @@ package com.sbxmod.paletteMaker
 			stopStaticTestWatch();
 			s_testActive = false;
 			s_testSawStage = false;
+			s_testDefaultsApplied = false;
 			s_testApplied = false;
 			s_testLastPlayerForm = "";
 			s_testPayload = null;

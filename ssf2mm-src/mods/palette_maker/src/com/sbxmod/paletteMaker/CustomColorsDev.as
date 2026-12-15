@@ -38,6 +38,18 @@ package com.sbxmod.paletteMaker
 			return int(steps[i]);
 		}
 
+		/** Training TEST camera. The match uses the zoom camera. */
+		public static function testCameraMode():String
+		{
+			return "zoom";
+		}
+
+		/** Training TEST CPU count. The sandbag stays on standby. */
+		public static function testCpuCount():int
+		{
+			return 0;
+		}
+
 		/** Full group name for the loupe. Extra owners are a +N suffix. The name is not cut. */
 		public static function magGroupLabel(name:String, extra:int):String
 		{
