@@ -57,6 +57,18 @@ package
 			var source:String = bytes.readUTFBytes(bytes.length);
 			if (source.length < 20) return "short source " + source.length;
 			if (source.indexOf("makeButton(IsolateFilter.LABEL") < 0) return "Isolate is missing";
+			var calls:int = 0;
+			var from:int = 0;
+			var found:int = source.indexOf("addIsolateButton();", from);
+			while (found >= 0)
+			{
+				calls++;
+				from = found + 1;
+				found = source.indexOf("addIsolateButton();", from);
+			};
+			if (calls < 3) return "Isolate is missing";
+			if (!IsolateFilter.showsButton(1)) return "Isolate is missing for one color";
+			if (IsolateFilter.showsButton(0)) return "Isolate showed with no color";
 			if (IsolateFilter.LABEL != "ISOLATE") return "Isolate is missing";
 			if (IsolateFilter.BUTTON_X + IsolateFilter.BUTTON_W > IsolateFilter.SAME_X) return "Isolate is missing";
 

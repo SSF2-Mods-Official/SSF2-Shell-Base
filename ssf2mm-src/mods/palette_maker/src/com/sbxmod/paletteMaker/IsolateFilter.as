@@ -8,6 +8,11 @@ package com.sbxmod.paletteMaker
 	 */
 	public class IsolateFilter
 	{
+		public static function showsButton(memberCount:int):Boolean
+		{
+			return memberCount >= 1;
+		}
+
 		public static const LABEL:String = "ISOLATE";
 		public static const BUTTON_X:Number = 166;
 		public static const BUTTON_W:Number = 52;

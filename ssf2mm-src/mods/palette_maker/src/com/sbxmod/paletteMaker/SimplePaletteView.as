@@ -3186,6 +3186,7 @@ package com.sbxmod.paletteMaker
 				var isSingleHidden:Boolean = (!m_paletteMode && m_groups[m_selectedIdx] && String(m_groups[m_selectedIdx].id) == "hidden_colors");
 				if (isSingleHidden)
 				{
+					addIsolateButton();
 					var swActiveBtn:Sprite = makeButton("SWITCH ACTIVE COLOR", 116, 16, m_theme.box, 0xFFFFFF, m_theme.accent, onSwitchPrimaryClick);
 					swActiveBtn.x = 358 - 120;
 					swActiveBtn.y = 3;
@@ -3193,11 +3194,7 @@ package com.sbxmod.paletteMaker
 				}
 				else
 				{
-					var isolateBtn:Sprite = makeButton(IsolateFilter.LABEL, IsolateFilter.BUTTON_W, 16, m_isolateOn ? m_theme.boxSel : m_theme.dark, 0xFFFFFF, m_isolateOn ? 0xFFFFFF : m_theme.border, onToggleIsolate);
-					isolateBtn.x = IsolateFilter.BUTTON_X;
-					isolateBtn.y = 3;
-					m_activeSwatchStrip.addChild(isolateBtn);
-
+					addIsolateButton();
 					var sameBtn:Sprite = makeButton("SAME", 40, 16, m_sameColorMode ? m_theme.boxSel : m_theme.dark, 0xFFFFFF, m_sameColorMode ? 0xFFFFFF : m_theme.border, onToggleSameColorMode);
 					sameBtn.x = IsolateFilter.SAME_X;
 					sameBtn.y = 3;
@@ -3208,7 +3205,19 @@ package com.sbxmod.paletteMaker
 					switchBtn.y = 3;
 					m_activeSwatchStrip.addChild(switchBtn);
 				};
+			}
+			else if (IsolateFilter.showsButton(members.length))
+			{
+				addIsolateButton();
 			};
+		}
+
+		private function addIsolateButton():void
+		{
+			var isolateBtn:Sprite = makeButton(IsolateFilter.LABEL, IsolateFilter.BUTTON_W, 16, m_isolateOn ? m_theme.boxSel : m_theme.dark, 0xFFFFFF, m_isolateOn ? 0xFFFFFF : m_theme.border, onToggleIsolate);
+			isolateBtn.x = IsolateFilter.BUTTON_X;
+			isolateBtn.y = 3;
+			m_activeSwatchStrip.addChild(isolateBtn);
 		}
 
 		private function onToggleIsolate(e:MouseEvent):void
