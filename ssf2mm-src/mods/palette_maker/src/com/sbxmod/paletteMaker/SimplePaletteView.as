@@ -5316,6 +5316,20 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
+		private function copyHoveredColor():void
+		{
+			if (!m_magHit) return;
+			var hex:String = HsvWheel.formatHex(uint(m_magHit.outRgb));
+			var groupName:String = "";
+			var owners:Array = findOwnerGroups(uint(m_magHit.baseRgb));
+			if (owners.length > 0) groupName = String(m_groups[owners[0]].name);
+			var linkage:String = (m_magHit.crop && m_magHit.crop.label) ? String(m_magHit.crop.label) : "";
+			var line:String = CustomColorsDev.copyLine(SimplePaletteData.devMode, groupName, hex, linkage);
+			Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, line);
+			Ssf2.gameLog("[SimplePaletteView] copy color=" + line);
+			Ssf2.MultiplayerManager.notify("Copied " + line);
+		}
+
 		private function onKeyDown(e:KeyboardEvent):void
 		{
 			if (m_eyedropperActive && e.keyCode == Keyboard.ESCAPE)
@@ -5333,6 +5347,12 @@ package com.sbxmod.paletteMaker
 			if (e.ctrlKey && e.keyCode == Keyboard.Y)
 			{
 				onRedoClick(null);
+				return;
+			};
+			if (e.ctrlKey && e.keyCode == Keyboard.C && m_magHit)
+			{
+				copyHoveredColor();
+				e.stopImmediatePropagation();
 				return;
 			};
 			if (m_colorWheelPopup || m_profilePopup || m_sharePopup || m_newGroupPopup || m_charDropdown)

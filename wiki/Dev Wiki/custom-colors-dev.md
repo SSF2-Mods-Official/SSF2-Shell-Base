@@ -26,7 +26,7 @@ Dev mode is off until the checkbox is on. It stays on for the next launch.
 
 ## How it works
 
-`openProfilePopup` draws the checkbox under the hidden-sprite row. `getVisibleGroupIndices` uses `CustomColorsDev.includeGroup`, so a hidden group and a hidden-only group both stay in the list. `CustomColorsDev.canEditGroup` puts EDIT on every row, and `saveEditedGroup` stores a vanilla group's name and members. The magnifier writes the group name, then the hovered color's hex from `HsvWheel.formatHex`. Dev mode adds `crop.label` under that hex.
+`openProfilePopup` draws the checkbox under the hidden-sprite row. `getVisibleGroupIndices` uses `CustomColorsDev.includeGroup`, so a hidden group and a hidden-only group both stay in the list. `CustomColorsDev.canEditGroup` puts EDIT on every row, and `saveEditedGroup` stores a vanilla group's name and members. The magnifier writes the group name, then the hovered color's hex from `HsvWheel.formatHex`. Dev mode adds `crop.label` under that hex. Ctrl+C calls `copyHoveredColor`. Dev mode copies one line of group, hex, and linkage. Off copies the hex only.
 
 | Function | What it does | Log |
 | --- | --- | --- |
@@ -34,6 +34,7 @@ Dev mode is off until the checkbox is on. It stays on for the next launch.
 | `CustomColorsDev.canEditGroup` | Dev mode can edit a vanilla group. Off can edit a custom group only | None |
 | `saveEditedGroup` | Stores that vanilla group's name and members in `simpleEditedGroups` | None |
 | `renderMagnifierForHit` | Group name, then the hovered color's hex. Dev mode adds the linkage id under that hex | None |
+| `copyHoveredColor` | Ctrl+C while the magnifier is showing. Dev mode copies `group hex linkage`. Off copies the hex | `[SimplePaletteView] copy color=` |
 
 ## Files
 

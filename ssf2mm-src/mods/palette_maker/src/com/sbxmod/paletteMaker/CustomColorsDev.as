@@ -16,6 +16,17 @@ package com.sbxmod.paletteMaker
 			return devMode || custom;
 		}
 
+		/** One clipboard line. Dev mode is group, hex, and linkage. Off is the hex only. */
+		public static function copyLine(devMode:Boolean, groupName:String, hex:String, linkage:String):String
+		{
+			if (!devMode) return hex ? hex : "";
+			var parts:Array = [];
+			if (groupName) parts.push(groupName);
+			if (hex) parts.push(hex);
+			if (linkage) parts.push(linkage);
+			return parts.join(" ");
+		}
+
 		public static function linkageTip(devMode:Boolean, label:String):String
 		{
 			if (!devMode || !label) return "";

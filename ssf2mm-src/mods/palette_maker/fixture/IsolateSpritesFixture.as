@@ -99,6 +99,8 @@ package
 			if (CustomColorsDev.includeGroup(false, true, false, true)) return "hidden group stayed without dev mode";
 			if (CustomColorsDev.linkageTip(true, "lid_a") != "lid_a") return "dev hover missed the linkage";
 			if (CustomColorsDev.linkageTip(false, "lid_a") != "") return "hover showed a linkage with dev mode off";
+			if (CustomColorsDev.copyLine(false, "Hat", "#112233", "sprite_a") != "#112233") return "copy kept more than the hex";
+			if (CustomColorsDev.copyLine(true, "Hat", "#112233", "sprite_a") != "Hat #112233 sprite_a") return "dev copy line";
 			if (!CustomColorsDev.canEditGroup(true, false)) return "dev mode cannot edit a group";
 			if (CustomColorsDev.canEditGroup(false, false)) return "a stock group was editable";
 			return "";
