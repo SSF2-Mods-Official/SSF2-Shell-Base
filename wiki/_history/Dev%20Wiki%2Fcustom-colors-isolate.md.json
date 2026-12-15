@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-14T22:06:00-08:00",
+    "author": "Wex",
+    "note": "Fewer isolated sprites share the 184 by 156 view, so two sprites use 92 by 156 cells."
+  },
+  {
     "at": "2026-12-14T22:00:00-08:00",
     "author": "Wex",
     "note": "Isolate shows for one palette color and on the hidden-colors group."

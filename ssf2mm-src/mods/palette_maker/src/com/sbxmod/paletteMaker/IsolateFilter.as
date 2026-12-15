@@ -18,6 +18,36 @@ package com.sbxmod.paletteMaker
 		public static const BUTTON_W:Number = 52;
 		public static const SAME_X:Number = 222;
 
+		/** Column and row size so `count` sprites fill areaW by areaH. */
+		public static function grid(count:int, areaW:Number, areaH:Number, maxCols:int, maxRows:int):Object
+		{
+			var bestCols:int = maxCols;
+			var bestRows:int = maxRows;
+			var bestScore:Number = -1;
+			var cols:int;
+			if (count < 1) count = maxCols * maxRows;
+			for (cols = 1; cols <= maxCols && cols <= count; cols++)
+			{
+				var rows:int = int(Math.ceil(count / cols));
+				if (rows > maxRows) continue;
+				var cellW:Number = areaW / cols;
+				var cellH:Number = areaH / rows;
+				var score:Number = Math.min(cellW, cellH);
+				if (score > bestScore)
+				{
+					bestScore = score;
+					bestCols = cols;
+					bestRows = rows;
+				};
+			};
+			return {
+				cols: bestCols,
+				rows: bestRows,
+				cellW: areaW / bestCols,
+				cellH: areaH / bestRows
+			};
+		}
+
 		public static function keep(sprites:Array, selected:Array, on:Boolean, mode:String):Array
 		{
 			var out:Array = [];

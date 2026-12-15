@@ -2479,6 +2479,53 @@ package com.sbxmod.paletteMaker
 			var areaY:Number = 24;
 			var cellW:Number = 46; // 4 cols * 46 = 184px (leaves room for scrollbar at x=348)
 			var cellH:Number = 52; // 3 rows * 52 = 156px
+			var areaW:Number = cellW * UNIQUE_COLS;
+			var areaH:Number = cellH * UNIQUE_VIS_ROWS;
+
+			if (m_isolateOn && isolateKept > 0 && isolateKept <= UNIQUE_COLS * UNIQUE_VIS_ROWS)
+			{
+				var fit:Object = IsolateFilter.grid(isolateKept, areaW, areaH, UNIQUE_COLS, UNIQUE_VIS_ROWS);
+				var fitCols:int = int(fit.cols);
+				var fitCellW:Number = Number(fit.cellW);
+				var fitCellH:Number = Number(fit.cellH);
+				var slot:int = 0;
+				for (var fi:int = 0; fi < count; fi++)
+				{
+					var fEntry:Object = m_uniqueBitmaps[fi];
+					if (!isolateShows(fi))
+					{
+						fEntry.bmp = null;
+						continue;
+					};
+					var fc:Object = fEntry.crop;
+					var fCol:int = slot % fitCols;
+					var fRow:int = int(slot / fitCols);
+					slot++;
+					var fBoxW:Number = fitCellW;
+					var fBoxH:Number = fitCellH;
+					var fcx:Number = areaX + fCol * fitCellW;
+					var fcy:Number = areaY + fRow * fitCellH;
+					fEntry.bd = new BitmapData(fc.w, fc.h, true, 0x00000000);
+					var fBmp:Bitmap = new Bitmap(fEntry.bd, "auto", false);
+					fBmp.smoothing = false;
+					var fSc:Number = Math.min((fBoxW - 4) / fc.w, (fBoxH - 4) / fc.h);
+					fBmp.scaleX = fSc;
+					fBmp.scaleY = fSc;
+					fBmp.x = fcx + Math.round((fBoxW - fc.w * fSc) * 0.5);
+					fBmp.y = fcy + Math.round((fBoxH - fc.h * fSc) * 0.5);
+					fEntry.bmp = fBmp;
+					fEntry.cellX = fcx;
+					fEntry.cellY = fcy;
+					fEntry.placedRow = fRow;
+					fEntry.rowSpan = 1;
+					m_uniqueLayer.addChild(fBmp);
+				};
+				m_uniqueTotalRows = int(fit.rows);
+				m_uniqueScrollRow = 0;
+				applyUniqueScroll();
+				if (m_outSheet) renderRecoloredSprites();
+				return;
+			};
 
 			// Dynamic 4-col grid packing:
 			// - Very wide sprites (w/h >= 2.1) span all 4 cols (1 full row)

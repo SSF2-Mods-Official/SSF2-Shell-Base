@@ -15,7 +15,7 @@ group: Palette
 | Place | x `166`, width `52`, then SAME at x `222` and SWITCH PRIMARY at x `266` |
 | Related | [Palette maker studio](palette-maker-studio.md) |
 
-While Isolate is on, the unique-sprite grid shows a sprite when one of its opaque pixels is a selected base color. A sprite with none of those colors stays off the grid. While it is off, `rebuildUniqueDisplayBitmaps` draws every sprite and `renderRecoloredSprites` paints them.
+While Isolate is on, the unique-sprite grid shows a sprite when one of its opaque pixels is a selected base color. A sprite with none of those colors stays off the grid. The sprites that remain share the 184×156 view, so two sprites use cells of 92×156 instead of 46×52. While it is off, `rebuildUniqueDisplayBitmaps` draws every sprite at the normal cell size and `renderRecoloredSprites` paints them.
 
 ## Contents
 
@@ -32,6 +32,7 @@ While Isolate is on, the unique-sprite grid shows a sprite when one of its opaqu
 | --- | --- | --- |
 | `IsolateFilter.showsButton` | True when at least one color is selected, so one palette pixel still gets the button | None |
 | `addIsolateButton` | Places `ISOLATE` at x `166` on the normal strip and on the hidden-colors strip | None |
+| `IsolateFilter.grid` | Picks column and row counts so the visible sprites fill the 184×156 view. Two sprites use 2 columns and 1 row | None |
 | `IsolateFilter.keep` | Returns sprite ids to draw. Off returns every id. On keeps a sprite that contains a selected color | None |
 | `onToggleIsolate` | Flips the button, lays the unique-sprite grid out again, and paints it | `[SimplePaletteView] isolate on=` |
 | `rebuildUniqueDisplayBitmaps` | Draws the ids `IsolateFilter.keep` returned, then `renderRecoloredSprites` copies the sheet into those bitmaps | `[SimplePaletteView] isolate kept=` |

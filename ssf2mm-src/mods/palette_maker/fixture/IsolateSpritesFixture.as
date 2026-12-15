@@ -89,6 +89,10 @@ package
 			if (groupOn.indexOf("shared") >= 0) return "on showed shared";
 			if (groupOn.indexOf("hat") < 0 || groupOn.indexOf("also") < 0) return "on hid a sprite that uses the selection";
 			if (groupOn.join(",") != "hat,also,apart") return "on kept the wrong sprites";
+			var two:Object = IsolateFilter.grid(2, 184, 156, 4, 3);
+			if (!(two.cellW > 46 && two.cellH > 52)) return "two sprites stayed small";
+			var full:Object = IsolateFilter.grid(12, 184, 156, 4, 3);
+			if (full.cellW > 46.01 || full.cellH > 52.01) return "full grid grew";
 			return "";
 		}
 
