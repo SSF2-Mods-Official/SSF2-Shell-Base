@@ -242,6 +242,7 @@ package com.sbxmod.paletteMaker
 		private var m_magBd:BitmapData = null;
 		private var m_magBmp:Bitmap = null;
 		private var m_magLabel:TextField = null;
+		private var m_magLink:TextField = null;
 		private var m_magSwatch:Shape = null;
 		private var m_magHit:Object = null;
 		private var m_magControlDriven:Boolean = false;
@@ -3646,15 +3647,21 @@ package com.sbxmod.paletteMaker
 				// Hover actions overlay: Custom groups get EDIT / HIDE / DEL; Default groups cannot be hidden
 				var hoverBar:Sprite = new Sprite();
 				hoverBar.visible = false;
-				if (isCustom)
+				if (CustomColorsDev.canEditGroup(SimplePaletteData.devMode, isCustom))
 				{
 					var hx:Number = 132;
 					var eBtn:Sprite = makeMiniActionBtn("EDIT", 34, 0x1E3A5F, idx, onEditCustomGroupRow);
 					eBtn.x = hx; eBtn.y = 4; hoverBar.addChild(eBtn);
-					var hBtnC:Sprite = makeMiniActionBtn("HIDE", 34, 0x3A3A1E, idx, onHideGroupRow);
-					hBtnC.x = hx + 36; hBtnC.y = 4; hoverBar.addChild(hBtnC);
-					var dBtn:Sprite = makeMiniActionBtn("DEL", 34, 0x6B1C1C, idx, onDeleteCustomGroupRow);
-					dBtn.x = hx + 72; dBtn.y = 4; hoverBar.addChild(dBtn);
+					if (isCustom || SimplePaletteData.devMode)
+					{
+						var hBtnC:Sprite = makeMiniActionBtn("HIDE", 34, 0x3A3A1E, idx, onHideGroupRow);
+						hBtnC.x = hx + 36; hBtnC.y = 4; hoverBar.addChild(hBtnC);
+					};
+					if (isCustom)
+					{
+						var dBtn:Sprite = makeMiniActionBtn("DEL", 34, 0x6B1C1C, idx, onDeleteCustomGroupRow);
+						dBtn.x = hx + 72; dBtn.y = 4; hoverBar.addChild(dBtn);
+					};
 				};
 				row.addChild(hoverBar);
 
@@ -3761,7 +3768,7 @@ package com.sbxmod.paletteMaker
 		{
 			if (idx < 0 || idx >= m_groups.length) return;
 			var g:Object = m_groups[idx];
-			if (g.custom != true) return;
+			if (!CustomColorsDev.canEditGroup(SimplePaletteData.devMode, g.custom == true)) return;
 			openEditCustomGroupPopup(idx);
 		}
 
@@ -3773,7 +3780,7 @@ package com.sbxmod.paletteMaker
 			var box:Sprite = createModalPanel(276, 124);
 			pop.addChild(box);
 
-			var title:TextField = makeText("EDIT CUSTOM GROUP", 10, 0xFFFFFF, true, true);
+			var title:TextField = makeText(g.custom == true ? "EDIT CUSTOM GROUP" : "EDIT GROUP", 10, 0xFFFFFF, true, true);
 			title.x = 12; title.y = 10; box.addChild(title);
 
 			var inpBg:Shape = new Shape();
@@ -3797,7 +3804,7 @@ package com.sbxmod.paletteMaker
 				if (trimmed && trimmed.length > 0)
 				{
 					g.name = trimmed;
-					SimplePaletteData.updateCustomGroup(m_statsName, String(g.id), trimmed, null);
+					persistGroupEdit(g, trimmed, null);
 				};
 				m_editingCustomGroupId = String(g.id);
 				m_selectedSwatches = new Dictionary();
@@ -3823,7 +3830,7 @@ package com.sbxmod.paletteMaker
 				if (trimmed && trimmed.length > 0)
 				{
 					g.name = trimmed;
-					SimplePaletteData.updateCustomGroup(m_statsName, String(g.id), trimmed, null);
+					persistGroupEdit(g, trimmed, null);
 					refreshRightPanel();
 					Ssf2.MultiplayerManager.notify("Renamed group to \"" + trimmed + "\"");
 				};
@@ -4737,23 +4744,18 @@ package com.sbxmod.paletteMaker
 			{
 				updateHoverMagnifier();
 			};
-			updateDevLinkageTip();
 		}
 
-		private function updateDevLinkageTip():void
+		private function persistGroupEdit(g:Object, newName:String, newMembers:Array):void
 		{
-			if (!m_devLinkTip) return;
-			var idx:int = SimplePaletteData.devMode ? findUniqueSpriteIndexUnderMouse() : -1;
-			var label:String = "";
-			if (idx >= 0 && m_uniqueBitmaps[idx].crop) label = String(m_uniqueBitmaps[idx].crop.label || "");
-			var tip:String = CustomColorsDev.linkageTip(SimplePaletteData.devMode, label);
-			m_devLinkTip.text = tip;
-			m_devLinkTip.visible = tip.length > 0;
-			if (tip.length > 0 && m_devLinkTip.parent) m_devLinkTip.parent.setChildIndex(m_devLinkTip, m_devLinkTip.parent.numChildren - 1);
-			if (tip != m_devLinkShown)
+			if (!g) return;
+			if (g.custom == true)
 			{
-				m_devLinkShown = tip;
-				if (tip.length > 0) Ssf2.gameLog("[SimplePaletteView] dev linkage=" + tip);
+				SimplePaletteData.updateCustomGroup(m_statsName, String(g.id), newName, newMembers);
+			}
+			else if (SimplePaletteData.devMode)
+			{
+				SimplePaletteData.saveEditedGroup(m_statsName, String(g.id), newName, newMembers);
 			};
 		}
 
@@ -4822,10 +4824,10 @@ package com.sbxmod.paletteMaker
 			var frame:Shape = new Shape();
 			frame.graphics.beginFill(0x0A1014, 0.95);
 			frame.graphics.lineStyle(2, 0x000000, 1);
-			frame.graphics.drawRoundRect(0, 0, 122, 144, 7, 7);
+			frame.graphics.drawRoundRect(0, 0, 122, 160, 7, 7);
 			frame.graphics.endFill();
 			frame.graphics.lineStyle(1.2, 0xFFFFFF, 0.85);
-			frame.graphics.drawRoundRect(1.5, 1.5, 119, 141, 6, 6);
+			frame.graphics.drawRoundRect(1.5, 1.5, 119, 157, 6, 6);
 			m_magSprite.addChild(frame);
 			m_magSprite.addChild(m_magBmp);
 
@@ -4856,8 +4858,12 @@ package com.sbxmod.paletteMaker
 
 			m_magLabel = makeText("", 9, 0xFFFFFF, true, true);
 			m_magLabel.x = 24;
-			m_magLabel.y = 122;
+			m_magLabel.y = 120;
 			m_magSprite.addChild(m_magLabel);
+			m_magLink = makeText("", 8, 0xC8D0DC, true, true);
+			m_magLink.x = 6;
+			m_magLink.y = 138;
+			m_magSprite.addChild(m_magLink);
 
 			m_magSprite.visible = false;
 			m_popupLayer.addChild(m_magSprite);
@@ -4954,13 +4960,15 @@ package com.sbxmod.paletteMaker
 				lblTxt = HsvWheel.formatHex(uint(hit.outRgb));
 			};
 			m_magLabel.text = lblTxt;
+			var linkId:String = (hit.crop && hit.crop.label) ? String(hit.crop.label) : "";
+			m_magLink.text = CustomColorsDev.linkageTip(SimplePaletteData.devMode, linkId);
 
 			// Position neatly away from cursor/pixel so it never blocks what you're aiming at
 			var mx:Number = anchorX + 18;
 			var my:Number = anchorY - 148;
 			if (mx + 126 > m_w) mx = anchorX - 140;
 			if (my < 34) my = anchorY + 18;
-			if (my + 146 > m_h) my = m_h - 148;
+			if (my + 162 > m_h) my = m_h - 164;
 			m_magSprite.x = Math.round(mx);
 			m_magSprite.y = Math.round(my);
 			m_magSprite.visible = true;
@@ -6348,7 +6356,7 @@ package com.sbxmod.paletteMaker
 					{
 						m_groups[ei].members = sel.concat();
 						m_groups[ei].basePrim = uint(sel[0]) & 0x00FFFFFF;
-						SimplePaletteData.updateCustomGroup(m_statsName, m_editingCustomGroupId, String(m_groups[ei].name), sel);
+						persistGroupEdit(m_groups[ei], String(m_groups[ei].name), sel);
 						Ssf2.MultiplayerManager.notify("Updated \"" + m_groups[ei].name + "\" (" + sel.length + " colors)");
 						break;
 					};

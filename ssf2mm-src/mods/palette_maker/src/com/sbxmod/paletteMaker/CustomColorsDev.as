@@ -11,6 +11,11 @@ package com.sbxmod.paletteMaker
 			return true;
 		}
 
+		public static function canEditGroup(devMode:Boolean, custom:Boolean):Boolean
+		{
+			return devMode || custom;
+		}
+
 		public static function linkageTip(devMode:Boolean, label:String):String
 		{
 			if (!devMode || !label) return "";

@@ -26,13 +26,14 @@ Dev mode is off until the checkbox is on. It stays on for the next launch.
 
 ## How it works
 
-`openProfilePopup` draws the checkbox under the hidden-sprite row. Turning it on notifies `Dev mode ON`. `getVisibleGroupIndices` uses `CustomColorsDev.includeGroup`, so a hidden group and a hidden-only group both stay in the list. `updateDevLinkageTip` writes `crop.label` at the top of the unique-sprite pane, above the swatch strip.
+`openProfilePopup` draws the checkbox under the hidden-sprite row. `getVisibleGroupIndices` uses `CustomColorsDev.includeGroup`, so a hidden group and a hidden-only group both stay in the list. `CustomColorsDev.canEditGroup` puts EDIT on every row, and `saveEditedGroup` stores a vanilla group's name and members. The magnifier writes the group name, then `crop.label` on the line under it.
 
 | Function | What it does | Log |
 | --- | --- | --- |
 | `CustomColorsDev.includeGroup` | Dev mode keeps every group. Off still drops a user-hidden group and a hidden-only group when hidden sprites are off | None |
-| `CustomColorsDev.linkageTip` | Returns the linkage id while dev mode is on, otherwise an empty string | None |
-| `updateDevLinkageTip` | Writes that id under the unique-sprite view | `[SimplePaletteView] dev linkage=` |
+| `CustomColorsDev.canEditGroup` | Dev mode can edit a vanilla group. Off can edit a custom group only | None |
+| `saveEditedGroup` | Stores that vanilla group's name and members in `simpleEditedGroups` | None |
+| `renderMagnifierForHit` | Group name, then the linkage id on the next line while dev mode is on | None |
 
 ## Files
 

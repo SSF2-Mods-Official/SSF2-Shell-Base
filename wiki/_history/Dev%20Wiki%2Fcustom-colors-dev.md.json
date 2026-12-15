@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-14T22:40:00-08:00",
+    "author": "Wex",
+    "note": "Dev mode edits any group, and the magnifier shows the linkage id under the group name."
+  },
+  {
     "at": "2026-12-14T22:33:00-08:00",
     "author": "Wex",
     "note": "The linkage id sits at the top of the unique-sprite pane, and turning Dev mode on posts a notice."

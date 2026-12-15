@@ -588,10 +588,22 @@ package com.sbxmod.paletteMaker
 				{
 					memCopy.push(uint(sg.members[m]) & 0x00FFFFFF);
 				};
+				var gName:String = String(sg.name);
+				var gPrim:uint = uint(sg.basePrim) & 0x00FFFFFF;
+				var edited:Object = editedGroup(low, String(sg.id));
+				if (edited)
+				{
+					if (edited.name) gName = String(edited.name);
+					if (edited.members is Array && (edited.members as Array).length > 0)
+					{
+						memCopy = (edited.members as Array).concat();
+						gPrim = uint(memCopy[0]) & 0x00FFFFFF;
+					};
+				};
 				list.push({
 					id: String(sg.id),
-					name: String(sg.name),
-					basePrim: uint(sg.basePrim) & 0x00FFFFFF,
+					name: gName,
+					basePrim: gPrim,
 					defTarget: uint(sg.defTarget) & 0x00FFFFFF,
 					members: memCopy,
 					hiddenOnly: (sg.hiddenOnly == true)
@@ -649,6 +661,43 @@ package com.sbxmod.paletteMaker
 					defTarget: uint(groupObj.defTarget),
 					members: (groupObj.members as Array).concat()
 				});
+				so.flush();
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		public static function editedGroup(statsName:String, groupId:String):Object
+		{
+			try
+			{
+				var so:SharedObject = SharedObject.getLocal("ssf2_palette_maker_settings");
+				if (!so || !so.data || !so.data.simpleEditedGroups) return null;
+				var bag:Object = so.data.simpleEditedGroups[statsName.toLowerCase()];
+				if (!bag) return null;
+				return bag[groupId];
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		public static function saveEditedGroup(statsName:String, groupId:String, newName:String, newMembers:Array = null):void
+		{
+			if (!statsName || !groupId) return;
+			try
+			{
+				var so:SharedObject = SharedObject.getLocal("ssf2_palette_maker_settings");
+				if (!so || !so.data) return;
+				if (!so.data.simpleEditedGroups) so.data.simpleEditedGroups = {};
+				var key:String = statsName.toLowerCase();
+				if (!so.data.simpleEditedGroups[key]) so.data.simpleEditedGroups[key] = {};
+				var prev:Object = so.data.simpleEditedGroups[key][groupId] || {};
+				if (newName && newName.length > 0) prev.name = newName;
+				if (newMembers && newMembers.length > 0) prev.members = newMembers.concat();
+				so.data.simpleEditedGroups[key][groupId] = prev;
 				so.flush();
 			}
 			catch (err:*)
