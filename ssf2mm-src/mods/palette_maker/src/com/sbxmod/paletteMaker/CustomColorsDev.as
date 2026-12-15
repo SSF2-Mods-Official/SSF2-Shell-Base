@@ -38,6 +38,13 @@ package com.sbxmod.paletteMaker
 			return int(steps[i]);
 		}
 
+		/** Full group name for the loupe. Extra owners are a +N suffix. The name is not cut. */
+		public static function magGroupLabel(name:String, extra:int):String
+		{
+			if (extra > 0) return name + " +" + extra;
+			return name;
+		}
+
 		/** On-screen size of one source pixel inside the fixed 110px loupe. */
 		public static function magPixel(sample:int):int
 		{

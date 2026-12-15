@@ -4832,6 +4832,11 @@ package com.sbxmod.paletteMaker
 			m_magSwatch = new Shape();
 			m_magSwatch.x = 6;
 			m_magLabel = makeText("", 9, 0xFFFFFF, true, true);
+			m_magLabel.autoSize = TextFieldAutoSize.NONE;
+			m_magLabel.multiline = true;
+			m_magLabel.wordWrap = true;
+			m_magLabel.width = 92;
+			m_magLabel.height = 32;
 			m_magLabel.x = 24;
 			m_magLink = makeText("", 8, 0xC8D0DC, true, true);
 			m_magLink.x = 6;
@@ -4864,14 +4869,7 @@ package com.sbxmod.paletteMaker
 			m_magBmp.scaleY = pixel;
 			m_magBmp.x = 6 + pad;
 			m_magBmp.y = 6 + pad;
-			m_magBoxH = 176;
-			m_magFrame.graphics.clear();
-			m_magFrame.graphics.beginFill(0x0A1014, 0.95);
-			m_magFrame.graphics.lineStyle(2, 0x000000, 1);
-			m_magFrame.graphics.drawRoundRect(0, 0, 122, 176, 7, 7);
-			m_magFrame.graphics.endFill();
-			m_magFrame.graphics.lineStyle(1.2, 0xFFFFFF, 0.85);
-			m_magFrame.graphics.drawRoundRect(1.5, 1.5, 119, 173, 6, 6);
+			paintMagFrame(176);
 			m_magGrid.graphics.clear();
 			if (pixel >= 4)
 			{
@@ -4892,8 +4890,32 @@ package com.sbxmod.paletteMaker
 			m_magReticle.graphics.lineStyle(1.5, 0xFFCC00, 1);
 			m_magReticle.graphics.drawRect(rx, rx, pixel, pixel);
 			m_magSwatch.y = 122;
-			m_magLabel.y = 120;
+			m_magLabel.y = 118;
 			m_magLink.y = 138;
+		}
+
+		private function paintMagFrame(boxH:Number):void
+		{
+			if (boxH < 176) boxH = 176;
+			m_magBoxH = boxH;
+			m_magFrame.graphics.clear();
+			m_magFrame.graphics.beginFill(0x0A1014, 0.95);
+			m_magFrame.graphics.lineStyle(2, 0x000000, 1);
+			m_magFrame.graphics.drawRoundRect(0, 0, 122, boxH, 7, 7);
+			m_magFrame.graphics.endFill();
+			m_magFrame.graphics.lineStyle(1.2, 0xFFFFFF, 0.85);
+			m_magFrame.graphics.drawRoundRect(1.5, 1.5, 119, boxH - 3, 6, 6);
+		}
+
+		private function fitMagnifierFooter():void
+		{
+			m_magLabel.y = 118;
+			m_magLabel.height = Math.max(16, m_magLabel.textHeight + 4);
+			var linkY:Number = m_magLabel.y + m_magLabel.height + 2;
+			if (linkY < 136) linkY = 136;
+			m_magLink.y = linkY;
+			var boxH:Number = m_magLink.y + Math.max(14, m_magLink.height) + 8;
+			paintMagFrame(boxH);
 		}
 
 		private function onMagWheel(e:MouseEvent):void
@@ -4992,8 +5014,7 @@ package com.sbxmod.paletteMaker
 			else if (owners.length > 0)
 			{
 				var gName:String = String(m_groups[owners[0]].name);
-				if (gName.length > 13) gName = gName.substr(0, 12) + ".";
-				lblTxt = gName + (owners.length > 1 ? (" +" + (owners.length - 1)) : "");
+				lblTxt = CustomColorsDev.magGroupLabel(gName, owners.length - 1);
 			}
 			else
 			{
@@ -5012,6 +5033,7 @@ package com.sbxmod.paletteMaker
 				m_magLink.text = linkTxt.length > 0 ? (hexTxt + "\n" + linkTxt) : hexTxt;
 			};
 			m_magLink.multiline = true;
+			fitMagnifierFooter();
 
 			// Position neatly away from cursor/pixel so it never blocks what you're aiming at
 			m_magAnchorX = anchorX;
@@ -5020,7 +5042,7 @@ package com.sbxmod.paletteMaker
 			var my:Number = anchorY - 148;
 			if (mx + 126 > m_w) mx = anchorX - 140;
 			if (my < 34) my = anchorY + 18;
-			if (my + 178 > m_h) my = m_h - 180;
+			if (my + m_magBoxH > m_h) my = m_h - m_magBoxH - 2;
 			m_magSprite.x = Math.round(mx);
 			m_magSprite.y = Math.round(my);
 			m_magSprite.visible = true;
