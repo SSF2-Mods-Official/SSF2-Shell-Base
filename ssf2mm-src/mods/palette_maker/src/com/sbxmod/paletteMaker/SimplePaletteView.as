@@ -241,7 +241,7 @@ package com.sbxmod.paletteMaker
 		private var m_magFrame:Shape = null;
 		private var m_magGrid:Shape = null;
 		private var m_magReticle:Shape = null;
-		private var m_magZoom:int = 10;
+		private var m_magZoom:int = 11;
 		private var m_magBoxH:Number = 176;
 		private var m_magAnchorX:Number = 0;
 		private var m_magAnchorY:Number = 0;
@@ -4849,39 +4849,51 @@ package com.sbxmod.paletteMaker
 
 		private function layoutMagnifierZoom():void
 		{
-			var zoom:int = m_magZoom;
-			var view:Number = 11 * zoom;
-			var boxW:Number = view + 12;
-			var boxH:Number = view + 66;
-			m_magBoxH = boxH;
-			m_magBmp.scaleX = zoom;
-			m_magBmp.scaleY = zoom;
+			var sample:int = m_magZoom;
+			if (sample < 1) sample = 11;
+			var pixel:int = CustomColorsDev.magPixel(sample);
+			var span:int = sample * pixel;
+			var pad:Number = (110 - span) * 0.5;
+			if (!m_magBd || m_magBd.width != sample)
+			{
+				if (m_magBd) m_magBd.dispose();
+				m_magBd = new BitmapData(sample, sample, true, 0x00000000);
+				m_magBmp.bitmapData = m_magBd;
+			};
+			m_magBmp.scaleX = pixel;
+			m_magBmp.scaleY = pixel;
+			m_magBmp.x = 6 + pad;
+			m_magBmp.y = 6 + pad;
+			m_magBoxH = 176;
 			m_magFrame.graphics.clear();
 			m_magFrame.graphics.beginFill(0x0A1014, 0.95);
 			m_magFrame.graphics.lineStyle(2, 0x000000, 1);
-			m_magFrame.graphics.drawRoundRect(0, 0, boxW, boxH, 7, 7);
+			m_magFrame.graphics.drawRoundRect(0, 0, 122, 176, 7, 7);
 			m_magFrame.graphics.endFill();
 			m_magFrame.graphics.lineStyle(1.2, 0xFFFFFF, 0.85);
-			m_magFrame.graphics.drawRoundRect(1.5, 1.5, boxW - 3, boxH - 3, 6, 6);
+			m_magFrame.graphics.drawRoundRect(1.5, 1.5, 119, 173, 6, 6);
 			m_magGrid.graphics.clear();
-			m_magGrid.graphics.lineStyle(1, 0x000000, 0.25);
-			for (var g:int = 1; g < 11; g++)
+			if (pixel >= 4)
 			{
-				m_magGrid.graphics.moveTo(6 + g * zoom, 6);
-				m_magGrid.graphics.lineTo(6 + g * zoom, 6 + view);
-				m_magGrid.graphics.moveTo(6, 6 + g * zoom);
-				m_magGrid.graphics.lineTo(6 + view, 6 + g * zoom);
+				m_magGrid.graphics.lineStyle(1, 0x000000, 0.25);
+				for (var g:int = 1; g < sample; g++)
+				{
+					m_magGrid.graphics.moveTo(6 + pad + g * pixel, 6 + pad);
+					m_magGrid.graphics.lineTo(6 + pad + g * pixel, 6 + pad + span);
+					m_magGrid.graphics.moveTo(6 + pad, 6 + pad + g * pixel);
+					m_magGrid.graphics.lineTo(6 + pad + span, 6 + pad + g * pixel);
+				};
 			};
-			var rx:Number = 6 + 5 * zoom;
+			var center:int = (sample - 1) >> 1;
+			var rx:Number = 6 + pad + center * pixel;
 			m_magReticle.graphics.clear();
 			m_magReticle.graphics.lineStyle(2, 0x000000, 1);
-			m_magReticle.graphics.drawRect(rx - 1, rx - 1, zoom + 2, zoom + 2);
+			m_magReticle.graphics.drawRect(rx - 1, rx - 1, pixel + 2, pixel + 2);
 			m_magReticle.graphics.lineStyle(1.5, 0xFFCC00, 1);
-			m_magReticle.graphics.drawRect(rx, rx, zoom, zoom);
-			var textY:Number = 6 + view + 6;
-			m_magSwatch.y = textY;
-			m_magLabel.y = textY - 2;
-			m_magLink.y = textY + 16;
+			m_magReticle.graphics.drawRect(rx, rx, pixel, pixel);
+			m_magSwatch.y = 122;
+			m_magLabel.y = 120;
+			m_magLink.y = 138;
 		}
 
 		private function onMagWheel(e:MouseEvent):void
@@ -4893,8 +4905,7 @@ package com.sbxmod.paletteMaker
 			m_magZoom = next;
 			layoutMagnifierZoom();
 			renderMagnifierForHit(m_magHit, m_magAnchorX, m_magAnchorY);
-			Ssf2.gameLog("[SimplePaletteView] mag zoom=" + m_magZoom);
-			e.stopImmediatePropagation();
+			Ssf2.gameLog("[SimplePaletteView] mag zoom=" + m_magZoom + " px=" + CustomColorsDev.magPixel(m_magZoom));
 		}
 
 		private function updateHoverMagnifier():void
@@ -4941,12 +4952,13 @@ package com.sbxmod.paletteMaker
 				refreshPaletteGrid();
 			};
 
-			// Fill 11x11 zoomed pixel grid around (sx, sy)
+			var sample:int = m_magBd.width;
+			var radius:int = (sample - 1) >> 1;
 			m_magBd.lock();
 			m_magBd.fillRect(m_magBd.rect, 0xFF141B24);
-			for (var dy:int = -5; dy <= 5; dy++)
+			for (var dy:int = -radius; dy <= radius; dy++)
 			{
-				for (var dx:int = -5; dx <= 5; dx++)
+				for (var dx:int = -radius; dx <= radius; dx++)
 				{
 					var rx:int = hit.sx + dx;
 					var ry:int = hit.sy + dy;
@@ -4955,7 +4967,7 @@ package com.sbxmod.paletteMaker
 						var c32:uint = m_outSheet.getPixel32(rx, ry);
 						if (((c32 >>> 24) & 0xFF) > 0)
 						{
-							m_magBd.setPixel32(dx + 5, dy + 5, 0xFF000000 | (c32 & 0x00FFFFFF));
+							m_magBd.setPixel32(dx + radius, dy + radius, 0xFF000000 | (c32 & 0x00FFFFFF));
 						};
 					};
 				};
@@ -5005,10 +5017,10 @@ package com.sbxmod.paletteMaker
 			m_magAnchorX = anchorX;
 			m_magAnchorY = anchorY;
 			var mx:Number = anchorX + 18;
-			var my:Number = anchorY - (m_magBoxH - 28);
+			var my:Number = anchorY - 148;
 			if (mx + 126 > m_w) mx = anchorX - 140;
 			if (my < 34) my = anchorY + 18;
-			if (my + m_magBoxH > m_h) my = m_h - m_magBoxH - 2;
+			if (my + 178 > m_h) my = m_h - 180;
 			m_magSprite.x = Math.round(mx);
 			m_magSprite.y = Math.round(my);
 			m_magSprite.visible = true;

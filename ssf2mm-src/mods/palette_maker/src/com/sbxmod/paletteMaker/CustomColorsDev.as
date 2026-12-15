@@ -27,15 +27,23 @@ package com.sbxmod.paletteMaker
 			return parts.join(" ");
 		}
 
-		/** Next loupe scale. Wheel up zooms in. Steps are 4, 6, 8, 10, 14, 18. */
+		/** Next sample width. The loupe box stays put. Wheel down shows more pixels. */
 		public static function magZoom(current:int, wheelDelta:int):int
 		{
-			var steps:Array = [4, 6, 8, 10, 14, 18];
+			var steps:Array = [5, 11, 15, 21, 27, 35, 55, 109];
 			var i:int = steps.indexOf(current);
-			if (i < 0) i = 3;
-			if (wheelDelta > 0) i = Math.min(steps.length - 1, i + 1);
-			else if (wheelDelta < 0) i = Math.max(0, i - 1);
+			if (i < 0) i = 1;
+			if (wheelDelta > 0) i = Math.max(0, i - 1);
+			else if (wheelDelta < 0) i = Math.min(steps.length - 1, i + 1);
 			return int(steps[i]);
+		}
+
+		/** On-screen size of one source pixel inside the fixed 110px loupe. */
+		public static function magPixel(sample:int):int
+		{
+			if (sample < 1) return 10;
+			var px:int = int(110 / sample);
+			return px < 1 ? 1 : px;
 		}
 
 		public static function linkageTip(devMode:Boolean, label:String):String

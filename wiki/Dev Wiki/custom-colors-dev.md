@@ -34,7 +34,7 @@ Dev mode is off until the checkbox is on. It stays on for the next launch.
 | `CustomColorsDev.canEditGroup` | Dev mode can edit a vanilla group. Off can edit a custom group only | None |
 | `saveEditedGroup` | Stores that vanilla group's name and members in `simpleEditedGroups` | None |
 | `renderMagnifierForHit` | Group name, then the hovered color's hex. Dev mode adds the linkage id under that hex | None |
-| `onMagWheel` | Scroll wheel while the loupe is open. Up zooms in, down zooms out, through scales 4, 6, 8, 10, 14, and 18 | `[SimplePaletteView] mag zoom=` |
+| `onMagWheel` | Scroll wheel while the loupe is open. The box stays 122×176. Down shows more source pixels in that same 110px view (5, 11, 15, 21, 27, 35, 55, 109). Up shows fewer | `[SimplePaletteView] mag zoom=` |
 | `copyHoveredColor` | Ctrl+C while the magnifier is showing. Dev mode copies `group hex linkage`. Off copies the hex | `[SimplePaletteView] copy color=` |
 
 ## Files

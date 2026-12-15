@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-14T23:58:00-08:00",
+    "author": "Wex",
+    "note": "Magnifier scroll changes how many source pixels fit in the same 122 by 176 box."
+  },
+  {
     "at": "2026-12-14T23:55:00-08:00",
     "author": "Wex",
     "note": "The magnifier scroll wheel steps the loupe through scales 4, 6, 8, 10, 14, and 18."

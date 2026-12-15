@@ -99,9 +99,11 @@ package
 			if (CustomColorsDev.includeGroup(false, true, false, true)) return "hidden group stayed without dev mode";
 			if (CustomColorsDev.linkageTip(true, "lid_a") != "lid_a") return "dev hover missed the linkage";
 			if (CustomColorsDev.linkageTip(false, "lid_a") != "") return "hover showed a linkage with dev mode off";
-			if (CustomColorsDev.magZoom(10, 3) != 14) return "wheel up did not zoom in";
-			if (CustomColorsDev.magZoom(10, -3) != 8) return "wheel down did not zoom out";
-			if (CustomColorsDev.magZoom(4, -3) != 4) return "zoom passed the floor";
+			if (CustomColorsDev.magZoom(11, -3) != 15) return "wheel down did not show more pixels";
+			if (CustomColorsDev.magZoom(11, 3) != 5) return "wheel up did not zoom in";
+			if (CustomColorsDev.magZoom(109, -3) != 109) return "zoom passed the widest view";
+			if (CustomColorsDev.magPixel(11) * 11 > 110) return "default loupe leaves the window";
+			if (CustomColorsDev.magPixel(55) != 2) return "wider view did not shrink pixels";
 			if (CustomColorsDev.copyLine(false, "Hat", "#112233", "sprite_a") != "#112233") return "copy kept more than the hex";
 			if (CustomColorsDev.copyLine(true, "Hat", "#112233", "sprite_a") != "Hat #112233 sprite_a") return "dev copy line";
 			if (!CustomColorsDev.canEditGroup(true, false)) return "dev mode cannot edit a group";
