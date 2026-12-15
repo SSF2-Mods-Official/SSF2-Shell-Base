@@ -4824,10 +4824,10 @@ package com.sbxmod.paletteMaker
 			var frame:Shape = new Shape();
 			frame.graphics.beginFill(0x0A1014, 0.95);
 			frame.graphics.lineStyle(2, 0x000000, 1);
-			frame.graphics.drawRoundRect(0, 0, 122, 160, 7, 7);
+			frame.graphics.drawRoundRect(0, 0, 122, 176, 7, 7);
 			frame.graphics.endFill();
 			frame.graphics.lineStyle(1.2, 0xFFFFFF, 0.85);
-			frame.graphics.drawRoundRect(1.5, 1.5, 119, 157, 6, 6);
+			frame.graphics.drawRoundRect(1.5, 1.5, 119, 173, 6, 6);
 			m_magSprite.addChild(frame);
 			m_magSprite.addChild(m_magBmp);
 
@@ -4960,15 +4960,25 @@ package com.sbxmod.paletteMaker
 				lblTxt = HsvWheel.formatHex(uint(hit.outRgb));
 			};
 			m_magLabel.text = lblTxt;
+			var hexTxt:String = HsvWheel.formatHex(uint(hit.outRgb));
 			var linkId:String = (hit.crop && hit.crop.label) ? String(hit.crop.label) : "";
-			m_magLink.text = CustomColorsDev.linkageTip(SimplePaletteData.devMode, linkId);
+			var linkTxt:String = CustomColorsDev.linkageTip(SimplePaletteData.devMode, linkId);
+			if (lblTxt == hexTxt)
+			{
+				m_magLink.text = linkTxt;
+			}
+			else
+			{
+				m_magLink.text = linkTxt.length > 0 ? (hexTxt + "\n" + linkTxt) : hexTxt;
+			};
+			m_magLink.multiline = true;
 
 			// Position neatly away from cursor/pixel so it never blocks what you're aiming at
 			var mx:Number = anchorX + 18;
 			var my:Number = anchorY - 148;
 			if (mx + 126 > m_w) mx = anchorX - 140;
 			if (my < 34) my = anchorY + 18;
-			if (my + 162 > m_h) my = m_h - 164;
+			if (my + 178 > m_h) my = m_h - 180;
 			m_magSprite.x = Math.round(mx);
 			m_magSprite.y = Math.round(my);
 			m_magSprite.visible = true;

@@ -26,14 +26,14 @@ Dev mode is off until the checkbox is on. It stays on for the next launch.
 
 ## How it works
 
-`openProfilePopup` draws the checkbox under the hidden-sprite row. `getVisibleGroupIndices` uses `CustomColorsDev.includeGroup`, so a hidden group and a hidden-only group both stay in the list. `CustomColorsDev.canEditGroup` puts EDIT on every row, and `saveEditedGroup` stores a vanilla group's name and members. The magnifier writes the group name, then `crop.label` on the line under it.
+`openProfilePopup` draws the checkbox under the hidden-sprite row. `getVisibleGroupIndices` uses `CustomColorsDev.includeGroup`, so a hidden group and a hidden-only group both stay in the list. `CustomColorsDev.canEditGroup` puts EDIT on every row, and `saveEditedGroup` stores a vanilla group's name and members. The magnifier writes the group name, then the hovered color's hex from `HsvWheel.formatHex`. Dev mode adds `crop.label` under that hex.
 
 | Function | What it does | Log |
 | --- | --- | --- |
 | `CustomColorsDev.includeGroup` | Dev mode keeps every group. Off still drops a user-hidden group and a hidden-only group when hidden sprites are off | None |
 | `CustomColorsDev.canEditGroup` | Dev mode can edit a vanilla group. Off can edit a custom group only | None |
 | `saveEditedGroup` | Stores that vanilla group's name and members in `simpleEditedGroups` | None |
-| `renderMagnifierForHit` | Group name, then the linkage id on the next line while dev mode is on | None |
+| `renderMagnifierForHit` | Group name, then the hovered color's hex. Dev mode adds the linkage id under that hex | None |
 
 ## Files
 

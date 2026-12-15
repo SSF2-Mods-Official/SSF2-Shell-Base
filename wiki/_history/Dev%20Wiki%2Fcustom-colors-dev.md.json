@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-14T22:45:00-08:00",
+    "author": "Wex",
+    "note": "The magnifier shows the hovered color hex under the group name."
+  },
+  {
     "at": "2026-12-14T22:40:00-08:00",
     "author": "Wex",
     "note": "Dev mode edits any group, and the magnifier shows the linkage id under the group name."
