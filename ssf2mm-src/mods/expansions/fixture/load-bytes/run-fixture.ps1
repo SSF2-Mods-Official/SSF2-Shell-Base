@@ -8,7 +8,8 @@ $adl = "C:\aflex_sdk\bin\adl.exe"
 if (-not (Test-Path $adl)) { $adl = Join-Path $sdk "bin\adl.exe" }
 Copy-Item -Force (Join-Path $root "shell\data\ssf2mm\expansions.swf") (Join-Path $here "expansions.swf")
 Copy-Item -Force (Join-Path $root "shell\data\ssf2mm\camera_background.swf") (Join-Path $here "control.swf")
-Copy-Item -Force (Join-Path $root "Build\data\engine\engine1.swf") (Join-Path $here "engine1.swf")
+. (Join-Path $root "tools\play-out.ps1")
+Copy-Item -Force (Join-Path $PlayOut "data\engine\engine1.swf") (Join-Path $here "engine1.swf")
 & python (Join-Path $here "make_parent.py")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Push-Location $here

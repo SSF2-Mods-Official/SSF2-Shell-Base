@@ -10,14 +10,18 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from collections import OrderedDict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# ssf2mm-src/mods/music_player -> SSF2 Shell Base. Stages live in the built game.
+# ssf2mm-src/mods/music_player -> SSF2 Shell Base. Stages live in the tester shell.
 ROOT = HERE.parents[3]
-STAGE_DIR = ROOT / "Build" / "data" / "stage"
-SOUND_DIR = ROOT / "Build" / "data" / "sound"
+sys.path.insert(0, str(ROOT / "tools"))
+from shellbase import play_out
+_built = play_out()
+STAGE_DIR = _built / "data" / "stage"
+SOUND_DIR = _built / "data" / "sound"
 CACHE_PATH = HERE / "songcache.json"
 LIST_PATH = ROOT / "shell" / "data" / "ssf2mm" / "music-list.json"
 # Stages that must not appear in the stock jukebox list (mode / debug / locked).

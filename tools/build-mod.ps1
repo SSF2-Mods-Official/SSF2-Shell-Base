@@ -81,7 +81,8 @@ foreach ($dir in $dirs) {
 		Get-ChildItem -LiteralPath $swfDir -Filter "*-app.xml" -File -ErrorAction SilentlyContinue |
 			ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force }
 	}
-	$destRoot = Join-Path $root "Build\data\ssf2mm"
+	. (Join-Path $PSScriptRoot "play-out.ps1")
+	$destRoot = Join-Path $PlayOut "data\ssf2mm"
 	if (Test-Path -LiteralPath $destRoot) {
 		Copy-Item -LiteralPath $swf -Destination (Join-Path $destRoot "$($dir.Name).swf") -Force
 	}

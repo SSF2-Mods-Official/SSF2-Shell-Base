@@ -2,7 +2,7 @@
 """Build SSF2 Shell engine2.swf and mappings from a vanilla SSF2 Beta 1.4.0.1 install.
 
 Commands:
-  build    vanilla install + Next2Flash -> Build/
+  build    vanilla install + Next2Flash -> the tester SSF2 Shell folder
   capture  a decompiled engine tree -> patches/engine2/ and patches/mappings/ (import only)
   verify   Build/ against a decompiled engine tree (import check)
   pack     work/dist/shell-base-<version>.ssfpatch and work/dist/shell-assets-<id>.ssfpatch (release)
@@ -27,6 +27,11 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+def play_out():
+    """Shell build output. Sibling tester folder, not this repo's Build/."""
+    return (ROOT.parent / "SSF2 Mod Manager Test Build" / "SSF2 Shell").resolve()
+
 SHARED = ROOT / "patches" / "shared"
 OVERRIDES = ROOT / "patches" / "overrides"
 ADDED = ROOT / "patches" / "added"
@@ -1279,7 +1284,8 @@ def copy_overlay(out, src=SHELL, label="shell", skip=("src",)):
 
 def reset_out(out):
     if out.exists() and any(out.iterdir()):
-        if out != ROOT / "Build" and not (out / "shell-base-build.json").exists():
+        known = out.resolve() == (ROOT / "Build").resolve() or out.resolve() == play_out()
+        if not known and not (out / "shell-base-build.json").exists():
             raise SystemExit("refusing to clear %s: not a previous Shell Base build" % out)
         shutil.rmtree(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -1723,7 +1729,7 @@ def cmd_build(a, engine_only=False):
         if not out.is_dir():
             raise SystemExit("engine output folder does not exist: %s" % out)
     else:
-        out = Path(a.out).resolve() if a.out else ROOT / "Build"
+        out = Path(a.out).resolve() if a.out else play_out()
     work = reset_dir(ROOT / "work" / "build")
     n2f = N2f(a.n2f, work)
 
@@ -1955,7 +1961,7 @@ def verify_engine2(out, compiled):
 
 def cmd_verify(a):
     shell = Path(a.shell).resolve()
-    out = Path(a.out).resolve() if a.out else ROOT / "Build"
+    out = Path(a.out).resolve() if a.out else play_out()
     ok = True
     compiled = Path(a.compiled) if getattr(a, "compiled", None) else ROOT / "work" / "build" / "engine2.swf"
     ok &= verify_engine2(out, compiled)
@@ -2017,7 +2023,7 @@ def main(argv=None):
     b = sub.add_parser("build")
     b.add_argument("--vanilla", required=True, help="SSF2 Beta 1.4.0.1 install folder")
     b.add_argument("--n2f", required=True, help="Next2Flash folder")
-    b.add_argument("--out", help="output folder (default Build/)")
+    b.add_argument("--out", help="output folder (default: tester SSF2 Shell)")
     b.add_argument("--allow-vanilla-mismatch", action="store_true",
                    help="continue after vanilla hash mismatch; the manager asks once")
     k = sub.add_parser("pack")
