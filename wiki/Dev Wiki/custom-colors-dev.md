@@ -26,7 +26,7 @@ Dev mode is off until the checkbox is on. It stays on for the next launch.
 
 ## How it works
 
-`openProfilePopup` draws the checkbox under the hidden-sprite row. `getVisibleGroupIndices` uses `CustomColorsDev.includeGroup`, so a hidden group and a hidden-only group both stay in the list. `onStageMouseMove` calls `updateDevLinkageTip`. The tip is `crop.label`, the linkage id, while the pointer is on that unique sprite.
+`openProfilePopup` draws the checkbox under the hidden-sprite row. Turning it on notifies `Dev mode ON`. `getVisibleGroupIndices` uses `CustomColorsDev.includeGroup`, so a hidden group and a hidden-only group both stay in the list. `updateDevLinkageTip` writes `crop.label` at the top of the unique-sprite pane, above the swatch strip.
 
 | Function | What it does | Log |
 | --- | --- | --- |

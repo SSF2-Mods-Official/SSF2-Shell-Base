@@ -1007,9 +1007,9 @@ package com.sbxmod.paletteMaker
 			stageArea.addChild(m_uniqueMask);
 			m_uniqueLayer.mask = m_uniqueMask;
 
-			m_devLinkTip = makeText("", 8, 0xFFFFFF, true, true);
-			m_devLinkTip.x = 162;
-			m_devLinkTip.y = 184;
+			m_devLinkTip = makeText("", 10, 0xFFFFFF, true, true);
+			m_devLinkTip.x = 164;
+			m_devLinkTip.y = 26;
 			m_devLinkTip.visible = false;
 			m_devLinkTip.mouseEnabled = false;
 			stageArea.addChild(m_devLinkTip);
@@ -4749,6 +4749,7 @@ package com.sbxmod.paletteMaker
 			var tip:String = CustomColorsDev.linkageTip(SimplePaletteData.devMode, label);
 			m_devLinkTip.text = tip;
 			m_devLinkTip.visible = tip.length > 0;
+			if (tip.length > 0 && m_devLinkTip.parent) m_devLinkTip.parent.setChildIndex(m_devLinkTip, m_devLinkTip.parent.numChildren - 1);
 			if (tip != m_devLinkShown)
 			{
 				m_devLinkShown = tip;
@@ -7022,6 +7023,7 @@ package com.sbxmod.paletteMaker
 				SimplePaletteData.creatorName = inp.text;
 				SimplePaletteData.devMode = !SimplePaletteData.devMode;
 				Ssf2.gameLog("[SimplePaletteView] dev mode=" + (SimplePaletteData.devMode ? 1 : 0));
+				Ssf2.MultiplayerManager.notify(SimplePaletteData.devMode ? "Dev mode ON — hover a sprite for its linkage id" : "Dev mode OFF");
 				refreshRightPanel();
 				rebuildThemedUi();
 				openProfilePopup(isFirstTime);
