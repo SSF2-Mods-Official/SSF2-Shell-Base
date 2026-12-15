@@ -26,12 +26,12 @@ TEST opens Training with the costume you are editing.
 
 ## How it works
 
-`onTestTrainingClick` starts a two-player Training match. Player 1 is the character. Player 2 is a sandbag. `applyTestTrainingDefaults` runs once `stageData` and the player clip exist. It calls `prev_cpuNum_CLICK` so the Training CPU count is 0 and the sandbag stands by. It then calls `CamRef.forceSetMode` with `Vcam.ZOOM_MODE`, which follows player 1.
+`onTestTrainingClick` starts a two-player Training match. Player 1 is the character. Player 2 is a sandbag. `applyTestTrainingDefaults` waits until the player is out of the entrance and `ItemsRef` exists. It calls `prev_cpuNum_CLICK` and reads `cpuNum_txt` again until that text is `0`, and it puts the sandbag on standby. It then calls `removeStageFocus`, `forceSetMode` with `Vcam.ZOOM_MODE`, `PERFORMALL`, and `forceTarget`, so the zoom sits on player 1 instead of the stage center.
 
 | Function | What it does | Log |
 | --- | --- | --- |
 | `onTestTrainingClick` | Saves the editor and starts Training on the character's stage | `[SimplePaletteView] training start fail:` |
-| `applyTestTrainingDefaults` | Sets the Training CPU count to 0 and the camera to zoom | `[SimplePaletteView] test camera=zoom cpus=0` |
+| `applyTestTrainingDefaults` | Sets the Training CPU count to 0 and snaps the zoom camera onto player 1 | `[SimplePaletteView] test camera=` |
 
 ## Files
 
@@ -42,7 +42,7 @@ TEST opens Training with the costume you are editing.
 
 ## Check
 
-`powershell -NoProfile -ExecutionPolicy Bypass -File ssf2mm-src\mods\palette_maker\fixture\run-isolate-fixture.ps1` from Shell Base prints `fixture OK`. In a match, the log line is `[SimplePaletteView] test camera=zoom cpus=0`.
+`powershell -NoProfile -ExecutionPolicy Bypass -File ssf2mm-src\mods\palette_maker\fixture\run-isolate-fixture.ps1` from Shell Base prints `fixture OK`. In a match, the log line is `[SimplePaletteView] test camera=1 cpus=0`. A line `[SimplePaletteView] test wait cpus=` means the menu count was not 0 yet.
 
 ## References
 

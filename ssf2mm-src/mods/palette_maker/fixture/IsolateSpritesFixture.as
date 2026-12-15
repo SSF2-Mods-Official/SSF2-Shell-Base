@@ -107,6 +107,8 @@ package
 			if (CustomColorsDev.testCameraMode() != "zoom") return "test camera was not zoom";
 			if (CustomColorsDev.testCpuCount() != 0) return "test CPUs were not 0";
 			if (source.indexOf("applyTestTrainingDefaults") < 0) return "test defaults are not applied";
+			if (source.indexOf("cpuNum_txt") < 0) return "test does not read the CPU count";
+			if (source.indexOf("forceTarget") < 0) return "test zoom is not snapped onto the player";
 			if (CustomColorsDev.magGroupLabel("Gauntlets & Gloves", 0) != "Gauntlets & Gloves") return "group name was cut";
 			if (CustomColorsDev.magGroupLabel("Gauntlets & Gloves", 1) != "Gauntlets & Gloves +1") return "extra groups dropped";
 			if (CustomColorsDev.copyLine(false, "Hat", "#112233", "sprite_a") != "#112233") return "copy kept more than the hex";

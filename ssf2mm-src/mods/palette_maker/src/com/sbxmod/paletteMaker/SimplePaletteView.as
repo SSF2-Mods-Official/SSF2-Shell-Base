@@ -264,6 +264,7 @@ package com.sbxmod.paletteMaker
 		private static var s_testActive:Boolean = false;
 		private static var s_testSawStage:Boolean = false;
 		private static var s_testDefaultsApplied:Boolean = false;
+		private static var s_testDefaultsLogged:Boolean = false;
 		private static var s_testPayload:Object = null;
 		private static var s_testPartnerName:String = null;
 		private static var s_testPartnerPayload:Object = null;
@@ -7515,6 +7516,7 @@ package com.sbxmod.paletteMaker
 				s_testLastPlayerForm = "";
 				s_testSawStage = false;
 				s_testDefaultsApplied = false;
+				s_testDefaultsLogged = false;
 				s_testWasPaused = false;
 				s_testHudHidden = false;
 				s_testActive = true;
@@ -7777,33 +7779,64 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
+		private static function testCpuText(hud:*):String
+		{
+			try
+			{
+				return String(hud.SubMenu.training_menu.cpuNum_txt.text);
+			}
+			catch (err:*)
+			{
+				return "";
+			};
+		}
+
 		private static function applyTestTrainingDefaults(sd:*):void
 		{
 			if (s_testDefaultsApplied || !sd) return;
-			var hud:* = Ssf2.GameController ? Ssf2.GameController.hud : null;
+			var hud:* = sd.HUD ? sd.HUD : (Ssf2.GameController ? Ssf2.GameController.hud : null);
 			var cam:* = sd.CamRef;
 			var p0:* = (sd.Players && sd.Players.length > 0) ? sd.Players[0] : null;
-			if (!hud || !cam || !p0 || !p0.MC) return;
-			if (CustomColorsDev.testCpuCount() == 0)
+			if (!hud || !cam || !p0 || !p0.MC || !sd.ItemsRef) return;
+			var inEnt:Boolean = false;
+			try { inEnt = Boolean(p0.inState(Ssf2.CState.ENTRANCE)); } catch (entErr:*) {};
+			if (inEnt) return;
+			var cpuTxt:String = testCpuText(hud);
+			if (CustomColorsDev.testCpuCount() == 0 && cpuTxt != "0")
 			{
-				try
+				try { hud.prev_cpuNum_CLICK(null); } catch (cpuErr:*) {};
+				if (sd.Players.length > 1 && sd.Players[1]) sd.Players[1].StandBy = true;
+				cpuTxt = testCpuText(hud);
+				if (cpuTxt != "0")
 				{
-					hud.prev_cpuNum_CLICK(null);
-				}
-				catch (cpuErr:*)
-				{
-					var bag:* = null;
-					try { bag = sd.getPlayerByID(2); } catch (idErr:*) {};
-					if (bag) bag.StandBy = true;
+					if (!s_testDefaultsLogged)
+					{
+						s_testDefaultsLogged = true;
+						Ssf2.gameLog("[SimplePaletteView] test wait cpus=" + cpuTxt);
+					};
+					return;
 				};
 			};
 			if (CustomColorsDev.testCameraMode() == "zoom")
 			{
 				var vcam:* = Ssf2.cls("com.mcleodgaming.ssf2.util.Vcam");
-				if (vcam) cam.forceSetMode(int(vcam.ZOOM_MODE));
+				if (!vcam) return;
+				try { cam.removeStageFocus(); } catch (focusErr:*) {};
+				cam.forceSetMode(int(vcam.ZOOM_MODE));
+				try { cam.PERFORMALL(); } catch (performErr:*) {};
+				try { cam.forceTarget(); } catch (snapErr:*) {};
+				try { cam.camControl(); } catch (controlErr:*) {};
 			};
 			s_testDefaultsApplied = true;
-			Ssf2.gameLog("[SimplePaletteView] test camera=" + CustomColorsDev.testCameraMode() + " cpus=" + CustomColorsDev.testCpuCount());
+			var camx:int = 0;
+			var camy:int = 0;
+			try
+			{
+				camx = int(cam.CamMC.x);
+				camy = int(cam.CamMC.y);
+			}
+			catch (camErr:*) {};
+			Ssf2.gameLog("[SimplePaletteView] test camera=" + int(cam.Mode) + " cpus=" + cpuTxt + " px=" + int(p0.MC.x) + " py=" + int(p0.MC.y) + " camx=" + camx + " camy=" + camy);
 		}
 
 		private static function onTestToggleHideHud(hidden:Boolean):void
@@ -7896,6 +7929,7 @@ package com.sbxmod.paletteMaker
 			s_testActive = false;
 			s_testSawStage = false;
 			s_testDefaultsApplied = false;
+			s_testDefaultsLogged = false;
 			s_testApplied = false;
 			s_testLastPlayerForm = "";
 			s_testPayload = null;
