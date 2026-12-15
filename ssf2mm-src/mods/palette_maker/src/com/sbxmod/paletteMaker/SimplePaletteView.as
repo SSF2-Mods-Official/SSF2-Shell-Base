@@ -7791,21 +7791,46 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
+		private static function testStatName(player:*):String
+		{
+			try
+			{
+				return String(player.getCharacterStat("statsName") || "").toLowerCase();
+			}
+			catch (err:*)
+			{
+				return "";
+			};
+		}
+
 		private static function applyTestTrainingDefaults(sd:*):void
 		{
-			if (s_testDefaultsApplied || !sd) return;
-			var hud:* = sd.HUD ? sd.HUD : (Ssf2.GameController ? Ssf2.GameController.hud : null);
+			if (s_testDefaultsApplied || !sd || !sd.Players) return;
+			var hud:* = Ssf2.GameController ? Ssf2.GameController.hud : null;
 			var cam:* = sd.CamRef;
-			var p0:* = (sd.Players && sd.Players.length > 0) ? sd.Players[0] : null;
-			if (!hud || !cam || !p0 || !p0.MC || !sd.ItemsRef) return;
+			var human:* = null;
+			var i:int = 0;
+			for (i = 0; i < sd.Players.length; i++)
+			{
+				if (!sd.Players[i]) continue;
+				if (testStatName(sd.Players[i]) == "sandbag")
+				{
+					sd.Players[i].StandBy = true;
+				}
+				else if (!human)
+				{
+					human = sd.Players[i];
+				};
+			};
+			if (!hud || !cam || !human || !human.MC || !sd.ItemsRef) return;
 			var inEnt:Boolean = false;
-			try { inEnt = Boolean(p0.inState(Ssf2.CState.ENTRANCE)); } catch (entErr:*) {};
+			try { inEnt = Boolean(human.inState(Ssf2.CState.ENTRANCE)); } catch (entErr:*) {};
 			if (inEnt) return;
 			var cpuTxt:String = testCpuText(hud);
 			if (CustomColorsDev.testCpuCount() == 0 && cpuTxt != "0")
 			{
 				try { hud.prev_cpuNum_CLICK(null); } catch (cpuErr:*) {};
-				if (sd.Players.length > 1 && sd.Players[1]) sd.Players[1].StandBy = true;
+				human.StandBy = false;
 				cpuTxt = testCpuText(hud);
 				if (cpuTxt != "0")
 				{
@@ -7823,6 +7848,8 @@ package com.sbxmod.paletteMaker
 				if (!vcam) return;
 				try { cam.removeStageFocus(); } catch (focusErr:*) {};
 				cam.forceSetMode(int(vcam.ZOOM_MODE));
+				cam.deleteAllTargets();
+				cam.addTarget(human.MC);
 				try { cam.PERFORMALL(); } catch (performErr:*) {};
 				try { cam.forceTarget(); } catch (snapErr:*) {};
 				try { cam.camControl(); } catch (controlErr:*) {};
@@ -7836,7 +7863,7 @@ package com.sbxmod.paletteMaker
 				camy = int(cam.CamMC.y);
 			}
 			catch (camErr:*) {};
-			Ssf2.gameLog("[SimplePaletteView] test camera=" + int(cam.Mode) + " cpus=" + cpuTxt + " px=" + int(p0.MC.x) + " py=" + int(p0.MC.y) + " camx=" + camx + " camy=" + camy);
+			Ssf2.gameLog("[SimplePaletteView] test camera=" + int(cam.Mode) + " cpus=" + cpuTxt + " who=" + testStatName(human) + " px=" + int(human.MC.x) + " py=" + int(human.MC.y) + " camx=" + camx + " camy=" + camy);
 		}
 
 		private static function onTestToggleHideHud(hidden:Boolean):void

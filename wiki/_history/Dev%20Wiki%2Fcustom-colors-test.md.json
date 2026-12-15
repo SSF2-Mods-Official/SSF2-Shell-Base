@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-15T03:00:00-08:00",
+    "author": "Wex",
+    "note": "TEST setup was throwing Error 1069 on private stageData.HUD, so the zoom and CPU count never applied."
+  },
+  {
     "at": "2026-12-15T01:42:00-08:00",
     "author": "Wex",
     "note": "TEST waits until the CPU text is 0, then snaps the zoom camera onto player 1."
