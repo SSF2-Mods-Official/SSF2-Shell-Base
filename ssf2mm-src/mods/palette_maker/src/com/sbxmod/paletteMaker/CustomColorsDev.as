@@ -27,6 +27,17 @@ package com.sbxmod.paletteMaker
 			return parts.join(" ");
 		}
 
+		/** Next loupe scale. Wheel up zooms in. Steps are 4, 6, 8, 10, 14, 18. */
+		public static function magZoom(current:int, wheelDelta:int):int
+		{
+			var steps:Array = [4, 6, 8, 10, 14, 18];
+			var i:int = steps.indexOf(current);
+			if (i < 0) i = 3;
+			if (wheelDelta > 0) i = Math.min(steps.length - 1, i + 1);
+			else if (wheelDelta < 0) i = Math.max(0, i - 1);
+			return int(steps[i]);
+		}
+
 		public static function linkageTip(devMode:Boolean, label:String):String
 		{
 			if (!devMode || !label) return "";

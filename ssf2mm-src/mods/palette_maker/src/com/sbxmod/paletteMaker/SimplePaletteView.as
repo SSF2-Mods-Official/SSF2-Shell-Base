@@ -238,6 +238,13 @@ package com.sbxmod.paletteMaker
 
 		// Hover Magnifier Loupe
 		private var m_magSprite:Sprite = null;
+		private var m_magFrame:Shape = null;
+		private var m_magGrid:Shape = null;
+		private var m_magReticle:Shape = null;
+		private var m_magZoom:int = 10;
+		private var m_magBoxH:Number = 176;
+		private var m_magAnchorX:Number = 0;
+		private var m_magAnchorY:Number = 0;
 		private var m_magPixelMarker:Sprite = null;
 		private var m_magBd:BitmapData = null;
 		private var m_magBmp:Bitmap = null;
@@ -338,6 +345,7 @@ package com.sbxmod.paletteMaker
 			if (stage)
 			{
 				stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyDown, true, 100, true);
+				stage.addEventListener(MouseEvent.MOUSE_WHEEL, onMagWheel, true, 100, true);
 				stage.addEventListener(MouseEvent.MOUSE_MOVE, onStageMouseMove, false, 0, true);
 				stage.addEventListener(MouseEvent.MOUSE_UP, onStageMouseUp, false, 0, true);
 				stage.addEventListener(MouseEvent.MOUSE_DOWN, onStageSpriteClick, false, 0, true);
@@ -363,6 +371,7 @@ package com.sbxmod.paletteMaker
 			if (stage)
 			{
 				stage.removeEventListener(KeyboardEvent.KEY_DOWN, onKeyDown, true);
+				stage.removeEventListener(MouseEvent.MOUSE_WHEEL, onMagWheel, true);
 				stage.removeEventListener(MouseEvent.MOUSE_MOVE, onStageMouseMove);
 				stage.removeEventListener(MouseEvent.MOUSE_UP, onStageMouseUp);
 				stage.removeEventListener(MouseEvent.MOUSE_DOWN, onStageSpriteClick);
@@ -4813,60 +4822,79 @@ package com.sbxmod.paletteMaker
 			m_magSprite.mouseEnabled = false;
 			m_magSprite.mouseChildren = false;
 
-			// Larger 11x11 pixel grid scaled 10x -> 110x110px loupe for effortless pixel aiming
 			m_magBd = new BitmapData(11, 11, true, 0x00000000);
 			m_magBmp = new Bitmap(m_magBd, "auto", false);
-			m_magBmp.scaleX = 10;
-			m_magBmp.scaleY = 10;
 			m_magBmp.x = 6;
 			m_magBmp.y = 6;
-
-			var frame:Shape = new Shape();
-			frame.graphics.beginFill(0x0A1014, 0.95);
-			frame.graphics.lineStyle(2, 0x000000, 1);
-			frame.graphics.drawRoundRect(0, 0, 122, 176, 7, 7);
-			frame.graphics.endFill();
-			frame.graphics.lineStyle(1.2, 0xFFFFFF, 0.85);
-			frame.graphics.drawRoundRect(1.5, 1.5, 119, 173, 6, 6);
-			m_magSprite.addChild(frame);
-			m_magSprite.addChild(m_magBmp);
-
-			// Subtle pixel gridlines over the 11x11 area so individual pixels are super easy to read
-			var grid:Shape = new Shape();
-			grid.graphics.lineStyle(1, 0x000000, 0.25);
-			for (var g:int = 1; g < 11; g++)
-			{
-				grid.graphics.moveTo(6 + g * 10, 6);
-				grid.graphics.lineTo(6 + g * 10, 116);
-				grid.graphics.moveTo(6, 6 + g * 10);
-				grid.graphics.lineTo(116, 6 + g * 10);
-			};
-			m_magSprite.addChild(grid);
-
-			// Center pixel reticle (pixel 5,5 -> x: 6+50=56, y: 6+50=56, 10x10)
-			var reticle:Shape = new Shape();
-			reticle.graphics.lineStyle(2, 0x000000, 1);
-			reticle.graphics.drawRect(55, 55, 12, 12);
-			reticle.graphics.lineStyle(1.5, 0xFFCC00, 1);
-			reticle.graphics.drawRect(56, 56, 10, 10);
-			m_magSprite.addChild(reticle);
-
+			m_magFrame = new Shape();
+			m_magGrid = new Shape();
+			m_magReticle = new Shape();
 			m_magSwatch = new Shape();
 			m_magSwatch.x = 6;
-			m_magSwatch.y = 122;
-			m_magSprite.addChild(m_magSwatch);
-
 			m_magLabel = makeText("", 9, 0xFFFFFF, true, true);
 			m_magLabel.x = 24;
-			m_magLabel.y = 120;
-			m_magSprite.addChild(m_magLabel);
 			m_magLink = makeText("", 8, 0xC8D0DC, true, true);
 			m_magLink.x = 6;
-			m_magLink.y = 138;
+			m_magSprite.addChild(m_magFrame);
+			m_magSprite.addChild(m_magBmp);
+			m_magSprite.addChild(m_magGrid);
+			m_magSprite.addChild(m_magReticle);
+			m_magSprite.addChild(m_magSwatch);
+			m_magSprite.addChild(m_magLabel);
 			m_magSprite.addChild(m_magLink);
-
+			layoutMagnifierZoom();
 			m_magSprite.visible = false;
 			m_popupLayer.addChild(m_magSprite);
+		}
+
+		private function layoutMagnifierZoom():void
+		{
+			var zoom:int = m_magZoom;
+			var view:Number = 11 * zoom;
+			var boxW:Number = view + 12;
+			var boxH:Number = view + 66;
+			m_magBoxH = boxH;
+			m_magBmp.scaleX = zoom;
+			m_magBmp.scaleY = zoom;
+			m_magFrame.graphics.clear();
+			m_magFrame.graphics.beginFill(0x0A1014, 0.95);
+			m_magFrame.graphics.lineStyle(2, 0x000000, 1);
+			m_magFrame.graphics.drawRoundRect(0, 0, boxW, boxH, 7, 7);
+			m_magFrame.graphics.endFill();
+			m_magFrame.graphics.lineStyle(1.2, 0xFFFFFF, 0.85);
+			m_magFrame.graphics.drawRoundRect(1.5, 1.5, boxW - 3, boxH - 3, 6, 6);
+			m_magGrid.graphics.clear();
+			m_magGrid.graphics.lineStyle(1, 0x000000, 0.25);
+			for (var g:int = 1; g < 11; g++)
+			{
+				m_magGrid.graphics.moveTo(6 + g * zoom, 6);
+				m_magGrid.graphics.lineTo(6 + g * zoom, 6 + view);
+				m_magGrid.graphics.moveTo(6, 6 + g * zoom);
+				m_magGrid.graphics.lineTo(6 + view, 6 + g * zoom);
+			};
+			var rx:Number = 6 + 5 * zoom;
+			m_magReticle.graphics.clear();
+			m_magReticle.graphics.lineStyle(2, 0x000000, 1);
+			m_magReticle.graphics.drawRect(rx - 1, rx - 1, zoom + 2, zoom + 2);
+			m_magReticle.graphics.lineStyle(1.5, 0xFFCC00, 1);
+			m_magReticle.graphics.drawRect(rx, rx, zoom, zoom);
+			var textY:Number = 6 + view + 6;
+			m_magSwatch.y = textY;
+			m_magLabel.y = textY - 2;
+			m_magLink.y = textY + 16;
+		}
+
+		private function onMagWheel(e:MouseEvent):void
+		{
+			if (!m_magSprite || !m_magSprite.visible || !m_magHit) return;
+			e.stopImmediatePropagation();
+			var next:int = CustomColorsDev.magZoom(m_magZoom, e.delta);
+			if (next == m_magZoom) return;
+			m_magZoom = next;
+			layoutMagnifierZoom();
+			renderMagnifierForHit(m_magHit, m_magAnchorX, m_magAnchorY);
+			Ssf2.gameLog("[SimplePaletteView] mag zoom=" + m_magZoom);
+			e.stopImmediatePropagation();
 		}
 
 		private function updateHoverMagnifier():void
@@ -4974,11 +5002,13 @@ package com.sbxmod.paletteMaker
 			m_magLink.multiline = true;
 
 			// Position neatly away from cursor/pixel so it never blocks what you're aiming at
+			m_magAnchorX = anchorX;
+			m_magAnchorY = anchorY;
 			var mx:Number = anchorX + 18;
-			var my:Number = anchorY - 148;
+			var my:Number = anchorY - (m_magBoxH - 28);
 			if (mx + 126 > m_w) mx = anchorX - 140;
 			if (my < 34) my = anchorY + 18;
-			if (my + 178 > m_h) my = m_h - 180;
+			if (my + m_magBoxH > m_h) my = m_h - m_magBoxH - 2;
 			m_magSprite.x = Math.round(mx);
 			m_magSprite.y = Math.round(my);
 			m_magSprite.visible = true;

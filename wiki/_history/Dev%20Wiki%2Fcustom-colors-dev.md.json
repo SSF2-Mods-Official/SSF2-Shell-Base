@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-14T23:55:00-08:00",
+    "author": "Wex",
+    "note": "The magnifier scroll wheel steps the loupe through scales 4, 6, 8, 10, 14, and 18."
+  },
+  {
     "at": "2026-12-14T22:55:00-08:00",
     "author": "Wex",
     "note": "Ctrl+C copies the hex, or group hex and linkage when Dev mode is on."
