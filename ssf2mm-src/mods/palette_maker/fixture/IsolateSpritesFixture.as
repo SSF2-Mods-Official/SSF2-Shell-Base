@@ -1,5 +1,6 @@
 package
 {
+	import com.sbxmod.paletteMaker.CustomColorsDev;
 	import com.sbxmod.paletteMaker.IsolateFilter;
 	import flash.desktop.NativeApplication;
 	import flash.display.Sprite;
@@ -93,6 +94,11 @@ package
 			if (!(two.cellW > 46 && two.cellH > 52)) return "two sprites stayed small";
 			var full:Object = IsolateFilter.grid(12, 184, 156, 4, 3);
 			if (full.cellW > 46.01 || full.cellH > 52.01) return "full grid grew";
+			if (source.indexOf("Dev mode") < 0) return "Dev mode is missing";
+			if (!CustomColorsDev.includeGroup(true, true, true, false)) return "dev mode hid a group";
+			if (CustomColorsDev.includeGroup(false, true, false, true)) return "hidden group stayed without dev mode";
+			if (CustomColorsDev.linkageTip(true, "lid_a") != "lid_a") return "dev hover missed the linkage";
+			if (CustomColorsDev.linkageTip(false, "lid_a") != "") return "hover showed a linkage with dev mode off";
 			return "";
 		}
 

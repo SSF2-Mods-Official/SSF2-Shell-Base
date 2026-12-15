@@ -149,6 +149,8 @@ package com.sbxmod.paletteMaker
 		private var m_charDropdown:Sprite = null;
 		private var m_stageArea:Sprite = null;
 		private var m_uniqueLayer:Sprite = null;
+		private var m_devLinkTip:TextField = null;
+		private var m_devLinkShown:String = "";
 		private var m_uniqueMask:Shape = null;
 		private var m_uniqueScrollTrack:Sprite = null;
 		private var m_uniqueScrollThumb:Shape = null;
@@ -1004,6 +1006,13 @@ package com.sbxmod.paletteMaker
 			m_uniqueMask.graphics.endFill();
 			stageArea.addChild(m_uniqueMask);
 			m_uniqueLayer.mask = m_uniqueMask;
+
+			m_devLinkTip = makeText("", 8, 0xFFFFFF, true, true);
+			m_devLinkTip.x = 162;
+			m_devLinkTip.y = 184;
+			m_devLinkTip.visible = false;
+			m_devLinkTip.mouseEnabled = false;
+			stageArea.addChild(m_devLinkTip);
 
 			m_uniqueScrollTrack = new Sprite();
 			m_uniqueScrollTrack.x = 348;
@@ -3513,11 +3522,11 @@ package com.sbxmod.paletteMaker
 			var showHidSprites:Boolean = SimplePaletteData.showHiddenColorSprites;
 			var soloColors:Dictionary = getSoloSpriteColorSet();
 			var vis:Array = [];
+			var devOn:Boolean = SimplePaletteData.devMode;
 			for (var i:int = 0; i < m_groups.length; i++)
 			{
-				if (m_hiddenIds[String(m_groups[i].id)]) continue;
-				if (m_groups[i].hiddenOnly == true && !showHidSprites) continue;
-				if (soloColors)
+				if (!CustomColorsDev.includeGroup(devOn, m_hiddenIds[String(m_groups[i].id)] == true, m_groups[i].hiddenOnly == true, showHidSprites)) continue;
+				if (!devOn && soloColors)
 				{
 					var members:Array = m_groups[i].members as Array;
 					var hasAny:Boolean = false;
@@ -4728,6 +4737,23 @@ package com.sbxmod.paletteMaker
 			{
 				updateHoverMagnifier();
 			};
+			updateDevLinkageTip();
+		}
+
+		private function updateDevLinkageTip():void
+		{
+			if (!m_devLinkTip) return;
+			var idx:int = SimplePaletteData.devMode ? findUniqueSpriteIndexUnderMouse() : -1;
+			var label:String = "";
+			if (idx >= 0 && m_uniqueBitmaps[idx].crop) label = String(m_uniqueBitmaps[idx].crop.label || "");
+			var tip:String = CustomColorsDev.linkageTip(SimplePaletteData.devMode, label);
+			m_devLinkTip.text = tip;
+			m_devLinkTip.visible = tip.length > 0;
+			if (tip != m_devLinkShown)
+			{
+				m_devLinkShown = tip;
+				if (tip.length > 0) Ssf2.gameLog("[SimplePaletteView] dev linkage=" + tip);
+			};
 		}
 
 		private function sampleSpriteUnderMouse():Object
@@ -5727,7 +5753,7 @@ package com.sbxmod.paletteMaker
 				if (mx >= 370 && mx <= 398) return { title: "HELP TOOLTIPS (?)", desc: "Toggle hover explanations & gamepad hints on or off.", pad: "Pad: B / ESC to exit Help" };
 				if (mx >= 399 && mx <= 472) return { title: "COSTUMES", desc: "Load built-in (#1, #2...) or saved custom costumes.", pad: "" };
 				if (mx >= 473 && mx <= 526) return { title: "SHARE & COLOR SHEETS", desc: "Copy/Save pixel-perfect PNG sheets (with code embedded), Export Multiple, or Copy/Paste JSON.", pad: "" };
-				if (mx >= 527 && mx <= 592) return { title: "SETTINGS", desc: "Creator Name, UI Theme (Auto/Presets/Custom), Art BG, Stage, Music, Hidden/Extra Sprites.", pad: "" };
+				if (mx >= 527 && mx <= 592) return { title: "SETTINGS", desc: "Creator Name, UI Theme (Auto/Presets/Custom), Art BG, Stage, Music, Hidden/Extra Sprites, Dev mode.", pad: "" };
 				if (mx >= 593) return { title: "BACK", desc: "Return to the Palette Maker character select grid.", pad: "" };
 				return { title: "CUSTOM COLORS", desc: "Beginner-friendly palette editor for SSF2.", pad: "Pad: Up/Down=Groups, Left/Right=Slider, A=Next Slider, Start=Test" };
 			};
@@ -6749,7 +6775,7 @@ package com.sbxmod.paletteMaker
 			closeAllPopups();
 			var pop:Sprite = createModalBackdrop();
 			var pw:Number = 352;
-			var ph:Number = 304;
+			var ph:Number = 336;
 			var box:Sprite = createModalPanel(pw, ph);
 			pop.addChild(box);
 
@@ -6966,12 +6992,49 @@ package com.sbxmod.paletteMaker
 			});
 			box.addChild(extraRow);
 
+			var devRow:Sprite = new Sprite();
+			devRow.x = 12;
+			devRow.y = 226;
+			devRow.buttonMode = true;
+			devRow.useHandCursor = true;
+			var devOn:Boolean = SimplePaletteData.devMode;
+			var devBox:Shape = new Shape();
+			devBox.graphics.beginFill(devOn ? m_theme.boxSel : 0x061408, 1);
+			devBox.graphics.lineStyle(1.5, 0x000000, 1);
+			devBox.graphics.drawRoundRect(0, 0, 14, 14, 3, 3);
+			devBox.graphics.endFill();
+			devBox.graphics.lineStyle(1, m_theme.accent, 0.9);
+			devBox.graphics.drawRoundRect(1, 1, 12, 12, 2, 2);
+			if (devOn)
+			{
+				devBox.graphics.lineStyle(2, 0xFFFFFF, 1, false, "normal", "round", "round");
+				devBox.graphics.moveTo(3, 7);
+				devBox.graphics.lineTo(6, 10);
+				devBox.graphics.lineTo(11, 4);
+			};
+			devRow.addChild(devBox);
+			var devLbl:TextField = makeText("Dev mode", 8.5, 0xFFFFFF, true, true);
+			devLbl.x = 18;
+			devLbl.y = 0;
+			devRow.addChild(devLbl);
+			devRow.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				SimplePaletteData.creatorName = inp.text;
+				SimplePaletteData.devMode = !SimplePaletteData.devMode;
+				Ssf2.gameLog("[SimplePaletteView] dev mode=" + (SimplePaletteData.devMode ? 1 : 0));
+				refreshRightPanel();
+				rebuildThemedUi();
+				openProfilePopup(isFirstTime);
+				try { Ssf2.SoundQueue.instance.playSoundEffect("menu_hover"); } catch (err:*) {};
+			});
+			box.addChild(devRow);
+
 			// 6. Export & Import Color Groups row
 			var expBtn:Sprite = makeButton("EXPORT GROUPS", 108, 22, m_theme.dark, 0xFFFFFF, m_theme.accent, onExportGroupsClick);
-			expBtn.x = 12; expBtn.y = 228; box.addChild(expBtn);
+			expBtn.x = 12; expBtn.y = 250; box.addChild(expBtn);
 
 			var impBtn:Sprite = makeButton("IMPORT GROUPS", 108, 22, m_theme.dark, 0xFFFFFF, m_theme.accent, onImportGroupsClick);
-			impBtn.x = 126; impBtn.y = 228; box.addChild(impBtn);
+			impBtn.x = 126; impBtn.y = 250; box.addChild(impBtn);
 
 			var hiddenCount:int = countHiddenGroups();
 			if (hiddenCount > 0)
@@ -6984,7 +7047,7 @@ package com.sbxmod.paletteMaker
 					Ssf2.MultiplayerManager.notify("Restored " + hiddenCount + " hidden group(s)!");
 					openProfilePopup(false);
 				});
-				unhideBtn.x = 240; unhideBtn.y = 228; box.addChild(unhideBtn);
+				unhideBtn.x = 240; unhideBtn.y = 250; box.addChild(unhideBtn);
 			};
 
 			// 7. Footer: CLOSE & SAVE SETTINGS
