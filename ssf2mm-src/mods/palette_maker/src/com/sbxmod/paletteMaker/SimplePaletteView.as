@@ -2469,6 +2469,7 @@ package com.sbxmod.paletteMaker
 				m_uniqueTotalRows = 1;
 				if (m_uniqueScrollTrack) m_uniqueScrollTrack.visible = false;
 				if (m_exitSoloBtn) m_exitSoloBtn.visible = true;
+				if (m_outSheet) renderRecoloredSprites();
 				return;
 			};
 			m_soloUniqueIdx = -1;
@@ -2566,6 +2567,7 @@ package com.sbxmod.paletteMaker
 			if (m_uniqueScrollRow > maxScroll) m_uniqueScrollRow = maxScroll;
 			if (m_uniqueScrollRow < 0) m_uniqueScrollRow = 0;
 			applyUniqueScroll();
+			if (m_outSheet) renderRecoloredSprites();
 		}
 
 		private function applyUniqueScroll():void
@@ -5699,7 +5701,7 @@ package com.sbxmod.paletteMaker
 			// Active Swatch Strip (x: 8..366, y: 250..274)
 			if (mx >= 8 && mx <= 366 && my >= 250 && my <= 274)
 			{
-				if (mx >= 174 && mx <= 225) return { title: "ISOLATE", desc: "Shows only sprites that alone contain a color in the current selection.", pad: "" };
+				if (mx >= 174 && mx <= 225) return { title: "ISOLATE", desc: "Shows sprites that use a color in the current selection.", pad: "" };
 				if (mx >= 226 && mx <= 270) return { title: "SAME COLOR MODE", desc: "Edits only the dragged channel individually on every active color (great for Alpha!).", pad: "" };
 				if (mx >= 271) return { title: "SWITCH PRIMARY / ACTIVE", desc: "Cycles which swatch anchors the shading ramp (or active hidden color).", pad: "" };
 				return { title: "ACTIVE SWATCHES", desc: "Shows every color in the active group. Click a swatch to make it Primary.", pad: "" };

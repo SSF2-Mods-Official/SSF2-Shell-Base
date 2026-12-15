@@ -1,6 +1,6 @@
 ---
 title: Custom colors isolate
-summary: Isolate hides sprites that do not own a color the current selection uses alone.
+summary: Isolate shows sprites that use a selected color, and off paints the full grid again.
 order: 41
 group: Palette
 ---
@@ -15,7 +15,7 @@ group: Palette
 | Place | x `166`, width `52`, then SAME at x `222` and SWITCH PRIMARY at x `266` |
 | Related | [Palette maker studio](palette-maker-studio.md) |
 
-While Isolate is on, the unique-sprite grid shows a sprite only when that sprite contains a selected color no other sprite contains. While it is off, every sprite in the current grid stays.
+While Isolate is on, the unique-sprite grid shows a sprite when one of its opaque pixels is a selected base color. A sprite with none of those colors stays off the grid. While it is off, `rebuildUniqueDisplayBitmaps` draws every sprite and `renderRecoloredSprites` paints them.
 
 ## Contents
 
@@ -26,13 +26,13 @@ While Isolate is on, the unique-sprite grid shows a sprite only when that sprite
 
 ## How it works
 
-`refreshActiveSwatchStrip` adds the button when the strip shows SAME and SWITCH PRIMARY. `IsolateFilter.keep` is the filter for group mode and palette mode. A selected color is owned by the sprites whose opaque pixels use that base RGB. A sprite stays when it owns at least one selected color that no other sprite owns. A sprite whose selected colors all appear on other sprites is shared, and the grid does not draw it. Turning Isolate off passes every sprite through.
+`refreshActiveSwatchStrip` adds the button when the strip shows SAME and SWITCH PRIMARY. `IsolateFilter.keep` is the filter for group mode and palette mode. A sprite stays when it contains a selected base RGB, even if another sprite uses that same RGB. A sprite that contains none of the selected colors is shared across the rest of the costume, and the grid does not draw it. `onToggleIsolate` lays the grid out again and paints it, so turning Isolate off puts the previous sprites back.
 
 | Function | What it does | Log |
 | --- | --- | --- |
-| `IsolateFilter.keep` | Returns sprite ids to draw. Off returns every id. On keeps a sprite that alone contains a selected color | None |
-| `onToggleIsolate` | Flips the button and lays the unique-sprite grid out again | `[SimplePaletteView] isolate on=` |
-| `rebuildUniqueDisplayBitmaps` | Draws the ids `IsolateFilter.keep` returned for the active group members or the palette swatch selection | `[SimplePaletteView] isolate kept=` |
+| `IsolateFilter.keep` | Returns sprite ids to draw. Off returns every id. On keeps a sprite that contains a selected color | None |
+| `onToggleIsolate` | Flips the button, lays the unique-sprite grid out again, and paints it | `[SimplePaletteView] isolate on=` |
+| `rebuildUniqueDisplayBitmaps` | Draws the ids `IsolateFilter.keep` returned, then `renderRecoloredSprites` copies the sheet into those bitmaps | `[SimplePaletteView] isolate kept=` |
 
 ## Files
 

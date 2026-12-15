@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-14T21:50:00-08:00",
+    "author": "Wex",
+    "note": "Isolate keeps every sprite that uses a selected color, and turning it off paints the full grid again."
+  },
+  {
     "at": "2026-12-14T21:40:00-08:00",
     "author": "Wex",
     "note": "Isolate sits left of SAME and keeps a sprite only when it alone owns a selected color."

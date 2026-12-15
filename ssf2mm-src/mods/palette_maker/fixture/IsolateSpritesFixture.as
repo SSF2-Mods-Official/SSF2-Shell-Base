@@ -10,8 +10,8 @@ package
 	import flash.utils.ByteArray;
 
 	/**
-	 * Isolate stays next to SAME, and an on-state hides a sprite whose
-	 * selected colors also sit on other sprites. Group and palette share that rule.
+	 * Isolate stays next to SAME. An on-state keeps a sprite that uses a
+	 * selected color and hides a sprite that does not. Off returns every sprite.
 	 */
 	public class IsolateSpritesFixture extends Sprite
 	{
@@ -61,23 +61,22 @@ package
 			if (IsolateFilter.BUTTON_X + IsolateFilter.BUTTON_W > IsolateFilter.SAME_X) return "Isolate is missing";
 
 			var sprites:Array = [
-				{ id: "solo", colors: [0x10] },
-				{ id: "shared", colors: [0x10, 0x20] },
-				{ id: "other", colors: [0x20] },
-				{ id: "apart", colors: [0x30] },
-				{ id: "blank", colors: [0x99] }
+				{ id: "hat", colors: [0x10] },
+				{ id: "also", colors: [0x10, 0x20] },
+				{ id: "shared", colors: [0x20] },
+				{ id: "apart", colors: [0x30] }
 			];
-			var selected:Array = [0x10, 0x20, 0x30];
+			var selected:Array = [0x10, 0x30];
 			var groupOff:Array = IsolateFilter.keep(sprites, selected, false, "group");
 			var paletteOff:Array = IsolateFilter.keep(sprites, selected, false, "palette");
-			if (groupOff.join(",") != "solo,shared,other,apart,blank") return "off dropped a sprite";
+			if (groupOff.join(",") != "hat,also,shared,apart") return "off dropped a sprite";
 			if (paletteOff.join(",") != groupOff.join(",")) return "palette off diverged";
 			var groupOn:Array = IsolateFilter.keep(sprites, selected, true, "group");
 			var paletteOn:Array = IsolateFilter.keep(sprites, selected, true, "palette");
 			if (groupOn.join(",") != paletteOn.join(",")) return "palette on diverged";
 			if (groupOn.indexOf("shared") >= 0) return "on showed shared";
-			if (groupOn.indexOf("solo") >= 0 || groupOn.indexOf("other") >= 0) return "on showed shared";
-			if (groupOn.join(",") != "apart") return "on hid the unique sprite";
+			if (groupOn.indexOf("hat") < 0 || groupOn.indexOf("also") < 0) return "on hid a sprite that uses the selection";
+			if (groupOn.join(",") != "hat,also,apart") return "on kept the wrong sprites";
 			return "";
 		}
 
