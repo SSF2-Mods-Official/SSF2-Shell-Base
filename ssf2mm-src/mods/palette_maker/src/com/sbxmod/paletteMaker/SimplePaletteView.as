@@ -7809,20 +7809,29 @@ package com.sbxmod.paletteMaker
 			var hud:* = Ssf2.GameController ? Ssf2.GameController.hud : null;
 			var cam:* = sd.CamRef;
 			var human:* = null;
+			var bag:* = null;
 			var i:int = 0;
 			for (i = 0; i < sd.Players.length; i++)
 			{
 				if (!sd.Players[i]) continue;
-				if (testStatName(sd.Players[i]) == "sandbag")
-				{
-					sd.Players[i].StandBy = true;
-				}
-				else if (!human)
-				{
-					human = sd.Players[i];
-				};
+				if (testStatName(sd.Players[i]) == "sandbag") bag = sd.Players[i];
+				else if (!human) human = sd.Players[i];
 			};
 			if (!hud || !cam || !human || !human.MC || !sd.ItemsRef) return;
+			var spawn:* = null;
+			try
+			{
+				var settings:* = sd.GameRef.PlayerSettings;
+				var si:int = 0;
+				for (si = 0; si < settings.length; si++)
+				{
+					if (String(settings[si].character || "").toLowerCase() == testStatName(human)) spawn = settings[si];
+				};
+			}
+			catch (spErr:*) {};
+			if (!spawn) return;
+			if (Math.abs(human.X - Number(spawn.x_start)) > 12 || Math.abs(human.Y - Number(spawn.y_start)) > 12) return;
+			if (bag) bag.StandBy = true;
 			var inEnt:Boolean = false;
 			try { inEnt = Boolean(human.inState(Ssf2.CState.ENTRANCE)); } catch (entErr:*) {};
 			if (inEnt) return;
@@ -7830,6 +7839,7 @@ package com.sbxmod.paletteMaker
 			if (CustomColorsDev.testCpuCount() == 0 && cpuTxt != "0")
 			{
 				try { hud.prev_cpuNum_CLICK(null); } catch (cpuErr:*) {};
+				if (bag) bag.StandBy = true;
 				human.StandBy = false;
 				cpuTxt = testCpuText(hud);
 				if (cpuTxt != "0")
@@ -7863,7 +7873,7 @@ package com.sbxmod.paletteMaker
 				camy = int(cam.CamMC.y);
 			}
 			catch (camErr:*) {};
-			Ssf2.gameLog("[SimplePaletteView] test camera=" + int(cam.Mode) + " cpus=" + cpuTxt + " who=" + testStatName(human) + " px=" + int(human.MC.x) + " py=" + int(human.MC.y) + " camx=" + camx + " camy=" + camy);
+			Ssf2.gameLog("[SimplePaletteView] test camera=" + int(cam.Mode) + " cpus=" + cpuTxt + " who=" + testStatName(human) + " at=" + int(human.X) + "," + int(human.Y) + " spawn=" + int(spawn.x_start) + "," + int(spawn.y_start) + " camx=" + camx + " camy=" + camy + " bag=" + (bag && bag.StandBy ? 1 : 0));
 		}
 
 		private static function onTestToggleHideHud(hidden:Boolean):void

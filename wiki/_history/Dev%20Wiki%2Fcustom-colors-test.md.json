@@ -1,5 +1,10 @@
 [
   {
+    "at": "2026-12-15T03:12:00-08:00",
+    "author": "Wex",
+    "note": "TEST waits for the real spawn before hiding the sandbag and snapping the zoom."
+  },
+  {
     "at": "2026-12-15T03:00:00-08:00",
     "author": "Wex",
     "note": "TEST setup was throwing Error 1069 on private stageData.HUD, so the zoom and CPU count never applied."

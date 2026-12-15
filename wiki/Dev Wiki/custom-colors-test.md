@@ -27,7 +27,7 @@ TEST opens Training with the costume you are editing.
 
 ## How it works
 
-`onTestTrainingClick` starts a two-player Training match. The sandbag is `Players[0]` and the character is the other slot. `applyTestTrainingDefaults` uses `GameController.hud`. `stageData.HUD` is private and throws Error #1069. It puts the sandbag on standby, calls `prev_cpuNum_CLICK`, and reads `cpuNum_txt` until that text is `0`. It then calls `removeStageFocus`, `forceSetMode` with `Vcam.ZOOM_MODE`, `deleteAllTargets`, and `addTarget` on the character, then `PERFORMALL` and `forceTarget`.
+`onTestTrainingClick` starts a two-player Training match. The sandbag is `Players[0]` and the character is the other slot. `applyTestTrainingDefaults` uses `GameController.hud`. It waits until the character's `X` and `Y` match that slot's `x_start` and `y_start`. A clip still at `0,371` is the pre-load position. It then sets the sandbag `StandBy`, which hides it, calls `prev_cpuNum_CLICK`, and reads `cpuNum_txt` until that text is `0`. It calls `removeStageFocus`, `forceSetMode` with `Vcam.ZOOM_MODE`, `deleteAllTargets`, and `addTarget` on the character, then `PERFORMALL` and `forceTarget`.
 
 | Function | What it does | Log |
 | --- | --- | --- |
@@ -50,6 +50,10 @@ TEST opens Training with the costume you are editing.
 ### Test setup threw
 
 The camera stayed normal and CPUs stayed at 1. `applyTestTrainingDefaults` threw `ReferenceError: Error #1069` every frame because `stageData.HUD` is private. The menu is `GameController.hud`. The zoom target is the character, because `Players[0]` is the sandbag.
+
+### Zoom before the spawn
+
+Pit was still at `0,371` and the log line was `px=0 py=371`, before `Pit initialized.` The sandbag loaded after that and stayed visible. `applyTestTrainingDefaults` now waits until `X` and `Y` match `x_start` and `y_start`, then hides the sandbag and snaps the zoom.
 
 ## References
 
