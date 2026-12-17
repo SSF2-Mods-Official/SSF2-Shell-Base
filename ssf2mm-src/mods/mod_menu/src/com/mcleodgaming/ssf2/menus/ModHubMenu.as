@@ -19,6 +19,7 @@ package com.mcleodgaming.ssf2.menus
 	import flash.text.TextFormat;
 	import flash.text.TextFormatAlign;
 	import flash.utils.getTimer;
+	import flash.utils.setTimeout;
 
 	import ssf2mm.shared.EngineRefs;
 
@@ -232,8 +233,8 @@ package com.mcleodgaming.ssf2.menus
 		{
 			var labels:Array;
 			var presses:Array;
-			labels = ["Turn mods on/off", "Edit stage select screen", "Edit character select screen", "Change menu background", "Change menu music", "Manage game intros"];
-			presses = [onMods, onStage, onCss, onBackground, onMenuMusic, onIntros];
+			labels = ["Turn mods on/off", "Edit stage select screen", "Edit character select screen", "Change menu background", "Change menu music", "Manage game intros", "Announcer & SFX"];
+			presses = [onMods, onStage, onCss, onBackground, onMenuMusic, onIntros, onAudioPacks];
 			buildRows(labels, presses, onBack);
 		}
 
@@ -349,8 +350,8 @@ package com.mcleodgaming.ssf2.menus
 		{
 			var view:int;
 			var origin:Number;
-			view = (m_page == "mods" || m_page == "intros") ? 6 : 7;
-			origin = (m_page == "mods" || m_page == "intros") ? HubRows.modsOrigin() : -120;
+			view = (m_page == "mods" || m_page == "intros" || m_page == "audio") ? 6 : 7;
+			origin = (m_page == "mods" || m_page == "intros" || m_page == "audio") ? HubRows.modsOrigin() : -120;
 			if (!m_list)
 			{
 				return;
@@ -388,7 +389,7 @@ package com.mcleodgaming.ssf2.menus
 
 		private function placeGroup():void
 		{
-			if (!m_group || (m_page != "mods" && m_page != "intros"))
+			if (!m_group || (m_page != "mods" && m_page != "intros" && m_page != "audio"))
 			{
 				return;
 			};
@@ -838,6 +839,26 @@ package com.mcleodgaming.ssf2.menus
 				};
 				return "";
 			};
+			if (m_page == "audio")
+			{
+				if (index == 0)
+				{
+					return "Cycle active Announcer pack (or Default). Drop .swf or .mp3 files in expansions/announcer/<Name>/.";
+				};
+				if (index == 1)
+				{
+					return "Cycle active SFX pack (or Default). Drop .swf or .mp3 files in expansions/sfx/<Name>/.";
+				};
+				if (index == 2)
+				{
+					return "Open expansions/announcer in Explorer to add custom announcer packs.";
+				};
+				if (index == 3)
+				{
+					return "Open expansions/sfx in Explorer to add custom SFX packs.";
+				};
+				return "";
+			};
 			return HubRows.blurb(index);
 		}
 
@@ -850,6 +871,152 @@ package com.mcleodgaming.ssf2.menus
 		{
 			SoundQueue.instance.playSoundEffect("menu_select");
 			showIntrosList(0);
+		}
+
+		private function onAudioPacks(e:MouseEvent = null):void
+		{
+			SoundQueue.instance.playSoundEffect("menu_select");
+			showAudioPacksPage(0);
+		}
+
+		private function scanAudioPackNames(category:String):Array
+		{
+			var out:Array = [];
+			try
+			{
+				var dir:File = File.applicationDirectory.resolvePath("expansions/" + category);
+				if (dir && dir.exists && dir.isDirectory)
+				{
+					var entries:Array = dir.getDirectoryListing();
+					for (var i:int = 0; i < entries.length; i++)
+					{
+						var sub:File = entries[i] as File;
+						if (!sub || !sub.isDirectory)
+						{
+							continue;
+						};
+						var name:String = String(sub.name || "");
+						if (!name || name.charAt(0) == "." || name.charAt(0) == "_")
+						{
+							continue;
+						};
+						out.push(name);
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			out.sort(Array.CASEINSENSITIVE);
+			return out;
+		}
+
+		private function showAudioPacksPage(focusIdx:int = 0):void
+		{
+			clearIntroPanel();
+			var prefs:Object = readBootPrefsObj();
+			var annPacks:Array = scanAudioPackNames("announcer");
+			var sfxPacks:Array = scanAudioPackNames("sfx");
+			var curAnn:String = prefs.announcerPack ? String(prefs.announcerPack) : "";
+			var curSfx:String = prefs.sfxPack ? String(prefs.sfxPack) : "";
+			if (curAnn && annPacks.indexOf(curAnn) < 0) curAnn = "";
+			if (curSfx && sfxPacks.indexOf(curSfx) < 0) curSfx = "";
+
+			var labels:Array = [
+				"Announcer: " + (curAnn || "Default"),
+				"SFX: " + (curSfx || "Default"),
+				"Open announcer folder",
+				"Open SFX folder"
+			];
+			var presses:Array = [
+				function (e:MouseEvent = null):void
+				{
+					var opts:Array = [""].concat(annPacks);
+					var idx:int = opts.indexOf(curAnn);
+					var next:String = String(opts[(idx + 1) % opts.length]);
+					var p:Object = readBootPrefsObj();
+					p.announcerPack = next;
+					writeBootPrefsObj(p);
+					reloadAudioPacksAndPreview("narrator_choose");
+					showAudioPacksPage(0);
+				},
+				function (e:MouseEvent = null):void
+				{
+					var opts:Array = [""].concat(sfxPacks);
+					var idx:int = opts.indexOf(curSfx);
+					var next:String = String(opts[(idx + 1) % opts.length]);
+					var p:Object = readBootPrefsObj();
+					p.sfxPack = next;
+					writeBootPrefsObj(p);
+					reloadAudioPacksAndPreview("menu_select");
+					showAudioPacksPage(1);
+				},
+				function (e:MouseEvent = null):void
+				{
+					SoundQueue.instance.playSoundEffect("menu_select");
+					try
+					{
+						var adir:File = writableAppFile("expansions/announcer");
+						if (!adir.exists) adir.createDirectory();
+						adir.openWithDefaultApplication();
+					}
+					catch (openErr:*)
+					{
+						EngineRefs.gameLog("[mod_menu] open announcer folder err " + openErr);
+					};
+				},
+				function (e:MouseEvent = null):void
+				{
+					SoundQueue.instance.playSoundEffect("menu_select");
+					try
+					{
+						var sdir:File = writableAppFile("expansions/sfx");
+						if (!sdir.exists) sdir.createDirectory();
+						sdir.openWithDefaultApplication();
+					}
+					catch (openErr:*)
+					{
+						EngineRefs.gameLog("[mod_menu] open sfx folder err " + openErr);
+					};
+				}
+			];
+
+			m_page = "audio";
+			buildRows(labels, presses, onHub);
+			placeGroup();
+			focusIndex(focusIdx);
+			EngineRefs.gameLog("[mod_menu] screen=audio ann=" + (curAnn || "Default") + " sfx=" + (curSfx || "Default"));
+		}
+
+		private function reloadAudioPacksAndPreview(soundId:String):void
+		{
+			if (!m_host)
+			{
+				setTimeout(function ():void
+				{
+					try { SoundQueue.instance.playSoundEffect(soundId); } catch (sndErr:*) {};
+				}, 150);
+				return;
+			}
+			var played:Boolean = false;
+			var onReady:Function = null;
+			var playOnce:Function = function ():void
+			{
+				if (played) return;
+				played = true;
+				if (onReady != null)
+				{
+					try { m_host.removeEventListener("audio_packs.ready", onReady); } catch (rmErr:*) {};
+				}
+				try { SoundQueue.instance.playSoundEffect(soundId); } catch (sndErr:*) {};
+			};
+			onReady = function (ev:* = null):void
+			{
+				playOnce();
+			};
+			try { m_host.addEventListener("audio_packs.ready", onReady); } catch (addErr:*) {};
+			try { m_host.emit("audio_packs.reload"); } catch (evErr:*) {};
+			setTimeout(playOnce, 500);
 		}
 
 		private function readBootPrefsObj():Object

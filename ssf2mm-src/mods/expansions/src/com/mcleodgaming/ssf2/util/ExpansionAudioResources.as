@@ -20,6 +20,14 @@ package com.mcleodgaming.ssf2.util
       public static const FALLBACK_REL:String = "data/ssf2mm/templates/narrator_expansion.mp3";
       private static const FALLBACK_STATS:String = "__expansion_fallback__";
       private static var m_announcerPlayLogged:Object = {};
+      private static var m_announcerPackName:String = "";
+      private static var m_sfxPackName:String = "";
+      private static var m_announcerDomains:Array = [];
+      private static var m_sfxDomains:Array = [];
+      private static var m_announcerMp3s:Object = {};
+      private static var m_sfxMp3s:Object = {};
+      private static var m_packLoaders:Array = [];
+      private static var m_reloadSeq:int = 0;
 
       public static function getExpansionAnnouncerId(statsName:String) : String
       {
@@ -49,18 +57,288 @@ package com.mcleodgaming.ssf2.util
          if(soundName.indexOf("narrator_") == 0)
          {
             key = soundName.substring(9);
+            sound = soundForAnnouncerKey(key);
+            if(Boolean(sound))
+            {
+               m_announcerPlayLogged[soundName] = true;
+               return sound;
+            }
+            return tryGetFromPack(soundName, m_announcerMp3s, m_announcerDomains);
          }
-         else if(soundName.indexOf("taunt_") == 0)
+         if(soundName.indexOf("taunt_") == 0)
          {
             key = soundName.substring(6);
+            sound = soundForAnnouncerKey(key);
+            m_announcerPlayLogged[soundName] = true;
+            return sound;
          }
-         else
+         if(isAnnouncerSoundName(soundName))
          {
-            return null;
+            return tryGetFromPack(soundName, m_announcerMp3s, m_announcerDomains);
          }
-         sound = soundForAnnouncerKey(key);
-         m_announcerPlayLogged[soundName] = true;
-         return sound;
+         if(isSfxEligibleSoundName(soundName))
+         {
+            return tryGetFromPack(soundName, m_sfxMp3s, m_sfxDomains);
+         }
+         return null;
+      }
+
+      private static function isAnnouncerSoundName(soundName:String) : Boolean
+      {
+         return soundName.indexOf("narrator_") == 0
+            || soundName == "ssf2_congratulations"
+            || soundName == "ssf2_game_over"
+            || soundName == "ssf2_wow_incredible";
+      }
+
+      private static function isSfxEligibleSoundName(soundName:String) : Boolean
+      {
+         if(!soundName)
+         {
+            return false;
+         }
+         if(isAnnouncerSoundName(soundName))
+         {
+            return false;
+         }
+         if(soundName.indexOf("taunt_") == 0 || soundName.indexOf("bgm_") == 0 || soundName.indexOf("Main_") == 0)
+         {
+            return false;
+         }
+         return true;
+      }
+
+      private static function tryGetFromPack(soundName:String, mp3s:Object, domains:Array) : Sound
+      {
+         var low:String = soundName.toLowerCase();
+         if(mp3s && mp3s[low] is Sound)
+         {
+            return mp3s[low] as Sound;
+         }
+         if(domains)
+         {
+            for(var i:int = 0; i < domains.length; i++)
+            {
+               var dom:ApplicationDomain = domains[i] as ApplicationDomain;
+               if(dom && dom.hasDefinition(soundName))
+               {
+                  try
+                  {
+                     var cls:Class = dom.getDefinition(soundName) as Class;
+                     if(cls)
+                     {
+                        return new cls() as Sound;
+                     }
+                  }
+                  catch(err:*)
+                  {
+                  }
+               }
+            }
+         }
+         return null;
+      }
+
+      public static function reloadAudioPacks() : void
+      {
+         var i:int;
+         m_reloadSeq++;
+         var seq:int = m_reloadSeq;
+         var pending:Object = {"count": 0};
+         for(i = 0; i < m_packLoaders.length; i++)
+         {
+            try
+            {
+               var oldLoader:Loader = m_packLoaders[i] as Loader;
+               if(oldLoader)
+               {
+                  oldLoader.unloadAndStop(false);
+               }
+            }
+            catch(unloadErr:*)
+            {
+            }
+         }
+         m_packLoaders = [];
+         m_announcerDomains = [];
+         m_sfxDomains = [];
+         m_announcerMp3s = {};
+         m_sfxMp3s = {};
+         m_announcerPackName = "";
+         m_sfxPackName = "";
+
+         try
+         {
+            var f:File = File.applicationDirectory.resolvePath("expansions/state/boot.json");
+            if(f && f.exists)
+            {
+               var s:FileStream = new FileStream();
+               s.open(f, FileMode.READ);
+               var raw:String = s.readUTFBytes(s.bytesAvailable);
+               s.close();
+               var obj:Object = JSON.parse(raw) || {};
+               var ann:String = obj.announcerPack ? String(obj.announcerPack) : "";
+               var sfx:String = obj.sfxPack ? String(obj.sfxPack) : "";
+               if(ann && ann.toLowerCase() != "default")
+               {
+                  m_announcerPackName = ann;
+               }
+               if(sfx && sfx.toLowerCase() != "default")
+               {
+                  m_sfxPackName = sfx;
+               }
+            }
+         }
+         catch(bootErr:*)
+         {
+         }
+
+         if(m_announcerPackName)
+         {
+            loadAudioPackFolder("expansions/announcer/" + m_announcerPackName, m_announcerDomains, m_announcerMp3s, seq, pending);
+         }
+         if(m_sfxPackName)
+         {
+            loadAudioPackFolder("expansions/sfx/" + m_sfxPackName, m_sfxDomains, m_sfxMp3s, seq, pending);
+         }
+         GameLog.write("[audio_packs] loaded announcer=" + (m_announcerPackName || "default") + " sfx=" + (m_sfxPackName || "default"));
+         if(pending.count <= 0)
+         {
+            try
+            {
+               ModHost.emit("audio_packs.ready");
+            }
+            catch(readyErr:*)
+            {
+            }
+         }
+      }
+
+      private static function loadAudioPackFolder(relDir:String, domainsOut:Array, mp3sOut:Object, seq:int, pending:Object) : void
+      {
+         try
+         {
+            var dir:File = File.applicationDirectory.resolvePath(relDir);
+            if(!dir || !dir.exists || !dir.isDirectory)
+            {
+               return;
+            }
+            var entries:Array = dir.getDirectoryListing();
+            for(var i:int = 0; i < entries.length; i++)
+            {
+               var file:File = entries[i] as File;
+               if(!file || file.isDirectory)
+               {
+                  continue;
+               }
+               var name:String = file.name;
+               var dot:int = name.lastIndexOf(".");
+               if(dot <= 0)
+               {
+                  continue;
+               }
+               var stem:String = name.substring(0, dot);
+               var ext:String = name.substring(dot + 1).toLowerCase();
+               if(ext == "mp3")
+               {
+                  try
+                  {
+                     var ms:FileStream = new FileStream();
+                     ms.open(file, FileMode.READ);
+                     var mbytes:ByteArray = new ByteArray();
+                     ms.readBytes(mbytes);
+                     ms.close();
+                     if(mbytes.length >= 4)
+                     {
+                        mbytes.position = 0;
+                        var snd:Sound = new Sound();
+                        snd.loadCompressedDataFromByteArray(mbytes, mbytes.length);
+                        if(snd.length > 0)
+                        {
+                           mp3sOut[stem.toLowerCase()] = snd;
+                        }
+                     }
+                  }
+                  catch(mp3Err:*)
+                  {
+                  }
+               }
+               else if(ext == "swf")
+               {
+                  try
+                  {
+                     var ss:FileStream = new FileStream();
+                     ss.open(file, FileMode.READ);
+                     var sbytes:ByteArray = new ByteArray();
+                     ss.readBytes(sbytes);
+                     ss.close();
+                     if(sbytes.length >= 8)
+                     {
+                        var loader:Loader = new Loader();
+                        m_packLoaders.push(loader);
+                        pending.count = pending.count + 1;
+                        (function(ldr:Loader, outArr:Array):void
+                        {
+                           var finishOne:Function = function(ok:Boolean):void
+                           {
+                              if(seq != m_reloadSeq)
+                              {
+                                 return;
+                              }
+                              if(ok)
+                              {
+                                 try
+                                 {
+                                    if(ldr.contentLoaderInfo && ldr.contentLoaderInfo.applicationDomain)
+                                    {
+                                       outArr.push(ldr.contentLoaderInfo.applicationDomain);
+                                    }
+                                 }
+                                 catch(domErr:*)
+                                 {
+                                 }
+                              }
+                              pending.count = pending.count - 1;
+                              if(pending.count <= 0)
+                              {
+                                 try
+                                 {
+                                    ModHost.emit("audio_packs.ready");
+                                 }
+                                 catch(readyErr:*)
+                                 {
+                                 }
+                              }
+                           };
+                           ldr.contentLoaderInfo.addEventListener(Event.COMPLETE, function(ev:Event):void
+                           {
+                              finishOne(true);
+                           });
+                           ldr.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function(ev:IOErrorEvent):void
+                           {
+                              finishOne(false);
+                           });
+                        })(loader, domainsOut);
+                        var ctx:LoaderContext = new LoaderContext(false, new ApplicationDomain(null));
+                        try
+                        {
+                           ctx["allowCodeImport"] = true;
+                        }
+                        catch(acErr:*)
+                        {
+                        }
+                        loader.loadBytes(sbytes, ctx);
+                     }
+                  }
+                  catch(swfErr:*)
+                  {
+                  }
+               }
+            }
+         }
+         catch(dirErr:*)
+         {
+         }
       }
 
       /** CSS asks for taunt_<roster id>. The mp3 is stored under the SWF stats name. */
