@@ -1,24 +1,12 @@
 # Mod Menu
 
-Press **F1** in-game. Other mods register rows with:
+Open **Options** in-game and select the **Mods** hub button alongside Sound, Quality, and Controls.
 
-```
-host.emit("mod_menu.register", {
-  id: "my_tool",
-  label: "My Tool",
-  section: "Modes",           // sort bucket / header
-  notes: "Billboard help text shown when hovered",
-  guide: false,               // true = non-selectable hint row
-  visible: optionalFn,        // Function():Boolean
-  onSelect: myFn,
-  nowPlaying: optionalFn,     // Function():String — upper-right song
-  onNowPlaying: optionalFn    // open music player when song clicked
-});
-host.emit("mod_menu.unregister", { id: "my_tool" });
-```
+The hub offers four choices inside Options while keeping the header and footer visible:
 
-`host.emit("mod_menu.open")` opens the menu. The menu emits `mod_menu.ready` after boot; register rows then if you load late.
+- **Mods** — lists non-essential installed packs and toggles them on or off. Toggling a pack reloads mods and reopens the menu. Essential packs are skipped so they stay on.
+- **Stage Editor** — opens Stage Select in edit mode (`stage_editor.open` with `hub: true`).
+- **Character Select Editor** — opens Character Select in edit mode (`css_editor.open` with `hub: true`).
+- **Menu Background** — opens the background picker (`menu_background.hubPick`).
 
-Esc / F1 / B closes. Input is blocked while open. A secondary open key (keyboard or controller button) can be bound from the menu; it is saved as `mod_menu.hotkey`.
-
-The **Mods** section lists installed packs. Select one to turn it on or off. Essential packs stay on. Toggling reloads mods and reopens this menu.
+`host.emit("mod_menu.open")` reopens the hub programmatically.

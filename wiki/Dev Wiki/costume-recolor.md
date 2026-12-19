@@ -84,7 +84,7 @@ When an expansion has no SWF `costume_data`, no `costumes.json`, and no `costume
 
 ## Leftover colors
 
-The pack **Leftover colors get recolored to base** lives in `expansions/mods/leftover_base_recolor`. Packs in that folder are not essential, so F1 can turn this one off. `enabledByDefault` is false. `info.json` has no `enabled` field, so that default is what the toggle starts from.
+The pack **Leftover colors get recolored to base** lives in `expansions/mods/leftover_base_recolor`. Packs in that folder are not essential, so **Options → Mods** can turn this one off. `enabledByDefault` is false. `info.json` has no `enabled` field, so that default is what the toggle starts from.
 
 `LeftoverBase.mergeBlock` copies the active pairs, then appends a base pair when that source is a recolor on the base and not a recolor on the active block. An active pair wins. `LeftoverBase.fillFromBase` runs that merge on `paletteSwap` and `paletteSwapPA`. A costume flagged `base` is left as it is.
 
@@ -125,7 +125,7 @@ That fill was applied once to `Documents/SSF2 Custom Colors/bowser.json`. The sa
 
 From `leftover_base_recolor/fixture`, compile with `mxmlc -load-config+=air-config.xml -source-path=. -source-path=../src -output LeftoverBaseFixture.swf LeftoverBaseFixture.as`, then `adl -nodebug LeftoverBaseFixture-app.xml .`. `%APPDATA%\LeftoverBaseFixture\Local Store\leftover-base-fixture.txt` says `OK`. The fixture calls `fixLists` and `applyList`. Those are the functions the boot scan and `COSTUME_LIST_MERGE` call. The original costume object stays unchanged, which is the disabled path.
 
-In the game, turn the pack on from F1. It is off until then. A full quit loads `leftover_base_recolor/mod.swf` and `data/ssf2mm/expansions/mod.swf`. `getMergedCostumeList` runs `COSTUME_LIST_MERGE`. The log `[leftover_base] scan chars= fixed=` has `fixed` above 0 when any costume gained a pair. Pick an alternate whose code skips a base recolor. The portrait and the fighter both use that JSON. A custom color also logs `[leftover_base] apply name= customs=` with a count above 0.
+In the game, turn the pack on from **Options → Mods**. It is off until then. A full quit loads `leftover_base_recolor/mod.swf` and `data/ssf2mm/expansions/mod.swf`. `getMergedCostumeList` runs `COSTUME_LIST_MERGE`. The log `[leftover_base] scan chars= fixed=` has `fixed` above 0 when any costume gained a pair. Pick an alternate whose code skips a base recolor. The portrait and the fighter both use that JSON. A custom color also logs `[leftover_base] apply name= customs=` with a count above 0.
 
 For a beta pack with no SWF `costume_data` and no `costumes.json` (even with a legacy `costumes.hue.skip`), boot writes the list. Log: `costumes id=<id> n=10 via=adjust-beta`. In match, Ext calls that read `getPaletteSwapData().paletteSwapPA.replacements[i]` must not throw #1009.
 

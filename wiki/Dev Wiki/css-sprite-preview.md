@@ -14,7 +14,7 @@ group: Characters
 | Pack | Not in the shell. Source is gitignored under `ssf2mm-src/mods/css_sprite_preview`. |
 | Source | `SSF2 Shell Base/ssf2mm-src/mods/css_sprite_preview` |
 | Entry | `CssSpritePreviewMod` |
-| Default | **Disabled** (`info.json` `enabled: false`). Boot logs `disabled via=info`; F1 Display can turn it back on |
+| Default | **Disabled** (`info.json` `enabled: false`). Boot logs `disabled via=info`; **Manage Mods** / **Options → Mods** can turn it back on |
 | Related | [Classic clear preview](classic-clear-preview.md), [Expansion character folder](expansion-character-folder.md), [Where things are](where-things-are.md) |
 
 Essential ModHost pack (not `expansions/mods`), but **off by default**. Expansion mods fail the security check for `FileStream` / `loadBytes`. When enabled (Manage Mods), Character Select shows an animated fighter in the player box. Hold **TAUNT** ~2s for the moveset playground. Clear-screen / folder PNG positioning is [Classic clear preview](classic-clear-preview.md) on **JUMP2**.
@@ -35,7 +35,7 @@ Essential ModHost pack (not `expansions/mods`), but **off by default**. Expansio
 2. Character Select → pick a character (fighter appears in the player box).
 3. Hold **TAUNT** for playground; START / Esc exits.
 
-F1 → Display → CSS Sprite Preview toggles the feature. Click-and-drag is `info.json` setting `clickDrag`.
+Toggle the feature from **Manage Mods** (or **Options → Mods**). Click-and-drag is `info.json` setting `clickDrag`.
 
 ## How it works
 

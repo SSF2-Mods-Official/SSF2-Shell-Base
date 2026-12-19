@@ -1,6 +1,6 @@
 # CSS Editor
 
-Press **F1** → **Edit Character Select**, or the **Edit** button in the header, just left of the controls and gamepad icons.
+Open **Options → Mods → Character Select Editor**, or the **Edit** button in the header, just left of the controls and gamepad icons.
 
 The editor works on the roster portraits (`{id}_select`). While editing, the header and P1–P4 panels hide and the menu background stays. A gamepad hand uses Attack or Start to press the buttons, grab a portrait, mark one for removal, or choose an Add portrait.
 

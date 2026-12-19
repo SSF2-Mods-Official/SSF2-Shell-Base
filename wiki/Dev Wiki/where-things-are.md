@@ -12,16 +12,16 @@ group: Build
 | Where things are |
 | --- |
 | Engine edits | `SSF2 Shell Base/patches/engine2`, then `shellbase.py build` |
-| Engine output | `SSF2 Shell Base/Build/data/engine/engine2.swf` |
+| Engine output | `../SSF2 Mod Manager Test Build/SSF2 Shell/data/engine/engine2.swf` |
 | Built-in pack source | `SSF2 Shell Base/ssf2mm-src/mods/<pack id>` |
-| Built-in pack output | `SSF2 Shell Base/shell/data/ssf2mm/<pack id>.swf`, copied to `Build` |
+| Built-in pack output | `SSF2 Shell Base/shell/data/ssf2mm/<pack id>.swf`, copied to the tester `SSF2 Shell/data/ssf2mm` |
 | Optional mod source | `SSF2 Shell Base/Build/expansions/mods` |
 | Runtime state | `SSF2 Shell Base/Build/expansions/state` |
 | Player data | `SSF2 Shell Base/Build/expansions/user` |
 | Wiki | `runtime/shell-dev/docs` |
 | Related | Wiki |
 
-Make Mods → **Modding Tools** decompiles a SWF and compiles a folder or a mod. Linkage names in a played character SWF are listed with JPEXS FFDec. Palette Maker has `ssf2mm-src/mods/palette_maker/rebuild.bat` for a double-click compile. An engine change is a patch under `SSF2 Shell Base/patches/engine2`. `tools/shellbase.py build` writes `Build/data/engine/engine2.swf`. Mod source is `SSF2 Shell Base/ssf2mm-src/mods`. `tools/build-mod.ps1` compiles it. `build-lite.ps1` compiles engine2 into an existing folder and replaces only `data/ssf2mm`.
+Make Mods → **Modding Tools** decompiles a SWF and compiles a folder or a mod. Linkage names in a played character SWF are listed with JPEXS FFDec. Palette Maker has `ssf2mm-src/mods/palette_maker/rebuild.bat` for a double-click compile. An engine change is a patch under `SSF2 Shell Base/patches/engine2`. `tools/shellbase.py build` writes `../SSF2 Mod Manager Test Build/SSF2 Shell/data/engine/engine2.swf`. `play_out()` is that folder. Mod source is `SSF2 Shell Base/ssf2mm-src/mods`. `tools/build-mod.ps1` compiles it. `build-lite.ps1` compiles engine2 into an existing folder and replaces only `data/ssf2mm`.
 
 ## Contents
 
@@ -68,7 +68,7 @@ One mod: `tools/build-mod.ps1 <id>` compiles `ssf2mm-src/mods/<id>` with that fo
 
 ## Essential packs
 
-`discoverModsIn("data/ssf2mm", true)` marks those packs essential. `isModEnabled` stays true, and the F1 row says the pack stays on. `discoverModsIn("expansions/mods", false)` does not. The log is `[ModHost] found essential` or `[ModHost] found mod`. `enabledByDefault` starts an optional pack. An `info.json` field `enabled: false` hides it. Built-in packs have no `info.json`. Manage Mods reads `mod.json` and saves settings there (`ExpansionModsService.BuiltInEntry`).
+`discoverModsIn("data/ssf2mm", true)` marks those packs essential. `isModEnabled` stays true, and essential packs are skipped in the **Options → Mods** toggle list. `discoverModsIn("expansions/mods", false)` does not. The log is `[ModHost] found essential` or `[ModHost] found mod`. `enabledByDefault` starts an optional pack. An `info.json` field `enabled: false` hides it. Built-in packs have no `info.json`. Manage Mods reads `mod.json` and saves settings there (`ExpansionModsService.BuiltInEntry`).
 
 | Pack | Entry class | Parts |
 | --- | --- | --- |
