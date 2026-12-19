@@ -93,7 +93,7 @@ package
 				return null;
 			};
 			wireApi(mc, id);
-			list = [];
+			var rawRows:Array = [];
 			n = 1;
 			while (("getChar" + n) in mc)
 			{
@@ -103,12 +103,109 @@ package
 				{
 					break;
 				};
-				// Folder id remaps only getChar1 (base form). getChar2+ keep the SWF
-				// statsName so Hyper/Super forms do not overwrite the base id.
-				list.push(V09bStats.transform(row, V09bActor, n == 1 ? id : null));
+				rawRows.push(row);
 				n++;
 			};
+			list = remapForms(rawRows, id);
 			EngineRefs.gameLog("[v09b] characters id=" + id + " n=" + list.length);
+			return list;
+		}
+
+		/**
+		 * Remaps base and secondary form statsName / normalStats_id / specialStats_id / deathSwitch_id
+		 * so 0.9b multi-form characters (e.g. All Star Sonic's "sonic" + "supersonic") do not collide
+		 * with vanilla Beta fighters or freeze on endFinalForm().
+		 */
+		public static function remapForms(rawRows:Array, id:String):Array
+		{
+			var list:Array = [];
+			var secondaryNames:Object = {};
+			var formMap:Object = {};
+			var k:int;
+			var row:Object;
+			var cData:Object;
+			var baseOrig:String;
+			var baseNormal:String;
+			var origForm:String;
+			var mappedName:String;
+			if (!rawRows || rawRows.length == 0)
+			{
+				return list;
+			};
+			for (k = 1; k < rawRows.length; k++)
+			{
+				row = rawRows[k];
+				cData = row ? row.cData : null;
+				if (cData && cData.statsName)
+				{
+					secondaryNames[String(cData.statsName)] = true;
+				};
+			};
+			if (id && rawRows[0] && rawRows[0].cData)
+			{
+				baseOrig = String(rawRows[0].cData.statsName || "");
+				if (baseOrig)
+				{
+					formMap[baseOrig] = id;
+				};
+				baseNormal = String(rawRows[0].cData.normalStats_id || "");
+				if (baseNormal && !secondaryNames[baseNormal])
+				{
+					formMap[baseNormal] = id;
+				};
+			};
+			for (k = 1; k < rawRows.length; k++)
+			{
+				row = rawRows[k];
+				cData = row ? row.cData : null;
+				origForm = cData && cData.statsName ? String(cData.statsName) : "";
+				if (origForm && id)
+				{
+					if (origForm.indexOf(id + "_") != 0 && origForm != id)
+					{
+						formMap[origForm] = id + "__" + origForm;
+					}
+					else
+					{
+						formMap[origForm] = origForm;
+					};
+				};
+			};
+			for (k = 0; k < rawRows.length; k++)
+			{
+				row = rawRows[k];
+				cData = row ? row.cData : null;
+				if (k == 0)
+				{
+					mappedName = id;
+				}
+				else
+				{
+					mappedName = cData && cData.statsName && formMap[String(cData.statsName)]
+						? String(formMap[String(cData.statsName)])
+						: null;
+				};
+				if (cData)
+				{
+					if (cData.normalStats_id && formMap[String(cData.normalStats_id)])
+					{
+						cData.normalStats_id = formMap[String(cData.normalStats_id)];
+					}
+					else if (k == 0 && id && cData.normalStats_id && !secondaryNames[String(cData.normalStats_id)])
+					{
+						cData.normalStats_id = id;
+					};
+					if (cData.specialStats_id && formMap[String(cData.specialStats_id)])
+					{
+						cData.specialStats_id = formMap[String(cData.specialStats_id)];
+					};
+					if (cData.deathSwitch_id && formMap[String(cData.deathSwitch_id)])
+					{
+						cData.deathSwitch_id = formMap[String(cData.deathSwitch_id)];
+					};
+				};
+				list.push(V09bStats.transform(row, V09bActor, mappedName));
+			};
 			return list;
 		}
 
@@ -164,7 +261,7 @@ package
 		 * Engine triggerFSCutscene asks for LinkageID + "_hud". 0.9b ports often keep the
 		 * base character's name (Spider-Man ships "falcon_hud"). Find the SWF's own *_hud clip.
 		 */
-		public static function fsHud(linkage:String):MovieClip
+		public static function fsHud(linkage:String, fallbackId:String = null):MovieClip
 		{
 			var name:String;
 			var resource:*;
@@ -172,9 +269,25 @@ package
 			var names:*;
 			var i:int;
 			var n:String;
-			if (!linkage)
+			var huds:Array;
+			var lowerLink:String;
+			var lastUnderscore:int;
+			var tailToken:String;
+			var baseName:String;
+			var bestName:String;
+			var bestLen:int;
+			if (!linkage && !fallbackId)
 			{
 				return null;
+			};
+			if (!linkage)
+			{
+				linkage = fallbackId;
+			};
+			resource = EngineRefs.ResourceManager.getResourceByID(linkage);
+			if (!resource && fallbackId && fallbackId != linkage)
+			{
+				resource = EngineRefs.ResourceManager.getResourceByID(fallbackId);
 			};
 			name = s_hudNames[linkage];
 			if (name == null)
@@ -182,19 +295,47 @@ package
 				name = "";
 				try
 				{
-					resource = EngineRefs.ResourceManager.getResourceByID(linkage);
 					domain = (resource && resource.MC && resource.MC.loaderInfo) ? resource.MC.loaderInfo.applicationDomain as ApplicationDomain : null;
 					if (domain)
 					{
+						huds = [];
 						names = domain["getQualifiedDefinitionNames"]();
 						for (i = 0; i < names.length; i++)
 						{
 							n = String(names[i]);
 							if (n.length > 4 && n.lastIndexOf("_hud") == n.length - 4)
 							{
-								name = n;
-								break;
+								huds.push(n);
 							};
+						};
+						if (huds.length > 0)
+						{
+							lowerLink = linkage.toLowerCase();
+							lastUnderscore = lowerLink.lastIndexOf("_");
+							tailToken = lastUnderscore >= 0 ? lowerLink.substr(lastUnderscore + 1) : "";
+							bestName = "";
+							bestLen = -1;
+							for (i = 0; i < huds.length; i++)
+							{
+								n = String(huds[i]);
+								baseName = n.substring(0, n.length - 4).toLowerCase();
+								if (baseName == lowerLink)
+								{
+									bestName = n;
+									break;
+								};
+								if (tailToken.length > 0 && baseName == tailToken)
+								{
+									bestName = n;
+									bestLen = 1000000;
+								}
+								else if (bestLen < baseName.length && lowerLink.indexOf(baseName) >= 0)
+								{
+									bestName = n;
+									bestLen = baseName.length;
+								};
+							};
+							name = bestName.length > 0 ? bestName : String(huds[0]);
 						};
 					};
 				}
@@ -209,7 +350,7 @@ package
 			{
 				return null;
 			};
-			return clipInDomain(EngineRefs.ResourceManager.getResourceByID(linkage), name);
+			return clipInDomain(resource, name);
 		}
 
 		public static function clipInDomain(resource:*, linkage:String):MovieClip

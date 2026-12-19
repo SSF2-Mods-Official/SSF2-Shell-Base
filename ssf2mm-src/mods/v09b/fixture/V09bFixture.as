@@ -99,6 +99,11 @@ package
 			var betaExt:Object = {$ext: {getAPI: function():* { return {owner: betaOwner}; }}};
 			expect("beta ext engineOf", V09bApi.engineOf(betaExt) === betaOwner);
 			expect("beta ext projectileByClip", V09bApi.projectileByClip(betaClip, [betaExt]) === betaOwner);
+			var sonicBase:Object = {cData: {statsName: "sonic", normalStats_id: "sonic", specialStats_id: "supersonic"}};
+			var sonicSuper:Object = {cData: {statsName: "supersonic", normalStats_id: "sonic", specialStats_id: "supersonic"}};
+			var sonicForms:Array = V09bLoad.remapForms([sonicBase, sonicSuper], "allstarsonic");
+			expect("form remap base", sonicForms[0].cData.statsName === "allstarsonic" && sonicForms[0].cData.normalStats_id === "allstarsonic" && sonicForms[0].cData.specialStats_id === "allstarsonic__supersonic");
+			expect("form remap super", sonicForms[1].cData.statsName === "allstarsonic__supersonic" && sonicForms[1].cData.normalStats_id === "allstarsonic" && sonicForms[1].cData.specialStats_id === "allstarsonic__supersonic");
 			var cam:Object = V09bStage.camera({
 				x_start: 590,
 				y_start: 350,
