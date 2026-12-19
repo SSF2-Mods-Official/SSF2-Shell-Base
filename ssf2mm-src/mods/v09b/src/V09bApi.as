@@ -210,12 +210,27 @@ package
 			return engineOf(SSF2API.getCharacter(subject));
 		}
 
-		/** Engine sprite on an Ext. SandbagExt is sealed and has no owner. */
+		/** Engine sprite on an Ext or API wrapper. SandbagExt is sealed and has no owner. */
 		private static function spriteOf(api:*):*
 		{
+			var inner:*;
 			if (!api)
 			{
 				return null;
+			};
+			try
+			{
+				if (("$ext" in api) && api.$ext && ("getAPI" in api.$ext) && (api.$ext.getAPI is Function))
+				{
+					inner = api.$ext.getAPI();
+					if (inner && ("owner" in inner))
+					{
+						return inner.owner;
+					};
+				};
+			}
+			catch (err:*)
+			{
 			};
 			try
 			{
@@ -224,14 +239,14 @@ package
 					return api.owner;
 				};
 			}
-			catch (err:*)
+			catch (err2:*)
 			{
 			};
 			return null;
 		}
 
-		/** Ext → .owner (engine). Already-engine subjects pass through. */
-		private static function engineOf(subject:*):*
+		/** Ext → $ext.getAPI().owner / .owner (engine). Already-engine subjects pass through. */
+		public static function engineOf(subject:*):*
 		{
 			var api:*;
 			var owner:*;
@@ -247,12 +262,26 @@ package
 			};
 			try
 			{
+				if (("$ext" in subject) && subject.$ext && ("getAPI" in subject.$ext) && (subject.$ext.getAPI is Function))
+				{
+					api = subject.$ext.getAPI();
+					if (api && ("owner" in api) && api.owner)
+					{
+						return api.owner;
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			try
+			{
 				if ("owner" in subject && subject.owner)
 				{
 					return subject.owner;
 				};
 			}
-			catch (err:*)
+			catch (err2:*)
 			{
 			};
 			return subject;

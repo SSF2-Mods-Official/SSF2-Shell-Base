@@ -94,6 +94,11 @@ package
 			expect("egg mc", V09bApi.projectileByClip(egg, [eggActor]) === eggOwner);
 			expect("egg uid", V09bApi.s_projectileUid == 0);
 			expect("egg stat", ("getItemStats" in eggActor) == false);
+			var betaClip:MovieClip = new MovieClip();
+			var betaOwner:Object = {MC: betaClip, Stance: null, ProjectileArray: []};
+			var betaExt:Object = {$ext: {getAPI: function():* { return {owner: betaOwner}; }}};
+			expect("beta ext engineOf", V09bApi.engineOf(betaExt) === betaOwner);
+			expect("beta ext projectileByClip", V09bApi.projectileByClip(betaClip, [betaExt]) === betaOwner);
 			var cam:Object = V09bStage.camera({
 				x_start: 590,
 				y_start: 350,
