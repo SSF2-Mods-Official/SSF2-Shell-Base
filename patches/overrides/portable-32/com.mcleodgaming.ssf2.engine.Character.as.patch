@@ -27,6 +27,11 @@
 +      public var studioDeepPalettePaint:Boolean = false;
 =27
 +      private var m_cachedInheritProjectilePaint:Object;
+@@ 406 0 da39a3ee5e6b4b0d 4
++      private var m_attachedFPSHolders:Object;
++
++      private var m_fsCutsceneTarget:Character = null;
+=27
 @@ 570 0 da39a3ee5e6b4b0d 16
 +      private var m_v9bItemAliasLogged:Object;
 =27
@@ -80,6 +85,8 @@
 +         _loc4_.uid = m_uid;
 @@ 641 1 4e1b874756e5b1bb 1
 +         m_sizeRatio = param3.GameRef.SizeRatio;
+@@ 664 0 da39a3ee5e6b4b0d 1
++         this.m_attachedFPSHolders = null;
 @@ 690 1 6ec56380bcce7fa7 1
 +         this.m_expansion_id = this.m_playerSettings.character == "xp" ? int(this.m_playerSettings.expansion) : -1;
 @@ 732 1 f01abd8d833bc037 1
@@ -799,10 +806,65 @@
 +      override public function attachHealthBox(param1:String, param2:String, param3:String, param4:int = -1, param5:String = null, param6:int = -1) : void
 @@ 2596 1 fef8bb70ad0ded6f 1
 +         super.attachHealthBox(param1,param2,param3,param4,param5,param6);
+@@ 2599 1 44d21a11fe47d88b 5
++         if(!this.m_healthBoxMC)
+=610
+=2046
+=612
++         if(Boolean(STAGEDATA) && Boolean(STAGEDATA.GameRef) && STAGEDATA.GameRef.ScoreDisplay && Boolean(m_healthBoxMC.score))
+@@ 2603 1 63a3bdfd045e062a 4
++            if(Boolean(m_healthBoxMC.scoreLabel))
+=987
++               m_healthBoxMC.scoreLabel.visible = true;
+=989
+@@ 2605 1 2bb6c64614daebcc 1
++         if(Boolean(m_healthBoxMC.icon) && Boolean(m_healthBoxMC.icon.getChildByName("icon")))
 @@ 2607 1 bdefcd1b227182ba 1
 +            if(!(param4 > 0 && !ModeFeatures.hasFeature(ModeFeatures.IGNORE_TEAM_COSTUME,STAGEDATA.GameRef.GameMode)))
 @@ 2617 1 73bd54c4b218c6f3 1
 +            if(param4 < 0)
+@@ 2621 2 dc4c7bbae65c8445 8
++                  if(Boolean(m_healthBoxMC.damageBox))
+=1114
++                     Utils.tryToGotoAndStop(m_healthBoxMC.damageBox,"team-1");
+=1118
++                  if(Boolean(m_healthBoxMC.damageStrike))
+=1114
++                     Utils.tryToGotoAndStop(m_healthBoxMC.damageStrike,"team-1");
+=1118
+@@ 2626 1 5f429d1fea271932 1
++         if(Boolean(m_healthBoxMC.fsmeter))
+@@ 2628 15 ca1c27c252d607af 30
+=9575
+=987
+=3701
+=989
+=2826
+=987
+=9502
+=989
++            if(this.m_finalSmashMeterCharge >= 1)
+=987
++               if(Boolean(m_healthBoxMC.fsmeter.bar))
+=1112
++                  m_healthBoxMC.fsmeter.bar.gotoAndPlay("full");
+=1127
++               if(Boolean(m_healthBoxMC.fsmeter.fullcharge))
+=1112
++                  m_healthBoxMC.fsmeter.fullcharge.gotoAndPlay("on");
+=1127
+=989
+=2826
+=987
++               if(Boolean(m_healthBoxMC.fsmeter.bar))
+=1112
+=11842
+=1127
++               if(Boolean(m_healthBoxMC.fsmeter.fullcharge))
+=1112
+=11843
+=1127
+=989
 ## public function jumpIsPressed() : Boolean
 ## why: character switch: a ModPatch can reserve JUMP2 for switching so only JUMP/JUMP3 count as jump
 @@ 2663 1 03847869574a167f 5
@@ -2701,7 +2763,13 @@
 +                  else if(Boolean(this.m_pressedControls.C_UP) && !this.m_pressedControls.C_DOWN)
 @@ 7202 1 10ffc02739d0eeed 1
 +                  else if(!this.m_pressedControls.C_UP && Boolean(this.m_pressedControls.C_DOWN))
-@@ 7213 1 1ae5f2cade4d6a5d 1
+@@ 7211 1 6e65b2418d10a353 1
++            if(!m_attackData || m_attack.Frame == null || m_attackData.getAttack(m_attack.Frame) == null)
+@@ 7213 1 1ae5f2cade4d6a5d 5
+=7839
+=989
++            else if(inState(CState.ATTACKING) && m_attackData.getAttack(m_attack.Frame).ChargeRetain)
+=987
 +               if((Boolean(this.attackIsCharged(m_attack.Frame)) || (Boolean(this.attackButtonsPressed()) && m_attack.ExecTime > 0 && !m_attack.MustCharge || !m_attackData.getAttack(m_attack.Frame).ChargeInAir && m_attack.IsAirAttack) || Boolean(SpecialMode.modeEnabled(STAGEDATA.GameRef.LevelData.specialModes,SpecialMode.SSF1))) && !currentStanceFrameIs("attack") && !currentStanceFrameIs("attack2") && !currentStanceFrameIs(undefined))
 @@ 7295 1 6e778008ee84dad9 1
 +               if(m_attackData.getAttack(m_attack.Frame).ChargeTime <= 3 && Boolean(this.m_cStickUse) && !currentStanceFrameIs("attack") && !currentStanceFrameIs("attack2") && (Boolean(this.m_heldControls.BUTTON2) && m_attack.AttackType == 1 || Boolean(this.m_heldControls.BUTTON1) && m_attack.AttackType == 2 || Boolean(this.m_heldControls.GRAB)))
@@ -2832,14 +2900,16 @@
 +                        _loc18_ = STAGEDATA.HudForegroundRef.localToGlobal(_loc18_);
 +                        _loc18_ = STAGE.globalToLocal(_loc18_);
 +                        this.fireProjectile("fs_proj_2",_loc18_.x,_loc18_.y,true);
-@@ 7580 0 da39a3ee5e6b4b0d 4
-+               else if(Boolean(this.m_characterStats.V9B) && this.m_grabbed.length > 0 && !STAGEDATA.FSCutscene && !HasGrabBox)
+@@ 7574 0 da39a3ee5e6b4b0d 1
++                  this.updateCutscenePlaceholders();
+@@ 7579 0 da39a3ee5e6b4b0d 4
+=1127
++               else if(Boolean(this.m_characterStats.V9B) && !STAGEDATA.FSCutscene && !HasGrabBox && (this.m_grabbed.length > 0 || Boolean(this.m_sprite && this.m_sprite.stance && String(this.m_sprite.stance.currentLabel || "").toLowerCase().indexOf("cinematic") == 0)))
 =1112
 +                  this.triggerFSCutscene();
-=1127
 ## private function updateCutscenePlaceholders() : void
 ## why: private function updateCutscenePlaceholders() : void
-@@ 7587 5 cd567b019c309521 8
+@@ 7587 5 cd567b019c309521 37
 +         var _loc1_:int = 0;
 +         var _loc2_:MovieClip = null;
 +         var _loc3_:int = 0;
@@ -2848,51 +2918,144 @@
 +         _loc3_ = 0;
 +         _loc1_ = 0;
 +         _loc2_ = null;
-@@ 7594 2 aafd71982977ddc4 2
++         var _targets:* = this.m_grabbed;
++         if(_targets.length == 0 && Boolean(this.m_characterStats.V9B))
+=610
++            if(Boolean(this.m_fsCutsceneTarget) && !this.m_fsCutsceneTarget.inState(CState.DEAD))
+=987
++               _targets = [this.m_fsCutsceneTarget];
+=989
++            else if(Boolean(STAGEDATA) && Boolean(STAGEDATA.Characters))
+=987
++               var _bestChar:Character = null;
++               var _bestDist:Number = Number.MAX_VALUE;
++               for each(var _cand:Character in STAGEDATA.Characters)
+=1112
++                  if(_cand && _cand != this && !_cand.inState(CState.DEAD))
+=1114
++                     var _d:Number = Math.abs(_cand.X - this.X) + Math.abs(_cand.Y - this.Y);
++                     if(_d < _bestDist)
+=2157
++                        _bestDist = _d;
++                        _bestChar = _cand;
+=2162
+=1118
+=1127
++               if(_bestChar)
+=1112
++                  _targets = [_bestChar];
+=1127
+=989
+=612
+@@ 7594 4 f8fccfa115805160 4
 +            _loc3_ = 0;
-+            while(_loc3_ < this.m_grabbed.length)
-@@ 7599 3 7832fbe74e9f75cc 3
-+                  _loc2_ = this.m_attachedFPS["p" + (_loc1_ + 1) + "holder"];
-+                  _loc2_.gotoAndStop(this.m_grabbed[_loc3_].CurrentFrame);
-+                  if(Boolean(_loc2_.stance))
++            while(_loc3_ < _targets.length)            {
++               var _fpsInited:Boolean = false;
++               try
+@@ 7599 3 7832fbe74e9f75cc 10
++                  _fpsInited = Boolean(this.m_attachedFPS["initialized"]);
+=1127
++               catch(_fpsInitReadErr:*)
+=1112
++                  _fpsInited = this.m_attachedFPSHolders != null;
+=1127
++               _loc2_ = null;
++               if(_fpsInited)
+=1112
++                  try
 @@ 7603 1 a7a121d74f6b5376 1
-+                     _loc2_.stance.gotoAndStop(this.m_grabbed[_loc3_].Stance.currentFrame);
-@@ 7605 2 ac9a18803eecf1e0 2
-+                  this.m_grabbed[_loc3_].applyPalette(_loc2_);
-+                  if(Boolean(this.m_grabbed[_loc3_].PaletteSwapData))
-@@ 7608 1 8563b095e485abfb 1
-+                     Utils.replacePalette(_loc2_,this.m_grabbed[_loc3_].PaletteSwapData,2);
++                     _loc2_ = this.m_attachedFPS["p" + (_loc1_ + 1) + "holder"];
+@@ 7605 2 ac9a18803eecf1e0 1
++                  catch(_fpsGetErr:*)
+@@ 7608 1 8563b095e485abfb 33
++                     _loc2_ = this.m_attachedFPSHolders ? this.m_attachedFPSHolders[_loc1_] as MovieClip : null;
+=1118
++                  if(_loc2_)
+=1114
++                     var _slotMC:MovieClip = Boolean(this.m_attachedFPS["p" + (_loc1_ + 1)]) ? this.m_attachedFPS["p" + (_loc1_ + 1)] : this.m_attachedFPS["p1"];
++                     if(Boolean(_slotMC) && _loc2_.parent != _slotMC)
+=2157
++                        _slotMC.addChild(_loc2_);
+=2162
++                     if(Boolean(this.m_characterStats.V9B) && _targets[_loc3_].CurrentFrame != "hurt")
+=2157
++                        _loc2_.gotoAndStop("hurt");
++                        if(Boolean(_loc2_.stance))
+=2159
++                           _loc2_.stance.gotoAndStop(1);
+=2161
+=2162
+=4400
+=2157
++                        _loc2_.gotoAndStop(_targets[_loc3_].CurrentFrame);
++                        if(Boolean(_loc2_.stance))
+=2159
++                           _loc2_.stance.gotoAndStop(_targets[_loc3_].Stance.currentFrame);
+=2161
+=2162
++                     _targets[_loc3_].applyPalette(_loc2_);
++                     if(Boolean(_targets[_loc3_].PaletteSwapData))
+=2157
++                        Utils.replacePalette(_loc2_,_targets[_loc3_].PaletteSwapData,2);
+=2162
++                     _loc3_++;
++                     _loc1_ = (_loc1_ + 1) % 4;
++                     continue;
 @@ 7611 1 02f2d17ea42b40ef 1
-+               else if(this.m_grabbed[_loc3_].HasStance)
-@@ 7613 4 bac0b17aeeee5572 4
-+                  _loc2_ = ResourceManager.getLibraryMC(this.m_grabbed[_loc3_].LinkageName);
-+                  _loc2_.uid = this.m_grabbed[_loc3_].UID;
-+                  _loc2_.gotoAndStop(this.m_grabbed[_loc3_].CurrentFrame);
-+                  if(Boolean(_loc2_.stance))
-@@ 7618 1 a7a121d74f6b5376 1
-+                     _loc2_.stance.gotoAndStop(this.m_grabbed[_loc3_].Stance.currentFrame);
-@@ 7620 2 ac9a18803eecf1e0 2
-+                  this.m_grabbed[_loc3_].applyPalette(_loc2_);
-+                  if(Boolean(this.m_grabbed[_loc3_].PaletteSwapData))
-@@ 7623 1 8563b095e485abfb 1
-+                     Utils.replacePalette(_loc2_,this.m_grabbed[_loc3_].PaletteSwapData,2);
-@@ 7625 2 ab4269aa390d2af4 1
++               if(_targets[_loc3_].HasStance)
+@@ 7613 4 bac0b17aeeee5572 3
++                  _loc2_ = ResourceManager.getLibraryMC(_targets[_loc3_].LinkageName);
++                  try{ _loc2_.uid = _targets[_loc3_].UID; }catch(_uidErr:*){}
++                  if(Boolean(this.m_characterStats.V9B) && _targets[_loc3_].CurrentFrame != "hurt")
+@@ 7618 11 357f3c468bf67fd7 5
++                     _loc2_.gotoAndStop("hurt");
++                     if(Boolean(_loc2_.stance))
+=2157
++                        _loc2_.stance.gotoAndStop(1);
+=2162
+@@ 7632 1 63400d239b0548f4 5
++                     _loc2_.gotoAndStop(_targets[_loc3_].CurrentFrame);
++                     if(Boolean(_loc2_.stance))
+=2157
++                        _loc2_.stance.gotoAndStop(_targets[_loc3_].Stance.currentFrame);
+=2162
+@@ 7634 1 c8aa9e17e68d71a2 31
++                  _targets[_loc3_].applyPalette(_loc2_);
++                  if(Boolean(_targets[_loc3_].PaletteSwapData))
+=1114
++                     Utils.replacePalette(_loc2_,_targets[_loc3_].PaletteSwapData,2);
+=1118
 +                  if(Boolean(this.m_characterStats.V9B))
-@@ 7628 1 50bd822866fd6e67 7
+=1114
 +                     _loc2_.scaleX = 2;
 +                     _loc2_.scaleY = 2;
 =1118
-+                  _loc2_.bypassTicker = true;
++                  try{ _loc2_.bypassTicker = true; }catch(_btErr:*){}
 +                  if(Boolean(this.m_attachedFPS["p" + (_loc1_ + 1)]))
 =1114
 +                     this.m_attachedFPS["p" + (_loc1_ + 1)].addChild(_loc2_);
-@@ 7632 1 63400d239b0548f4 1
+=1118
+=2898
+=1114
 +                     this.m_attachedFPS["p1"].addChild(_loc2_);
-@@ 7634 1 c8aa9e17e68d71a2 1
-+                  this.m_attachedFPS["p" + (_loc1_ + 1) + "holder"] = _loc2_;
+=1118
++                  if(!this.m_attachedFPSHolders)
+=1114
++                     this.m_attachedFPSHolders = {};
+=1118
++                  this.m_attachedFPSHolders[_loc1_] = _loc2_;
++                  try
+=1114
++                     this.m_attachedFPS["p" + (_loc1_ + 1) + "holder"] = _loc2_;
+=1118
++                  catch(_fpsSetErr:*)
+=1114
+=1118
 @@ 7636 2 b87c934722e55085 2
 +               _loc3_++;
 +               _loc1_ = (_loc1_ + 1) % 4;
+@@ 7639 1 bab3a9f348533d79 1
++            try{ this.m_attachedFPS["initialized"] = true; }catch(_fpsInitWriteErr:*){}
 ## public function triggerFSCutscene() : void
 ## why: public function triggerFSCutscene() : void
 @@ 7645 2 7b54d1a1e7455874 4
@@ -2903,15 +3066,21 @@
 @@ 7649 1 c119fdb03def570b 10
 +            var hudMC:MovieClip = ResourceManager.getLibraryMC(this.m_characterStats.LinkageID + "_hud");
 +            if(!hudMC && Boolean(this.m_characterStats.V9B))
-+            {
-+               hudMC = ModHost.door("v09b.fsHud",[this.m_characterStats.LinkageID],null) as MovieClip;
-+            }
+=987
++               hudMC = ModHost.door("v09b.fsHud",[this.m_characterStats.LinkageID,this.m_characterStats.NormalStatsID],null) as MovieClip;
+=989
 +            if(!hudMC)
-+            {
-+               return;
-+            }
+=987
+=1223
+=989
 +            this.m_attachedFPS = STAGEDATA.CutsceneRef.addChild(hudMC) as MovieClip;
-@@ 7654 3 004b2dd3ddb06bfd 7
+@@ 7653 4 99142d0baa87cf46 13
++            if(Boolean(this.m_characterStats.V9B) && this.m_attachedFPS.totalFrames > 1 && this.m_transformLimit < this.m_attachedFPS.totalFrames)
+=987
++               this.m_transformLimit = this.m_attachedFPS.totalFrames + 5;
+=989
++            this.m_attachedFPSHolders = null;
++            try{ this.m_attachedFPS.uid = m_uid; }catch(_uidErr:*){}
 +            _loc1_ = new Point(Main.Width / 2,Main.Height);
 +            this.m_attachedFPS.x = STAGEDATA.CutsceneRef.globalToLocal(_loc1_).x;
 +            this.m_attachedFPS.y = STAGEDATA.CutsceneRef.globalToLocal(_loc1_).y;
@@ -2925,6 +3094,11 @@
 @@ 7663 1 8e7a186bc6cd19f9 2
 +                  this.repositionGrabbedCharacter(_loc2_);
 +                  _loc2_++;
+## public function killFSCutscene() : void
+## why: TODO
+@@ 7679 0 da39a3ee5e6b4b0d 2
++            this.m_attachedFPSHolders = null;
++            this.m_fsCutsceneTarget = null;
 ## private function performAttackChecks() : void
 ## why: private function performAttackChecks() : void
 @@ 7684 22 9b840a54b3b5dd24 41
@@ -3268,6 +3442,8 @@
 +                  _loc2_ = uint(CState.HOVER);
 @@ 8391 1 15618372e3115325 1
 +                  _loc2_ = uint(CState.JUMP_FALLING);
+@@ 8413 0 da39a3ee5e6b4b0d 1
++               this.m_transformingSpecial = false;
 @@ 8433 1 5fd030abd268df58 1
 +            if(Boolean(this.m_usingSpecialAttack) && (this.m_characterStats.SpecialType == 2 || this.m_characterStats.SpecialType == 3))
 @@ 8461 2 fcd28fce1b2a3f31 2
@@ -3719,11 +3895,13 @@
 +            this.scheduleFormCostumeInject(90);
 @@ 9077 1 45a23a1219f3bbb3 1
 +         else if(this.m_characterStats.SpecialType == 0 && Boolean(this.m_transformedSpecial))
-@@ 9126 3 7372477ae798a3ea 3
+@@ 9125 4 7497598ced52347b 4
++            try{ this.m_attachedFPS.uid = m_uid; }catch(_uidErr:*){}
 +            _loc1_ = new Point(Main.Width / 2,Main.Height);
 +            this.m_attachedFPS.x = STAGEDATA.HudForegroundRef.globalToLocal(_loc1_).x;
 +            this.m_attachedFPS.y = STAGEDATA.HudForegroundRef.globalToLocal(_loc1_).y;
-@@ 9151 3 bd3ef23b69b8ad48 3
+@@ 9150 4 ba6f647982cb830a 4
++            try{ this.m_attachedFPS.uid = m_uid; }catch(_uidErr:*){}
 +            _loc2_ = new Point(Main.Width / 2,Main.Height);
 +            this.m_attachedFPS.x = STAGEDATA.HudForegroundRef.globalToLocal(_loc2_).x;
 +            this.m_attachedFPS.y = STAGEDATA.HudForegroundRef.globalToLocal(_loc2_).y;
@@ -3860,7 +4038,7 @@
 +            Utils.setColorFilter(this.m_starKOMC,param1);
 ## private function resolveReplaceCharacterAssets(_:String) : Object
 ## why: expansion transforms: resolve target stats + MC via expansion id, linkage and NormalStatsID fallbacks
-@@ 9361 1 e02137956ece4859 96
+@@ 9361 1 e02137956ece4859 128
 +      private function resolveReplaceCharacterAssets(param1:String) : Object
 =607
 +         var _loc2_:CharacterData = null;
@@ -3888,17 +4066,40 @@
 =610
 =1200
 =612
-+         _loc2_ = Stats.getStats(param1,this.m_expansion_id);
++         if(this.m_expansion_id >= 0 || Boolean(this.m_characterStats && this.m_characterStats.V9B))
+=610
++            _loc2_ = Stats.findExpansionForm(param1,Boolean(this.m_characterStats) ? (this.m_characterStats.NormalStatsID || this.m_characterStats.StatsName) : null,Boolean(this.m_characterStats) ? this.m_characterStats.LinkageID2 : null);
+=612
++         if(!_loc2_)
+=610
++            _loc2_ = Stats.getStats(param1,this.m_expansion_id);
++            if(Boolean(_loc2_) && !_loc2_.StatsName)
+=987
++               _loc2_ = null;
+=989
+=612
 +         if(!_loc2_)
 =610
 +            _loc2_ = Stats.getStats(param1,-1);
++            if(Boolean(_loc2_) && !_loc2_.StatsName)
+=987
++               _loc2_ = null;
+=989
 =612
 +         if(Boolean(!_loc2_) && Boolean(this.m_characterStats) && Boolean(this.m_characterStats.NormalStatsID))
 =610
 +            _loc2_ = Stats.getStats(this.m_characterStats.NormalStatsID,this.m_expansion_id);
++            if(Boolean(_loc2_) && !_loc2_.StatsName)
+=987
++               _loc2_ = null;
+=989
 +            if(!_loc2_)
 =987
 +               _loc2_ = Stats.getStats(this.m_characterStats.NormalStatsID,-1);
++               if(Boolean(_loc2_) && !_loc2_.StatsName)
+=1112
++                  _loc2_ = null;
+=1127
 =989
 =612
 +         _loc6_ = [];
@@ -3907,6 +4108,10 @@
 +            _loc6_.push(_loc2_.LinkageID);
 =612
 +         _loc6_.push(param1);
++         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.LinkageID2))
+=610
++            _loc6_.push(this.m_characterStats.LinkageID2);
+=612
 +         if(Boolean(this.m_characterStats) && Boolean(this.m_characterStats.NormalStatsID))
 =610
 +            _loc6_.push(this.m_characterStats.NormalStatsID);
@@ -3943,6 +4148,10 @@
 =1118
 +                  if(Boolean(_loc2_))
 =1114
++                     if(Boolean(this.m_characterStats && this.m_characterStats.V9B))
+=2157
++                        GameLog.write("[replaceChar] ok target=" + param1 + " stats=" + _loc2_.StatsName + " linkage=" + _loc5_);
+=2162
 +                     return {
 +                        "stats":_loc2_,
 +                        "mc":_loc4_,
@@ -3953,6 +4162,7 @@
 =989
 +            _loc8_++;
 =612
++         GameLog.write("[replaceChar] miss target=" + param1 + " stats=" + (_loc2_ ? _loc2_.StatsName : "null"));
 =2433
 =1056
 =27
@@ -4104,10 +4314,21 @@
 =989
 =612
 +         tmpMC = resolved.mc as MovieClip;
+@@ 9393 0 da39a3ee5e6b4b0d 5
++         var wasForcedTarget:Boolean = Boolean(CAM.ForcedTargets) && CAM.ForcedTargets.indexOf(m_sprite) >= 0;
++         if(wasForcedTarget)
+=610
++            CAM.deleteForcedTarget(m_sprite);
+=612
 @@ 9396 2 ec29e7f52b5acf7d 4
 +         if(Boolean(m_sprite.parent))
 =610
 =9514
+=612
+@@ 9411 0 da39a3ee5e6b4b0d 4
++         if(wasForcedTarget)
+=610
++            CAM.addForcedTarget(m_sprite);
 =612
 @@ 9420 2 3d611b9f7af9fdf1 5
 =16951
@@ -4117,7 +4338,12 @@
 =612
 @@ 9459 1 ad730330fd70170c 1
 +            this.setState(m_collision.ground ? uint(CState.IDLE) : uint(CState.JUMP_FALLING));
-@@ 9461 1 24e245ec1d91cf84 9
+@@ 9461 1 24e245ec1d91cf84 14
++         else if(!m_attackData || m_attack.Frame == null || m_attackData.getAttack(m_attack.Frame) == null)
+=610
+=1324
++            this.setState(m_collision.ground ? uint(CState.IDLE) : uint(CState.JUMP_FALLING));
+=612
 +         if(Boolean(carryCostume) && (Boolean(carryCostume.both) || Boolean(ModHost.door(ModPatches.PALETTE_SHOULD_CARRY_COSTUME_ON_TRANSFORM,[previousStatsName,statData],false)) || Boolean(stats) && Boolean(ModHost.door(ModPatches.PALETTE_SHOULD_CARRY_COSTUME_ON_TRANSFORM,[previousStatsName,stats.StatsName],false))))
 =610
 +            this.reapplyCarriedLinkedCostume(carryCostume);
@@ -4844,21 +5070,21 @@
 @@ 10253 1 8399e276c5418938 1
 +            if(_loc3_.BypassShield && param1.takeDamage(_loc3_,param2.OverlapHitBox))
 @@ 10257 2 2a21c6a6418f733c 2
-+                  "receiver":param1.APIInstance.instance,
++                  "receiver":(Boolean(this.m_characterStats.V9B) && Boolean(param1.APIInstance) ? param1.APIInstance : param1.APIInstance.instance),
 +                  "attackBoxData":_loc3_.exportAttackDamageData()
 @@ 10260 1 43b0cb00cd4138e0 1
 +               this.handleHit(param1,_loc3_,param2);
 @@ 10263 1 c2e49899ef7e9404 1
 +            if(Character(param1).takeShieldDamage(_loc3_,param2.OverlapHitBox))
 @@ 10267 2 2a21c6a6418f733c 2
-+                  "receiver":param1.APIInstance.instance,
++                  "receiver":(Boolean(this.m_characterStats.V9B) && Boolean(param1.APIInstance) ? param1.APIInstance : param1.APIInstance.instance),
 +                  "attackBoxData":_loc3_.exportAttackDamageData()
 @@ 10271 1 2ffd0881880e64b6 1
 +               startActionShot(Utils.calculateSelfHitStun(_loc3_.SelfHitStun,Utils.calculateChargeDamage(_loc3_)));
 @@ 10273 1 cd076c701c7a6250 1
 +               m_eventManager.dispatchEvent(new SSF2Event(Character(param1).PerfectShield ? SSF2Event.ATTACK_HIT_POWER_SHIELD : SSF2Event.ATTACK_HIT_SHIELD,{
 @@ 10275 2 2a21c6a6418f733c 2
-+                  "receiver":param1.APIInstance.instance,
++                  "receiver":(Boolean(this.m_characterStats.V9B) && Boolean(param1.APIInstance) ? param1.APIInstance : param1.APIInstance.instance),
 +                  "attackBoxData":_loc3_.exportAttackDamageData()
 ## override public function reactionShieldAttack(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 ## why: override public function reactionShieldAttack(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
@@ -5050,7 +5276,7 @@
 +            _loc8_ = _loc3_.Damage === 0 && Boolean(_loc3_.HitStunProjectile) && param1 is Projectile;
 +            if(Boolean(!_loc3_.HasEffect || !_loc4_.HasEffect || _loc3_.IsAirAttack || _loc4_.IsAirAttack || this.isInvincible() || param1.isInvincible() || _loc3_.IsThrow || _loc4_.IsThrow || !m_collision.ground || m_attack.HasClanked || m_skipAttackProcessing || param1 is Character && !param1.CollisionObj.ground || _loc3_.Owner && _loc4_.Owner && _loc3_.Owner.ID === _loc4_.Owner.ID || _loc3_.Owner && _loc4_.Owner && _loc3_.Owner.Team === _loc4_.Owner.Team && STAGEDATA.TeamDamage || !this.validateHit(_loc4_) || !(param1 is Projectile) && !param1.validateHit(_loc3_) || param1 is Projectile && !Projectile(param1).validateHitClank(_loc3_)) || Boolean(_loc7_) || _loc8_)
 @@ 10485 3 056285cc5c1db081 3
-+               "receiver":param1.APIInstance.instance,
++               "receiver":(Boolean(this.m_characterStats.V9B) && Boolean(param1.APIInstance) ? param1.APIInstance : param1.APIInstance.instance),
 +               "callerAttackBoxData":_loc3_.exportAttackDamageData(),
 +               "receiverAttackBoxData":_loc4_.exportAttackDamageData()
 @@ 10489 2 8f6409a49f1f22f5 2
@@ -5073,7 +5299,7 @@
 +                  "attackBoxData":_loc3_,
 +                  "collisionRect":param2.OverlapHitBox.BoundingBox
 @@ 10519 3 2ceaeb1e9bc44f7a 3
-+                  "receiver":param1.APIInstance.instance,
++                  "receiver":(Boolean(this.m_characterStats.V9B) && Boolean(param1.APIInstance) ? param1.APIInstance : param1.APIInstance.instance),
 +                  "callerAttackBoxData":_loc3_.exportAttackDamageData(),
 +                  "receiverAttackBoxData":_loc4_.exportAttackDamageData()
 @@ 10523 2 e39258554364e736 2
@@ -5151,7 +5377,7 @@
 @@ 10632 1 fcc52332d4c302eb 1
 +      override public function handleHit(param1:InteractiveSprite, param2:AttackDamage, param3:HitBoxCollisionResult) : void
 @@ 10637 2 86ea6b7b7cfe068b 2
-+            "receiver":param1.APIInstance.instance,
++            "receiver":(Boolean(this.m_characterStats.V9B) && Boolean(param1.APIInstance) ? param1.APIInstance : param1.APIInstance.instance),
 +            "attackBoxData":param2.exportAttackDamageData()
 @@ 10641 1 481dc324847ee46f 1
 +         if(!param2.IsThrow && param1.Depth > this.Depth)
@@ -5216,13 +5442,19 @@
 +         if(Boolean(param1 as Character) && Boolean(param1.inState(CState.EGG)) && param2.SecondHitBox.Type == HitBoxSprite.HIT)
 @@ 10729 1 29076ba86c366955 1
 +         if(Boolean(param1 as Character) && Boolean(param1.inState(CState.FROZEN)) && param2.SecondHitBox.Type == HitBoxSprite.HIT)
-@@ 10733 2 7d823e144793e995 2
+@@ 10733 2 7d823e144793e995 25
 +         _loc3_ = m_attackData.getAttackBoxData(m_attackCache.Frame,param2.FirstHitBox.Name).syncState(m_attackCache);
 +         if(param1.takeDamage(_loc3_,param2.OverlapHitBox))
-@@ 10738 2 2ac8ad54e949b858 2
-+               "receiver":param1.APIInstance.instance,
+=610
++            if(Boolean(this.m_characterStats.V9B) && this.m_transformedSpecial && (param1 is Character))
+=987
++               this.m_fsCutsceneTarget = param1 as Character;
+=989
+=10736
+=1532
++               "receiver":(Boolean(this.m_characterStats.V9B) && Boolean(param1.APIInstance) ? param1.APIInstance : param1.APIInstance.instance),
 +               "attackBoxData":_loc3_.exportAttackDamageData()
-@@ 10741 1 27dd33786ce13278 10
+=1535
 +            this.handleHit(param1,_loc3_,param2);
 +            if(Boolean(this.m_human) && this.ID > 0)
 =987
@@ -5233,10 +5465,11 @@
 +                  "power":_loc3_.Power
 =10241
 =989
-@@ 10744 1 4bd6b32d82da3363 1
+=1267
+=612
 +         if(param1.validateHit(_loc3_,true) && param1.isInvincible())
-@@ 10748 2 2ac8ad54e949b858 2
-+               "receiver":param1.APIInstance.instance,
+@@ 10738 12 4a61385b8b0d4a7d 2
++               "receiver":(Boolean(this.m_characterStats.V9B) && Boolean(param1.APIInstance) ? param1.APIInstance : param1.APIInstance.instance),
 +               "attackBoxData":_loc3_.exportAttackDamageData()
 @@ 10752 1 840060fd5620489c 1
 +            param1.stackAttackID(m_attack.AttackID);
@@ -5260,7 +5493,7 @@
 @@ 10775 1 d2694420a5cda1ba 1
 +            m_counterAttackData = _loc3_.exportAttackDamageData();
 @@ 10778 1 77b0aedb43f70973 1
-+               "receiver":param1.APIInstance.instance,
++               "receiver":(Boolean(this.m_characterStats.V9B) && Boolean(param1.APIInstance) ? param1.APIInstance : param1.APIInstance.instance),
 ## override public function reactionCatch(_:InteractiveSprite, _:HitBoxCollisionResult) : Boolean
 ## why: FMC: call pickupItem after ITEM_PICKUP; 0.9b has no item_pickup stance scripts
 @@ 10786 1 9321f948f21d98d8 1
@@ -7862,20 +8095,20 @@
 =1056
 =27
 +      private function v9bItemInterrupt(param1:String, param2:Boolean) : Boolean
-+      {
+=607
 +         var _loc3_:String = inState(CState.ATTACKING) ? m_attack.Frame : null;
 +         var _loc4_:Boolean = Boolean(this.checkItemInterrupt(param1,1,param2));
 +         if(_loc4_ || !Boolean(this.m_characterStats.V9B))
-+         {
+=610
 +            return _loc4_;
-+         }
+=612
 +         if(inState(CState.ATTACKING) && m_attack.Frame != null && m_attack.Frame.indexOf("item_") == 0 && m_attack.Frame != _loc3_)
-+         {
+=610
 +            if(s_v9bLog) GameLog.write("[v09b] item interrupt claimed by item attack input=" + param1 + " item=" + m_attack.Frame);
-+            return true;
-+         }
-+         return false;
-+      }
+=1267
+=612
+=1976
+=1056
 +
 +      private function v9bTickHeldItemAttack() : void
 =607
@@ -7888,13 +8121,13 @@
 =2046
 =612
 +         if(!this.HoldingItem)
-+         {
+=610
 +            this.m_safeToEndAttack = true;
 +            this.m_v9bItemAllowEnd = true;
-+            this.endAttack();
+=8745
 +            this.m_v9bItemAllowEnd = false;
-+            return;
-+         }
+=2046
+=612
 +         _loc1_ = m_attackData.getAttack(m_attack.Frame);
 +         if(this.v9bItemIsChargeAttack(m_attack.Frame))
 =610
@@ -7932,12 +8165,12 @@
 +            this.v9bActivateHeldItem();
 =612
 +         if(++this.m_v9bItemSwingFrames >= 450)
-+         {
+=610
 +            this.m_safeToEndAttack = true;
 +            this.m_v9bItemAllowEnd = true;
-+            this.endAttack();
+=8745
 +            this.m_v9bItemAllowEnd = false;
-+         }
+=612
 =1056
 =27
 +      private function v9bItemFrameAlias(param1:String) : String
@@ -8683,38 +8916,52 @@
 ## why: public function playAttackSound(_:Number = -1) : int
 @@ 16260 1 2c39310d44c135e6 1
 +      public function playAttackSound(param1:Number = -1) : int
-@@ 16262 1 456fbb92efb4d49e 2
+@@ 16262 2 a23f3f68d74dbfb5 4
 +         var _loc2_:Array = null;
++         var _loc3_:Object = null;
 +         _loc2_ = null;
-@@ 16265 2 77b9fc3a0e141f9e 2
-+            _loc2_ = m_attackData.getAttack(m_attack.Frame).AttackSounds;
-+            if(param1 === -1)
++         if(m_attack.Frame != null && Boolean(m_attackData))
+@@ 16265 2 77b9fc3a0e141f9e 3
++            _loc3_ = m_attackData.getAttack(m_attack.Frame);
++            _loc2_ = Boolean(_loc3_) ? _loc3_.AttackSounds : null;
++            if(Boolean(_loc2_))
 @@ 16268 1 1df2c5dc5574cefe 1
-+               if(Boolean(_loc2_[param1 - 1].length))
-@@ 16270 1 ed0e4d7cc4ed6a14 1
-+                  return this.m_lastSFX = STAGEDATA.playSpecificSound(_loc2_[Utils.randomInteger(0,_loc2_.length - 1)],this.m_characterStats.VolumeSFX);
-@@ 16273 1 6ac1373e82d77a01 1
-+            else if(_loc2_[param1 - 1] != null)
-@@ 16275 1 d3fa9cd0db0d2288 1
-+               return this.m_lastSFX = STAGEDATA.playSpecificSound(_loc2_[param1 - 1],this.m_characterStats.VolumeSFX);
++               if(param1 === -1)
+@@ 16270 1 ed0e4d7cc4ed6a14 4
++                  if(_loc2_.length > 0)
+=1114
++                     return this.m_lastSFX = STAGEDATA.playSpecificSound(_loc2_[Utils.randomInteger(0,_loc2_.length - 1)],this.m_characterStats.VolumeSFX);
+=1118
+@@ 16272 4 cff5142305e3d3a5 4
++               else if(_loc2_[param1 - 1] != null)
+=1112
++                  return this.m_lastSFX = STAGEDATA.playSpecificSound(_loc2_[param1 - 1],this.m_characterStats.VolumeSFX);
+=1127
 ## public function playVoiceSound(_:Number = -1) : int
 ## why: public function playVoiceSound(_:Number = -1) : int
 @@ 16281 1 5992ecfa66aa9d22 1
 +      public function playVoiceSound(param1:Number = -1) : int
-@@ 16283 1 456fbb92efb4d49e 2
+@@ 16283 2 3c2c4fe452fe73ad 4
 +         var _loc2_:Array = null;
++         var _loc3_:Object = null;
 +         _loc2_ = null;
-@@ 16286 2 c4f0cb7a7a2b667f 2
-+            _loc2_ = m_attackData.getAttack(m_attack.Frame).AttackVoices;
-+            if(param1 === -1)
++         if(!this.m_isMetal && m_attack.Frame != null && Boolean(m_attackData))
+@@ 16286 2 c4f0cb7a7a2b667f 3
++            _loc3_ = m_attackData.getAttack(m_attack.Frame);
++            _loc2_ = Boolean(_loc3_) ? _loc3_.AttackVoices : null;
++            if(Boolean(_loc2_))
 @@ 16289 1 1df2c5dc5574cefe 1
-+               if(Boolean(_loc2_[param1 - 1].length))
-@@ 16291 1 26f48bcab4a38cf8 1
-+                  return this.m_lastVFX = STAGEDATA.playSpecificVoice(_loc2_[Utils.randomInteger(0,_loc2_.length - 1)],this.m_characterStats.VolumeVFX);
-@@ 16294 1 6ac1373e82d77a01 1
-+            else if(_loc2_[param1 - 1] != null)
-@@ 16296 1 b6e03c5c8592b863 1
-+               return this.m_lastVFX = STAGEDATA.playSpecificVoice(_loc2_[param1 - 1],this.m_characterStats.VolumeVFX);
++               if(param1 === -1)
+@@ 16291 1 26f48bcab4a38cf8 4
++                  if(_loc2_.length > 0)
+=1114
++                     return this.m_lastVFX = STAGEDATA.playSpecificVoice(_loc2_[Utils.randomInteger(0,_loc2_.length - 1)],this.m_characterStats.VolumeVFX);
+=1118
+@@ 16293 4 a0a697041e01a0f1 4
++               else if(_loc2_[param1 - 1] != null)
+=1112
++                  return this.m_lastVFX = STAGEDATA.playSpecificVoice(_loc2_[param1 - 1],this.m_characterStats.VolumeVFX);
+=1127
 ## public function playCharacterSound(_:String) : int
 ## why: public function playCharacterSound(_:String) : int
 @@ 16302 1 12dab9a31cbdc497 1
