@@ -52,7 +52,17 @@ package
 			return V09bApi.getCharacter(subject);
 		}
 
+		public function getCharacter9B(subject:*):*
+		{
+			return V09bApi.getCharacter(subject);
+		}
+
 		public function getProjectile(subject:*):*
+		{
+			return V09bApi.getProjectile(subject);
+		}
+
+		public function getProjectile9B(subject:*):*
 		{
 			return V09bApi.getProjectile(subject);
 		}
@@ -62,9 +72,29 @@ package
 			return V09bApi.getItem(subject);
 		}
 
+		public function getItem9B(subject:*):*
+		{
+			return V09bApi.getItem(subject);
+		}
+
 		public function getEnemy(subject:*):*
 		{
 			return V09bApi.getEnemy(subject);
+		}
+
+		public function getEnemy9B(subject:*):*
+		{
+			return V09bApi.getEnemy(subject);
+		}
+
+		public function is9B():Boolean
+		{
+			return true;
+		}
+
+		public function getAPIVersion():String
+		{
+			return V09bApi.getAPIVersion();
 		}
 
 		public function getPlayers():Array

@@ -18,6 +18,21 @@ package
 			return SSF2API.isReady();
 		}
 
+		public static function getAPIVersion():String
+		{
+			try
+			{
+				if ("getAPIVersion" in SSF2API)
+				{
+					return String(SSF2API["getAPIVersion"]());
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return "0.9b";
+		}
+
 		public static function signal(signal:int, data:Object = null):void
 		{
 			SSF2API.signal(signal, data);
