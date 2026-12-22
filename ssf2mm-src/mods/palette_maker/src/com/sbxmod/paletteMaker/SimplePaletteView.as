@@ -25,6 +25,8 @@ package com.sbxmod.paletteMaker
 	import flash.geom.Point;
 	import flash.geom.Rectangle;
 	import flash.net.FileFilter;
+	import flash.net.URLRequest;
+	import flash.net.navigateToURL;
 	import flash.system.LoaderContext;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
@@ -84,9 +86,14 @@ package com.sbxmod.paletteMaker
 		private var m_paletteSelectionTinted:Boolean = false; // true once user picks a color for the active selection
 		private var m_paletteAppliedTarget:Object = null; // { r, g, b, a }
 		private var m_sameColorMode:Boolean = false; // Palette Mode: treat every selected swatch individually (no primary ramp)
+		private var m_sameAutoOn:Boolean = false; // true when m_sameColorMode was auto-enabled by group's sameDefault
 		private var m_isolateOn:Boolean = false;
 		private var m_swatchOverrides:Dictionary = new Dictionary(); // baseRgb -> ARGB uint
 		private var m_paletteScrollRow:int = 0;
+		private var m_paletteSearchQuery:String = "";
+		private var m_paletteSearchInput:TextField = null;
+		private var m_paletteSearchPh:TextField = null;
+		private var m_expectedSongId:String = "";
 		private var m_paletteFocusRgb:int = -1;
 		private var m_hoverPaletteSwatchRgb:int = -1;
 		private var m_lastPaletteClickIdx:int = -1;
@@ -265,6 +272,7 @@ package com.sbxmod.paletteMaker
 		private static var s_testSawStage:Boolean = false;
 		private static var s_testDefaultsApplied:Boolean = false;
 		private static var s_testDefaultsLogged:Boolean = false;
+		private static var s_testCamLockFrames:int = 0;
 		private static var s_testPayload:Object = null;
 		private static var s_testPartnerName:String = null;
 		private static var s_testPartnerPayload:Object = null;
@@ -324,6 +332,7 @@ package com.sbxmod.paletteMaker
 				m_redoStack = (sh.redo is Array) ? (sh.redo as Array).concat() : [];
 			};
 			loadBaseTemplate();
+			applySameDefaultForSelected();
 
 			m_bgLayer = new Sprite();
 			m_uiLayer = new Sprite();
@@ -662,6 +671,32 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
+		private function forcePlayStageSong(songId:String, gen:int):void
+		{
+			if (!songId || songId.length == 0) return;
+			m_expectedSongId = songId;
+			try { Ssf2.SoundQueue.instance.playMusic(songId, 0); } catch (playErr:*) {};
+			var ensurePlaying:Function = function():void
+			{
+				if (m_disposed || gen != m_stageLoadGen || m_expectedSongId != songId) return;
+				try
+				{
+					var sq:* = Ssf2.SoundQueue.instance;
+					if (!sq) return;
+					var curId:String = "";
+					try { curId = String(sq.CurrentSongID || sq.currentSongID || ""); } catch (idErr:*) {};
+					if (curId != songId)
+					{
+						try { sq.stopMusic(); } catch (stErr:*) {};
+						sq.playMusic(songId, 0);
+					};
+				}
+				catch (gErr:*) {};
+			};
+			setTimeout(ensurePlaying, 250);
+			setTimeout(ensurePlaying, 750);
+		}
+
 		private function playStageOrSavedMusic(stageId:String, stageRes:*):void
 		{
 			var songId:String = SimplePaletteData.getSongForCharacter(m_statsName);
@@ -674,6 +709,7 @@ package com.sbxmod.paletteMaker
 				songId = extractFirstStageSongId(stageRes);
 			};
 			if (!songId || songId.length == 0) return;
+			var gen:int = m_stageLoadGen;
 
 			var needsLoad:Boolean = false;
 			try
@@ -687,7 +723,6 @@ package com.sbxmod.paletteMaker
 
 			if (needsLoad)
 			{
-				var gen:int = m_stageLoadGen;
 				try
 				{
 					Ssf2.ResourceManager.queueResources([songId]);
@@ -695,7 +730,7 @@ package com.sbxmod.paletteMaker
 						"oncomplete": function(ev:* = null):void
 						{
 							if (m_disposed || gen != m_stageLoadGen) return;
-							try { Ssf2.SoundQueue.instance.playMusic(songId, 0); } catch (pErr:*) {};
+							forcePlayStageSong(songId, gen);
 						},
 						"flushUnused": false
 					});
@@ -706,7 +741,7 @@ package com.sbxmod.paletteMaker
 				return;
 			};
 
-			try { Ssf2.SoundQueue.instance.playMusic(songId, 0); } catch (playErr:*) {};
+			forcePlayStageSong(songId, gen);
 		}
 
 		private function extractFirstStageSongId(res:*):String
@@ -1561,7 +1596,7 @@ package com.sbxmod.paletteMaker
 				return;
 			};
 
-			showScanBadge("Loading " + m_statsName.toUpperCase() + "...");
+			showScanBadge("Loading " + PaletteMakerUtils.displayNameFor(m_statsName).toUpperCase() + "...");
 			try
 			{
 				Ssf2.ResourceManager.queueResources(toLoad);
@@ -1630,6 +1665,7 @@ package com.sbxmod.paletteMaker
 			try { PaletteMakerUtils.showPaletteMakerLoadingScreen(m_statsName, false); } catch (lsErr:*) {};
 			if (m_disposed) return;
 			loadBaseTemplate();
+			applySameDefaultForSelected();
 			ensureLiveColorsInGroups();
 
 			// 1. Grab live Portrait / PA directly from the loaded SWF (classic_trophy -> expansion portrait -> charselect)
@@ -1668,8 +1704,17 @@ package com.sbxmod.paletteMaker
 					};
 				};
 				if (m_paOverlayBd) { m_paOverlayBd.dispose(); m_paOverlayBd = null; };
-				// For Lucario (and any PA with a translucent aura/glow child over the body), rasterize body & aura separately so paw recolors cleanly!
-				if (m_statsName == "lucario" && paMc is DisplayObjectContainer)
+				// For Lucario, prefer the raw lucario_pa BitmapData directly so the translucent aura flame never leaves uncolored pixels on his paw!
+				if (m_statsName == "lucario")
+				{
+					var directLucPa:BitmapData = null;
+					try { directLucPa = Ssf2.ResourceManager.getLibraryBitmapData("lucario_pa"); } catch (lucErr:*) {};
+					if (directLucPa && directLucPa.width > 0 && directLucPa.height > 0)
+					{
+						m_paSrcBd = directLucPa.clone();
+					};
+				};
+				if (!m_paSrcBd && m_statsName == "lucario" && paMc is DisplayObjectContainer)
 				{
 					var cont:DisplayObjectContainer = paMc as DisplayObjectContainer;
 					var overlayChildren:Array = [];
@@ -2256,11 +2301,14 @@ package com.sbxmod.paletteMaker
 			{
 				var bounds:Rectangle = obj.getBounds(obj);
 				if (!bounds || bounds.width < 1 || bounds.height < 1) return null;
-				var bw:int = Math.min(512, Math.max(1, Math.ceil(bounds.width)));
-				var bh:int = Math.min(512, Math.max(1, Math.ceil(bounds.height)));
+				// Snap to whole pixels so odd-sized art (e.g. Ganondorf PA) is not resampled by a half-pixel shift.
+				var bx0:int = Math.floor(bounds.x);
+				var by0:int = Math.floor(bounds.y);
+				var bw:int = Math.min(512, Math.max(1, Math.ceil(bounds.right) - bx0));
+				var bh:int = Math.min(512, Math.max(1, Math.ceil(bounds.bottom) - by0));
 				var raw:BitmapData = new BitmapData(bw, bh, true, 0x00000000);
 				var mat:Matrix = new Matrix();
-				mat.translate(-bounds.x, -bounds.y);
+				mat.translate(-bx0, -by0);
 				raw.draw(obj, mat, null, null, null, false);
 				var tight:BitmapData = ColorSheetIO.cropOpaque(raw);
 				if (tight != raw) raw.dispose();
@@ -3342,6 +3390,7 @@ package com.sbxmod.paletteMaker
 		private function onToggleSameColorMode(e:MouseEvent):void
 		{
 			m_sameColorMode = !m_sameColorMode;
+			m_sameAutoOn = false;
 			refreshRightPanel();
 			Ssf2.MultiplayerManager.notify(m_sameColorMode
 				? "Same Color Mode ON (edits each color individually)"
@@ -3901,7 +3950,12 @@ package com.sbxmod.paletteMaker
 
 		private function refreshPaletteGrid():void
 		{
-			while (m_groupListLayer.numChildren > 0) m_groupListLayer.removeChildAt(0);
+			var keepSearch:TextField = (m_paletteSearchInput && m_paletteSearchInput.parent == m_groupListLayer) ? m_paletteSearchInput : null;
+			for (var rm:int = m_groupListLayer.numChildren - 1; rm >= 0; rm--)
+			{
+				var ch:DisplayObject = m_groupListLayer.getChildAt(rm);
+				if (ch != keepSearch) m_groupListLayer.removeChildAt(rm);
+			};
 
 			// Container card behind swatches
 			var bg:Shape = new Shape();
@@ -3915,7 +3969,26 @@ package com.sbxmod.paletteMaker
 
 			var lut:Dictionary = SimplePaletteData.buildColorLut(m_groups, m_states, -1, m_swatchOverrides, null);
 			var baseOrigMap:Dictionary = m_baseTemplate ? SimplePaletteData.extractExactSwatchMap(m_baseTemplate) : null;
-			var dispList:Array = getColorSortedPalette();
+			var fullDispList:Array = getColorSortedPalette();
+			var dispList:Array = fullDispList;
+			var searchNorm:String = m_paletteSearchQuery ? m_paletteSearchQuery.replace(/[^0-9A-Fa-f]/g, "").toUpperCase() : "";
+			if (searchNorm.length > 0)
+			{
+				dispList = [];
+				for (var fi:int = 0; fi < fullDispList.length; fi++)
+				{
+					var fBase:uint = uint(fullDispList[fi]) & 0x00FFFFFF;
+					var fOrig:uint = (baseOrigMap && baseOrigMap[fBase] !== undefined) ? (uint(baseOrigMap[fBase]) & 0x00FFFFFF) : fBase;
+					var fDisp:uint = (lut[fBase] !== undefined) ? (uint(lut[fBase]) & 0x00FFFFFF) : fBase;
+					var hBase:String = HsvWheel.formatHex(fBase).substr(1).toUpperCase();
+					var hOrig:String = HsvWheel.formatHex(fOrig).substr(1).toUpperCase();
+					var hDisp:String = HsvWheel.formatHex(fDisp).substr(1).toUpperCase();
+					if (hBase.indexOf(searchNorm) >= 0 || hOrig.indexOf(searchNorm) >= 0 || hDisp.indexOf(searchNorm) >= 0)
+					{
+						dispList.push(fBase);
+					};
+				};
+			};
 			var cols:int = 10;
 			var visRows:int = 7;
 			var totalRows:int = Math.ceil(dispList.length / cols);
@@ -3924,10 +3997,64 @@ package com.sbxmod.paletteMaker
 			if (m_paletteScrollRow > maxScroll) m_paletteScrollRow = maxScroll;
 
 			var selCount:int = countSelectedSwatches();
-			var hint:TextField = makeText("PALETTE (" + selCount + " SEL)", 8, 0xFFFFFF, true, true);
+			var hint:TextField = makeText("PAL (" + selCount + ")", 8, 0xFFFFFF, true, true);
 			hint.x = 6;
 			hint.y = 4;
 			m_groupListLayer.addChild(hint);
+
+			var hadSearchFocus:Boolean = (stage != null && m_paletteSearchInput != null && stage.focus == m_paletteSearchInput);
+			var sBg:Shape = new Shape();
+			sBg.graphics.beginFill(0x0B1018, 0.95);
+			sBg.graphics.lineStyle(1, (hadSearchFocus || searchNorm.length > 0) ? m_theme.accent : m_theme.border, 0.9);
+			sBg.graphics.drawRoundRect(74, 3, 66, 14, 3, 3);
+			sBg.graphics.endFill();
+			m_groupListLayer.addChild(sBg);
+
+			var sPh:TextField = makeText("#HEX", 8, 0x6B7280, true, false);
+			sPh.x = 78;
+			sPh.y = 3;
+			sPh.mouseEnabled = false;
+			sPh.visible = (m_paletteSearchQuery.length == 0 && !hadSearchFocus);
+			m_paletteSearchPh = sPh;
+			m_groupListLayer.addChild(sPh);
+
+			if (!keepSearch)
+			{
+				var sInp:TextField = new TextField();
+				sInp.type = TextFieldType.INPUT;
+				sInp.selectable = true;
+				sInp.x = 77;
+				sInp.y = 2;
+				sInp.width = 60;
+				sInp.height = 15;
+				sInp.maxChars = 7;
+				sInp.restrict = "#0-9A-Fa-f";
+				var sFmt:TextFormat = new TextFormat("Arial", 8.5, 0xFFFFFF, true);
+				sInp.defaultTextFormat = sFmt;
+				sInp.text = m_paletteSearchQuery;
+				sInp.addEventListener(Event.CHANGE, function(ce:Event):void
+				{
+					m_paletteSearchQuery = sInp.text;
+					m_paletteScrollRow = 0;
+					if (m_paletteSearchPh) m_paletteSearchPh.visible = false;
+					refreshPaletteGrid();
+				});
+				sInp.addEventListener(FocusEvent.FOCUS_IN, function(fe:FocusEvent):void
+				{
+					if (m_paletteSearchPh) m_paletteSearchPh.visible = false;
+				});
+				sInp.addEventListener(FocusEvent.FOCUS_OUT, function(fe:FocusEvent):void
+				{
+					if (m_paletteSearchPh) m_paletteSearchPh.visible = (m_paletteSearchQuery.length == 0);
+				});
+				m_paletteSearchInput = sInp;
+				m_groupListLayer.addChild(sInp);
+			}
+			else
+			{
+				if (keepSearch.text != m_paletteSearchQuery) keepSearch.text = m_paletteSearchQuery;
+				m_groupListLayer.setChildIndex(keepSearch, m_groupListLayer.numChildren - 1);
+			};
 
 			var allBtn:Sprite = makeButton("ALL", 26, 14, m_theme.dark, 0xFFFFFF, m_theme.accent, function(e:MouseEvent):void
 			{
@@ -4287,10 +4414,26 @@ package com.sbxmod.paletteMaker
 				m_selectedIdx = idx;
 			};
 			refreshMultiGroupBtn();
+			applySameDefaultForSelected();
 			syncSlidersFromSelected();
 			refreshRightPanel();
 			onFlashGroupClick(null);
 			try { Ssf2.SoundQueue.instance.playSoundEffect("menu_hover"); } catch (err:*) {};
+		}
+
+		private function applySameDefaultForSelected():void
+		{
+			var g:Object = (m_selectedIdx >= 0 && m_selectedIdx < m_groups.length) ? m_groups[m_selectedIdx] : null;
+			if (g && g.sameDefault == true)
+			{
+				m_sameColorMode = true;
+				m_sameAutoOn = true;
+			}
+			else if (m_sameAutoOn)
+			{
+				m_sameColorMode = false;
+				m_sameAutoOn = false;
+			};
 		}
 
 		private function selectGroup(idx:int):void
@@ -4310,6 +4453,7 @@ package com.sbxmod.paletteMaker
 				if (visPos >= m_scrollOffset + VISIBLE_GROUP_ROWS) m_scrollOffset = visPos - VISIBLE_GROUP_ROWS + 1;
 			};
 			refreshMultiGroupBtn();
+			applySameDefaultForSelected();
 			syncSlidersFromSelected();
 			refreshRightPanel();
 			onFlashGroupClick(null);
@@ -5060,7 +5204,27 @@ package com.sbxmod.paletteMaker
 
 		private function updateMagPixelMarker(bmp:Bitmap, lx:int, ly:int):void
 		{
-			if (!bmp || !m_popupLayer)
+			if (bmp && !bmp.stage && m_magHit && m_magHit.crop)
+			{
+				if (m_paCrop == m_magHit.crop && m_paBitmap && m_paBitmap.stage)
+				{
+					bmp = m_paBitmap;
+					m_magHit.bmp = bmp;
+				}
+				else
+				{
+					for (var ui:int = 0; ui < m_uniqueBitmaps.length; ui++)
+					{
+						if (m_uniqueBitmaps[ui] && m_uniqueBitmaps[ui].crop == m_magHit.crop && m_uniqueBitmaps[ui].bmp && m_uniqueBitmaps[ui].bmp.stage)
+						{
+							bmp = m_uniqueBitmaps[ui].bmp as Bitmap;
+							m_magHit.bmp = bmp;
+							break;
+						};
+					};
+				};
+			};
+			if (!bmp || !bmp.stage || !m_popupLayer)
 			{
 				if (m_magPixelMarker) m_magPixelMarker.visible = false;
 				return;
@@ -5080,14 +5244,18 @@ package com.sbxmod.paletteMaker
 			var br:Point = bmp.localToGlobal(new Point(lx + 1, ly + 1));
 			var localTL:Point = m_popupLayer.globalToLocal(tl);
 			var localBR:Point = m_popupLayer.globalToLocal(br);
-			var pw:Number = Math.max(1.5, Math.abs(localBR.x - localTL.x));
-			var ph:Number = Math.max(1.5, Math.abs(localBR.y - localTL.y));
+			var rawW:Number = Math.abs(localBR.x - localTL.x);
+			var rawH:Number = Math.abs(localBR.y - localTL.y);
+			var pw:Number = Math.max(1.5, rawW);
+			var ph:Number = Math.max(1.5, rawH);
+			var cx:Number = (localTL.x + localBR.x) * 0.5;
+			var cy:Number = (localTL.y + localBR.y) * 0.5;
 			m_magPixelMarker.graphics.clear();
 			m_magPixelMarker.graphics.beginFill(0xFF0000, 1);
 			m_magPixelMarker.graphics.drawRect(0, 0, pw, ph);
 			m_magPixelMarker.graphics.endFill();
-			m_magPixelMarker.x = Math.min(localTL.x, localBR.x);
-			m_magPixelMarker.y = Math.min(localTL.y, localBR.y);
+			m_magPixelMarker.x = cx - pw * 0.5;
+			m_magPixelMarker.y = cy - ph * 0.5;
 			m_magPixelMarker.visible = true;
 		}
 
@@ -6880,7 +7048,7 @@ package com.sbxmod.paletteMaker
 			closeAllPopups();
 			var pop:Sprite = createModalBackdrop();
 			var pw:Number = 352;
-			var ph:Number = 336;
+			var ph:Number = 350;
 			var box:Sprite = createModalPanel(pw, ph);
 			pop.addChild(box);
 
@@ -7005,7 +7173,7 @@ package com.sbxmod.paletteMaker
 
 			// 4. Stage & Music (Change Stage + Change Music via My Jukebox)
 			var curStageName:String = formatStageName(SimplePaletteData.getStageForCharacter(m_statsName));
-			var stLbl:TextField = makeText("STAGE (" + m_statsName.toUpperCase() + "): " + curStageName, 8, 0xFFFFFF, true, true);
+			var stLbl:TextField = makeText("STAGE (" + PaletteMakerUtils.displayNameFor(m_statsName).toUpperCase() + "): " + curStageName, 8, 0xFFFFFF, true, true);
 			stLbl.x = 12; stLbl.y = 158; box.addChild(stLbl);
 
 			var stageBtn:Sprite = makeButton("CHANGE STAGE", 160, 22, m_theme.box, 0xFFFFFF, m_theme.accent, function(e:MouseEvent):void
@@ -7155,6 +7323,22 @@ package com.sbxmod.paletteMaker
 				});
 				unhideBtn.x = 240; unhideBtn.y = 250; box.addChild(unhideBtn);
 			};
+
+			// 6b. Report an Issue button
+			var reportBtn:Sprite = makeButton("REPORT AN ISSUE", 136, 22, m_theme.dark, 0xFFFFFF, m_theme.accent, function(e:MouseEvent):void
+			{
+				try
+				{
+					navigateToURL(new URLRequest("https://github.com/SSF2-Mods-Official/SSF2-Mod-Manager-Test-Build/issues/39"), "_blank");
+					Ssf2.MultiplayerManager.notify("Opened issue tracker in browser");
+				}
+				catch (urlErr:*)
+				{
+					Ssf2.MultiplayerManager.notify("Could not open browser");
+				};
+				try { Ssf2.SoundQueue.instance.playSoundEffect("menu_select"); } catch (err:*) {};
+			});
+			reportBtn.x = 12; reportBtn.y = 278; box.addChild(reportBtn);
 
 			// 7. Footer: CLOSE & SAVE SETTINGS
 			var saveBtn:Sprite = makeButton("SAVE SETTINGS", 108, 22, m_theme.boxSel, 0xFFFFFF, m_theme.accent, function(e:MouseEvent):void
@@ -7517,6 +7701,7 @@ package com.sbxmod.paletteMaker
 				s_testSawStage = false;
 				s_testDefaultsApplied = false;
 				s_testDefaultsLogged = false;
+				s_testCamLockFrames = 0;
 				s_testWasPaused = false;
 				s_testHudHidden = false;
 				s_testActive = true;
@@ -7664,6 +7849,38 @@ package com.sbxmod.paletteMaker
 			{
 				s_testSawStage = true;
 				applyTestTrainingDefaults(sd);
+				if (s_testDefaultsApplied && s_testCamLockFrames > 0 && !sd.Paused)
+				{
+					s_testCamLockFrames--;
+					try
+					{
+						var lockHum:* = null;
+						if (sd.Players)
+						{
+							for (var li:int = 0; li < sd.Players.length; li++)
+							{
+								if (!sd.Players[li]) continue;
+								if (testStatName(sd.Players[li]) == "sandbag" || lockHum != null)
+								{
+									sd.Players[li].StandBy = true;
+								}
+								else
+								{
+									lockHum = sd.Players[li];
+								};
+							};
+						};
+						if (sd.CamRef && lockHum && lockHum.MC)
+						{
+							sd.CamRef.deleteAllTargets();
+							sd.CamRef.addTarget(lockHum.MC);
+							sd.CamRef.PERFORMALL();
+							sd.CamRef.forceTarget();
+							sd.CamRef.camControl();
+						};
+					}
+					catch (lockErr:*) {};
+				};
 				// Apply active or linked-form partner palette (re-applies automatically when transforming Zelda <-> Sheik / Bowser <-> Giga!)
 				try
 				{
@@ -7728,6 +7945,11 @@ package com.sbxmod.paletteMaker
 								var ps:Object = usePayload.paletteSwap;
 								var pa:Object = usePayload.paletteSwapPA;
 								p0.setPaletteSwap(ps, pa ? pa : ps);
+								try
+								{
+									p0.CachedInheritProjectilePaint = { paletteSwap: ps, paletteSwapPA: (pa ? pa : ps) };
+								}
+								catch (inhErr:*) {};
 								try { p0.updatePaletteSwap(); } catch (upErr:*) {};
 								s_testApplied = true;
 								if (curForm.length > 0) s_testLastPlayerForm = curForm;
@@ -7829,35 +8051,54 @@ package com.sbxmod.paletteMaker
 				};
 			}
 			catch (spErr:*) {};
-			if (!spawn) return;
-			if (Math.abs(human.X - Number(spawn.x_start)) > 12 || Math.abs(human.Y - Number(spawn.y_start)) > 12) return;
+			if (spawn && s_testGigaDelay < 15 && (Math.abs(human.X - Number(spawn.x_start)) > 12 || Math.abs(human.Y - Number(spawn.y_start)) > 12))
+			{
+				s_testGigaDelay++;
+				return;
+			};
 			if (bag) bag.StandBy = true;
 			var inEnt:Boolean = false;
 			try { inEnt = Boolean(human.inState(Ssf2.CState.ENTRANCE)); } catch (entErr:*) {};
 			if (inEnt) return;
 			var cpuTxt:String = testCpuText(hud);
-			if (CustomColorsDev.testCpuCount() == 0 && cpuTxt != "0")
+			if (CustomColorsDev.testCpuCount() == 0)
 			{
-				try { hud.prev_cpuNum_CLICK(null); } catch (cpuErr:*) {};
-				if (bag) bag.StandBy = true;
+				var cpuTries:int = 0;
+				try { hud.prev_cpuNum_CLICK(null); } catch (cpuErr0:*) {};
+				cpuTxt = testCpuText(hud);
+				while (cpuTxt != "0" && cpuTries < 3)
+				{
+					try { hud.prev_cpuNum_CLICK(null); } catch (cpuErr:*) {};
+					cpuTxt = testCpuText(hud);
+					cpuTries++;
+				};
+				for (i = 0; i < sd.Players.length; i++)
+				{
+					if (sd.Players[i] && sd.Players[i] != human)
+					{
+						sd.Players[i].StandBy = true;
+					};
+				};
 				human.StandBy = false;
 				cpuTxt = testCpuText(hud);
-				if (cpuTxt != "0")
-				{
-					if (!s_testDefaultsLogged)
-					{
-						s_testDefaultsLogged = true;
-						Ssf2.gameLog("[SimplePaletteView] test wait cpus=" + cpuTxt);
-					};
-					return;
-				};
 			};
 			if (CustomColorsDev.testCameraMode() == "zoom")
 			{
 				var vcam:* = Ssf2.cls("com.mcleodgaming.ssf2.util.Vcam");
 				if (!vcam) return;
 				try { cam.removeStageFocus(); } catch (focusErr:*) {};
-				cam.forceSetMode(int(vcam.ZOOM_MODE));
+				if (int(cam.Mode) != int(vcam.ZOOM_MODE))
+				{
+					cam.forceSetMode(int(vcam.ZOOM_MODE));
+				};
+				try
+				{
+					if (hud.SubMenu && hud.SubMenu.training_menu && hud.SubMenu.training_menu.camMode_txt)
+					{
+						hud.SubMenu.training_menu.camMode_txt.text = "Zoom";
+					};
+				}
+				catch (txtErr:*) {};
 				cam.deleteAllTargets();
 				cam.addTarget(human.MC);
 				try { cam.PERFORMALL(); } catch (performErr:*) {};
@@ -7865,6 +8106,7 @@ package com.sbxmod.paletteMaker
 				try { cam.camControl(); } catch (controlErr:*) {};
 			};
 			s_testDefaultsApplied = true;
+			s_testCamLockFrames = 10;
 			var camx:int = 0;
 			var camy:int = 0;
 			try
@@ -7873,7 +8115,7 @@ package com.sbxmod.paletteMaker
 				camy = int(cam.CamMC.y);
 			}
 			catch (camErr:*) {};
-			Ssf2.gameLog("[SimplePaletteView] test camera=" + int(cam.Mode) + " cpus=" + cpuTxt + " who=" + testStatName(human) + " at=" + int(human.X) + "," + int(human.Y) + " spawn=" + int(spawn.x_start) + "," + int(spawn.y_start) + " camx=" + camx + " camy=" + camy + " bag=" + (bag && bag.StandBy ? 1 : 0));
+			Ssf2.gameLog("[SimplePaletteView] test camera=" + int(cam.Mode) + " cpus=" + cpuTxt + " who=" + testStatName(human) + " at=" + int(human.X) + "," + int(human.Y) + " camx=" + camx + " camy=" + camy + " bag=" + (bag && bag.StandBy ? 1 : 0));
 		}
 
 		private static function onTestToggleHideHud(hidden:Boolean):void
@@ -7967,6 +8209,7 @@ package com.sbxmod.paletteMaker
 			s_testSawStage = false;
 			s_testDefaultsApplied = false;
 			s_testDefaultsLogged = false;
+			s_testCamLockFrames = 0;
 			s_testApplied = false;
 			s_testLastPlayerForm = "";
 			s_testPayload = null;
@@ -8004,15 +8247,22 @@ package com.sbxmod.paletteMaker
 			selector.customOnlyMode = false;
 			selector.returnToLocalListOnVaultExit = false;
 			selector.setCharacter(m_statsName, 0, true, true);
-			selector.forceRefresh();
 			selector.onClickContainer = function():void
 			{
 				try
 				{
 					pushUndoSnapshot();
 					m_editSeq = 1;
+					var loaded:Object = selector.isNoRecolorSelected() ? null : selector.getSelectedCostumeData();
 					if (selector.isNoRecolorSelected())
 					{
+						for (var gi0:int = 0; gi0 < m_groups.length; gi0++)
+						{
+							if (m_groups[gi0].hasOwnProperty("origBasePrim"))
+							{
+								m_groups[gi0].basePrim = uint(m_groups[gi0].origBasePrim) & 0x00FFFFFF;
+							};
+						};
 						m_loadedFilterProps = null;
 						m_states = [];
 						m_swatchOverrides = new Dictionary();
@@ -8020,19 +8270,50 @@ package com.sbxmod.paletteMaker
 						{
 							var bRgb:uint = uint(m_groups[i].basePrim) & 0x00FFFFFF;
 							m_states.push({ r: (bRgb >> 16) & 0xFF, g: (bRgb >> 8) & 0xFF, b: bRgb & 0xFF, a: 100, editOrder: 0 });
-							var mems:Array = m_groups[i].members as Array;
-							for (var mi:int = 0; mi < mems.length; mi++)
-							{
-								var mr:uint = uint(mems[mi]) & 0x00FFFFFF;
-								m_swatchOverrides[mr] = 0xFF000000 | mr;
-							};
 						};
+						for (var ai:int = 0; ai < m_allPaletteColors.length; ai++)
+						{
+							var allRgb:uint = uint(m_allPaletteColors[ai]) & 0x00FFFFFF;
+							m_swatchOverrides[allRgb] = 0xFF000000 | allRgb;
+						};
+						clearPaletteSelection();
 						m_nameInput.text = "No Recolor";
+						m_savedNameText = "No Recolor";
 					}
 					else
 					{
-						var loaded:Object = selector.getSelectedCostumeData();
-						if (loaded)
+						var isBaseCostume:Boolean = !loaded
+							|| Boolean(loaded.base)
+							|| (loaded.hasOwnProperty("_gameCostumeIndex") && int(loaded._gameCostumeIndex) == 0)
+							|| ((!loaded.paletteSwap || !(loaded.paletteSwap.colors is Array) || loaded.paletteSwap.colors.length == 0)
+								&& (!loaded.paletteSwapPA || !(loaded.paletteSwapPA.colors is Array) || loaded.paletteSwapPA.colors.length == 0));
+						for (var gi1:int = 0; gi1 < m_groups.length; gi1++)
+						{
+							if (m_groups[gi1].hasOwnProperty("origBasePrim"))
+							{
+								m_groups[gi1].basePrim = uint(m_groups[gi1].origBasePrim) & 0x00FFFFFF;
+							};
+						};
+						clearPaletteSelection();
+						if (isBaseCostume)
+						{
+							m_loadedFilterProps = null;
+							initDefaultStates();
+							m_swatchOverrides = m_baseTemplate
+								? SimplePaletteData.extractExactSwatchMap(m_baseTemplate)
+								: new Dictionary();
+							for (var bi:int = 0; bi < m_allPaletteColors.length; bi++)
+							{
+								var srgb:uint = uint(m_allPaletteColors[bi]) & 0x00FFFFFF;
+								if (m_swatchOverrides[srgb] === undefined)
+								{
+									m_swatchOverrides[srgb] = 0xFF000000 | srgb;
+								};
+							};
+							m_savedNameText = "Default " + capitalize(m_statsName);
+							m_nameInput.text = m_savedNameText;
+						}
+						else
 						{
 							captureLoadedFilterProps(loaded);
 							// Store exact per-swatch colors from the loaded costume, and seed unmapped colors from Base so outlines never shift!
@@ -8083,6 +8364,7 @@ package com.sbxmod.paletteMaker
 				}
 				catch (loadErr:*)
 				{
+					Ssf2.gameLog("[SimplePaletteView] load costume err: " + loadErr);
 				};
 			};
 			selector.onCloseMenu = function():void {};

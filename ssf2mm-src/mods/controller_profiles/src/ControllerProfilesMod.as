@@ -95,6 +95,7 @@ package
 		{
 			m_host = host;
 			loadData();
+			ensureDefaultKeyboardControls();
 			if (!host)
 			{
 				return;
@@ -105,6 +106,7 @@ package
 			host.addHook("CONTROLS_MENU_SHOW", onControlsShow);
 			host.addHook("CSS_NAME_PENCIL", onNamePencil);
 			host.addHook("KEY_EVENT", onKeyEvent);
+			host.addHook("MATCH_START", onMatchStart);
 			armStage();
 		}
 
@@ -122,6 +124,7 @@ package
 					m_host["removeHook"]("CONTROLS_MENU_SHOW", onControlsShow);
 					m_host["removeHook"]("CSS_NAME_PENCIL", onNamePencil);
 					m_host["removeHook"]("KEY_EVENT", onKeyEvent);
+					m_host["removeHook"]("MATCH_START", onMatchStart);
 				}
 				catch (err:*)
 				{
@@ -287,6 +290,11 @@ package
 			log("stage armed");
 		}
 
+		private function onMatchStart(ctx:Object = null):void
+		{
+			setFrameArmed(false);
+		}
+
 		internal function setFrameArmed(on:Boolean):void
 		{
 			var stage:*;
@@ -301,7 +309,7 @@ package
 			};
 			if (on)
 			{
-				stage.addEventListener(Event.ENTER_FRAME, onFrame);
+				stage.addEventListener(Event.ENTER_FRAME, onFrame, false, 0, true);
 			}
 			else
 			{
@@ -338,8 +346,53 @@ package
 			};
 		}
 
+		private function ensureDefaultKeyboardControls():void
+		{
+			try
+			{
+				var SD:Class = EngineRefs.ssf2("util.SaveData") as Class;
+				if (!SD || !SD["Controllers"])
+				{
+					return;
+				};
+				var changed:Boolean = false;
+				var pid:int = 1;
+				while (pid <= 2)
+				{
+					if (pid <= int(SD["Controllers"]["length"]) && ProfileBlobs.deviceKey(pid) == "keyboard")
+					{
+						var controller:* = SD["Controllers"][pid - 1];
+						if (controller && controller["getControls"] && controller["setControls"])
+						{
+							var cur:Object = controller["getControls"]();
+							if (ProfileBlobs.isBlankControls(cur))
+							{
+								var stock:Object = ProfileBlobs.stockKeyboardControls(pid);
+								controller["setControls"](stock);
+								if (SD["ControlSettings"])
+								{
+									SD["ControlSettings"]["player" + pid] = stock;
+								};
+								changed = true;
+							};
+						};
+					};
+					pid++;
+				};
+				if (changed && SD["saveGame"])
+				{
+					SD["saveGame"]();
+					log("seeded default keyboard controls");
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
 		private function onControlsShow(ctx:Object):void
 		{
+			ensureDefaultKeyboardControls();
 			var menu:*;
 			menu = ctx ? ctx["menu"] : null;
 			if (!menu)

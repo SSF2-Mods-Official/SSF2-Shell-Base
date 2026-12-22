@@ -473,8 +473,17 @@ package
 			{
 				sid = MusicStageVisuals.WAITING_ROOM_ID;
 			};
+			var isPerTrackArt:Boolean = false;
+			if (tid && ui.m_catalog && ui.m_catalog.songMeta && ui.m_catalog.songMeta[tid])
+			{
+				var _tm:Object = ui.m_catalog.songMeta[tid];
+				if (_tm && _tm.stageArt && String(_tm.stageArt).length > 0)
+				{
+					isPerTrackArt = true;
+				};
+			};
 			ui.m_transport.refreshPreviewBg(sid);
-			if (sid != MusicStageVisuals.WAITING_ROOM_ID)
+			if (!isPerTrackArt && sid != MusicStageVisuals.WAITING_ROOM_ID)
 			{
 				ui.m_previewStageId = sid;
 			};

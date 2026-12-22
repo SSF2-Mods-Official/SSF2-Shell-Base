@@ -177,6 +177,7 @@ package com.sbxmod.paletteMaker
 			};
 			if (statsName && show)
 			{
+				return;
 				cancelLoadingScreenEarlyDismiss();
 				host = resolveLoadingScreenHost();
 				if (!host)

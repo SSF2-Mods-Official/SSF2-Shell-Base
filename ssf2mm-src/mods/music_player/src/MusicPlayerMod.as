@@ -69,6 +69,11 @@ package
 		internal var m_local:MusicModLocalPlayback;
 		internal var m_transport:MusicModTransport;
 		internal var m_nowPlaying:MusicModNowPlaying;
+		internal var m_starmanVisuals:StarmanVisuals;
+		internal var m_inStarmanMusic:Boolean = false;
+		internal var m_preStarmanId:String = null;
+		internal var m_preStarmanLoop:Number = 0;
+		internal var m_preStarmanPosMs:Number = 0;
 
 		public function MusicPlayerMod()
 		{
@@ -81,6 +86,7 @@ package
 			m_local = new MusicModLocalPlayback(this);
 			m_transport = new MusicModTransport(this);
 			m_nowPlaying = new MusicModNowPlaying(this);
+			m_starmanVisuals = new StarmanVisuals();
 			m_currentMusicId = null;
 			m_currentTitle = "";
 			m_musicOverrideId = null;
@@ -161,10 +167,12 @@ package
 			host.addHook("QUEUE_MATCH_RESOURCES", m_match.onQueueResources);
 			host.addHook("MODE_START", m_match.onModeStart);
 			host.addHook("MATCH_START", m_match.onMatchStartStamp);
+			host.addHook("MATCH_START", onMatchStartChordSuspend);
 			host.addHook("SETTINGS_APPLY", m_match.onSettingsApply);
 			host.addHook("BEFORE_SEND_ROOM_DATA", m_match.onBeforeSendRoomData);
 			host.addHook("ROOM_DATA_RECEIVED", m_match.onRoomDataReceived);
 			host.addHook("MATCH_END", m_match.onMatchEnd);
+			host.addHook("MATCH_END", onMatchEndChordResume);
 			host.addHook("MODE_END", m_match.onMatchEnd);
 			host.addHook("MATCH_PAUSE", m_input.onMatchPause);
 			host.addHook("MATCH_RESUME", m_input.onMatchResume);
@@ -193,6 +201,9 @@ package
 			m_buttons.detachSssButton();
 			m_input.disarmPauseTaunt();
 			m_input.disarmMenuJukeboxChord();
+			if (m_starmanVisuals) m_starmanVisuals.endMatch();
+			m_inStarmanMusic = false;
+			m_preStarmanId = null;
 			MusicStageVisuals.clearPreviewBitmaps();
 			if (m_host)
 			{
@@ -203,10 +214,12 @@ package
 					m_host["removeHook"]("QUEUE_MATCH_RESOURCES", m_match.onQueueResources);
 					m_host["removeHook"]("MODE_START", m_match.onModeStart);
 					m_host["removeHook"]("MATCH_START", m_match.onMatchStartStamp);
+					m_host["removeHook"]("MATCH_START", onMatchStartChordSuspend);
 					m_host["removeHook"]("SETTINGS_APPLY", m_match.onSettingsApply);
 					m_host["removeHook"]("BEFORE_SEND_ROOM_DATA", m_match.onBeforeSendRoomData);
 					m_host["removeHook"]("ROOM_DATA_RECEIVED", m_match.onRoomDataReceived);
 					m_host["removeHook"]("MATCH_END", m_match.onMatchEnd);
+					m_host["removeHook"]("MATCH_END", onMatchEndChordResume);
 					m_host["removeHook"]("MODE_END", m_match.onMatchEnd);
 					m_host["removeHook"]("MATCH_PAUSE", m_input.onMatchPause);
 					m_host["removeHook"]("MATCH_RESUME", m_input.onMatchResume);
@@ -231,9 +244,67 @@ package
 			m_host = null;
 		}
 
+		private function onMatchStartChordSuspend(ctx:Object = null):void
+		{
+			m_input.disarmMenuJukeboxChord();
+			m_inStarmanMusic = false;
+			m_preStarmanId = null;
+			if (m_starmanVisuals) m_starmanVisuals.startMatch();
+		}
+
+		private function onMatchEndChordResume(ctx:Object = null):void
+		{
+			m_input.armMenuJukeboxChord();
+			m_inStarmanMusic = false;
+			m_preStarmanId = null;
+			if (m_starmanVisuals) m_starmanVisuals.endMatch();
+		}
+
+		internal function resumePreStarmanMusic():Boolean
+		{
+			if (!m_inStarmanMusic) return false;
+			var restoreId:String = m_preStarmanId;
+			var restoreLoop:Number = m_preStarmanLoop;
+			var restorePos:Number = m_preStarmanPosMs;
+			m_inStarmanMusic = false;
+			m_preStarmanId = null;
+			if (!restoreId || restoreId.length == 0 || restoreId == "bgm_superstar") return false;
+			// Never pop the Now Playing song HUD when silently returning from Starman music.
+			m_announceHud = false;
+			try
+			{
+				var path:String = m_local.localFileFor(restoreId);
+				if (path || restoreId.indexOf("bgm_upload_") == 0)
+				{
+					m_matchLoopMs = restoreLoop >= 0 ? restoreLoop : 0;
+					m_expectAdvance = false;
+					m_local.playLocalTrack(restoreId, path, restorePos > 0 ? restorePos : 0);
+					return true;
+				};
+				if (restoreId.indexOf("v09b_stage_music:") == 0 || restoreId.indexOf("bgm_v09b_") == 0)
+				{
+					if (playV09bSong(restoreId, false))
+					{
+						return true;
+					};
+				};
+				var SQ:* = EngineRefs.ssf2("audio.SoundQueue");
+				if (SQ && SQ.instance && SQ.instance.playMusicStock)
+				{
+					SQ.instance.playMusicStock(restoreId, restoreLoop);
+					return true;
+				};
+			}
+			catch (resErr:*)
+			{
+				trace("[music_player] resumePreStarmanMusic failed: " + resErr);
+			};
+			return false;
+		}
+
 		private function onAfterBoot(ctx:Object):void
 		{
-			m_menuFlow.warmCatalog();
+			setTimeout(m_menuFlow.warmCatalogOnce, 800);
 		}
 
 		internal function registerMenu():void
@@ -337,15 +408,18 @@ package
 			return true;
 		}
 
-		public function openMatchJukebox():Boolean
+		public function openMatchJukebox(preferredStageId:String = null):Boolean
 		{
-			var stageId:String = null;
-			try
+			var stageId:String = (preferredStageId && preferredStageId.length > 0) ? preferredStageId : null;
+			if (!stageId)
 			{
-				stageId = m_match.currentStageId();
-			}
-			catch (stageErr:*)
-			{
+				try
+				{
+					stageId = m_match.currentStageId();
+				}
+				catch (stageErr:*)
+				{
+				};
 			};
 			openDeepLink(stageId, true, false);
 			return (true);
@@ -487,7 +561,7 @@ package
 		}
 
 		/** A 0.9b song shows on the song HUD. An extracted mp3 plays in place of the embedded class. */
-		private function playV09bSong(soundName:String):Boolean
+		private function playV09bSong(soundName:String, showHud:Boolean = true):Boolean
 		{
 			var stageId:String;
 			var uploadId:String;
@@ -511,7 +585,10 @@ package
 			{
 				uploadId = "bgm_v09b_" + stageId;
 				title = v09bSongTitle(uploadId, stageId);
-				m_nowPlaying.announceSongHud(title);
+				if (showHud)
+				{
+					m_nowPlaying.announceSongHud(title);
+				};
 				path = m_local.localFileFor(uploadId);
 				if (path)
 				{
@@ -579,6 +656,55 @@ package
 			var path:String;
 			var loop:Number;
 			var embedded:*;
+
+			// Starman music started: snapshot current stage music (local/upload/v09b/stock) so it resumes cleanly!
+			if (soundName == "bgm_superstar")
+			{
+				if (!m_inStarmanMusic)
+				{
+					var curId:String = m_currentMusicId;
+					var curLoop:Number = m_matchLoopMs;
+					var curPos:Number = 0;
+					try
+					{
+						if (m_localChannel) curPos = Number(m_localChannel.position);
+					}
+					catch (posErr:*) {};
+					if (!curId || curId.length == 0)
+					{
+						try
+						{
+							SQ = EngineRefs.ssf2("audio.SoundQueue");
+							if (SQ && SQ.instance && SQ.instance.CurrentMusic)
+							{
+								curId = String(SQ.instance.CurrentMusic);
+							};
+						}
+						catch (sqErr:*) {};
+					};
+					if (curId && curId.length > 0 && curId != "bgm_superstar")
+					{
+						m_preStarmanId = curId;
+						m_preStarmanLoop = curLoop >= 0 ? curLoop : 0;
+						m_preStarmanPosMs = curPos > 0 ? curPos : 0;
+					};
+					m_inStarmanMusic = true;
+				};
+			}
+			else if (m_inStarmanMusic)
+			{
+				// Starman ended and is trying to restore stage music (often passes null for local/custom songs!)
+				if (!soundName || soundName == "null" || soundName == m_preStarmanId)
+				{
+					if (resumePreStarmanMusic()) return;
+				}
+				else
+				{
+					m_inStarmanMusic = false;
+					m_preStarmanId = null;
+				};
+			};
+
 			if (!soundName || soundName == "null")
 			{
 				if (m_armUploadId)

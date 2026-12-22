@@ -428,5 +428,88 @@ package com.mcleodgaming.ssf2.menus
                 this.writeLine(lines[i]);
             };
         }
+
+        public function damage(... args):void
+        {
+            if ((!(GameController.stageData)) || (GameController.stageData.GameEnded))
+            {
+                this.writeLine("Error, no game detected for damage command");
+                return;
+            };
+            var chars:Vector.<Character> = GameController.stageData.Characters;
+            var i:int;
+            var ch:Character;
+            if (args.length == 0)
+            {
+                for (i = 0; i < chars.length; i++)
+                {
+                    ch = chars[i];
+                    if (ch)
+                    {
+                        this.writeLine("P" + ch.ID + " (" + ch.CharacterStats.DisplayName + "): " + Math.round(ch.Damage) + "%");
+                    };
+                };
+                return;
+            };
+            var targetStr:String = String(args[0]).toLowerCase();
+            var amount:Number;
+            if (args.length == 1)
+            {
+                amount = Number(args[0]);
+                if (isNaN(amount))
+                {
+                    this.writeLine("Usage: damage [<p1|p2|1..4|all>] <amount>");
+                    return;
+                };
+                amount = Math.max(0, Math.min(999, amount));
+                ch = GameController.stageData.getPlayerByID(1);
+                if (!ch)
+                {
+                    this.writeLine("Error, P1 not found");
+                    return;
+                };
+                ch.setDamage(amount);
+                this.writeLine("Set P1 (" + ch.CharacterStats.DisplayName + ") to " + amount + "%");
+                return;
+            };
+            amount = Number(args[1]);
+            if (isNaN(amount))
+            {
+                this.writeLine("Usage: damage [<p1|p2|1..4|all>] <amount>");
+                return;
+            };
+            amount = Math.max(0, Math.min(999, amount));
+            if (targetStr == "all")
+            {
+                for (i = 0; i < chars.length; i++)
+                {
+                    ch = chars[i];
+                    if (ch)
+                    {
+                        ch.setDamage(amount);
+                    };
+                };
+                this.writeLine("Set all players to " + amount + "%");
+                return;
+            };
+            if (targetStr.charAt(0) == "p")
+            {
+                targetStr = targetStr.substr(1);
+            };
+            var pid:int = parseInt(targetStr, 10);
+            if (isNaN(pid) || pid < 1)
+            {
+                this.writeLine("Error, invalid player '" + args[0] + "'");
+                return;
+            };
+            ch = GameController.stageData.getPlayerByID(pid);
+            if (!ch)
+            {
+                this.writeLine("Error, P" + pid + " not found");
+                return;
+            };
+            ch.setDamage(amount);
+            this.writeLine("Set P" + pid + " (" + ch.CharacterStats.DisplayName + ") to " + amount + "%");
+        }
     }
 }

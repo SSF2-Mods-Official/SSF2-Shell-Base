@@ -50,6 +50,14 @@ package
 				file = new File(String(meta.file));
 				if (file.exists)
 				{
+					if (MusicCatalog.isRawTrackTitle(String(meta.title || ""), trackId))
+					{
+						var cachedUpMeta:Object = mod.m_catalog.songMeta["bgm_upload_" + trackId];
+						var healedTitle:String = (cachedUpMeta && cachedUpMeta.title && !MusicCatalog.isRawTrackTitle(String(cachedUpMeta.title), trackId))
+							? String(cachedUpMeta.title)
+							: MusicCatalog.formatTrackTitle(file.name);
+						meta.title = healedTitle;
+					};
 					return (file.nativePath);
 				};
 			};
@@ -75,10 +83,20 @@ package
 					{
 						if (mod.m_catalog && mod.m_catalog.songMeta)
 						{
+							var cleanTitle:String = "";
+							var upMeta:Object = mod.m_catalog.songMeta["bgm_upload_" + trackId];
+							if (upMeta && upMeta.title && !MusicCatalog.isRawTrackTitle(String(upMeta.title), trackId))
+							{
+								cleanTitle = String(upMeta.title);
+							};
+							if (!cleanTitle)
+							{
+								cleanTitle = MusicCatalog.formatTrackTitle(name);
+							};
 							if (!mod.m_catalog.songMeta[trackId])
 							{
 								mod.m_catalog.songMeta[trackId] = {
-									"title": name,
+									"title": cleanTitle,
 									"artist": "",
 									"linkage": trackId,
 									"hydrated": true,
@@ -88,6 +106,10 @@ package
 							else
 							{
 								mod.m_catalog.songMeta[trackId].file = file.nativePath;
+								if (MusicCatalog.isRawTrackTitle(String(mod.m_catalog.songMeta[trackId].title || ""), trackId))
+								{
+									mod.m_catalog.songMeta[trackId].title = cleanTitle;
+								};
 							};
 						};
 						return (file.nativePath);
@@ -363,9 +385,9 @@ package
 			{
 			};
 			title = mod.m_catalog ? mod.m_catalog.songTitle(trackId) : "";
-			if (!title || title == trackId)
+			if (!title || MusicCatalog.isRawTrackTitle(title, trackId))
 			{
-				title = path.split("\\").pop().split("/").pop();
+				title = MusicCatalog.formatTrackTitle(path.split("\\").pop().split("/").pop());
 			};
 			mod.m_currentMusicId = trackId;
 			mod.m_currentTitle = title;

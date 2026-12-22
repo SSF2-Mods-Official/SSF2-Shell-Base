@@ -15,6 +15,7 @@ package
 	import com.mcleodgaming.ssf2.modhost.ModHost;
 	import com.mcleodgaming.ssf2.modhost.ModHooks;
 	import com.mcleodgaming.ssf2.util.ExpansionCharacterPacks;
+	import com.mcleodgaming.ssf2.util.ExpansionCreatorCredits;
 	import com.mcleodgaming.ssf2.util.ExpansionAudioResources;
 	import com.mcleodgaming.ssf2.util.ExpansionCostumeResources;
 	import com.mcleodgaming.ssf2.util.ExpansionFolderUi;
@@ -83,12 +84,21 @@ package
 				ExpansionRosterIndex.resetSession();
 				ExpansionPickReady.resetSession();
 				ExpansionFolderUi.tryLoadSelectAtlas();
+				ExpansionAudioResources.reloadAudioPacks();
 			}
 			catch (idxResetErr:*)
 			{
 			};
 			if (host)
 			{
+				try
+				{
+					host.addEventListener("audio_packs.reload", onAudioPacksReload);
+				}
+				catch (apHookErr:*)
+				{
+				};
+				ExpansionCreatorCredits.attach(host);
 				try
 				{
 					host.patch("acceptCharacterGuid", onAcceptCharacterGuid);
@@ -240,6 +250,11 @@ package
 			trace("[real_expansions] boot — drag-and-drop roster slots packs=" + s_uiIds.length);
 		}
 
+		private function onAudioPacksReload(e:* = null):void
+		{
+			ExpansionAudioResources.reloadAudioPacks();
+		}
+
 		public function onBootEnd():void
 		{
 			if (m_host)
@@ -249,6 +264,7 @@ package
 					m_host["removeHook"]("RESOURCE_LOADED", onClassicResourceLoaded);
 					m_host["removeHook"]("MENU_SHOW", onCssMenuShowWarm);
 					m_host["removeHook"]("CSS_LOAD_BAKE", onCssLoadBakeWarm);
+					m_host["removeEventListener"]("audio_packs.reload", onAudioPacksReload);
 				}
 				catch (unhookErr:*)
 				{
@@ -690,7 +706,7 @@ package
 						try
 						{
 							var altInfo:Object = readPackInfo(folder);
-							if (((altInfo) && (!(altInfo.alts == null)) && (String(altInfo.alts).length > 0)))
+							if (((altInfo) && (!(altInfo.alts == null)) && (String(altInfo.alts).length > 0) && String(altInfo.altKind || "").toLowerCase() != "echo"))
 							{
 								bootLog("skip alts-only folder=" + folder.name);
 								i++;

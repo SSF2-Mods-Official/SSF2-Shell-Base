@@ -43,6 +43,7 @@ package
 		private var m_maxPower:Number = 60;
 		private var m_receiver:*;
 		private var m_receiverType:String;
+		private var m_evtWrappers:Array = [];
 
 		public function V09bActor(wrap:*)
 		{
@@ -124,20 +125,98 @@ package
 			dispose();
 		}
 
+		public static function wrapActor(raw:*):*
+		{
+			if (!raw || raw is V09bActor)
+			{
+				return raw;
+			};
+			try
+			{
+				if (("$ext" in raw) || ("getUID" in raw) || ("getDamage" in raw))
+				{
+					return new V09bActor(raw);
+				};
+			}
+			catch (_wErr:*)
+			{
+			};
+			return raw;
+		}
+
 		/** Declared so Adapt owner-first listeners skip Proxy arity retry. */
 		public function addEventListener(type:String, func:Function, options:Object = null):void
 		{
-			if (m_wrap)
+			var wrapped:Function;
+			if (!m_wrap || func == null)
 			{
-				m_wrap.addEventListener(type, func, options);
+				return;
 			};
+			wrapped = function (e:* = null):void
+			{
+				var d:Object;
+				var keys:Array;
+				var ki:int;
+				var k:String;
+				if (e && ("data" in e) && e.data)
+				{
+					d = e.data;
+					keys = ["caller", "receiver", "sender", "attacker", "defender", "target", "victim", "character", "grabbed", "grabber", "opponent", "owner"];
+					ki = 0;
+					while (ki < keys.length)
+					{
+						k = String(keys[ki]);
+						ki++;
+						try
+						{
+							if ((k in d) && d[k] && !(d[k] is V09bActor))
+							{
+								d[k] = V09bActor.wrapActor(d[k]);
+							};
+						}
+						catch (_dkErr:*)
+						{
+						};
+					};
+				};
+				try
+				{
+					func(e);
+				}
+				catch (argErr:ArgumentError)
+				{
+					func();
+				};
+			};
+			m_evtWrappers.push({"type": type, "orig": func, "wrap": wrapped});
+			m_wrap.addEventListener(type, wrapped, options);
 		}
 
 		public function removeEventListener(type:String, func:Function):void
 		{
-			if (m_wrap)
+			var i:int;
+			var entry:Object;
+			if (!m_wrap)
+			{
+				return;
+			};
+			i = m_evtWrappers.length - 1;
+			while (i >= 0)
+			{
+				entry = m_evtWrappers[i];
+				if (entry && entry.type == type && entry.orig == func)
+				{
+					m_evtWrappers.splice(i, 1);
+					m_wrap.removeEventListener(type, entry.wrap);
+				};
+				i--;
+			};
+			try
 			{
 				m_wrap.removeEventListener(type, func);
+			}
+			catch (_rmErr:*)
+			{
 			};
 		}
 
@@ -556,10 +635,78 @@ package
 
 		public function killCharacter(effects:Boolean = true, deathBounds:Boolean = false):void
 		{
-			if (m_wrap)
+			var apiObj:*;
+			if (!m_wrap)
 			{
-				m_wrap.killCharacter(effects, deathBounds);
+				return;
 			};
+			try
+			{
+				if ("killCharacter" in m_wrap)
+				{
+					m_wrap.killCharacter(effects, deathBounds);
+					return;
+				};
+			}
+			catch (_kcErr:*)
+			{
+			};
+			try
+			{
+				if (("$ext" in m_wrap) && m_wrap.$ext && (m_wrap.$ext.getAPI is Function))
+				{
+					apiObj = m_wrap.$ext.getAPI();
+					if (apiObj && ("killCharacter" in apiObj))
+					{
+						apiObj.killCharacter(effects, deathBounds);
+					};
+				};
+			}
+			catch (_kcApiErr:*)
+			{
+			};
+		}
+
+		public function getOpponents():Array
+		{
+			var raw:Array;
+			var out:Array;
+			var i:int;
+			if (!m_wrap || !("getOpponents" in m_wrap))
+			{
+				return [];
+			};
+			raw = m_wrap.getOpponents() as Array;
+			if (!raw)
+			{
+				return [];
+			};
+			out = [];
+			i = 0;
+			while (i < raw.length)
+			{
+				out.push(V09bActor.wrapActor(raw[i]));
+				i++;
+			};
+			return out;
+		}
+
+		public function getGrabbed():*
+		{
+			if (!m_wrap || !("getGrabbed" in m_wrap))
+			{
+				return null;
+			};
+			return V09bActor.wrapActor(m_wrap.getGrabbed());
+		}
+
+		public function getGrabber():*
+		{
+			if (!m_wrap || !("getGrabber" in m_wrap))
+			{
+				return null;
+			};
+			return V09bActor.wrapActor(m_wrap.getGrabber());
 		}
 
 		/** 0.9b ignore-flags as booleans → beta CFreeState bitmask. */

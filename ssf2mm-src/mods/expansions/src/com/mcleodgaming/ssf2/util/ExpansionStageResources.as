@@ -8,15 +8,29 @@ package com.mcleodgaming.ssf2.util
    import flash.display.*;
    import flash.events.*;
    import flash.filesystem.*;
+   import flash.filters.GlowFilter;
    import flash.media.*;
    import flash.system.*;
+   import flash.text.TextField;
+   import flash.text.TextFieldAutoSize;
+   import flash.text.TextFormat;
    import flash.utils.ByteArray;
+   import flash.utils.getQualifiedClassName;
    import ssf2mm.shared.EngineRefs;
    import ssf2mm.shared.JsonFile;
 
    public class ExpansionStageResources
    {
       private static var m_stageById:Object = {};
+      private static var s_origTitleSize:Number = 0;
+      private static var s_origTitleY:Number = NaN;
+      private static var s_origTitleX:Number = NaN;
+      private static var s_origTitleW:Number = 0;
+      private static var s_origTitleScaleX:Number = 1;
+      private static var s_origTitleScaleY:Number = 1;
+      private static var s_origTitleLocalW:Number = 0;
+      private static var s_origTitleH:Number = 0;
+      private static var s_titleModified:Boolean = false;
 
       public static function getStageExpansions() : Array
       {
@@ -208,6 +222,7 @@ package com.mcleodgaming.ssf2.util
                   entry = {
                      "id":id,
                      "name":name,
+                     "author":String(info.author || ""),
                      "file":rel,
                      "preview":preview.exists ? preview : null,
                      "enabled":true
@@ -311,6 +326,7 @@ package com.mcleodgaming.ssf2.util
          var parsed:Object = null;
          var raw:* = undefined;
          var name:String = fallback;
+         var author:String = "";
          var enabled:Boolean = true;
          var id:String = fallback;
          if(file && file.exists)
@@ -325,6 +341,14 @@ package com.mcleodgaming.ssf2.util
                if(parsed && parsed.name)
                {
                   name = String(parsed.name);
+               }
+               if(parsed && parsed.author)
+               {
+                  author = String(parsed.author);
+               }
+               else if(parsed && parsed.creator)
+               {
+                  author = String(parsed.creator);
                }
                if(parsed && parsed.id)
                {
@@ -342,6 +366,7 @@ package com.mcleodgaming.ssf2.util
          }
          return {
             "name":name,
+            "author":author,
             "enabled":enabled,
             "id":id
          };
@@ -859,15 +884,199 @@ package com.mcleodgaming.ssf2.util
             ensurePreviewBorder(overlay,w,h);
          }
          previewer.addChild(overlay);
+         var authorText:String = entry && entry.author ? String(entry.author) : "";
+         if(authorText)
+         {
+            var badge:Sprite = new Sprite();
+            badge.name = "exp_stage_author";
+            badge.mouseEnabled = false;
+            badge.mouseChildren = false;
+            var authorTf:TextField = new TextField();
+            authorTf.mouseEnabled = false;
+            authorTf.selectable = false;
+            authorTf.autoSize = TextFieldAutoSize.LEFT;
+            authorTf.defaultTextFormat = new TextFormat("_sans",10,16777215,true);
+            authorTf.text = "Creator: " + authorText;
+            authorTf.filters = [new GlowFilter(0,1,2.5,2.5,4,2)];
+            authorTf.x = 4;
+            authorTf.y = 1;
+            var bw:Number = Math.min(w - 12, authorTf.textWidth + 12);
+            var bh:Number = authorTf.textHeight + 6;
+            badge.graphics.beginFill(0,0.62);
+            badge.graphics.drawRoundRect(0,0,bw,bh,6,6);
+            badge.graphics.endFill();
+            badge.addChild(authorTf);
+            badge.x = ox - w * 0.5 + 6;
+            badge.y = oy - h * 0.5 + 5;
+            previewer.addChild(badge);
+         }
+      }
+
+      public static function fitStageSampleTitle(stageSample:MovieClip, stageId:String = null) : void
+      {
+         if(!stageSample || !("stage_txt" in stageSample))
+         {
+            return;
+         }
+         var tf:* = stageSample["stage_txt"];
+         if(!tf)
+         {
+            return;
+         }
+         try
+         {
+            if(s_titleModified)
+            {
+               restoreStageSampleTitle(stageSample);
+            }
+            if(s_origTitleW <= 0)
+            {
+               var origFmt:TextFormat = null;
+               if("defaultTextFormat" in tf)
+               {
+                  origFmt = tf.defaultTextFormat;
+               }
+               if((!origFmt || Number(origFmt.size) <= 0) && "getTextFormat" in tf)
+               {
+                  origFmt = tf.getTextFormat();
+               }
+               s_origTitleSize = origFmt && Number(origFmt.size) > 0 ? Number(origFmt.size) : 0;
+               s_origTitleX = Number(tf.x);
+               s_origTitleY = Number(tf.y);
+               s_origTitleScaleX = Number(tf.scaleX) > 0 ? Number(tf.scaleX) : 1;
+               s_origTitleScaleY = Number(tf.scaleY) > 0 ? Number(tf.scaleY) : 1;
+               s_origTitleW = Number(tf.width);
+               s_origTitleH = Number(tf.height);
+               s_origTitleLocalW = s_origTitleW / s_origTitleScaleX;
+            }
+            var maxLocalW:Number = Math.max(40,(s_origTitleW / s_origTitleScaleX) - 10);
+            var tw0:Number = "textWidth" in tf ? Number(tf.textWidth) : 0;
+            var wrapped:Boolean = "wordWrap" in tf && Boolean(tf.wordWrap) && "numLines" in tf && int(tf.numLines) > 1;
+            if(!wrapped && tw0 <= maxLocalW)
+            {
+               return;
+            }
+            s_titleModified = true;
+            if("wordWrap" in tf)
+            {
+               tf.wordWrap = false;
+            }
+            if("multiline" in tf)
+            {
+               tf.multiline = false;
+            }
+            var tw:Number = "textWidth" in tf ? Number(tf.textWidth) : 0;
+            if(tw <= maxLocalW)
+            {
+               return;
+            }
+            var sz:Number = s_origTitleSize;
+            if(s_origTitleSize > 0 && "setTextFormat" in tf)
+            {
+               var fmt:TextFormat = ("getTextFormat" in tf ? tf.getTextFormat() : null) || tf.defaultTextFormat;
+               if(fmt)
+               {
+                  sz = s_origTitleSize - 1;
+                  while(sz >= 9)
+                  {
+                     fmt.size = sz;
+                     tf.setTextFormat(fmt);
+                     tw = Number(tf.textWidth);
+                     if(tw <= maxLocalW)
+                     {
+                        break;
+                     }
+                     sz -= 1;
+                  }
+                  tf.x = s_origTitleX - 8;
+                  tf.y = s_origTitleY + (s_origTitleSize - Math.max(9,sz)) * 0.45;
+               }
+            }
+            if(tw > maxLocalW && tw > 0)
+            {
+               var origCenterX:Number = s_origTitleX + s_origTitleW * 0.5;
+               var origCenterY:Number = s_origTitleY + s_origTitleH * 0.5;
+               tf.scaleX = 1;
+               tf.scaleY = 1;
+               tf.width = Math.ceil(tw + 16);
+               var ratio:Number = maxLocalW / (tw + 16);
+               tf.scaleX = s_origTitleScaleX * ratio;
+               tf.scaleY = s_origTitleScaleY * ratio;
+               tf.x = origCenterX - Number(tf.width) * 0.5 - 8;
+               tf.y = origCenterY - Number(tf.height) * 0.5;
+            }
+         }
+         catch(titleErr:*)
+         {
+            ExpansionResourceLog.rmLog("[stage_title] err=" + titleErr);
+         }
+      }
+
+      private static function restoreStageSampleTitle(stageSample:MovieClip) : void
+      {
+         if(!s_titleModified || !stageSample || !("stage_txt" in stageSample))
+         {
+            return;
+         }
+         var tf:* = stageSample["stage_txt"];
+         if(!tf)
+         {
+            return;
+         }
+         try
+         {
+            tf.scaleX = 1;
+            tf.scaleY = 1;
+            if(s_origTitleLocalW > 0)
+            {
+               tf.width = s_origTitleLocalW;
+            }
+            if(!isNaN(s_origTitleScaleX) && s_origTitleScaleX > 0)
+            {
+               tf.scaleX = s_origTitleScaleX;
+            }
+            if(!isNaN(s_origTitleScaleY) && s_origTitleScaleY > 0)
+            {
+               tf.scaleY = s_origTitleScaleY;
+            }
+            if(!isNaN(s_origTitleX))
+            {
+               tf.x = s_origTitleX;
+            }
+            if(!isNaN(s_origTitleY))
+            {
+               tf.y = s_origTitleY;
+            }
+            if(s_origTitleSize > 0 && "setTextFormat" in tf)
+            {
+               var fmt:TextFormat = ("getTextFormat" in tf ? tf.getTextFormat() : null) || tf.defaultTextFormat;
+               if(fmt)
+               {
+                  fmt.size = s_origTitleSize;
+                  tf.setTextFormat(fmt);
+               }
+            }
+         }
+         catch(restoreErr:*)
+         {
+         }
+         s_titleModified = false;
       }
 
       public static function clearBigStagePreview(previewer:MovieClip) : void
       {
          var overlay:DisplayObject = null;
+         var authorBadge:DisplayObject = null;
          var stock:DisplayObject = null;
          if(!previewer)
          {
             return;
+         }
+         restoreStageSampleTitle(previewer.parent as MovieClip);
+         authorBadge = previewer.getChildByName("exp_stage_author");
+         if(authorBadge && authorBadge.parent)
+         {
+            authorBadge.parent.removeChild(authorBadge);
          }
          overlay = previewer.getChildByName("expPreview");
          if(overlay && overlay.parent)

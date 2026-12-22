@@ -1,7 +1,7 @@
 # com/mcleodgaming/ssf2/controllers/GameController.as
 ## class header
 ## why: ModHost import for the hooks below
-@@ 16 0 da39a3ee5e6b4b0d 9
+@@ 16 0 da39a3ee5e6b4b0d 10
 +   import com.mcleodgaming.ssf2.*;
 +   import com.mcleodgaming.ssf2.enums.*;
 +   import com.mcleodgaming.ssf2.items.*;
@@ -11,6 +11,7 @@
 +   import flash.display.*;
 +   import flash.events.*;
 +   import flash.system.*;
++   import flash.utils.*;
 ## public static function init() : void
 ## why: reset isStarted so a new match can start after teardown
 @@ 76 0 da39a3ee5e6b4b0d 1
@@ -64,8 +65,9 @@
 =124
 ## public static function startMatch(_:Game = null) : void
 ## why: expansion stages via EXPANSION_RM door; music falls back to a loaded track; MODE_START hook
-@@ 158 0 da39a3ee5e6b4b0d 1
+@@ 158 0 da39a3ee5e6b4b0d 2
 +         var _loc0_:Array = null;
++         var _perfStartT_:int = getTimer();
 @@ 166 0 da39a3ee5e6b4b0d 5
 =92
 +         if(!GameController.currentGame || !GameController.currentGame.LevelData || !Main.Root)
@@ -95,8 +97,9 @@
 =91
 @@ 215 1 1d4ba47c0a02455b 1
 +            cameraParameters = new VcamSettings(Boolean(currStage) ? currStage.getProp("camera") : null);
-@@ 218 0 da39a3ee5e6b4b0d 1
+@@ 218 0 da39a3ee5e6b4b0d 2
 +            ModHost.runHook(ModHooks.MODE_START,{"game":GameController.currentGame});
++            GameLog.write("[match_perf] startMatch ms=" + (getTimer() - _perfStartT_) + " stage=" + GameController.currentGame.LevelData.stage);
 @@ 219 0 da39a3ee5e6b4b0d 28
 =61
 =19
@@ -128,6 +131,12 @@
 +         return null;
 ## public static function endMatch() : void
 ## why: idempotent, crash-safe teardown with game.log lines; MODE_END hook
+@@ 282 0 da39a3ee5e6b4b0d 1
++         var _perfA0_:int = getTimer();
+@@ 284 0 da39a3ee5e6b4b0d 1
++         var _perfA1_:int = getTimer();
+@@ 285 0 da39a3ee5e6b4b0d 1
++         GameLog.write("[match_perf] actuallyStartMatch stageDataMs=" + (_perfA1_ - _perfA0_) + " startGameMs=" + (getTimer() - _perfA1_));
 @@ 289 1 4107fc4fd8007f1a 2
 +         var cam:* = undefined;
 =167

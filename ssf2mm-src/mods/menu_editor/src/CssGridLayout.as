@@ -204,15 +204,7 @@ package
 			if (hudOk && rows > 0 && hudY > artTop)
 			{
 				hLim = (hudY - artTop - 6) / rows;
-				if (grow)
-				{
-					cell = hLim * 0.96;
-					if (wLim < cell)
-					{
-						cell = wLim;
-					};
-				}
-				else if (hLim < cell)
+				if (hLim < cell)
 				{
 					cell = hLim * 0.96;
 				};
@@ -221,7 +213,7 @@ package
 			{
 				cell = MIN_CELL;
 			};
-			if (!grow && cell > 42)
+			if (cell > 42)
 			{
 				cell = 42;
 			};
@@ -370,13 +362,6 @@ package
 				boundsRight = boundsX + availW;
 			};
 			cell = fittedCell(maxCols, nRows, centerX, boundsX, boundsRight, artTop, hudY, hudOk);
-			try
-			{
-				cell = versusCell(Number(mappings.character_select_screen.icon_size.width), cell);
-			}
-			catch (sizeErr:*)
-			{
-			};
 			cell = rosterCell(nRows, cell, hudOk ? (hudY - artTop - 6) : 220);
 			originY = artTop + cell * 0.5;
 			if (int(originY) != int(mod.m_originY))

@@ -547,18 +547,85 @@ package
 		public function songTitle(trackId:String):String
 		{
 			var m:Object;
-			var title:String;
+			var up:Object;
 			m = songMeta[trackId];
-			if (m && m.title && String(m.title) != trackId && m.hydrated)
+			if (m && m.title && !isRawTrackTitle(String(m.title), trackId))
 			{
 				return (stripCredit(String(m.title)));
 			};
-			if (m && m.title && String(m.title) != trackId)
+			up = songMeta["bgm_upload_" + trackId];
+			if (up && up.title && !isRawTrackTitle(String(up.title), trackId))
 			{
-				return (stripCredit(String(m.title)));
+				return (stripCredit(String(up.title)));
 			};
-			title = "";
-			return (title);
+			if (m && m.title)
+			{
+				return (formatTrackTitle(String(m.title)));
+			};
+			return ("");
+		}
+
+		public static function isRawTrackTitle(title:String, trackId:String):Boolean
+		{
+			if (!title || title == trackId)
+			{
+				return (true);
+			};
+			if (/\.(mp3|ogg|wav)$/i.test(title))
+			{
+				return (true);
+			};
+			if (title.indexOf("bgm_") == 0 || title.indexOf("bgm ") == 0)
+			{
+				return (true);
+			};
+			return (false);
+		}
+
+		public static function formatTrackTitle(raw:String):String
+		{
+			var s:String = String(raw || "");
+			var stripped:String;
+			var parts:Array;
+			var i:int;
+			var w:String;
+			s = s.replace(/\.(mp3|ogg|wav)$/i, "");
+			if (s.indexOf("bgm_upload_") == 0)
+			{
+				s = s.substr(11);
+			}
+			else if (s.indexOf("bgm_") == 0)
+			{
+				s = s.substr(4);
+			}
+			else if (s.indexOf("bgm ") == 0)
+			{
+				s = s.substr(4);
+			};
+			stripped = s.replace(/[_ ]+[0-9]+$/, "");
+			if (stripped)
+			{
+				s = stripped;
+			};
+			s = s.replace(/_+/g, " ");
+			s = s.replace(/\s+/g, " ");
+			s = s.replace(/^\s+|\s+$/g, "");
+			if (!s)
+			{
+				return (raw);
+			};
+			parts = s.split(" ");
+			i = 0;
+			while (i < parts.length)
+			{
+				w = String(parts[i]);
+				if (w.length > 0)
+				{
+					parts[i] = w.charAt(0).toUpperCase() + w.substr(1);
+				};
+				i++;
+			};
+			return (parts.join(" "));
 		}
 
 		/** Drop a trailing " -Author" credit. Dashes inside () or [] stay. */

@@ -50,6 +50,9 @@ package com.mcleodgaming.ssf2.util
          case "clearBigStagePreview":
             ExpansionStageResources.clearBigStagePreview(a);
             return null;
+         case "fitStageSampleTitle":
+            ExpansionStageResources.fitStageSampleTitle(a, b);
+            return null;
          case "ensureStageClip":
             return ExpansionStageResources.ensureStageClip(a);
             default:

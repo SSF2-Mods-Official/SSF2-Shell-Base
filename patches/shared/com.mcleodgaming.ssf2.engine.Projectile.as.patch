@@ -21,38 +21,11 @@
 @@ 75 1 24371dcdd9b62bf8 1
 +      private var __attemptToMovePointCache:Point;
 ## public function Projectile(_:Object, _:ProjectileAttack, _:StageData)
-## why: custom costumes: projectiles inherit owner palette (incl. beastganon form remap) and repaint for 16 frames
+## why: import projectile stats once at construct; no per-spawn egg timing log
 @@ 79 0 da39a3ee5e6b4b0d 1
 +         this.__attemptToMovePointCache = new Point();
 @@ 93 1 237932e6a09df81b 0
 @@ 120 5 192a2e783a97aba5 0
-## public function Projectile(_:Object, _:ProjectileAttack, _:StageData)
-## why: import projectile stats once at construct; no per-spawn egg timing log
-@@ 186 24 cc8b9518b43ac714 24
-+         m_attackData.importAttacks(m_apiInstance.getAttackStats());
-+         m_attackData.importItems(m_apiInstance.getItemStats());
-+         m_attackData.importProjectiles(m_apiInstance.getProjectileStats());
-+         m_attack.AttackID = this.m_projectileStats.LinkAttackID ? this.m_owner.AttackStateData.AttackID : Utils.getUID();
-+         if(this.m_projectileStats.ControlDirection >= 0)
-+         {
-+            this.m_projectileStats.importData({"controlDirection":Utils.forceBase360(this.m_projectileStats.ControlDirection)});
-+            this.m_angle = this.m_projectileStats.ControlDirection;
-+            m_xSpeed = Utils.fastAbs(m_xSpeed);
-+            this.m_xSpeedInit = m_xSpeed;
-+            this.angleControl(this.m_xSpeedInit,this.m_projectileStats.ControlDirection);
-+         }
-+         else
-+         {
-+            this.m_angle = 0;
-+         }
-+         if(this.m_projectileStats.LockSize && this.m_owner is Character)
-+         {
-+            m_sizeRatio = Character(this.m_owner).OriginalSizeRatio;
-+         }
-+         this.m_projectileStatsOriginal.importDataCopy(this.m_projectileStats);
-+         this.syncStats();
-+         m_apiInstance.initialize();
-+         playFrame(m_attack.Frame);
 @@ 210 0 da39a3ee5e6b4b0d 138
 +         this.m_inheritPaletteInjectTicks = 0;
 +         this.m_inheritPaletteBurstTicks = 0;
@@ -209,10 +182,14 @@
 ## why: 0.9b scripts call isDead() on the engine projectile getCurrentProjectile returns
 @@ 471 0 da39a3ee5e6b4b0d 5
 +      public function isDead() : Boolean
-+      {
+=78
 +         return this.Dead;
-+      }
-+      
+=210
+=18
+## public function destroy(_:SSF2Event = null) : void
+## why: TODO
+@@ 687 1 5dc15d259f07fabf 1
++            if(Boolean(m_sprite) && Boolean(m_sprite.parent))
 ## private function projectileMove() : void
 ## why: trail effect attached via the projectile with a null-guard (missing trail linkage crashed)
 @@ 1009 0 da39a3ee5e6b4b0d 3
@@ -280,6 +257,15 @@
 @@ 1827 2 2f1afea7317f43dd 0
 ## override public function PERFORMALL() : void
 ## why: time stop: skip the projectile tick while frozen
+@@ 2220 0 da39a3ee5e6b4b0d 8
++         if(!Boolean(m_sprite))
+=103
+=1176
+=232
+=2120
+=268
+=332
+=106
 @@ 2223 2 dcfd3086d9431ecc 1
 +            if(!this.IsFrozenInTime)
 @@ 2226 1 0014717a11472e79 7
@@ -313,6 +299,11 @@
 =268
 ## override protected function PREPERFORM() : void
 ## why: time stop: don't advance projectile animation while frozen
+@@ 2248 0 da39a3ee5e6b4b0d 4
++         if(!Boolean(m_sprite))
+=103
+=332
+=106
 @@ 2253 2 1b4fb04a740fae3d 5
 +               if(!this.IsFrozenInTime)
 =238

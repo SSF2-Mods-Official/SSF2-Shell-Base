@@ -7,6 +7,8 @@ package com.mcleodgaming.ssf2.FrayReader
       
       public var images:Object;
       
+      public var roaMeta:Object;
+      
       private var m_anims:Object;
       
       private var m_layers:Object;
@@ -84,7 +86,21 @@ package com.mcleodgaming.ssf2.FrayReader
          }
          entityBytes.position = 0;
          text = entityBytes.readUTFBytes(entityBytes.length);
-         return new FrayEntity(JSON.parse(text),images);
+         var ent:FrayEntity = new FrayEntity(JSON.parse(text),images);
+         var metaBytes:ByteArray = param1["entities/roa_meta.json"] as ByteArray;
+         if(metaBytes)
+         {
+            metaBytes.position = 0;
+            try
+            {
+               ent.roaMeta = JSON.parse(metaBytes.readUTFBytes(metaBytes.length));
+            }
+            catch(metaErr:*)
+            {
+               ent.roaMeta = null;
+            }
+         }
+         return ent;
       }
       
       public function has(param1:String) : Boolean

@@ -243,6 +243,14 @@ package com.mcleodgaming.ssf2.util
 				};
 				if (bmp && bmp.bitmapData)
 				{
+					try
+					{
+						mc.filters = null;
+						bmp.filters = null;
+					}
+					catch (clrFiltErr:*)
+					{
+					};
 					var baseBd:BitmapData = mc["__expPaBaseBd"] as BitmapData;
 					if (!baseBd)
 					{

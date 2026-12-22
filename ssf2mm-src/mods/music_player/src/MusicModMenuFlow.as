@@ -4,6 +4,7 @@ package
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 	import flash.utils.getQualifiedClassName;
+	import flash.utils.getTimer;
 	import flash.utils.setTimeout;
 
 	/**
@@ -13,11 +14,13 @@ package
 	{
 		private var mod:MusicPlayerMod;
 		private var m_playlistLaunchTries:int;
+		private var m_catalogWarmed:Boolean;
 
 		public function MusicModMenuFlow(owner:MusicPlayerMod)
 		{
 			mod = owner;
 			m_playlistLaunchTries = 0;
+			m_catalogWarmed = false;
 		}
 
 		private function openPlaylistLaunch():void
@@ -88,6 +91,20 @@ package
 
 		internal function onResourcePoolReady(ctx:Object):void
 		{
+			if (m_catalogWarmed)
+			{
+				return;
+			};
+			setTimeout(warmCatalogOnce, 1500);
+		}
+
+		internal function warmCatalogOnce():void
+		{
+			if (m_catalogWarmed)
+			{
+				return;
+			};
+			m_catalogWarmed = true;
 			warmCatalog();
 		}
 
@@ -125,6 +142,7 @@ package
 		/** Roster rebuild only — never bulk-preload stage SWFs (breaks match start). */
 		internal function warmCatalog():void
 		{
+			var t0:int = getTimer();
 			var i:int;
 			var sid:String;
 			var ingested:int;
@@ -150,6 +168,11 @@ package
 			};
 			mod.m_loader.registerKnownUploads();
 			mod.m_loader.registerKnownLegacy();
+			MusicSeriesResolver.ensureBuilt(mod.m_catalog.stageIds);
+			if (mod.m_ui && ("markLibrarySynced" in mod.m_ui))
+			{
+				mod.m_ui.markLibrarySynced();
+			};
 			// Opportunistically lock songs for stages already in the pool (no load).
 			ingested = 0;
 			i = 0;
@@ -171,6 +194,7 @@ package
 			{
 				mod.m_ui.onCatalogReady();
 			};
+			trace("[music_player] warmCatalog ms=" + (getTimer() - t0));
 		}
 
 		internal function onMenuReady(e:*):void

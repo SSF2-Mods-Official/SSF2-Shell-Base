@@ -1,5 +1,8 @@
 package
 {
+	import flash.filesystem.File;
+	import flash.filesystem.FileMode;
+	import flash.filesystem.FileStream;
 	import flash.utils.ByteArray;
 	import flash.utils.getTimer;
 
@@ -167,6 +170,7 @@ package
 					return;
 				};
 				saved = GridRows.cloneRows(mappings.character_select_screen.rows as Array);
+				applyPendingQueue(saved, false);
 				placed = placeUnseenExpansions(saved, mappings);
 				if (placed > 0)
 				{
@@ -180,16 +184,102 @@ package
 			};
 		}
 
+		private function pruneRemovedCharacters(saved:Array, mappings:Object, fromBook:Boolean):Boolean
+		{
+			var charsObj:Object = mappings ? mappings.characters : null;
+			if (!charsObj || !saved)
+			{
+				return (false);
+			};
+			var valid:Object = {};
+			var validCount:int = 0;
+			var k:String;
+			for (k in charsObj)
+			{
+				valid[k] = true;
+				validCount++;
+			};
+			if (validCount == 0)
+			{
+				return (false);
+			};
+			valid["random"] = true;
+			var pruned:Boolean = false;
+			var r:int = saved.length - 1;
+			while (r >= 0)
+			{
+				var row:Array = saved[r] as Array;
+				if (row)
+				{
+					var c:int = row.length - 1;
+					while (c >= 0)
+					{
+						var cid:String = String(row[c] || "");
+						if (cid && !valid[cid])
+						{
+							row.splice(c, 1);
+							pruned = true;
+						};
+						c--;
+					};
+					if (row.length == 0)
+					{
+						saved.splice(r, 1);
+						pruned = true;
+					};
+				};
+				r--;
+			};
+			if (fromBook && mod.m_pages)
+			{
+				var pi:int = 0;
+				while (pi < mod.m_pages.length)
+				{
+					var page:Array = mod.m_pages[pi] as Array;
+					if (page && pi != mod.m_page)
+					{
+						var pr:int = page.length - 1;
+						while (pr >= 0)
+						{
+							var prow:Array = page[pr] as Array;
+							if (prow)
+							{
+								var pc:int = prow.length - 1;
+								while (pc >= 0)
+								{
+									var pcid:String = String(prow[pc] || "");
+									if (pcid && !valid[pcid])
+									{
+										prow.splice(pc, 1);
+										pruned = true;
+									};
+									pc--;
+								};
+								if (prow.length == 0)
+								{
+									page.splice(pr, 1);
+									pruned = true;
+								};
+							};
+							pr--;
+						};
+					};
+					pi++;
+				};
+			};
+			return (pruned);
+		}
+
 		private function finishSavedRoster(saved:Array, mappings:Object, fromBook:Boolean):int
 		{
 			var placed:int;
-			if (seedSeenIfUnset(mappings))
-			{
-				applyRows(saved, false);
-				return (0);
-			};
+			var pendingChanged:Boolean;
+			var pruned:Boolean;
+			pruned = pruneRemovedCharacters(saved, mappings, fromBook);
+			seedSeenIfUnset(saved, mappings);
+			pendingChanged = applyPendingQueue(saved, fromBook);
 			placed = placeUnseenExpansions(saved, mappings);
-			if (placed > 0)
+			if (pruned || placed > 0 || pendingChanged)
 			{
 				if (fromBook && mod.m_pages && mod.m_page >= 0 && mod.m_page < mod.m_pages.length)
 				{
@@ -282,11 +372,7 @@ package
 				mod.m_pages.push(line ? line : [[]]);
 				i++;
 			};
-			mod.m_page = int(book.page);
-			if (mod.m_page < 0 || mod.m_page >= mod.m_pages.length)
-			{
-				mod.m_page = 0;
-			};
+			mod.m_page = 0;
 			scrubCrossPageDupes();
 			return (true);
 		}
@@ -321,7 +407,7 @@ package
 					mod.m_page = 0;
 				};
 				GridRows.keepOwnPages(mod.m_pages, [CssEditorMod.PAGE_PREV, CssEditorMod.PAGE_NEXT]);
-				book = {"page": mod.m_page, "pages": mod.m_pages};
+				book = {"page": 0, "pages": mod.m_pages};
 				mod.cssLog("writePages pages=" + mod.m_pages.length + " page=" + mod.m_page + " ids=" + pageIdCount(mod.m_page) + " own=" + ownCounts());
 				EditorSave.setJson(mod.m_host, SAVE_PAGES, book);
 			}
@@ -460,16 +546,173 @@ package
 			return (false);
 		}
 
-		private function seedSeenIfUnset(mappings:Object):Boolean
+		private function seedSeenIfUnset(saved:Array, mappings:Object):Boolean
 		{
 			var seen:Object;
+			var ids:Array;
+			var i:int;
+			var id:String;
 			seen = EditorSave.loadIdSet(mod.m_host, SAVE_SEEN);
 			if (seen["*"])
 			{
 				return (false);
 			};
-			markInstalledExpansionsSeen(mappings);
+			/* Only mark expansions already present on the saved CSS grid as seen, so newly
+			 * installed characters (like v09b or ported fighters) still auto-place! */
+			seen["*"] = true;
+			ids = expansionIds(mappings);
+			i = 0;
+			while (i < ids.length)
+			{
+				id = String(ids[i]);
+				if (id && (GridRows.inRows(saved, id) || inAnyBookPage(id)))
+				{
+					seen[id] = true;
+				};
+				i++;
+			};
+			EditorSave.writeIdSet(mod.m_host, SAVE_SEEN, seen);
 			return (true);
+		}
+
+		private function inAnyBookPage(id:String):Boolean
+		{
+			var p:int;
+			if (!id || !mod.m_pages)
+			{
+				return (false);
+			};
+			p = 0;
+			while (p < mod.m_pages.length)
+			{
+				if (GridRows.inRows(mod.m_pages[p] as Array, id))
+				{
+					return (true);
+				};
+				p++;
+			};
+			return (false);
+		}
+
+		private function applyPendingQueue(saved:Array, fromBook:Boolean):Boolean
+		{
+			var file:File;
+			var stream:FileStream;
+			var raw:String;
+			var data:Object;
+			var changed:Boolean;
+			var seen:Object;
+			var oldId:String;
+			var newId:String;
+			var p:int;
+			var addList:Array;
+			var i:int;
+			var id:String;
+			changed = false;
+			try
+			{
+				file = File.applicationDirectory.resolvePath("expansions/state/css-pending.json");
+				if (!file || !file.exists)
+				{
+					return (false);
+				};
+				stream = new FileStream();
+				stream.open(file, FileMode.READ);
+				raw = stream.readUTFBytes(stream.bytesAvailable);
+				stream.close();
+				try { file.deleteFile(); } catch (delErr:*) {};
+				data = JSON.parse(raw);
+				if (!data)
+				{
+					return (false);
+				};
+				seen = EditorSave.loadIdSet(mod.m_host, SAVE_SEEN);
+				if (data.rename)
+				{
+					for (oldId in data.rename)
+					{
+						newId = String(data.rename[oldId] || "");
+						if (!oldId || !newId || oldId == newId)
+						{
+							continue;
+						};
+						if (replaceIdInRows(saved, oldId, newId))
+						{
+							changed = true;
+						};
+						if (fromBook && mod.m_pages)
+						{
+							p = 0;
+							while (p < mod.m_pages.length)
+							{
+								if (replaceIdInRows(mod.m_pages[p] as Array, oldId, newId))
+								{
+									changed = true;
+								};
+								p++;
+							};
+						};
+						if (seen[oldId])
+						{
+							delete seen[oldId];
+							seen[newId] = true;
+						};
+					};
+				};
+				addList = data.add as Array;
+				if (addList)
+				{
+					i = 0;
+					while (i < addList.length)
+					{
+						id = String(addList[i] || "");
+						if (id && !GridRows.inRows(saved, id) && !inAnyBookPage(id))
+						{
+							delete seen[id];
+						};
+						i++;
+					};
+				};
+				EditorSave.writeIdSet(mod.m_host, SAVE_SEEN, seen);
+			}
+			catch (err:*)
+			{
+				mod.cssLog("fail step=applyPendingQueue err=" + err);
+			};
+			return (changed);
+		}
+
+		private function replaceIdInRows(rows:Array, oldId:String, newId:String):Boolean
+		{
+			var r:int;
+			var c:int;
+			var line:Array;
+			var hit:Boolean;
+			if (!rows)
+			{
+				return (false);
+			};
+			hit = false;
+			r = 0;
+			while (r < rows.length)
+			{
+				line = rows[r] as Array;
+				if (line)
+				{
+					c = 0;
+					while (c < line.length)
+					{
+						if (String(line[c]) == oldId)
+						{
+							line[c] = newId;
+							hit = true;
+						};
+						c++;
+					};
+				};
+				r++;
+			};
+			return (hit);
 		}
 
 		private function markInstalledExpansionsSeen(mappings:Object):void
@@ -511,7 +754,7 @@ package
 			while (i < ids.length)
 			{
 				id = String(ids[i]);
-				if (id && !seen[id] && !GridRows.inRows(rows, id) && isAllowedCssId(id, mappings) && !GridRows.isPinned(id))
+				if (id && !seen[id] && !GridRows.inRows(rows, id) && !inAnyBookPage(id) && isAllowedCssId(id, mappings) && !GridRows.isPinned(id))
 				{
 					GridRows.insertBeforePinned(rows, id);
 					seen[id] = true;

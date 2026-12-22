@@ -238,7 +238,8 @@ package
 				{
 					mod.m_livePage = 0;
 				};
-				if (placeMissingExpansionStages())
+				var pruned:Boolean = pruneRemovedStages(mappings);
+				if (placeMissingExpansionStages() || pruned)
 				{
 					applyGrid(true);
 				}
@@ -265,6 +266,59 @@ package
 			{
 				applyGrid(true);
 			};
+		}
+
+		private function pruneRemovedStages(mappings:Object):Boolean
+		{
+			var stagesObj:Object = mappings ? mappings.stages : null;
+			if (!stagesObj || !mod.m_grid)
+			{
+				return (false);
+			};
+			var valid:Object = {};
+			var validCount:int = 0;
+			var k:String;
+			for (k in stagesObj)
+			{
+				valid[k] = true;
+				validCount++;
+			};
+			if (validCount == 0)
+			{
+				return (false);
+			};
+			valid["random"] = true;
+			var pruned:Boolean = false;
+			var p:int = 0;
+			while (p < mod.m_grid.length)
+			{
+				var page:Array = mod.m_grid[p] as Array;
+				if (page)
+				{
+					var r:int = 0;
+					while (r < page.length)
+					{
+						var row:Array = page[r] as Array;
+						if (row)
+						{
+							var c:int = row.length - 1;
+							while (c >= 0)
+							{
+								var sid:String = String(row[c] || "");
+								if (sid && !valid[sid])
+								{
+									row.splice(c, 1);
+									pruned = true;
+								};
+								c--;
+							};
+						};
+						r++;
+					};
+				};
+				p++;
+			};
+			return (pruned);
 		}
 
 		private function placeMissingExpansionStages():Boolean

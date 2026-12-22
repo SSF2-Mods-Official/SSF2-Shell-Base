@@ -205,6 +205,7 @@ package
 			var keys:Array;
 			var custom:Object;
 			var k:String;
+			MusicSeriesResolver.ensureBuilt(ui.m_catalog ? ui.m_catalog.stageIds : null);
 			keys = MusicSeriesResolver.seriesKeys();
 			custom = MusicOverrides.customSeries();
 			for (k in custom)
@@ -264,7 +265,46 @@ package
 			var ids:Array;
 			var i:int;
 			var sid:String;
+			var artDir:File;
+			var artFiles:Array;
+			var af:File;
+			var aname:String;
+			var fileId:String;
 			ids = [];
+			try
+			{
+				artDir = File.applicationStorageDirectory.resolvePath("music_player/art");
+				if (artDir && artDir.exists && artDir.isDirectory)
+				{
+					artFiles = artDir.getDirectoryListing();
+					i = 0;
+					while (artFiles && i < artFiles.length)
+					{
+						af = artFiles[i] as File;
+						i++;
+						if (!af || af.isDirectory)
+						{
+							continue;
+						};
+						aname = String(af.name || "").toLowerCase();
+						if (aname.indexOf("stage_") == 0
+							&& (aname.lastIndexOf(".png") == aname.length - 4
+								|| aname.lastIndexOf(".jpg") == aname.length - 4
+								|| aname.lastIndexOf(".jpeg") == aname.length - 5
+								|| aname.lastIndexOf(".gif") == aname.length - 4))
+						{
+							fileId = "file:" + af.nativePath;
+							if (ids.indexOf(fileId) < 0)
+							{
+								ids.push(fileId);
+							};
+						};
+					};
+				};
+			}
+			catch (artErr:*)
+			{
+			};
 			i = 0;
 			while (ui.m_catalog && i < ui.m_catalog.stageIds.length)
 			{
@@ -335,6 +375,7 @@ package
 						};
 						ui.m_transport.refreshNowPlayingMeta();
 						ui.m_transport.refreshSpinIcon();
+						ui.m_songList.updateSongListBackground(tid);
 						ui.paint();
 					}
 					catch (copyErr:*)

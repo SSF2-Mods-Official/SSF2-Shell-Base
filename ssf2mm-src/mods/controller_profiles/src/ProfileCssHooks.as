@@ -93,10 +93,8 @@ package
 		{
 			var btn:*;
 			var pid:int;
-			e.stopImmediatePropagation();
-			e.preventDefault();
-			// Controller/keyboard confirm arrives through CSS_NAME_PENCIL; CLICK only follows a MOUSE_DOWN.
-			if (e.type != MouseEvent.MOUSE_DOWN)
+			var display:*;
+			if (!cssMenuOnscreen())
 			{
 				return;
 			};
@@ -108,7 +106,19 @@ package
 			};
 			if (pid < 1)
 			{
-				pid = 1;
+				return;
+			};
+			display = findNameDisplay(mod.m_cssMenu, pid);
+			if (!display || !display.visible)
+			{
+				return;
+			};
+			e.stopImmediatePropagation();
+			e.preventDefault();
+			// Controller/keyboard confirm arrives through CSS_NAME_PENCIL; CLICK only follows a MOUSE_DOWN.
+			if (e.type != MouseEvent.MOUSE_DOWN)
+			{
+				return;
 			};
 			log("edit btn pid=" + pid + " type=" + e.type);
 			mod.m_nameEdit.hideStockKeypad(pid);
@@ -245,6 +255,12 @@ package
 			pid = 1;
 			while (pid <= 4)
 			{
+				display = findNameDisplay(mod.m_cssMenu, pid);
+				if (!display || !display.visible || (display.parent && !display.parent.visible))
+				{
+					pid++;
+					continue;
+				};
 				btn = findNameButton(mod.m_cssMenu, pid);
 				if (btn)
 				{
@@ -259,20 +275,16 @@ package
 					{
 					};
 				};
-				display = findNameDisplay(mod.m_cssMenu, pid);
-				if (display)
+				try
 				{
-					try
+					// Pencil sits on nameDisplay; hit the whole strip's right side if btn miss.
+					if (display["btn_keypad"] && display["btn_keypad"].hitTestPoint(stageX, stageY, true))
 					{
-						// Pencil sits on nameDisplay; hit the whole strip's right side if btn miss.
-						if (display["btn_keypad"] && display["btn_keypad"].hitTestPoint(stageX, stageY, true))
-						{
-							return (pid);
-						};
-					}
-					catch (dErr:*)
-					{
+						return (pid);
 					};
+				}
+				catch (dErr:*)
+				{
 				};
 				pid++;
 			};
@@ -281,13 +293,34 @@ package
 
 		private function cssMenuOnscreen():Boolean
 		{
+			var MC:Class;
 			if (!mod.m_cssMenu)
 			{
 				return (false);
 			};
 			try
 			{
-				return (Boolean(mod.m_cssMenu["isOnscreen"] && mod.m_cssMenu["isOnscreen"]()));
+				if (!(mod.m_cssMenu["isOnscreen"] && mod.m_cssMenu["isOnscreen"]()))
+				{
+					return (false);
+				};
+				MC = EngineRefs.ssf2("controllers.MenuController") as Class;
+				if (MC)
+				{
+					if (MC["rulesMenu"] && MC["rulesMenu"]["isOnscreen"] && MC["rulesMenu"]["isOnscreen"]())
+					{
+						return (false);
+					};
+					if (MC["controlsMenu"] && MC["controlsMenu"]["isOnscreen"] && MC["controlsMenu"]["isOnscreen"]())
+					{
+						return (false);
+					};
+					if (MC["paletteUiBlocksCss"] && MC["paletteUiBlocksCss"]())
+					{
+						return (false);
+					};
+				};
+				return (true);
 			}
 			catch (err:*)
 			{

@@ -244,6 +244,109 @@
 =526
 =406
 +               _loc2_++;
+## private function getPositions() : void
+## why: TODO
+@@ 507 0 da39a3ee5e6b4b0d 22
++         i = this.m_forcedTargets.length - 1;
++         while(i >= 0)
+=136
++            if(this.m_forcedTargets[i] == null || this.m_forcedTargets[i].parent == null)
+=378
++               this.m_forcedTargets.splice(i,1);
+=381
++            i--;
+=138
++         i = this.m_focusMCs.length - 1;
++         while(i >= 0)
+=136
++            if(this.m_focusMCs[i] == null || this.m_focusMCs[i].parent == null)
+=378
++               this.m_focusMCs.splice(i,1);
++               if(i < this.m_focusTimers.length)
+=403
+=609
+=406
+=381
++            i--;
+=138
+## public function followTargets() : void
+## why: stage camera: rigid RoA home + deadzone + clamped edge peek in NORMAL_MODE
+@@ 870 0 da39a3ee5e6b4b0d 42
++         if(this.m_settings.roaCamera && this.m_mode === NORMAL_MODE && this.m_xbounds.length > 0 && this.m_ybounds.length > 0)
+=136
++            var rMinX:Number = this.m_xbounds[0];
++            var rMaxX:Number = this.m_xbounds[this.m_xbounds.length - 1];
++            var rMinY:Number = this.m_ybounds[0];
++            var rMaxY:Number = this.m_ybounds[this.m_ybounds.length - 1];
++            var homeX:Number = this.m_settings.roaHomeX + this.STAGE.x;
++            var homeY:Number = this.m_settings.roaHomeY + this.STAGE.y;
++            var rTx:Number = homeX;
++            var rTy:Number = homeY;
++            var dxLeft:Number = (homeX - this.m_settings.roaDeadzoneX) - rMinX;
++            var dxRight:Number = rMaxX - (homeX + this.m_settings.roaDeadzoneX);
++            if(dxLeft > 0 && dxRight <= 0)
+=378
++               rTx -= Math.min(this.m_settings.roaPeekX, dxLeft * 0.65);
+=381
++            else if(dxRight > 0 && dxLeft <= 0)
+=378
++               rTx += Math.min(this.m_settings.roaPeekX, dxRight * 0.65);
+=381
++            var dyUp:Number = (homeY - this.m_settings.roaDeadzoneTop) - rMinY;
++            var dyDown:Number = rMaxY - (homeY + this.m_settings.roaDeadzoneBot);
++            if(dyUp > 0 && dyDown <= 0)
+=378
++               rTy -= Math.min(this.m_settings.roaPeekUp, dyUp * 0.65);
+=381
++            else if(dyDown > 0 && dyUp <= 0)
+=378
++               rTy += Math.min(this.m_settings.roaPeekDown, dyDown * 0.65);
+=381
++            this.m_xtarget = rTx;
++            this.m_ytarget = rTy;
++            this.m_xspeed = (this.m_xtarget - this.m_cam.x) / this.m_settings.camEaseFactor;
++            this.m_yspeed = (this.m_ytarget - this.m_cam.y) / this.m_settings.camEaseFactor;
++            if(Utils.fastAbs(this.m_xspeed) < 0.5) { this.m_xspeed = 0; }
++            if(Utils.fastAbs(this.m_yspeed) < 0.5) { this.m_yspeed = 0; }
++            this.m_cam.x += this.m_xspeed;
++            this.m_cam.y += this.m_yspeed;
+=974
+=964
+=354
+=138
+## public function forceTarget() : void
+## why: stage camera: snap to rigid RoA home on match start
+@@ 898 0 da39a3ee5e6b4b0d 12
++         if(this.m_settings.roaCamera && this.m_mode === NORMAL_MODE)
+=136
++            this.m_xtarget = this.m_settings.roaHomeX + this.STAGE.x;
++            this.m_ytarget = this.m_settings.roaHomeY + this.STAGE.y;
+=879
+=880
++            this.m_cam.x = this.m_xtarget;
++            this.m_cam.y = this.m_ytarget;
+=974
+=964
+=354
+=138
+## public function zoom() : void
+## why: stage camera: lock zoom to m_settings dimensions when lockZoom is true in NORMAL_MODE
+@@ 913 0 da39a3ee5e6b4b0d 15
++         if((this.m_settings.lockZoom || this.m_settings.roaCamera) && this.m_mode === NORMAL_MODE)
+=136
++            if(Utils.fastAbs(this.m_cam.width - this.m_settings.width) < 1 && Utils.fastAbs(this.m_cam.height - this.m_settings.height) < 1)
+=378
++               this.m_cam.width = this.m_settings.width;
++               this.m_cam.height = this.m_settings.height;
+=381
+=382
+=378
++               this.m_cam.width += (this.m_settings.width - this.m_cam.width) / this.m_settings.camZoomFactor;
++               this.m_cam.height += (this.m_settings.height - this.m_cam.height) / this.m_settings.camZoomFactor;
++               this.syncPositions();
+=381
+=354
+=138
 ## public function PERFORMALL() : void
 ## why: menu preview: camera idle when disabled; CAMERA_UPDATE hook; disableMenuPreview
 @@ 1334 0 da39a3ee5e6b4b0d 4

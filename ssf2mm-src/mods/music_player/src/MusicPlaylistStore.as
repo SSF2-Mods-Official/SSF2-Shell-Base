@@ -404,6 +404,10 @@ package
 				return (false);
 			};
 			meta = m_catalog.songMeta ? m_catalog.songMeta[trackId] : null;
+			if (!meta && m_catalog.songMeta && trackId.indexOf("bgm_upload_") != 0)
+			{
+				meta = m_catalog.songMeta["bgm_upload_" + trackId];
+			};
 			if (meta && meta.file)
 			{
 				try
@@ -416,6 +420,16 @@ package
 				catch (fileErr:*)
 				{
 				};
+			};
+			try
+			{
+				if (MusicSongLibrary.uploadedDir().resolvePath(trackId + ".mp3").exists)
+				{
+					return (true);
+				};
+			}
+			catch (upErr:*)
+			{
 			};
 			if (meta && meta.v09bSound && meta.v09bClass)
 			{

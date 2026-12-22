@@ -163,6 +163,14 @@ package com.mcleodgaming.ssf2.util
 				{
 					continue;
 				};
+				if (section == "stage" && isDisabledStageExpansionEntry(src[id]))
+				{
+					if (dst[id])
+					{
+						delete dst[id];
+					};
+					continue;
+				};
 				if (!dst[id])
 				{
 					dst[id] = {};
@@ -171,6 +179,55 @@ package com.mcleodgaming.ssf2.util
 				n++;
 			};
 			return n;
+		}
+
+		private static function isDisabledStageExpansionEntry(entry:Object):Boolean
+		{
+			var filePath:String;
+			var parts:Array;
+			var folder:String;
+			var infoFile:File;
+			var text:String;
+			var parsed:Object;
+			var raw:*;
+			if (!entry || !entry["file"])
+			{
+				return false;
+			};
+			filePath = String(entry["file"]).replace(/\\/g, "/");
+			if (filePath.toLowerCase().indexOf("expansions/stages/") != 0)
+			{
+				return false;
+			};
+			parts = filePath.split("/");
+			if (parts.length < 3 || !parts[2])
+			{
+				return false;
+			};
+			folder = String(parts[2]);
+			try
+			{
+				infoFile = File.applicationDirectory.resolvePath("expansions/stages/" + folder + "/info.json");
+				if (!infoFile.exists)
+				{
+					return false;
+				};
+				text = JsonFile.readText(infoFile);
+				if (!text)
+				{
+					return false;
+				};
+				parsed = JSON.parse(text);
+				if (parsed && parsed.enabled != null)
+				{
+					raw = parsed.enabled;
+					return raw === false || String(raw).toLowerCase() == "false" || String(raw) == "0" || String(raw).toLowerCase() == "off";
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return false;
 		}
 
 		private static function copyFields(dst:Object, src:Object):void
@@ -453,7 +510,7 @@ package com.mcleodgaming.ssf2.util
 					continue;
 				};
 				info = readInfo(folder);
-				if (info && info["alts"] != null && String(info["alts"]).length > 0)
+				if (info && info["alts"] != null && String(info["alts"]).length > 0 && String(info["altKind"] || "").toLowerCase() != "echo")
 				{
 					continue;
 				};

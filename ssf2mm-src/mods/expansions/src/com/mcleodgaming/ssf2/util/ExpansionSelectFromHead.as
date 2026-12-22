@@ -826,8 +826,51 @@ package com.mcleodgaming.ssf2.util
 			{
 				warmFsBust(id, pa, paFull);
 			};
+			label = resolveDisplayName(id, res);
+			var sourceCharId:String = null;
+			try
+			{
+				var sciFile:File = folder.resolvePath("info.json");
+				if (sciFile && sciFile.exists)
+				{
+					var sciStream:FileStream = new FileStream();
+					sciStream.open(sciFile, FileMode.READ);
+					var sciText:String = sciStream.readUTFBytes(sciStream.bytesAvailable);
+					sciStream.close();
+					var srcInfoObj:Object = JSON.parse(sciText);
+					if (srcInfoObj)
+					{
+						if (srcInfoObj["sourceCharacter"])
+						{
+							sourceCharId = String(srcInfoObj["sourceCharacter"]);
+						}
+						else if (srcInfoObj["alts"])
+						{
+							sourceCharId = String(srcInfoObj["alts"]);
+						};
+					};
+				};
+			}
+			catch (sciErr:*) { sourceCharId = null; };
 			// select.png never uses charselect — base-recolor masked select_src only.
-			paChip = ExpansionSelectBake.paintChipExactMap(pa, id);
+			paChip = ExpansionSelectBake.paintChipExactMap(pa, id, label, sourceCharId);
+			if (paChip && paChip != pa)
+			{
+				try
+				{
+					if (!assets.exists)
+					{
+						assets.createDirectory();
+					};
+					writePng(
+						ExpansionCssSidecars.writableFile(assets.resolvePath("select_chip_src.png")),
+						paChip);
+				}
+				catch (scsErr:*)
+				{
+					ensureLog("select_chip_src write fail id=" + id + " err=" + scsErr);
+				};
+			};
 			chip = compositeChip(chrome, paChip ? paChip : pa);
 			if (paChip && paChip != pa)
 			{
@@ -848,7 +891,6 @@ package com.mcleodgaming.ssf2.util
 				ensureLog("skip id=" + id + " reason=composite-fail");
 				return false;
 			};
-			label = resolveDisplayName(id, res);
 			try
 			{
 				paintNameplate(chip, label);
@@ -1550,6 +1592,87 @@ package com.mcleodgaming.ssf2.util
 				return;
 			};
 			via = isV09bResource(res) ? "adjust" : "adjust-beta";
+			// For tweaked/voice alts or modified vanilla characters (sourceCharacter / alts),
+			// copy the OG character's real costumes into costumes.json so it already has
+			// authentic palettes if it ever gets its own CSS slot later.
+			var ogId:String = null;
+			try
+			{
+				var ogInfoFile:File = folder.resolvePath("info.json");
+				if (ogInfoFile && ogInfoFile.exists)
+				{
+					var ogStream:FileStream = new FileStream();
+					ogStream.open(ogInfoFile, FileMode.READ);
+					var ogText:String = ogStream.readUTFBytes(ogStream.bytesAvailable);
+					ogStream.close();
+					var ogInfo:Object = JSON.parse(ogText);
+					if (ogInfo)
+					{
+						if (ogInfo["sourceCharacter"])
+						{
+							ogId = String(ogInfo["sourceCharacter"]);
+						}
+						else if (ogInfo["alts"])
+						{
+							ogId = String(ogInfo["alts"]);
+						};
+					};
+				};
+			}
+			catch (ogErr:*) { ogId = null; };
+			if (ogId && ogId != packId)
+			{
+				try
+				{
+					var RM:* = EngineRefs.ssf2("util.ResourceManager");
+					var ogCostumes:Array = (RM && ("getAllCostumes" in RM))
+						? RM.getAllCostumes(ogId, null, false) as Array
+						: null;
+					if (ogCostumes && ogCostumes.length > 0)
+					{
+						var copied:Array = [];
+						for (var oci:int = 0; oci < ogCostumes.length; oci++)
+						{
+							var oc:Object = ogCostumes[oci];
+							if (!oc)
+							{
+								continue;
+							};
+							var entry:Object = {};
+							var copyKeys:Array = ["base", "name", "hue", "saturation", "brightness", "contrast", "team", "paletteSwap", "paletteSwapPA"];
+							for (var ki:int = 0; ki < copyKeys.length; ki++)
+							{
+								var ck:String = String(copyKeys[ki]);
+								if (ck in oc && oc[ck] !== undefined)
+								{
+									entry[ck] = oc[ck];
+								};
+							};
+							copied.push(entry);
+						};
+						if (copied.length > 0)
+						{
+							var ogOut:FileStream = new FileStream();
+							ogOut.open(file, FileMode.WRITE);
+							ogOut.writeUTFBytes(JSON.stringify(copied));
+							ogOut.close();
+							ensureLog("costumes id=" + packId + " via=og-copy source=" + ogId + " n=" + copied.length);
+							try
+							{
+								ExpansionCostumeResources.loadExpansionCostumesJson(packId, file);
+							}
+							catch (ogLoadErr:*)
+							{
+							};
+							return;
+						};
+					};
+				}
+				catch (ogCopyErr:*)
+				{
+					ensureLog("costumes id=" + packId + " og-copy fail source=" + ogId + " err=" + ogCopyErr);
+				};
+			};
 			// hue −180…180, saturation/contrast −100…100 (engine AdjustColor).
 			// Do NOT set profile/author/info — Palette Maker treats those as custom
 			// and drops them from the stock costume strip (isCustomCostume).

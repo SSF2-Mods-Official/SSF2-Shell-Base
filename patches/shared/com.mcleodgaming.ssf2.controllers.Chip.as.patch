@@ -29,6 +29,15 @@
 @@ 94 0 da39a3ee5e6b4b0d 2
 +         this.m_undoKeyLetGo = true;
 +         this.m_redoKeyLetGo = true;
+@@ 99 1 848ab4227eb8dce5 1
++         this.m_keys = (id - 1 >= 0 && id - 1 < SaveData.Controllers.length) ? SaveData.Controllers[id - 1] : null;
+## public function makeEvents() : void
+## why: Skip ENTER_FRAME polling on CPU-only chips without controllers
+@@ 123 1 bb94d8cc3797b383 4
++         if(Boolean(this.m_keys))
+=150
++            this.m_hand.addEventListener(Event.ENTER_FRAME,this.checkGrab);
+=203
 ## public function incrementExpansionNum() : void
 ## why: expansion chars: play the expansion's own announcer when cycling
 @@ 139 0 da39a3ee5e6b4b0d 1
@@ -44,7 +53,7 @@
 =150
 +            return;
 =203
-@@ 226 0 da39a3ee5e6b4b0d 62
+@@ 226 0 da39a3ee5e6b4b0d 49
 +         if(!this.m_keys.IsDown(this.m_keys._TAUNT))
 =150
 +            this.m_undoKeyLetGo = true;
@@ -63,20 +72,7 @@
 +            if(this.m_lastHit && this.m_lastHit != "random" && this.m_lastHit != "xp" && CharacterAlts.count(this.m_lastHit) > 0)
 =152
 +               SoundQueue.instance.playSoundEffect("menu_hover");
-+               var settings:* = Boolean(this.m_characterSelectMenu.GameObj) ? this.m_characterSelectMenu.GameObj.PlayerSettings[this.m_playerID - 1] : null;
-+               var costumeBefore:int = settings ? int(settings.costume) : 0;
-+               CharacterAlts.cycle(this.m_playerID,this.m_lastHit,settings);
-+               // Costume-tied jump may change PlayerSetting.costume — refresh series icons (public) + palette hook.
-+               if(settings && int(settings.costume) != costumeBefore)
-=156
-+                  this.m_characterSelectMenu.updateSeriesIconColors();
-+                  ModHost.runHook(ModHooks.CSS_CHANGE_COSTUME_INDEX,{
-+                     "port":this.m_playerID,
-+                     "costume":int(settings.costume),
-+                     "menu":this.m_characterSelectMenu
-+                  });
-=158
-+               this.m_characterSelectMenu.refreshAltName(this.m_playerID,this.m_lastHit);
++               this.m_characterSelectMenu.cycleCharacterAlt(this.m_playerID);
 +               // Jump also drives CSS redo — do not fire redo on the same press as an alt cycle.
 +               this.m_redoKeyLetGo = false;
 =159
@@ -160,7 +156,7 @@
 +         var nameKeyPad:MovieClip = null;
 +         var nameDisplay:DisplayObjectContainer = null;
 +         var pencilCtx:Object = null;
-@@ 260 1 56b5afe063bc272a 38
+@@ 260 1 56b5afe063bc272a 42
 +         if(!this.m_hand || !this.m_hand.hitBox || !this.m_chip || !this.m_characterSelectMenu || !this.m_characterSelectMenu.isOnscreen())
 =150
 +            return;
@@ -196,6 +192,10 @@
 =150
 +            this.m_hand_xSpeed = 0;
 +            this.m_hand_ySpeed = 0;
++            return;
+=203
++         if(!this.m_keys)
+=150
 +            return;
 =203
 +         if(!(MenuController.rulesMenu && MenuController.rulesMenu.isOnscreen()) && !(MenuController.controlsMenu && MenuController.controlsMenu.isOnscreen()) && !MenuController.paletteUiBlocksCss())
@@ -266,7 +266,7 @@
 @@ 411 1 5fd2ef59be592e00 1
 +                        DisplayObject(nameKeyPad["btn_done"]).dispatchEvent(new MouseEvent(MouseEvent.CLICK));
 @@ 414 1 f68fb024128763ae 1
-+                  else if(Boolean(nameDisplay) && Boolean(this.m_keyLetGo) && Boolean(nameDisplay["btn_keypad"]) && this.hitHand(nameDisplay["btn_keypad"]))
++                  else if(Boolean(nameDisplay) && nameDisplay.visible && Boolean(this.m_keyLetGo) && Boolean(nameDisplay["btn_keypad"]) && this.hitHand(nameDisplay["btn_keypad"]))
 @@ 417 1 bda42f281f8fbe57 11
 +                     pencilCtx = {
 +                        "cancel":false,
@@ -293,6 +293,17 @@
 +                  if(this.m_keyLetGo && this.hitHand(ppp["menu_open"]))
 @@ 442 1 366063967b32b8c8 1
 +                  if(Boolean(this.m_keyLetGo) && Boolean(ppp["controls_btn"]) && this.hitHand(ppp["controls_btn"]))
+@@ 447 0 da39a3ee5e6b4b0d 10
++                  if(Boolean(this.m_keyLetGo) && Boolean(this.m_characterSelectMenu.AddCpuBtn) && Boolean(this.m_characterSelectMenu.AddCpuBtn.parent) && this.m_characterSelectMenu.AddCpuBtn.parent.visible && this.hitHand(this.m_characterSelectMenu.AddCpuBtn))
+=312
+=317
++                     this.m_characterSelectMenu.AddCpuBtn.dispatchEvent(new MouseEvent(MouseEvent.CLICK));
+=320
++                  if(Boolean(this.m_keyLetGo) && Boolean(this.m_characterSelectMenu.RemCpuBtn) && Boolean(this.m_characterSelectMenu.RemCpuBtn.parent) && this.m_characterSelectMenu.RemCpuBtn.parent.visible && this.hitHand(this.m_characterSelectMenu.RemCpuBtn))
+=312
+=317
++                     this.m_characterSelectMenu.RemCpuBtn.dispatchEvent(new MouseEvent(MouseEvent.CLICK));
+=320
 @@ 450 1 39817205485a5814 1
 +                  if(this.m_keyLetGo && Boolean(ppp) && this.hitHand(ppp["incShortcut"]))
 @@ 455 1 adf437a8bffc9cc7 1
@@ -349,11 +360,10 @@
 +                  if(Boolean(this.m_keyLetGo && (j == this.m_playerID || !this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].human) && !this.m_characterSelectMenu.GameObj.LevelData.teams) && Boolean(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].character) && Boolean(this.m_chip.parent.parent["display" + j].pic) && Boolean(MovieClip(MovieClip(this.m_chip.parent.parent["display" + j].pic).getChildAt(0)).alternateStatsName) && this.hitHand(MovieClip(MovieClip(this.m_chip.parent.parent["display" + j].pic).getChildAt(0)).hitBox))
 @@ 576 1 9a1418ef2efada31 1
 +                  if(Boolean(this.m_keyLetGo && !this.m_chip.parent.parent["display" + j].charPortrait.alt && (j == this.m_playerID || !this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].human) && !this.m_characterSelectMenu.GameObj.LevelData.teams) && Boolean(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].character) && this.hitHand(this.m_chip.parent.parent["display" + j].charPortrait) && !MovieClip(MovieClip(this.m_chip.parent.parent["display" + j].pic).getChildAt(0)).alternateStatsName)
-@@ 579 1 f278edfdc97e995e 6
+@@ 579 1 f278edfdc97e995e 5
 +                     if(CharacterAlts.handOnVoiceMark(this.m_chip.parent.parent["display" + j],this.m_hand.hitBox))
 =342
-+                        CharacterAlts.cycle(j,String(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].character),this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1]);
-+                        this.m_characterSelectMenu.refreshAltName(j,String(this.m_characterSelectMenu.GameObj.PlayerSettings[j - 1].character));
++                        this.m_characterSelectMenu.cycleCharacterAlt(j);
 =344
 +                     else this.m_chip.parent.parent["display" + j].charPortrait.dispatchEvent(new MouseEvent(MouseEvent.CLICK));
 @@ 583 1 dce64aa1e352675b 1

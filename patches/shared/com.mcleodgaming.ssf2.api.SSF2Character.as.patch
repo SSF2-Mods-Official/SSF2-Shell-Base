@@ -21,3 +21,11 @@
 +               "ms":120
 +            });
 =83
+## public function killFSCutscene() : void
+## why: TODO
+@@ 589 0 da39a3ee5e6b4b0d 5
+=19
+=12
++      public function killCharacter(effects:Boolean = true, deathBounds:Boolean = false) : void
+=16
++         this._ownerCasted.killCharacter(effects,deathBounds);

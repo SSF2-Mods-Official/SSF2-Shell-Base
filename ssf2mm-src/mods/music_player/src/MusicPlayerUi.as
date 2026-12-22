@@ -2,6 +2,8 @@ package
 {
 	import flash.display.DisplayObject;
 	import flash.display.Sprite;
+	import flash.utils.getTimer;
+	import flash.utils.setTimeout;
 	import flash.events.Event;
 	import flash.events.MouseEvent;
 	import flash.text.TextField;
@@ -194,6 +196,13 @@ package
 			EngineRefs.gameLog("[music_player] menu playlist via=jukebox");
 		}
 
+		private var m_librarySynced:Boolean = false;
+
+		public function markLibrarySynced():void
+		{
+			m_librarySynced = true;
+		}
+
 		public function open(deepLinkStageId:String, matchPick:Boolean, onPick:Function, onClose:Function,
 			hostParent:* = null):void
 		{
@@ -235,15 +244,13 @@ package
 			{
 				suspendUnderlyingMenus();
 			};
-			MusicSeriesResolver.invalidate();
+			var t0:int = getTimer();
 			MusicSeriesResolver.ensureBuilt(m_catalog.stageIds);
-			MusicSongLibrary.syncUploads(m_catalog, m_edit.onFoldersChanged);
-			MusicSongLibrary.syncLegacy(m_catalog);
-			if (m_playback && m_playback.registerFolders is Function)
-			{
-				m_playback.registerFolders();
-			};
+			var tSeries:int = getTimer();
+			var needDeferredSync:Boolean = !m_librarySynced;
+			var tSync:int = getTimer();
 			buildChrome();
+			var tChrome:int = getTimer();
 			root.addChild(this);
 			root.addEventListener(Event.ENTER_FRAME, m_input.onFrame);
 			if (m_host && m_host.addKeyListener)
@@ -260,11 +267,48 @@ package
 				m_transport.refreshPreviewBg(null);
 				paint();
 			};
+			var tPaint:int = getTimer();
 			// Disc art from playing song after open sync — not browse context.
 			m_transport.refreshSpinIcon();
 			m_theme.applyChromeTheme();
+			var tEnd:int = getTimer();
+			EngineRefs.gameLog("[jukebox_perf] open total=" + (tEnd - t0)
+				+ "ms series=" + (tSeries - t0)
+				+ "ms sync=" + (tSync - tSeries)
+				+ "ms chrome=" + (tChrome - tSync)
+				+ "ms gridPaint=" + (tPaint - tChrome)
+				+ "ms spinTheme=" + (tEnd - tPaint) + "ms");
 			// Stage Select GRAB opens this UI — do not treat that same press as Next.
 			m_input.seedPrevKeys();
+			if (needDeferredSync)
+			{
+				setTimeout(runDeferredLibrarySync, 60);
+			};
+		}
+
+		private function runDeferredLibrarySync():void
+		{
+			if (m_librarySynced)
+			{
+				return;
+			};
+			m_librarySynced = true;
+			try
+			{
+				MusicSongLibrary.syncUploads(m_catalog, m_edit.onFoldersChanged);
+				MusicSongLibrary.syncLegacy(m_catalog);
+				if (m_playback && m_playback.registerFolders is Function)
+				{
+					m_playback.registerFolders();
+				};
+				if (m_open)
+				{
+					onCatalogReady();
+				};
+			}
+			catch (syncErr:*)
+			{
+			};
 		}
 
 		public function close():void

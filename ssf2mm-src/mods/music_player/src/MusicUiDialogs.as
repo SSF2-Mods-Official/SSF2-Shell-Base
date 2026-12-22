@@ -1,10 +1,12 @@
 package
 {
 	import flash.display.Sprite;
+	import flash.events.KeyboardEvent;
 	import flash.events.MouseEvent;
 	import flash.text.TextField;
 	import flash.text.TextFieldType;
 	import flash.text.TextFormat;
+	import flash.ui.Keyboard;
 
 	/**
 	 * Shared modal overlays: list/tile pickers, text prompt, modal row highlight and dismissal.
@@ -194,11 +196,24 @@ package
 					onCancel();
 				};
 			};
+			input.addEventListener(KeyboardEvent.KEY_DOWN, function (ke:KeyboardEvent):void
+			{
+				ke.stopPropagation();
+				if (ke.keyCode == Keyboard.ENTER && ui.m_modalOnConfirm != null)
+				{
+					ui.m_modalOnConfirm();
+				}
+				else if (ke.keyCode == Keyboard.ESCAPE && ui.m_modalOnBack != null)
+				{
+					ui.m_modalOnBack();
+				};
+			});
 			ui.addChild(box);
 			ui.safeBringToFront(box);
 			if (ui.stage)
 			{
 				ui.stage.focus = input;
+				input.setSelection(input.text.length, input.text.length);
 			};
 		}
 

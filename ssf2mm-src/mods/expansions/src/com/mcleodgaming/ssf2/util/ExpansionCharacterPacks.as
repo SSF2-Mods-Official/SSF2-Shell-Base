@@ -1838,7 +1838,8 @@ package com.mcleodgaming.ssf2.util
             }
             return;
          }
-         ResourceManager.queueResources([setting.character]);
+         resId = getResourceIdForCharacter(String(setting.character));
+         ResourceManager.queueResources([Boolean(resId) ? resId : setting.character]);
       }
 
       public static function registerLoadedResource(res:Resource) : void

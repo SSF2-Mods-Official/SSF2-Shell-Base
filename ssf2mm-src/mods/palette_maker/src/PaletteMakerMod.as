@@ -3,16 +3,21 @@ package
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.utils.Dictionary;
+	import flash.utils.getTimer;
 	import com.sbxmod.paletteMaker.PaletteMakerUtils;
 	import com.sbxmod.paletteMaker.LinkedFormPaint;
 	import com.sbxmod.paletteMaker.GigaStockPalettes;
 	import com.sbxmod.paletteMaker.LinkedFormStance;
 	import com.sbxmod.paletteMaker.PaletteMakerMenu;
+	import com.sbxmod.paletteMaker.SimplePaletteData;
+	import flash.utils.setTimeout;
 	import com.sbxmod.paletteMaker.CostumeSelectorDisplay;
 	import com.sbxmod.paletteMaker.DiscordCostumePresence;
 	import com.sbxmod.paletteMaker.PaletteMakerAchievements;
 	import com.sbxmod.paletteMaker.PaletteMakerShortcuts;
 	import com.sbxmod.paletteMaker.CostumeFxPaletteRuntime;
+	import com.sbxmod.paletteMaker.SimplePaletteData;
+	import com.sbxmod.paletteMaker.SimplePaletteView;
 	import com.sbxmod.paletteMaker.ColorVaultSync;
 	import com.sbxmod.paletteMaker.Ssf2;
 	import com.mcleodgaming.ssf2.util.PaletteDeep;
@@ -29,7 +34,9 @@ package
 			DiscordCostumePresence,
 			PaletteMakerAchievements,
 			PaletteMakerShortcuts,
-			CostumeFxPaletteRuntime
+			CostumeFxPaletteRuntime,
+			SimplePaletteData,
+			SimplePaletteView
 		];
 
 
@@ -109,6 +116,65 @@ package
 			character = ctx.character;
 			if (LinkedFormPaint.matchUsesStockTransform(toName))
 			{
+				var bgSlot:int = -1;
+				try { bgSlot = int(character.CostumeID); } catch (bgErr1:*) { try { bgSlot = int(character.m_costume); } catch (bgErr2:*) {}; };
+
+				// Intercept BOTH statsName == "gigabowser" AND BowserExt.applyGigaBowserPalette() during
+				// FinalSmashIntro_105 (transform) and bowser_fs_outro_107 (detransform), which always pass
+				// the exact 79-color stock gigaBowserPalette (colors[0]=0xF37E45, colors[78]=0x322347).
+				var isGigaSwap:Boolean = (toName == "gigabowser");
+				if (!isGigaSwap && ctx.paletteSwapData && ctx.paletteSwapData.colors is Array)
+				{
+					var cArr:Array = ctx.paletteSwapData.colors as Array;
+					if (cArr.length == 79
+						&& (uint(cArr[0]) & 0x00FFFFFF) == 0xF37E45
+						&& (uint(cArr[78]) & 0x00FFFFFF) == 0x322347)
+					{
+						isGigaSwap = true;
+					};
+				};
+
+				if (isGigaSwap)
+				{
+					var gPaired:Object = (bgSlot >= 0) ? PaletteMakerUtils.pairedPaletteForSlot("bowser", bgSlot) : null;
+					if (gPaired && gPaired.paletteSwap && LinkedFormPaint.blockHasRecolor(gPaired.paletteSwap))
+					{
+						var gPa:Object = gPaired.paletteSwapPA ? gPaired.paletteSwapPA : gPaired.paletteSwap;
+						var curFirst:uint = (ctx.paletteSwapData && ctx.paletteSwapData.replacements is Array && ctx.paletteSwapData.replacements.length > 0) ? uint(ctx.paletteSwapData.replacements[0]) : 0;
+						var wantFirst:uint = (gPaired.paletteSwap.replacements is Array && gPaired.paletteSwap.replacements.length > 0) ? uint(gPaired.paletteSwap.replacements[0]) : 1;
+						var curLen:int = (ctx.paletteSwapData && ctx.paletteSwapData.colors is Array) ? ctx.paletteSwapData.colors.length : 0;
+						var wantLen:int = (gPaired.paletteSwap.colors is Array) ? gPaired.paletteSwap.colors.length : 0;
+						if (curFirst != wantFirst || curLen != wantLen)
+						{
+							m_applyingFormCostume = true;
+							try
+							{
+								character.setPaletteSwap(gPaired.paletteSwap, gPa);
+								Ssf2.gameLog("[Palette Maker] giga paired apply stats=" + toName + " slot=" + bgSlot + " cols=" + wantLen);
+							}
+							catch (gApplyErr:*)
+							{
+								Ssf2.gameLog("[Palette Maker] giga paired apply err=" + gApplyErr);
+							};
+							m_applyingFormCostume = false;
+						};
+						if (toName == "gigabowser")
+						{
+							paintStockPortrait(character, toName, gPaired.paletteSwap, gPa);
+						};
+						return;
+					};
+				}
+				else if (toName == "bowser")
+				{
+					var bLive:Object = null;
+					try { if (bgSlot >= 0) bLive = Ssf2.ResourceManager.getCostume("bowser", null, bgSlot); } catch (bErr3:*) {};
+					if (bLive && (bLive.paletteSwap || bLive.paletteSwapPA))
+					{
+						paintStockPortrait(character, toName, bLive.paletteSwap ? bLive.paletteSwap : ctx.paletteSwapData, bLive.paletteSwapPA ? bLive.paletteSwapPA : bLive.paletteSwap);
+						return;
+					};
+				};
 				paintStockPortrait(character, toName, ctx.paletteSwapData, ctx.paletteSwapPAData);
 				return;
 			};
@@ -378,7 +444,7 @@ package
 			fromName = String(ctx.previousStatsName);
 			toName = String(ctx.statsName);
 			character = ctx.character;
-			if (character && toName && PaletteMakerUtils.isFormLinked(toName) && !PaletteMakerUtils.shouldCarryCostumeOnTransform(fromName, toName))
+			if (character && toName && PaletteMakerUtils.isFormLinked(toName) && !LinkedFormPaint.matchUsesStockTransform(toName) && !PaletteMakerUtils.shouldCarryCostumeOnTransform(fromName, toName))
 			{
 				index = -1;
 				try
@@ -416,7 +482,9 @@ package
 				{
 					try
 					{
-						character.setPaletteSwap(costume.paletteSwap, costume.paletteSwapPA);
+						var paBlk:Object = costume.paletteSwapPA ? costume.paletteSwapPA : costume.paletteSwap;
+						character.setPaletteSwap(costume.paletteSwap, paBlk);
+						try { character.updatePaletteSwap(); } catch (upErr:*) {};
 						Ssf2.gameLog("[Palette Maker] form costume stats=" + toName + " slot=" + index + " pa=" + (costume.paletteSwapPA ? 1 : 0));
 					}
 					catch (paintErr:*)
@@ -539,10 +607,45 @@ package
 			host["patch"]("palette.randomCostumePool", function(n:String):Array { return P.buildRandomCostumePool(n); });
 			host["patch"]("palette.syncDuringLoad", function(onProgress:Function, onDone:Function):Boolean { return P.syncDuringLoad(onProgress, onDone); });
 			host["patch"]("palette.preloadAllColorVaultCostumes", function():void { P.preloadAllColorVaultCostumes(); });
-			host["patch"]("palette.getCharsCompatibleWithCostumes", function():Array { return P.getCharsCompatibleWithCostumes(); });
+			host["patch"]("palette.getCharsCompatibleWithCostumes", function():Array
+			{
+				// ROA-style direct launch into Custom Colors ONLY when VaultMenu is actually open on stage!
+				// (During boot preload, vaultMenu.stage is null — must return full list so all custom costumes load!)
+				var vm:* = (Ssf2.MenuController && Ssf2.MenuController.vaultMenu) ? Ssf2.MenuController.vaultMenu : null;
+				var vaultOpen:Boolean = false;
+				try { vaultOpen = Boolean(vm && vm.stage != null); } catch (voErr:*) {};
+				if (vaultOpen && !PaletteMakerMenu.isSessionActive && Ssf2.MenuController.paletteMakerMenu)
+				{
+					var lastCh:String = SimplePaletteData.lastCharacter;
+					setTimeout(function():void
+					{
+						try
+						{
+							if (PaletteMakerMenu.isSessionActive) return;
+							PaletteMakerMenu.setCharacter(lastCh);
+							Ssf2.MenuController.paletteMakerMenu.show();
+						}
+						catch (dirErr:*)
+						{
+						};
+					}, 1);
+					return [];
+				};
+				return P.getCharsCompatibleWithCostumes();
+			});
 			host["patch"]("palette.getStockIcon", function(n:String, b:Boolean):* { return P.getStockIcon(n, b); });
 			host["patch"]("palette.getDisplayName", function(n:String):String { return P.displayNameFor(n); });
-			host["patch"]("palette.showPaletteMakerLoadingScreen", function(n:String, v:Boolean):void { P.showPaletteMakerLoadingScreen(n, v); });
+			var pendingClickChar:String = null;
+			var pendingClickAt:int = 0;
+			host["patch"]("palette.showPaletteMakerLoadingScreen", function(n:String, v:Boolean):void
+			{
+				if (v && n && n.length > 0)
+				{
+					pendingClickChar = n;
+					pendingClickAt = getTimer();
+				};
+				P.showPaletteMakerLoadingScreen(n, v);
+			});
 			host["patch"]("palette.holdCostumeGrid", function(menu:*):Boolean { P.holdCostumeGrid(menu); return (true); });
 			host["patch"]("palette.loadCostumeFile", function(n:String):void { P.loadCostumeFile(n); });
 			host["patch"]("palette.cancelPaletteMakerFreshnessCheck", function():void { P.cancelPaletteMakerFreshnessCheck(); });
@@ -559,7 +662,16 @@ package
 			host["patch"]("palette.set_warmUniqueIncrementalStartHandler", function(fn:Function):void { P.warmUniqueIncrementalStartHandler = fn; });
 			host["patch"]("palette.set_warmUniqueIncrementalStepHandler", function(fn:Function):void { P.warmUniqueIncrementalStepHandler = fn; });
 			host["patch"]("palette.menuClass", function():Class { return PaletteMakerMenu; });
-			host["patch"]("palette.menu.setCharacter", function(n:String):void { PaletteMakerMenu.setCharacter(n); });
+			host["patch"]("palette.menu.setCharacter", function(n:String):void
+			{
+				var chosen:String = n;
+				if (pendingClickChar && (getTimer() - pendingClickAt) < 5000)
+				{
+					chosen = pendingClickChar;
+				};
+				pendingClickChar = null;
+				PaletteMakerMenu.setCharacter(chosen);
+			});
 			host["patch"]("palette.menu.isSessionActive", function():Boolean { return PaletteMakerMenu.isSessionActive; });
 			host["patch"]("palette.costumeSelectorClass", function():Class { return CostumeSelectorDisplay; });
 			/* Stream/test: open local costume grid for char. */

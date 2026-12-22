@@ -10,8 +10,12 @@ package com.mcleodgaming.ssf2.util
    import flash.filesystem.File;
    import flash.filesystem.FileMode;
    import flash.filesystem.FileStream;
+   import flash.filters.GlowFilter;
    import flash.media.Sound;
    import flash.net.URLRequest;
+   import flash.text.TextField;
+   import flash.text.TextFieldAutoSize;
+   import flash.text.TextFormat;
 
    /**
     * Alternate files for a character the game already has (expansions/alts/alts.json).
@@ -25,6 +29,7 @@ package com.mcleodgaming.ssf2.util
       private static var m_scanned:Boolean = false;
       private static var m_picks:Object = {};
       private static var m_costumes:Object = {};
+      private static var m_echoParent:Object = {};
       /** Cap eager Sound decode on apply — remaining clips load on first play. */
       private static const MAX_SOUND_PRELOAD:int = 16;
       /** linkage → relative path under applicationDirectory (sound-only alts). */
@@ -49,6 +54,7 @@ package com.mcleodgaming.ssf2.util
          var alts:int = 0;
          var id:String = null;
          m_data = {};
+         m_echoParent = {};
          try
          {
             file = File.applicationDirectory.resolvePath("expansions/alts/alts.json");
@@ -68,6 +74,7 @@ package com.mcleodgaming.ssf2.util
          {
             GameLog.write("[alts] load failed " + err);
             m_data = {};
+         m_echoParent = {};
          }
          scanCharacterFolders();
          for(id in m_data)
@@ -129,22 +136,42 @@ package com.mcleodgaming.ssf2.util
             {
                continue;
             }
+            var isEcho:Boolean = Boolean(info.altKind && String(info.altKind).toLowerCase() == "echo");
             parent = String(info.alts);
             swf = firstSwf(folder);
             if(!swf)
             {
                continue;
             }
-            rel = "expansions/character/" + folder.name + "/" + swf.name;
-            entry = {
-               "name":info.name ? String(info.name) : folder.name,
-               "folder":"character/" + folder.name,
-               "scope":info.scope ? String(info.scope) : "all",
-               "shareCostumes":true,
-               "sharePa":true,
-               "files":{}
-            };
-            entry.files[parent] = rel;
+            if(isEcho)
+            {
+               var echoId:String = info.id ? String(info.id) : folder.name;
+               entry = {
+                  "name":info.name ? String(info.name) : folder.name,
+                  "folder":"character/" + folder.name,
+                  "scope":"all",
+                  "isEcho":true,
+                  "echoId":echoId,
+                  "parent":parent,
+                  "shareCostumes":false,
+                  "sharePa":false,
+                  "files":{}
+               };
+               m_echoParent[echoId] = parent;
+            }
+            else
+            {
+               rel = "expansions/character/" + folder.name + "/" + swf.name;
+               entry = {
+                  "name":info.name ? String(info.name) : folder.name,
+                  "folder":"character/" + folder.name,
+                  "scope":info.scope ? String(info.scope) : "all",
+                  "shareCostumes":true,
+                  "sharePa":true,
+                  "files":{}
+               };
+               entry.files[parent] = rel;
+            }
             if(!(m_data[parent] is Array))
             {
                m_data[parent] = [];
@@ -176,17 +203,53 @@ package com.mcleodgaming.ssf2.util
          return null;
       }
 
-      private static function listFor(character:String) : Array
+      public static function canonicalParent(character:String) : String
       {
          if(m_data == null)
          {
             load();
          }
-         if(!character || !(m_data[character] is Array))
+         if(character && m_echoParent[character])
+         {
+            return String(m_echoParent[character]);
+         }
+         return character;
+      }
+
+      public static function isEchoCharacter(character:String) : Boolean
+      {
+         if(m_data == null)
+         {
+            load();
+         }
+         return Boolean(character && m_echoParent[character]);
+      }
+
+      public static function resolvedCharacter(player:int, character:String) : String
+      {
+         var base:String = canonicalParent(character);
+         var alt:int = picked(player,base);
+         var list:Array = null;
+         if(alt <= 0)
+         {
+            return base;
+         }
+         list = cycleList(base);
+         if(list && alt <= list.length && list[alt - 1] && Boolean(list[alt - 1].isEcho))
+         {
+            return String(list[alt - 1].echoId);
+         }
+         return base;
+      }
+
+      private static function listFor(character:String) : Array
+      {
+         var base:String = canonicalParent(character);
+         if(!base || !(m_data[base] is Array))
          {
             return null;
          }
-         return m_data[character] as Array;
+         return m_data[base] as Array;
       }
 
       private static function isAllScope(entry:Object) : Boolean
@@ -205,7 +268,7 @@ package com.mcleodgaming.ssf2.util
          var mode:String = null;
          var n:int = 0;
          var k:String = null;
-         if(!entry)
+         if(!entry || Boolean(entry.isEcho))
          {
             return false;
          }
@@ -254,8 +317,9 @@ package com.mcleodgaming.ssf2.util
       /** 0 is stock, 1..count is an alt in cycleList order. */
       public static function picked(player:int, character:String) : int
       {
+         var base:String = canonicalParent(character);
          var pick:Object = m_picks[player];
-         if(!pick || pick.character != character)
+         if(!pick || canonicalParent(String(pick.character)) != base)
          {
             return 0;
          }
@@ -268,7 +332,8 @@ package com.mcleodgaming.ssf2.util
        */
       public static function cycle(player:int, character:String, playerSettings:Object = null) : int
       {
-         var list:Array = cycleList(character);
+         var base:String = canonicalParent(character);
+         var list:Array = cycleList(base);
          var total:int = list.length;
          var next:int = 0;
          var entry:Object = null;
@@ -277,24 +342,24 @@ package com.mcleodgaming.ssf2.util
          {
             return 0;
          }
-         next = (picked(player,character) + 1) % (total + 1);
+         next = (picked(player,base) + 1) % (total + 1);
          m_picks[player] = {
-            "character":character,
+            "character":base,
             "alt":next,
             "at":new Date().time
          };
-         GameLog.write("[alts] cycle p=" + player + " character=" + character + " alt=" + next + "/" + total);
+         GameLog.write("[alts] cycle p=" + player + " character=" + base + " alt=" + next + "/" + total);
          if(next > 0 && next <= list.length)
          {
             entry = list[next - 1];
-            if(entry && !isAllScope(entry))
+            if(entry && !Boolean(entry.isEcho) && !isAllScope(entry))
             {
                cos = int(entry.costume);
                if(playerSettings)
                {
                   playerSettings.costume = cos;
                }
-               onCostumeChange(player,character,cos);
+               onCostumeChange(player,base,cos);
                GameLog.write("[alts] cycle costume=" + cos + " scope=costume p=" + player);
             }
          }
@@ -302,23 +367,28 @@ package com.mcleodgaming.ssf2.util
          return next;
       }
 
-      /** CSS name while an alt is picked. Null keeps the vanilla display name. */
+      /** CSS main HUD keeps the vanilla display name; alt names render beside the mic icon. */
       public static function label(player:int, character:String, stockName:String) : String
       {
-         var list:Array = cycleList(character);
-         var alt:int = picked(player,character);
+         return null;
+      }
+
+      public static function altNameFor(player:int, character:String) : String
+      {
+         var base:String = canonicalParent(character);
+         var list:Array = cycleList(base);
+         var alt:int = picked(player,base);
          var entry:Object = null;
          if(alt <= 0 || !list || alt > list.length)
          {
-            return null;
+            return "";
          }
          entry = list[alt - 1];
          if(entry && entry.name && String(entry.name).length > 0)
          {
-            GameLog.write("[alts] label p=" + player + " " + entry.name);
             return String(entry.name);
          }
-         return null;
+         return "";
       }
 
       /** Lucide mic-vocal, drawn beside the CSS name when this character has alts. */
@@ -337,6 +407,7 @@ package com.mcleodgaming.ssf2.util
                mark.parent.removeChild(mark);
                GameLog.write("[alts] voice mark hide character=" + character);
             }
+            placeAltLabel(display,character,player,null);
             return;
          }
          if(!mark)
@@ -352,7 +423,78 @@ package com.mcleodgaming.ssf2.util
          mark.y = 51.55;
          mark.name = "alt_mic|" + player + "|" + character;
          display.setChildIndex(mark,display.numChildren - 1);
+         placeAltLabel(display,character,player,mark);
          GameLog.write("[alts] voice mark character=" + character);
+      }
+
+      private static function placeAltLabel(display:DisplayObjectContainer, character:String, player:int, mark:Sprite) : void
+      {
+         var tf:TextField = null;
+         var altText:String = "";
+         var srcTf:TextField = null;
+         var srcFmt:TextFormat = null;
+         var fontName:String = "_sans";
+         var halfSize:int = 9;
+         var useEmbed:Boolean = false;
+         var fmt:TextFormat = null;
+         if(!display)
+         {
+            return;
+         }
+         tf = display.getChildByName("alt_voice_label") as TextField;
+         altText = (mark && player > 0) ? altNameFor(player,character) : "";
+         if(mark && player > 0 && !altText)
+         {
+            altText = "Default";
+         }
+         if(!altText)
+         {
+            if(tf && tf.parent)
+            {
+               tf.parent.removeChild(tf);
+            }
+            return;
+         }
+         if(!tf)
+         {
+            tf = new TextField();
+            tf.name = "alt_voice_label";
+            tf.mouseEnabled = false;
+            tf.selectable = false;
+            tf.autoSize = TextFieldAutoSize.NONE;
+            tf.width = 100;
+            tf.height = 20;
+            tf.filters = [new GlowFilter(0x000000,1,2.5,2.5,4,2)];
+            display.addChild(tf);
+         }
+         try
+         {
+            srcTf = display["nameTxt"] as TextField;
+            if(srcTf)
+            {
+               srcFmt = srcTf.getTextFormat();
+               if(srcFmt && srcFmt.font)
+               {
+                  fontName = String(srcFmt.font);
+               }
+               if(srcFmt && Number(srcFmt.size) > 0)
+               {
+                  halfSize = Math.max(8,Math.round(Number(srcFmt.size) * 0.5));
+               }
+               useEmbed = Boolean(srcTf.embedFonts);
+            }
+         }
+         catch(fmtErr:*)
+         {
+         }
+         tf.embedFonts = useEmbed;
+         fmt = new TextFormat(fontName,halfSize,0xFFFFFF,true,null,null,null,null,"right");
+         tf.defaultTextFormat = fmt;
+         tf.text = altText;
+         tf.setTextFormat(fmt);
+         tf.x = mark.x - 104;
+         tf.y = mark.y + 4;
+         display.setChildIndex(tf,display.numChildren - 1);
       }
 
       private static function findMic(display:DisplayObjectContainer) : Sprite
@@ -397,7 +539,21 @@ package com.mcleodgaming.ssf2.util
             return;
          }
          GameLog.write("[alts] mic click p=" + player + " character=" + character);
+         while(node)
+         {
+            try
+            {
+               node.cycleCharacterAlt(player);
+               return;
+            }
+            catch(ce:*)
+            {
+               node = node.parent;
+            }
+         }
          cycle(player,character,null);
+         placeAltLabel(mark.parent as DisplayObjectContainer,character,player,mark);
+         node = mark.parent;
          while(node)
          {
             try
@@ -446,14 +602,15 @@ package com.mcleodgaming.ssf2.util
 
       public static function onSetPlayer(player:int, character:String) : void
       {
+         var base:String = canonicalParent(character);
          var pick:Object = m_picks[player];
-         if(pick && pick.character != character && int(pick.alt) > 0)
+         if(pick && canonicalParent(String(pick.character)) != base && int(pick.alt) > 0)
          {
             delete m_picks[player];
             GameLog.write("[alts] reset p=" + player);
          }
          var cos:Object = m_costumes[player];
-         if(cos && cos.character != character)
+         if(cos && canonicalParent(String(cos.character)) != base)
          {
             delete m_costumes[player];
          }
@@ -463,22 +620,23 @@ package com.mcleodgaming.ssf2.util
       /** Called when CSS changes PlayerSetting.costume. */
       public static function onCostumeChange(player:int, character:String, costume:int) : void
       {
+         var base:String = canonicalParent(character);
          var pick:Object = m_picks[player];
          var jumpList:Array = null;
          var entry:Object = null;
          m_costumes[player] = {
-            "character":character,
+            "character":base,
             "costume":costume
          };
-         GameLog.write("[alts] costume p=" + player + " character=" + character + " costume=" + costume);
+         GameLog.write("[alts] costume p=" + player + " character=" + base + " costume=" + costume);
          // Costume-tied jump pick only stays while that costume is selected.
-         if(pick && pick.character == character && int(pick.alt) > 0)
+         if(pick && canonicalParent(String(pick.character)) == base && int(pick.alt) > 0)
          {
-            jumpList = cycleList(character);
+            jumpList = cycleList(base);
             if(int(pick.alt) <= jumpList.length)
             {
                entry = jumpList[int(pick.alt) - 1];
-               if(entry && !isAllScope(entry) && int(entry.costume) != costume)
+               if(entry && !Boolean(entry.isEcho) && !isAllScope(entry) && int(entry.costume) != costume)
                {
                   delete m_picks[player];
                   GameLog.write("[alts] clear jump pick costume mismatch p=" + player);

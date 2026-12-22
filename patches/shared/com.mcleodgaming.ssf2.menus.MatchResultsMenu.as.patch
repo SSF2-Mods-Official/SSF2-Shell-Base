@@ -1,7 +1,8 @@
 # com/mcleodgaming/ssf2/menus/MatchResultsMenu.as
 ## class header
 ## why: modhost: import ModAPI/ModHost for match init/deinit and results hook
-@@ 19 1 c7570dde85fbc2c1 10
+@@ 19 1 c7570dde85fbc2c1 14
++   import flash.utils.getTimer;
 +   import com.mcleodgaming.mgn.events.*;
 +   import com.mcleodgaming.ssf2.*;
 +   import com.mcleodgaming.ssf2.api.*;
@@ -11,7 +12,27 @@
 +   import com.mcleodgaming.ssf2.net.*;
 +   import flash.display.*;
 +   import flash.events.*;
++   import flash.filters.GlowFilter;
++   import flash.geom.Matrix;
++   import flash.text.*;
 +
+@@ 36 0 da39a3ee5e6b4b0d 16
++
++      private var m_resultsPage:int = 0;
++
++      private var m_hasExtraResults:Boolean = false;
++
++      private var m_activeResults:Object;
++
++      private var m_pageBtn:Sprite;
++
++      private var m_pageBtnLabel:TextField;
++
++      private var m_pageKeyLetGo:Boolean = true;
++
++      private var m_cardsReady:Boolean = false;
++
++      private var m_p5DelayStartMs:int = -1;
 ## override public function show() : void
 ## why: modhost: RESULTS_SHOW hook when the results screen opens
 @@ 59 0 da39a3ee5e6b4b0d 1
@@ -20,19 +41,47 @@
 ## why: A win clip can call playSound after its character file is unloaded. That must not leave the results screen.
 @@ 167 1 e0a30f3bc6ea7baa 8
 +            try
-+            {
+=66
 +               Utils.recursiveMovieClipPlay(mc,true,false);
-+            }
+=70
 +            catch(winErr:Error)
-+            {
+=66
 +               GameLog.write("[MatchResults] win clip");
-+            }
-## private function onEnterFrame(e:Event) : void
+=70
+## private function onEnterFrame(_:Event) : void
 ## why: Leaving results unloads the character file. Do not play the win clip on that same frame.
 @@ 204 0 da39a3ee5e6b4b0d 1
 +                        return;
+@@ 214 0 da39a3ee5e6b4b0d 21
+=62
++         if(this.m_hasExtraResults)
+=60
++            var pageKeyDown:Boolean = false;
++            for(i = 0; i < SaveData.Controllers.length; i++)
+=66
++               if(SaveData.Controllers[i] != null && (SaveData.Controllers[i].IsDown(SaveData.Controllers[i]._LEFT) || SaveData.Controllers[i].IsDown(SaveData.Controllers[i]._RIGHT)))
+=130
++                  pageKeyDown = true;
++                  if(this.m_pageKeyLetGo)
+=132
++                     this.m_pageKeyLetGo = false;
++                     this.toggleResultsPage();
+=134
+=139
+=70
++            if(!pageKeyDown)
+=66
++               this.m_pageKeyLetGo = true;
+=70
++            this.syncResultsPage();
 ## private function gotoCharScreen(_:MouseEvent) : void
 ## why: modhost: tear down ModAPI/ModHost match state when returning to CSS
+@@ 238 0 da39a3ee5e6b4b0d 5
++         this.clearExtraResultsAnims();
++         if(this.m_pageBtn)
+=60
++            this.m_pageBtn.visible = false;
+=62
 @@ 266 0 da39a3ee5e6b4b0d 2
 +            ModAPI.deinit();
 +            ModHost.matchDeinit();
@@ -48,14 +97,28 @@
 +         ModHost.matchDeinit();
 ## private function drawPlayerV2(_:int) : void
 ## why: results: skip drawing a player whose char anim/linkage is missing (expansion chars) instead of crashing
+@@ 539 0 da39a3ee5e6b4b0d 4
++         if(!m_subMenu["p" + pid + "Results"])
+=60
+=448
+=62
+@@ 570 1 5538a62195fa2533 2
++         var posSlot:int = ((teamSlot - 1) % 4) + 1;
++         var positionInfo:Object = GameController.stageData.NoContest ? match_results_screen["no_contest_" + posSlot] : (GameController.stageData.GameRef.LevelData.teams ? match_results_screen["teammate_" + posSlot] : match_results_screen["rank_" + posSlot]);
 @@ 574 0 da39a3ee5e6b4b0d 4
 +         if(!resultsMC || !resultsMC["charAnim"] || !charResultsMC)
 =60
 =448
 =62
-@@ 588 1 750cb49f42de0471 10
+@@ 588 1 750cb49f42de0471 16
 +         if(!poseMC)
 =60
+=580
+=581
+=582
+=583
+=584
+=585
 =448
 =62
 +         var _loc0_:MovieClip = ResourceManager.getLibraryMC(player.LinkageName);
@@ -78,11 +141,286 @@
 =62
 +         var charShadow:MovieClip = poseMC.addChild(_loc1_) as MovieClip;
 ## private function displayMatchResults() : void
-## why: modhost: init ModAPI/ModHost match state (replaces SSF2API.init); rest is decompile local renumbering/reorder
-@@ 650 0 da39a3ee5e6b4b0d 2
+## why: Delay P5-P8 button by 2 seconds after skipLevel >= 1 (instant on skipLevel >= 2)
+@@ 650 0 da39a3ee5e6b4b0d 22
++         this.m_resultsPage = 0;
++         this.m_pageKeyLetGo = true;
++         this.m_cardsReady = false;
++         this.m_p5DelayStartMs = -1;
++         this.m_activeResults = {};
++         this.m_hasExtraResults = false;
++         for(var _ep:int = 5; _ep <= 8; _ep++)
+=60
++            if(GameController.stageData.getPlayerByID(_ep) != null)
+=66
++               this.m_hasExtraResults = true;
+=368
+=70
+=62
++         this.clearExtraResultsAnims();
++         if(this.m_hasExtraResults)
+=60
++            this.ensureExtraResultsCards();
+=62
++         this.ensurePageButton();
 +         ModAPI.init(GameController.stageData);
 +         ModHost.matchInit(GameController.stageData);
 @@ 652 1 e086f38f14321f27 0
 @@ 698 1 1b88671b3e257937 0
 @@ 709 1 61986ab3fde6b597 0
 @@ 732 1 f87946792cea792f 0
+@@ 743 0 da39a3ee5e6b4b0d 1
++         this.syncResultsPage();
+@@ 744 0 da39a3ee5e6b4b0d 245
+=53
++
++      private function ensureExtraResultsCards() : void
+=38
++         for(var n:int = 5; n <= 8; n++)
+=60
++            var tpl:MovieClip = m_subMenu["p" + (n - 4) + "Results"] as MovieClip;
++            if(!m_subMenu["p" + n + "Results"] && tpl && tpl.parent)
+=66
++               try
+=130
++                  var cls:Class = Object(tpl).constructor as Class;
++                  if(cls)
+=132
++                     var card:MovieClip = new cls() as MovieClip;
++                     if(card && ("playerNum" in card) && ("charAnim" in card))
+=202
++                        card.visible = false;
++                        tpl.parent.addChild(card);
++                        m_subMenu["p" + n + "Results"] = card;
+=204
+=134
+=139
++               catch(_resCardErr:*){}
+=70
++            if(Boolean(m_subMenu.playerContainer) && !m_subMenu.playerContainer["p" + n + "Pose"])
+=66
++               var pose:MovieClip = new MovieClip();
++               pose.visible = false;
++               m_subMenu.playerContainer.addChild(pose);
++               m_subMenu.playerContainer["p" + n + "Pose"] = pose;
+=70
+=62
+=53
++
++      private function paintPageBtn(hover:Boolean) : void
+=38
++         if(!this.m_pageBtn)
+=60
+=448
+=62
++         var g:Graphics = this.m_pageBtn.graphics;
++         g.clear();
++         var w:Number = 88;
++         var h:Number = 22;
++         var sl:Number = 7;
++         var mat:Matrix = new Matrix();
++         mat.createGradientBox(w,h,Math.PI / 2,0,0);
++         var cTop:uint = hover ? 0xFF3342 : 0xE31E2D;
++         var cBot:uint = hover ? 0xB5121E : 0x8E0A14;
++         g.lineStyle(2,0x000000,1);
++         g.beginGradientFill(GradientType.LINEAR,[cTop,cBot],[1,1],[0,255],mat);
++         g.moveTo(sl,0);
++         g.lineTo(w,0);
++         g.lineTo(w - sl,h);
++         g.lineTo(0,h);
++         g.lineTo(sl,0);
++         g.endFill();
++         g.lineStyle(0,0,0);
++         g.beginFill(0xFFFFFF,hover ? 0.28 : 0.2);
++         g.moveTo(sl + 1.5,1.5);
++         g.lineTo(w - 2,1.5);
++         g.lineTo(w - sl * 0.5 - 1.5,h * 0.48);
++         g.lineTo(sl * 0.5 + 1.5,h * 0.48);
++         g.lineTo(sl + 1.5,1.5);
++         g.endFill();
++         g.lineStyle(1,hover ? 0xFFD2D6 : 0xFF8C96,0.65);
++         g.moveTo(sl + 1.5,1.5);
++         g.lineTo(w - 2.5,1.5);
+=53
++
++      private function onPageBtnOver(e:MouseEvent) : void
+=38
++         this.paintPageBtn(true);
+=53
++
++      private function onPageBtnOut(e:MouseEvent) : void
+=38
++         this.paintPageBtn(false);
+=53
++
++      private function ensurePageButton() : void
+=38
++         if(!this.m_pageBtn)
+=60
++            this.m_pageBtn = new Sprite();
++            this.m_pageBtn.buttonMode = true;
++            this.m_pageBtn.useHandCursor = true;
++            this.m_pageBtn.mouseChildren = false;
++            this.paintPageBtn(false);
++            this.m_pageBtnLabel = new TextField();
++            this.m_pageBtnLabel.defaultTextFormat = new TextFormat("_sans",11,0xFFFFFF,true,null,null,null,null,"center");
++            this.m_pageBtnLabel.width = 88;
++            this.m_pageBtnLabel.height = 19;
++            this.m_pageBtnLabel.y = 2.5;
++            this.m_pageBtnLabel.selectable = false;
++            this.m_pageBtnLabel.filters = [new GlowFilter(0x000000,1,2.5,2.5,6,1)];
++            this.m_pageBtn.addChild(this.m_pageBtnLabel);
++            this.m_pageBtn.x = 385;
++            this.m_pageBtn.y = 39;
++            this.m_pageBtn.addEventListener(MouseEvent.CLICK,this.onPageBtnClick);
++            this.m_pageBtn.addEventListener(MouseEvent.MOUSE_OVER,this.onPageBtnOver);
++            this.m_pageBtn.addEventListener(MouseEvent.MOUSE_OUT,this.onPageBtnOut);
+=62
++         m_container.addChild(this.m_pageBtn);
++         this.m_pageBtn.visible = false;
+=53
++
++      private function onPageBtnClick(e:MouseEvent) : void
+=38
++         e.stopImmediatePropagation();
++         e.stopPropagation();
++         this.toggleResultsPage();
+=53
++
++      private function toggleResultsPage() : void
+=38
++         if(!this.m_hasExtraResults || !this.m_cardsReady)
+=60
+=448
+=62
++         this.m_resultsPage = this.m_resultsPage == 0 ? 1 : 0;
++         this.syncResultsPage();
++         SoundQueue.instance.playSoundEffect("menu_select");
+=53
++
++      private function clearExtraResultsAnims() : void
+=38
++         for(var n:int = 5; n <= 8; n++)
+=60
++            var card:MovieClip = m_subMenu["p" + n + "Results"] as MovieClip;
++            if(card)
+=66
++               card.visible = false;
++               if(Boolean(card["charAnim"]))
+=130
++                  while(card["charAnim"].numChildren > 0)
+=132
++                     card["charAnim"].removeChildAt(0);
+=134
+=139
+=70
++            if(Boolean(m_subMenu.playerContainer) && Boolean(m_subMenu.playerContainer["p" + n + "Pose"]))
+=66
++               var pose:MovieClip = m_subMenu.playerContainer["p" + n + "Pose"] as MovieClip;
++               pose.visible = false;
++               while(pose.numChildren > 0)
+=130
++                  pose.removeChildAt(0);
+=139
+=70
+=62
+=53
++
++      private function syncResultsPage() : void
+=38
++         var n:int = 0;
++         var src:MovieClip = null;
++         var dst:MovieClip = null;
++         var pose1:MovieClip = null;
++         var pose2:MovieClip = null;
++         for(n = 1; n <= 4; n++)
+=60
++            src = m_subMenu["p" + n + "Results"] as MovieClip;
++            dst = m_subMenu["p" + (n + 4) + "Results"] as MovieClip;
++            if(src && dst)
+=66
++               dst.x = src.x;
++               dst.y = src.y;
++               dst.scaleX = src.scaleX;
++               dst.scaleY = src.scaleY;
++               dst.alpha = src.alpha;
+=70
+=62
++         if(this.m_hasExtraResults)
+=60
++            for(n = 1; n <= 4; n++)
+=66
++               src = m_subMenu["p" + n + "Results"] as MovieClip;
++               if(src)
+=130
++                  src.visible = this.m_resultsPage == 0 && Boolean(this.m_activeResults && this.m_activeResults[n]);
+=139
++               dst = m_subMenu["p" + (n + 4) + "Results"] as MovieClip;
++               if(dst)
+=130
++                  dst.visible = this.m_resultsPage == 1 && Boolean(this.m_activeResults && this.m_activeResults[n + 4]);
+=139
++               if(Boolean(m_subMenu.playerContainer))
+=130
++                  pose1 = m_subMenu.playerContainer["p" + n + "Pose"] as MovieClip;
++                  if(pose1)
+=132
++                     pose1.visible = this.m_resultsPage == 0 && pose1.numChildren > 0;
+=134
++                  pose2 = m_subMenu.playerContainer["p" + (n + 4) + "Pose"] as MovieClip;
++                  if(pose2)
+=132
++                     pose2.visible = this.m_resultsPage == 1 && pose2.numChildren > 0;
+=134
+=139
+=70
++            if(!this.m_cardsReady)
+=66
++               if(this.skipLevel >= 2)
+=130
++                  this.m_cardsReady = true;
+=139
++               else if(this.skipLevel >= 1)
+=130
++                  if(this.m_p5DelayStartMs < 0)
+=132
++                     this.m_p5DelayStartMs = getTimer();
+=134
++                  if(getTimer() - this.m_p5DelayStartMs >= 2000)
+=132
++                     this.m_cardsReady = true;
+=134
+=139
+=70
++            if(this.m_pageBtn)
+=66
++               this.m_pageBtn.visible = this.m_cardsReady;
++               this.m_pageBtnLabel.text = this.m_resultsPage == 0 ? "P5-P8 >" : "< P1-P4";
+=70
+=62
+=63
+=60
++            for(n = 5; n <= 8; n++)
+=66
++               dst = m_subMenu["p" + n + "Results"] as MovieClip;
++               if(dst)
+=130
++                  dst.visible = false;
+=139
++               if(Boolean(m_subMenu.playerContainer) && Boolean(m_subMenu.playerContainer["p" + n + "Pose"]))
+=130
++                  m_subMenu.playerContainer["p" + n + "Pose"].visible = false;
+=139
+=70
++            if(this.m_pageBtn)
+=66
++               this.m_pageBtn.visible = false;
+=70
+=62
+## public function populateMatchResults(_:int) : void
+## why: TODO
+@@ 754 0 da39a3ee5e6b4b0d 4
++            if(this.m_activeResults)
+=66
++               this.m_activeResults[pNum] = true;
+=70

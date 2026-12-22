@@ -126,7 +126,7 @@ package
 			return (null);
 		}
 
-		private static function isBlankControls(controls:Object):Boolean
+		internal static function isBlankControls(controls:Object):Boolean
 		{
 			var key:String;
 			var mapped:int;
@@ -166,7 +166,7 @@ package
 			{
 				SD = EngineRefs.ssf2("util.SaveData") as Class;
 				stored = SD["ControlSettings"] ? SD["ControlSettings"]["player" + pid] : null;
-				if (stored)
+				if (stored && !isBlankControls(stored))
 				{
 					// Keep mapped keys from the game save; toggles stay stock so a pad
 					// session that wrote ControlSettings can't poison keyboard Default.

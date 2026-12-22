@@ -12,7 +12,7 @@ package
 		public function DebugMod()
 		{
 			super();
-			m_parts = [new DebugConsoleMod(), new DebugHitboxMod()];
+			m_parts = [new DebugConsoleMod(), new DebugHitboxMod(), new FrameDropLoggerMod()];
 		}
 
 		public function onBoot(host:*):void

@@ -38,6 +38,8 @@
 +               else if(Boolean(MenuController.stageSelectMenu) && Boolean(StageSelectMenu.displayName(this.m_stageID)))
 =76
 +                  displayName = StageSelectMenu.displayName(this.m_stageID);
+@@ 86 0 da39a3ee5e6b4b0d 1
++            ModHost.door(ModPatches.EXPANSION_RM,["fitStageSampleTitle",MenuController.stageSelectMenu.SubMenu.stage_sample,this.m_stageID],null);
 ## override protected function button_CLICK(_:MouseEvent) : void
 ## why: modhost: STAGE_SELECT hook (cancel, stage editor), rumble, queue expansion chars, QUEUE_MATCH_RESOURCES
 @@ 90 0 da39a3ee5e6b4b0d 2
@@ -92,12 +94,9 @@
 +                     {
 +                        ResourceManager.queueResources([e]);
 +                     }
-@@ 123 2 ddd3440b855579c5 5
+@@ 123 2 ddd3440b855579c5 2
 +               });
-+               ResourceManager.load({
-+                  "oncomplete":this.startGame,
-+                  "flushUnused":true
-+               });
++               ResourceManager.load({"oncomplete":this.startGame});
 ## override protected function button_ROLLOUT(_:MouseEvent) : void
 ## why: stage select: clear the expansion big stage preview on rollout; null-safe previewer
 @@ 131 0 da39a3ee5e6b4b0d 1

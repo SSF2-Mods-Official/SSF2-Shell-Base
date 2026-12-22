@@ -6,6 +6,7 @@ package
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
 	import flash.events.Event;
+	import flash.events.IOErrorEvent;
 	import flash.events.MouseEvent;
 	import flash.filesystem.File;
 	import flash.net.URLRequest;
@@ -265,11 +266,40 @@ package
 			return (clip);
 		}
 
+		private function drawFallbackPageTile(clip:Sprite, label:String):void
+		{
+			var tf:TextField;
+			clip.graphics.clear();
+			clip.graphics.beginFill(0x2A2A36, 1);
+			clip.graphics.lineStyle(2, 0xE8A020, 1);
+			clip.graphics.drawRoundRect(-21, -21, 42, 42, 6, 6);
+			clip.graphics.endFill();
+			tf = new TextField();
+			tf.name = "__fallbackLabel";
+			tf.x = -21;
+			tf.y = -14;
+			tf.width = 42;
+			tf.height = 28;
+			tf.wordWrap = false;
+			tf.multiline = true;
+			tf.selectable = false;
+			tf.mouseEnabled = false;
+			tf.defaultTextFormat = new TextFormat("_sans", 8, 0xF2F2F2, true, null, null, null, null, "center");
+			tf.text = label;
+			clip.addChild(tf);
+		}
+
 		private function paintNextPage(clip:Sprite):void
 		{
 			var file:File;
 			var loader:Loader;
+			drawFallbackPageTile(clip, "Next\nPage");
 			file = File.applicationDirectory.resolvePath("data/ssf2mm/templates/nextpage.png");
+			if (!file || !file.exists)
+			{
+				mod.cssLog("next page art via=fallback");
+				return;
+			};
 			loader = new Loader();
 			loader.mouseEnabled = false;
 			loader.mouseChildren = false;
@@ -277,6 +307,7 @@ package
 			{
 				var w:Number;
 				var h:Number;
+				var fb:DisplayObject;
 				w = loader.width;
 				h = loader.height;
 				if (w > 0 && h > 0)
@@ -286,7 +317,17 @@ package
 				};
 				loader.x = -21;
 				loader.y = -21;
+				clip.graphics.clear();
+				fb = clip.getChildByName("__fallbackLabel");
+				if (fb)
+				{
+					clip.removeChild(fb);
+				};
 				mod.cssLog("next page art via=nextpage.png");
+			});
+			loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function (ev:IOErrorEvent):void
+			{
+				mod.cssLog("next page art ioError=" + ev.text + " via=fallback");
 			});
 			clip.addChild(loader);
 			try

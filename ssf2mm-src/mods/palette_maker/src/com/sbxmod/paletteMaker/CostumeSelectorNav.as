@@ -275,6 +275,9 @@ package com.sbxmod.paletteMaker
 		 * Team/metal live at end of ResourceManager index space (after customs) so PM indices stay stable;
 		 * display order puts them after in-game alts. Each entry carries _gameCostumeIndex for selection.
 		 */
+		/** When true, browse list shows ONLY non-vanilla custom costumes (used for Linked Form Save picker). */
+		public var customOnlyMode:Boolean = false;
+
 		protected function buildBrowseCostumeList():Array
 		{
 			var raw:Array;
@@ -290,6 +293,7 @@ package com.sbxmod.paletteMaker
 			{
 				return buildGigaBrowseCostumeList();
 			};
+			PaletteMakerUtils.ensureCostumeFileLoaded(m_statsName);
 			raw = Ssf2.ResourceManager.getAllCostumes(m_statsName, null, true);
 			i = 0;
 			while (i < raw.length)
@@ -326,6 +330,10 @@ package com.sbxmod.paletteMaker
 				i++;
 			};
 			appendFavoriteCostumes(custom, raw, hasBase);
+			if (customOnlyMode)
+			{
+				return custom;
+			};
 			raw = stock.concat(teamMetal).concat(custom);
 			if (includeNoRecolorSlot)
 			{
@@ -347,30 +355,33 @@ package com.sbxmod.paletteMaker
 			var vault:Object;
 			out = [];
 			PaletteMakerUtils.ensureCostumeFileLoaded("gigabowser");
-			i = 0;
-			while (i < GigaStockPalettes.count())
+			if (!customOnlyMode)
 			{
-				raw = GigaStockPalettes.costume(i);
-				if (!raw)
+				i = 0;
+				while (i < GigaStockPalettes.count())
 				{
+					raw = GigaStockPalettes.costume(i);
+					if (!raw)
+					{
+						i++;
+						continue;
+					};
+					tagged = {
+						"profile": "Giga " + (i + 1),
+						"character": "gigabowser",
+						"paletteSwap": Ssf2.Utils.cloneObject(raw.paletteSwap),
+						"paletteSwapPA": Ssf2.Utils.cloneObject(raw.paletteSwapPA ? raw.paletteSwapPA : raw.paletteSwap),
+						"_gameCostumeIndex": i
+					};
+					out.push(tagged);
 					i++;
-					continue;
 				};
-				tagged = {
-					"profile": "Giga " + (i + 1),
-					"character": "gigabowser",
-					"paletteSwap": Ssf2.Utils.cloneObject(raw.paletteSwap),
-					"paletteSwapPA": Ssf2.Utils.cloneObject(raw.paletteSwapPA ? raw.paletteSwapPA : raw.paletteSwap),
-					"_gameCostumeIndex": i
+				if (includeNoRecolorSlot)
+				{
+					tagged = buildNoRecolorCostumeSlot(out.length > 0 ? out[0] : null);
+					tagged._gameCostumeIndex = -1;
+					out.unshift(tagged);
 				};
-				out.push(tagged);
-				i++;
-			};
-			if (includeNoRecolorSlot)
-			{
-				tagged = buildNoRecolorCostumeSlot(out.length > 0 ? out[0] : null);
-				tagged._gameCostumeIndex = -1;
-				out.unshift(tagged);
 			};
 			customs = PaletteMakerUtils.getCostume("gigabowser");
 			i = 0;
@@ -513,6 +524,7 @@ package com.sbxmod.paletteMaker
 			var hasBase:Boolean = false;
 			var out:Array = [];
 			var i:int;
+			PaletteMakerUtils.ensureCostumeFileLoaded(m_statsName);
 			raw = Ssf2.ResourceManager.getAllCostumes(m_statsName, null, true);
 			i = 0;
 			while (raw && i < raw.length)

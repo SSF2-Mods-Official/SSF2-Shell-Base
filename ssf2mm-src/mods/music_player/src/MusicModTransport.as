@@ -562,6 +562,10 @@ package
 				return;
 			};
 			stopped = ctx && ctx.songId ? String(ctx.songId) : "";
+			if (stopped == "bgm_superstar" && mod.m_inStarmanMusic)
+			{
+				if (mod.resumePreStarmanMusic()) return;
+			};
 			if (mod.m_menuPlayback && stopped && (stopped == mod.m_pinnedMenuId || MenuReplay.isStockMenu(stopped)))
 			{
 				if (!mod.m_repeatOne && !mod.m_holdAdvance && !mod.m_paused && ensurePlaybackQueue() && m_queue.length >= 1)

@@ -63,7 +63,7 @@ package
 			};
 			// Disc art uses stage_select icons (attachTileArt), not stagePreviewer frames.
 			if (!sid || sid == MusicStageVisuals.OTHER_STAGE_ID
-				|| !MusicStageVisuals.hasStageSelectIcon(sid))
+				|| (sid.indexOf("file:") != 0 && !MusicStageVisuals.hasStageSelectIcon(sid)))
 			{
 				sid = MusicStageVisuals.WAITING_ROOM_ID;
 				if (!key)
@@ -360,7 +360,7 @@ package
 				tid = ui.currentTrackId();
 				sid = tid && ui.m_catalog ? ui.m_catalog.stageForTrack(tid) : null;
 				if (!sid || sid == MusicStageVisuals.OTHER_STAGE_ID
-					|| !MusicStageVisuals.hasStageSelectIcon(sid))
+					|| (sid.indexOf("file:") != 0 && !MusicStageVisuals.hasStageSelectIcon(sid)))
 				{
 					sid = MusicStageVisuals.WAITING_ROOM_ID;
 				};

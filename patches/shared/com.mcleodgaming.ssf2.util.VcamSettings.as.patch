@@ -1,0 +1,24 @@
+# com/mcleodgaming/ssf2/util/VcamSettings.as
+## class header
+## why: stage camera: optional lockZoom flag so fixed-zoom stages do not zoom out in normal gameplay
+@@ 35 0 da39a3ee5e6b4b0d 20
++
++      public var lockZoom:Boolean = false;
++
++      public var roaCamera:Boolean = false;
++
++      public var roaHomeX:Number = 0;
++
++      public var roaHomeY:Number = 0;
++
++      public var roaDeadzoneX:Number = 170;
++
++      public var roaDeadzoneTop:Number = 110;
++
++      public var roaDeadzoneBot:Number = 75;
++
++      public var roaPeekX:Number = 110;
++
++      public var roaPeekUp:Number = 90;
++
++      public var roaPeekDown:Number = 85;

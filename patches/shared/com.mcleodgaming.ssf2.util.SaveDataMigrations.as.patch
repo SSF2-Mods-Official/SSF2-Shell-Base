@@ -1,0 +1,5 @@
+# com/mcleodgaming/ssf2/util/SaveDataMigrations.as
+## public static function getInitialData() : Object
+## why: crispness: default display_quality to crisp pixel-art mode
+@@ 164 1 ea503426c046cc6a 1
++               "display_quality":"crisp",

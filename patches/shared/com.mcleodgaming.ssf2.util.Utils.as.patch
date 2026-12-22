@@ -1,10 +1,65 @@
 # com/mcleodgaming/ssf2/util/Utils.as
+## class header
+## why: TODO
+@@ 11 0 da39a3ee5e6b4b0d 1
++   import flash.display.DisplayObjectContainer;
+@@ 12 0 da39a3ee5e6b4b0d 3
++   import flash.display.Graphics;
++   import flash.display.GraphicsBitmapFill;
++   import flash.display.IGraphicsData;
+@@ 13 0 da39a3ee5e6b4b0d 3
++   import flash.display.PixelSnapping;
++   import flash.display.Shape;
++   import flash.display.Sprite;
+@@ 19 0 da39a3ee5e6b4b0d 1
++   import flash.geom.Matrix;
+## public static function replacePalette(_:MovieClip, _:Object, _:int = 1, _:Boolean = false, _:Boolean = false) : void
+## why: perf: skip clone/draw/threshold when palette is empty or already applied to this BitmapData
+@@ 600 17 5d260dcc0bd186bf 38
++                  var _hasPairs:Boolean = Boolean(paletteData && paletteData.colors is Array && paletteData.colors.length > 0);
++                  if(!_hasPairs)
++                  {
++                     if(mc.__cachedPalette && mc.__cachedPalette[bitmap.bitmapData])
++                     {
++                        if(mc.__lastPal && mc.__lastPal[bitmap.bitmapData] !== null)
++                        {
++                           bitmap.bitmapData.draw(mc.__cachedPalette[bitmap.bitmapData]);
++                           mc.__lastPal[bitmap.bitmapData] = null;
++                        }
++                     }
++                     bitmap.smoothing = smoothing;
++                     continue;
++                  }
++                  if(cacheOriginal && mc.__lastPal && mc.__lastPal[bitmap.bitmapData] === paletteData)
++                  {
++                     bitmap.smoothing = smoothing;
++                     continue;
++                  }
++                  if(cacheOriginal)
++                  {
++                     if(!mc.__cachedPalette || !mc.__cachedPalette[bitmap.bitmapData])
++                     {
++                        mc.__cachedPalette = mc.__cachedPalette || new flash.utils.Dictionary(true);
++                        mc.__cachedPalette[bitmap.bitmapData] = bitmap.bitmapData.clone();
++                     }
++                     else
++                     {
++                        bitmap.bitmapData.draw(mc.__cachedPalette[bitmap.bitmapData]);
++                     }
++                     mc.__lastPal = mc.__lastPal || new flash.utils.Dictionary(true);
++                     mc.__lastPal[bitmap.bitmapData] = paletteData;
++                  }
++                  if(Boolean(paletteData))
++                  {
++                     Utils.replacePaletteHelper(bitmap.bitmapData,paletteData);
++                  }
++                  bitmap.smoothing = smoothing;
 ## private static function recursiveMovieClipPlayChildren(_:MovieClip, _:Boolean, _:Boolean = false) : void
-## why: sealed stage BG clips: skip bypassTicker when the property is missing
+## why: TODO
 @@ 785 1 146d0d5cbf1eb328 1
 +         if(("bypassTicker" in mc) && Boolean(mc.bypassTicker))
 ## public static function advanceFrame(_:MovieClip) : void
-## why: sealed stage BG clips: skip bypassTicker when the property is missing; advanceEffectFrame + palette/goto stubs for ModHost
+## why: TODO
 @@ 820 1 146d0d5cbf1eb328 1
 +         if(("bypassTicker" in mc) && Boolean(mc.bypassTicker))
 @@ 836 1 b17e15597e173b40 0
@@ -64,3 +119,55 @@
 =34
 +      public static function removeActionScriptDeep(param1:MovieClip, param2:int = 8) : void
 =79
+## public static function getPath(_:Vector.<Beacon>, _:Array, _:Number, _:Number) : Vector.<Beacon>
+## why: TODO
+@@ 1377 0 da39a3ee5e6b4b0d 4
++         if(!beacons || beacons.length == 0 || isNaN(dst) || dst < 0 || dst >= beacons.length)
+=104
++            return path;
+=106
+@@ 1378 1 4831fae4111ed8cd 2
++         var steps:int = 0;
++         while(dst != src && steps < beacons.length)
+@@ 1380 2 0a89f9da4b8717c6 8
++            var prev:int = arr && dst >= 0 && dst < arr.length ? int(arr[dst]) : -1;
++            if(prev < 0 || prev >= beacons.length)
+=175
+=1357
+=197
++            path.push(beacons[prev]);
++            dst = prev;
++            steps++;
+## public static function isCrispQuality() : Boolean
+## why: TODO
+@@ 1848 0 da39a3ee5e6b4b0d 30
++      public static function isCrispQuality() : Boolean
+=79
++         return Boolean(SaveData.Quality && SaveData.Quality.display_quality == "crisp");
+=81
+=34
++      public static function setBitmapSmoothingDeep(root:DisplayObject, smooth:Boolean, depth:int = 6) : void
+=79
++         var bmp:Bitmap = null;
++         var c:DisplayObjectContainer = null;
+=589
++         if(!root || depth < 0)
+=104
+=391
+=106
++         if(root is Bitmap)
+=104
++            bmp = root as Bitmap;
++            bmp.smoothing = smooth;
++            bmp.pixelSnapping = smooth ? PixelSnapping.AUTO : PixelSnapping.ALWAYS;
+=106
++         c = root as DisplayObjectContainer;
++         if(c)
+=104
++            for(i = 0; i < c.numChildren; i++)
+=175
++               setBitmapSmoothingDeep(c.getChildAt(i),smooth,depth - 1);
+=197
+=106
+=81
+=34

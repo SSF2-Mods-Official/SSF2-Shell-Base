@@ -11,6 +11,9 @@ package com.mcleodgaming.ssf2.menus
    import com.mcleodgaming.ssf2.modhost.ModHost;
    import com.mcleodgaming.ssf2.modhost.ModPatches;
    import com.mcleodgaming.ssf2.util.*;
+   import com.mcleodgaming.ssf2.util.ExpansionCostumeResources;
+   import com.mcleodgaming.ssf2.util.ExpansionPickReadyRules;
+   import com.mcleodgaming.ssf2.util.ExpansionSelectBake;
    import flash.display.*;
    import flash.events.*;
    import flash.geom.*;
@@ -825,42 +828,139 @@ package com.mcleodgaming.ssf2.menus
          GameLog.write("[event_expansions] preview char=" + charId + " link=" + link + " loader=player_info_loader");
       }
 
-      /** Same call the stock preview frame makes: paLoader.getPortrait(id, "event"). */
+      /** Load a fresh portrait clip and apply CSS preview recoloring for base (-1) and alt costumes. */
       private function takeEventPortrait(previewer:MovieClip, charId:String, costumeId:int) : MovieClip
       {
          var pa:* = null;
          var clip:MovieClip = null;
-         var costumeData:Object = null;
-         try
+         var smoothCss:Boolean = false;
+         var bmp:Bitmap = null;
+         var expCostume:Object = null;
+         var painted:BitmapData = null;
+         var bake:Object = null;
+         var rawBd:BitmapData = null;
+         var outBmp:Bitmap = null;
+         smoothCss = !Utils.isCrispQuality();
+         if(!ExpansionPickReadyRules.isStockOrJunkId(charId))
          {
-            pa = previewer.paLoader;
-            if(pa && pa.getPortrait is Function)
+            try
             {
-               clip = pa.getPortrait(charId,"event",costumeId) as MovieClip;
+               ExpansionCostumeResources.ensureLoadedForPack(charId);
+            }
+            catch(packCostumeErr:*)
+            {
+            }
+            try
+            {
+               rawBd = ExpansionFolderUi.ensureBd(charId,"charselect");
+               if(!rawBd)
+               {
+                  rawBd = ExpansionFolderUi.ensureBd(charId,"select_src");
+               }
+            }
+            catch(rawBdErr:*)
+            {
+               rawBd = null;
+            }
+            if(rawBd != null)
+            {
+               expCostume = ResourceManager.getCostume(charId,null,costumeId);
+               painted = rawBd.clone();
+               if(expCostume != null)
+               {
+                  ExpansionSelectBake.paintCostumeOntoBd(painted,expCostume);
+               }
+               clip = ExpansionPortraitResources.bitmapDataToFittedMC(painted,48,48,ResourceManager.ALIGN_CENTER);
+               try
+               {
+                  painted.dispose();
+               }
+               catch(dispRawErr:*)
+               {
+               }
+               if(Boolean(clip))
+               {
+                  clip.x = 145;
+                  clip.y = 24.5;
+                  if(clip.numChildren > 0 && clip.getChildAt(0) is Bitmap)
+                  {
+                     outBmp = clip.getChildAt(0) as Bitmap;
+                     outBmp.smoothing = smoothCss;
+                  }
+                  return clip;
+               }
             }
          }
-         catch(paErr:*)
+         try
+         {
+            clip = ResourceManager.getLibraryMC(charId + "_event");
+         }
+         catch(libErr:*)
          {
             clip = null;
          }
-         if(clip)
+         if(!clip)
          {
-            return clip;
+            try
+            {
+               pa = previewer ? previewer.paLoader : null;
+               if(pa && pa.getPortrait is Function)
+               {
+                  clip = pa.getPortrait(charId,"event",costumeId) as MovieClip;
+               }
+            }
+            catch(paErr:*)
+            {
+               clip = null;
+            }
          }
-         clip = ResourceManager.getLibraryMC(charId + "_event");
          if(!clip)
          {
             return null;
          }
          try
          {
-            costumeData = SSF2API.getCostumeData(charId,-1,costumeId);
-            Utils.setColorFilter(clip,costumeData);
-            Utils.replacePalette(clip,costumeData ? costumeData.paletteSwapPA : null,1,true,true);
+            smoothCss = !Utils.isCrispQuality();
+            if(!ExpansionPickReadyRules.isStockOrJunkId(charId) && clip.numChildren > 0 && clip.getChildAt(0) is Bitmap)
+            {
+               try
+               {
+                  ExpansionCostumeResources.ensureLoadedForPack(charId);
+               }
+               catch(costumeErr:*)
+               {
+               }
+               expCostume = ResourceManager.getCostume(charId,null,costumeId);
+               bmp = clip.getChildAt(0) as Bitmap;
+               if(expCostume != null && Boolean(bmp) && Boolean(bmp.bitmapData))
+               {
+                  painted = bmp.bitmapData.clone();
+                  bake = ExpansionSelectBake.paintCostumeOntoBd(painted,expCostume);
+                  if(Boolean(bake) && Boolean(bake.changed))
+                  {
+                     bmp.bitmapData = painted;
+                  }
+                  else
+                  {
+                     try
+                     {
+                        painted.dispose();
+                     }
+                     catch(dispUnusedErr:*)
+                     {
+                     }
+                  }
+                  bmp.smoothing = smoothCss;
+                  return clip;
+               }
+            }
+            clip.filters = null;
+            ModHost.applyPatch(ModPatches.CSS_PREVIEW_PAINT,[clip,-1,charId,costumeId,true,smoothCss],Utils.setColorFilterCharacter);
+            Utils.setBitmapSmoothingDeep(clip,smoothCss);
          }
          catch(colorErr:*)
          {
-            GameLog.write("[event_expansions] preview color failed char=" + charId);
+            GameLog.write("[event_expansions] preview color failed char=" + charId + " costume=" + costumeId + " err=" + colorErr);
          }
          return clip;
       }
@@ -902,7 +1002,10 @@ package com.mcleodgaming.ssf2.menus
          var btnMC:MovieClip = null;
          var ev:Object = null;
          var y_offset:Number = 0;
-         this.m_unlockIcon.visible = false;
+         if(Boolean(this.m_unlockIcon))
+         {
+            this.m_unlockIcon.visible = false;
+         }
          while(i < this.m_events.length)
          {
             if(i >= this.m_eventButtons.length || !this.m_eventButtons[i] || !this.m_eventButtons[i].ButtonInstance)
@@ -944,7 +1047,17 @@ package com.mcleodgaming.ssf2.menus
                i++;
                continue;
             }
-            this.xpPaintRank(btnMC,ev);
+            try
+            {
+               this.xpPaintRank(btnMC,ev);
+            }
+            catch(rankErr:*)
+            {
+               if(Boolean(btnMC.complete))
+               {
+                  btnMC.complete.visible = false;
+               }
+            }
             if(Boolean(ev.expansion) || Boolean(ev.seriesStart))
             {
                y_offset++;
@@ -971,33 +1084,39 @@ package com.mcleodgaming.ssf2.menus
             {
                eventNumber++;
             }
-            if(this.xpEventLocked(Boolean(ev.allStar),allStarNumber,eventNumber))
+            try
             {
-               if(Main.DEBUG)
+               if(this.xpEventLocked(Boolean(ev.allStar),allStarNumber,eventNumber))
                {
-                  btnMC.eventName.text += " (*)";
+                  if(Main.DEBUG)
+                  {
+                     btnMC.eventName.text += " (*)";
+                  }
+                  else
+                  {
+                     btnMC.visible = false;
+                  }
                }
-               else
+               if(!madeUnlockIcon && Boolean(this.m_unlockIcon))
                {
-                  btnMC.visible = false;
+                  rankStr = this.xpUnlockIconMessage(allStarNumber,eventNumber);
+                  if(rankStr != null)
+                  {
+                     madeUnlockIcon = true;
+                     this.m_unlockIcon.eventName.text = rankStr;
+                  }
+                  if(madeUnlockIcon)
+                  {
+                     this.m_unlockIcon.visible = true;
+                     this.m_eventContainer.addChild(this.m_unlockIcon);
+                     this.m_unlockIcon.y = y_offset * 23;
+                     y_offset++;
+                     madeUnlockIcon = true;
+                  }
                }
             }
-            if(!madeUnlockIcon)
+            catch(lockErr:*)
             {
-               rankStr = this.xpUnlockIconMessage(allStarNumber,eventNumber);
-               if(rankStr != null)
-               {
-                  madeUnlockIcon = true;
-                  this.m_unlockIcon.eventName.text = rankStr;
-               }
-               if(madeUnlockIcon)
-               {
-                  this.m_unlockIcon.visible = true;
-                  this.m_eventContainer.addChild(this.m_unlockIcon);
-                  this.m_unlockIcon.y = y_offset * 23;
-                  y_offset++;
-                  madeUnlockIcon = true;
-               }
             }
             i++;
          }
@@ -1006,7 +1125,8 @@ package com.mcleodgaming.ssf2.menus
       private function xpPaintRank(btnMC:MovieClip, ev:Object) : void
       {
          var rankStr:String = null;
-         var winRec:* = SaveData.Records.events.wins[ev.id];
+         var wins:Object = SaveData.Records && SaveData.Records.events ? SaveData.Records.events.wins : null;
+         var winRec:* = wins && ev && ev.id != null ? wins[ev.id] : null;
          if(winRec != null && winRec !== undefined && winRec !== false)
          {
             rankStr = winRec.rank != null ? String(winRec.rank).toUpperCase() : "";
@@ -1024,6 +1144,10 @@ package com.mcleodgaming.ssf2.menus
 
       private function xpEventLocked(allStar:Boolean, allStarNumber:int, eventNumber:int) : Boolean
       {
+         if(!SaveData.Unlocks)
+         {
+            return false;
+         }
          if(allStar)
          {
             return Boolean(allStarNumber === 1 && !SaveData.Unlocks[Unlockable.EVENT_ALL_STAR_01] || allStarNumber === 2 && !SaveData.Unlocks[Unlockable.EVENT_ALL_STAR_06] || allStarNumber === 3 && !SaveData.Unlocks[Unlockable.EVENT_ALL_STAR_07] || allStarNumber === 4 && !SaveData.Unlocks[Unlockable.EVENT_ALL_STAR_08] || allStarNumber === 5 && !SaveData.Unlocks[Unlockable.EVENT_ALL_STAR_09] || allStarNumber === 6 && !SaveData.Unlocks[Unlockable.EVENT_ALL_STAR_BETA]);
@@ -1034,6 +1158,11 @@ package com.mcleodgaming.ssf2.menus
       /** Text for the "must complete" row shown once in the list, or null when this row does not get it. */
       private function xpUnlockIconMessage(allStarNumber:int, eventNumber:int) : String
       {
+         var wins:Object = SaveData.Records && SaveData.Records.events ? SaveData.Records.events.wins : null;
+         if(!SaveData.Unlocks)
+         {
+            return null;
+         }
          if(!SaveData.Unlocks[Unlockable.EVENT_ALL_STAR_01] && eventNumber === 10)
          {
             return "Must complete events 1-10";
@@ -1078,11 +1207,11 @@ package com.mcleodgaming.ssf2.menus
          {
             return "Must complete events 45-50";
          }
-         if(!SaveData.Records.events.wins["AllStarBattleBeta"] && !SaveData.Unlocks[Unlockable.EVENTS_51] && allStarNumber === 6)
+         if(!(wins && wins["AllStarBattleBeta"]) && !SaveData.Unlocks[Unlockable.EVENTS_51] && allStarNumber === 6)
          {
             return "Must complete All Star Beta";
          }
-         if(Boolean(SaveData.Records.events.wins["AllStarBattleBeta"] && !SaveData.Unlocks[Unlockable.EVENT_ARANK]) && Boolean(!SaveData.Unlocks[Unlockable.EVENTS_51]) && allStarNumber === 6)
+         if(Boolean(wins && wins["AllStarBattleBeta"] && !SaveData.Unlocks[Unlockable.EVENT_ARANK]) && Boolean(!SaveData.Unlocks[Unlockable.EVENTS_51]) && allStarNumber === 6)
          {
             return "Must A-rank or above every event";
          }

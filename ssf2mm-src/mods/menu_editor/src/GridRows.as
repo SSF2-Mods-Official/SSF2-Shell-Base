@@ -258,13 +258,9 @@ package
 		 * so 10/10/10/10 becomes 11/10/10/10 before any one-character row.
 		 * See Dev Wiki css-grid-add.
 		 */
-		public static function insertBeforePinned(rows:Array, id:String, maxCols:int = 14):void
+		public static function insertBeforePinned(rows:Array, id:String, maxCols:int = 13):void
 		{
-			var r:int;
-			var line:Array;
-			var len:int;
-			var shortest:int;
-			var target:Array;
+			var last:Array;
 			if (!rows || rows.length <= 0)
 			{
 				rows.push([id]);
@@ -272,41 +268,20 @@ package
 			};
 			if (maxCols < 1)
 			{
-				maxCols = 14;
+				maxCols = 13;
 			};
-			shortest = 999999;
-			r = 0;
-			while (r < rows.length)
+			last = rows[rows.length - 1] as Array;
+			if (!last)
 			{
-				line = rows[r] as Array;
-				len = line ? line.length : 0;
-				if (len < shortest)
-				{
-					shortest = len;
-				};
-				r++;
+				last = [];
+				rows[rows.length - 1] = last;
 			};
-			if (shortest >= maxCols)
+			if (last.length >= maxCols)
 			{
 				rows.push([id]);
 				return;
 			};
-			r = 0;
-			while (r < rows.length)
-			{
-				target = rows[r] as Array;
-				if (!target)
-				{
-					target = [];
-					rows[r] = target;
-				};
-				if (target.length == shortest)
-				{
-					insertBeforePinOn(target, id);
-					return;
-				};
-				r++;
-			};
+			insertBeforePinOn(last, id);
 		}
 
 		/**
@@ -330,12 +305,26 @@ package
 			boxW = 588;
 			boxH = 216;
 			cap = 42;
-			minCols = 14;
+			minCols = 13;
 			bestCell = -1;
 			best = [];
 			if (n < 1)
 			{
 				n = 1;
+			};
+			if (n <= 52)
+			{
+				rows = int(Math.ceil(n / 13));
+				if (rows < 1)
+				{
+					rows = 1;
+				};
+				return ({
+					"cols": 13,
+					"rows": rows,
+					"cell": cap,
+					"n": n
+				});
 			};
 			limit = n;
 			if (limit < minCols)

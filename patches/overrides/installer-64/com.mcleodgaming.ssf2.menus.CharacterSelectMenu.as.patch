@@ -12,6 +12,19 @@
 +   import flash.geom.*;
 +   import flash.text.*;
 +
+@@ 27 0 da39a3ee5e6b4b0d 12
++
++      protected var m_visibleSlots:int = 4;
++
++      private var m_cpuSlotBar:Sprite;
++
++      private var m_addCpuBtn:Sprite;
++
++      private var m_remCpuBtn:Sprite;
++
++      public function get AddCpuBtn() : Sprite { return this.m_addCpuBtn; }
++
++      public function get RemCpuBtn() : Sprite { return this.m_remCpuBtn; }
 @@ 52 0 da39a3ee5e6b4b0d 2
 +      private var m_replayLoadArmed:Boolean = false;
 =23
@@ -67,11 +80,25 @@
 +               _loc2_++;
 @@ 116 1 d3916e7ca43e4772 1
 +         this.displayObjectTable = new DisplayObjectTable(new Rectangle(_loc5_.character_select_screen.position.x,_loc5_.character_select_screen.position.y,_loc5_.character_select_screen.icon_size.width,_loc5_.character_select_screen.icon_size.height));
+## override public function makeEvents() : void
+## why: TODO
+@@ 197 1 cb9ef057f38e8a7e 4
++            if(i < Main.MAXPLAYERS)
+=89
++               this.m_charSelectionBoxes[i].nameDisplay.addEventListener(Event.ENTER_FRAME,this.runKeyPadDelayTimer);
+=93
 ## override public function show() : void
 ## why: Load CharacterAlts when CSS opens so jump and costume-tied voices are ready.
 @@ 280 0 da39a3ee5e6b4b0d 2
 +         CharacterAlts.load();
 +         CharacterAlts.apply();
+@@ 281 0 da39a3ee5e6b4b0d 4
++         if(this.m_charSelectionBoxes && this.m_charSelectionBoxes.length > 0 && Boolean(this.m_charSelectionBoxes[0]))
+=87
++            this.m_charSelectionBoxes[0].y = 182 + ResourceManager.getResourceByID("mappings").getProp("metadata").character_select_screen.portrait_offset.y;
+=94
+@@ 282 0 da39a3ee5e6b4b0d 1
++         this.syncVisibleSlotsFromGame();
 ## protected function updateIcons() : void
 ## why: CSS: skip cxp/xp cells, add select icons for mapped expansion fighters, scale icons to mappings icon_size
 @@ 287 4 e3b4b700ee221e5f 22
@@ -107,7 +134,7 @@
 +            _loc2_ = 0;
 +            while(_loc2_ < _loc5_[_loc1_].length)
 @@ 297 1 b5ac5c05d57201a6 1
-+               if(_loc5_[_loc1_][_loc2_] === "cxp" || _loc5_[_loc1_][_loc2_] === "xp")
++               if(_loc5_[_loc1_][_loc2_] === "cxp" || _loc5_[_loc1_][_loc2_] === "xp" || CharacterAlts.isEchoCharacter(String(_loc5_[_loc1_][_loc2_])))
 @@ 299 2 0033e35089897668 16
 +                  _loc2_++;
 =113
@@ -162,7 +189,7 @@
 +         while(_loc4_ < _loc3_.length)
 =87
 +            _loc5_ = String(_loc3_[_loc4_]);
-+            if(_loc5_ == "cxp" || _loc5_ == "xp")
++            if(_loc5_ == "cxp" || _loc5_ == "xp" || CharacterAlts.isEchoCharacter(_loc5_))
 =89
 +               _loc4_++;
 =93
@@ -230,6 +257,420 @@
 @@ 328 1 3be0756920dd5aea 0
 @@ 330 1 a65d5f716113cbab 1
 +         this.m_game = ModHost.create(Game,[this.m_playerLimit,this.gameMode]) as Game;
+## public function initSelectionBoxes() : void
+## why: Use invisible alpha=0 _picMask Shape + Event.ADDED re-sync for portrait cropping
+@@ 392 0 da39a3ee5e6b4b0d 6
++         if(this.m_playerLimit > 4)
+=87
++            this.m_visibleSlots = 4;
++            this.ensureCpuSlotButtons();
+=94
++         this.layoutSelectionBoxes();
+## public function syncVisibleSlotsFromGame() : void
+## why: TODO
+@@ 393 1 9e0291fc1e5167fd 402
++
++      public function syncVisibleSlotsFromGame() : void
+=57
++         if(this.m_playerLimit > 4 && this.m_game && this.m_game.PlayerSettings)
+=87
++            var highest:int = 4;
++            for(var s:int = 4; s < this.m_game.PlayerSettings.length; s++)
+=89
++               if(this.m_game.PlayerSettings[s] && this.m_game.PlayerSettings[s].exist)
+=101
++                  highest = s + 1;
+=113
+=93
++            if(highest > this.m_playerLimit)
+=89
++               highest = int(this.m_playerLimit);
+=93
++            this.m_visibleSlots = highest;
+=94
++         this.layoutSelectionBoxes();
+=126
++
++      private function paintCpuBtn(btn:Sprite, isPlus:Boolean, hover:Boolean) : void
+=57
++         var g:Graphics = btn.graphics;
++         g.clear();
++         var s:Number = 22;
++         var c:Number = 3;
++         var mat:Matrix = new Matrix();
++         mat.createGradientBox(s,s,Math.PI / 2,0,0);
++         var cTop:uint = hover ? 0xD61B28 : 0x3C424E;
++         var cBot:uint = hover ? 0x7A0912 : 0x16191F;
++         g.lineStyle(2,0x000000,1);
++         g.beginGradientFill(GradientType.LINEAR,[cTop,cBot],[1,1],[0,255],mat);
++         g.moveTo(c,0);
++         g.lineTo(s - c,0);
++         g.lineTo(s,c);
++         g.lineTo(s,s - c);
++         g.lineTo(s - c,s);
++         g.lineTo(c,s);
++         g.lineTo(0,s - c);
++         g.lineTo(0,c);
++         g.lineTo(c,0);
++         g.endFill();
++         g.lineStyle(0,0,0);
++         g.beginFill(0xFFFFFF,hover ? 0.24 : 0.16);
++         g.drawRect(2,2,s - 4,s * 0.4 - 2);
++         g.endFill();
++         g.lineStyle(1,hover ? 0xFFB5BC : 0x9AA4B2,0.7);
++         g.moveTo(c + 0.5,1.5);
++         g.lineTo(s - c - 0.5,1.5);
++         g.lineStyle(0,0,0);
++         g.beginFill(0x000000,0.9);
++         g.drawRect(6,10.5,10,2.5);
++         if(isPlus)
+=87
++            g.drawRect(10.5,6.5,2.5,10);
+=94
++         g.endFill();
++         g.beginFill(0xFFFFFF,1);
++         g.drawRect(6,9.75,10,2.5);
++         if(isPlus)
+=87
++            g.drawRect(9.75,6,2.5,10);
+=94
++         g.endFill();
+=126
++
++      private function makeCpuSlotButton(label:String, onClick:Function) : Sprite
+=57
++         var btn:Sprite = new Sprite();
++         btn.buttonMode = true;
++         btn.useHandCursor = true;
++         btn.mouseChildren = false;
++         var isPlus:Boolean = label == "+";
++         this.paintCpuBtn(btn,isPlus,false);
++         btn.addEventListener(MouseEvent.MOUSE_OVER,function(e:MouseEvent):void
+=87
++            paintCpuBtn(btn,isPlus,true);
+=763
++         btn.addEventListener(MouseEvent.MOUSE_OUT,function(e:MouseEvent):void
+=87
++            paintCpuBtn(btn,isPlus,false);
+=763
++         btn.addEventListener(MouseEvent.CLICK,onClick);
++         return btn;
+=126
++
++      private function ensureCpuSlotButtons() : void
+=57
++         if(!this.m_cpuSlotBar)
+=87
++            this.m_cpuSlotBar = new Sprite();
++            this.m_addCpuBtn = this.makeCpuSlotButton("+",this.onAddCpuSlot);
++            this.m_addCpuBtn.y = 0;
++            this.m_cpuSlotBar.addChild(this.m_addCpuBtn);
++            this.m_remCpuBtn = this.makeCpuSlotButton("-",this.onRemCpuSlot);
++            this.m_remCpuBtn.y = 25;
++            this.m_cpuSlotBar.addChild(this.m_remCpuBtn);
++            this.m_cpuSlotBar.x = 563;
++            this.m_cpuSlotBar.y = 121;
+=94
++         if(this.m_charSelectionMC && this.m_charSelectionMC.charSelect && this.m_charSelectionMC.charSelect.parent == this.m_charSelectionMC)
+=87
++            this.m_charSelectionMC.addChildAt(this.m_cpuSlotBar,this.m_charSelectionMC.getChildIndex(this.m_charSelectionMC.charSelect));
+=94
+=453
+=87
++            this.m_charSelectionMC.addChild(this.m_cpuSlotBar);
+=94
+=126
++
++      private function onAddCpuSlot(e:MouseEvent) : void
+=57
++         if(!this.m_game || this.m_visibleSlots >= this.m_playerLimit)
+=87
+=425
+=94
++         this.m_visibleSlots++;
++         var slot:int = this.m_visibleSlots;
++         this.m_game.PlayerSettings[slot - 1].exist = true;
++         this.m_game.PlayerSettings[slot - 1].human = false;
++         this.m_game.PlayerSettings[slot - 1].name = null;
++         this.layoutSelectionBoxes();
++         this.resetChipPosition(slot);
++         this.updateControl(slot);
++         this.updatePlayerInfo(slot);
+=977
+=675
+=126
++
++      private function onRemCpuSlot(e:MouseEvent) : void
+=57
++         if(!this.m_game || this.m_visibleSlots <= 4)
+=87
+=425
+=94
++         var slot:int = this.m_visibleSlots;
++         this.m_game.PlayerSettings[slot - 1].exist = false;
++         this.m_game.PlayerSettings[slot - 1].human = false;
++         this.m_game.PlayerSettings[slot - 1].name = null;
++         this.setPlayer(slot,null);
++         this.updateControl(slot);
++         this.updatePlayerInfo(slot);
++         this.m_visibleSlots--;
++         this.layoutSelectionBoxes();
+=977
+=411
+=126
++
++      public function layoutSelectionBoxes() : void
+=57
++         if(!this.m_charSelectionBoxes || this.m_charSelectionBoxes.length == 0)
+=87
+=425
+=94
+=81
++         var count:int = this.m_playerLimit > 4 ? this.m_visibleSlots : int(this.m_playerLimit);
++         if(count < 1)
+=87
++            count = 1;
+=94
++         if(count > this.m_charSelectionBoxes.length)
+=87
++            count = int(this.m_charSelectionBoxes.length);
+=94
++         var boxScale:Number = count > 4 ? 4 / count : 1;
++         var boxStep:Number = (mappings.character_select_screen.portrait_spacing || 130) * boxScale;
++         var boxY:Number = 182 + mappings.character_select_screen.portrait_offset.y;
++         var tmpX:Number = 7.85 + mappings.character_select_screen.portrait_offset.x;
++         var chipScale:Number = count > 4 ? Math.max(0.75,boxScale * 1.25) : 1;
++         for(var idx:int = 0; idx < this.m_charSelectionBoxes.length; idx++)
+=87
++            var box:MovieClip = this.m_charSelectionBoxes[idx];
++            if(idx < count)
+=89
++               if(box.parent != this.m_charSelectionMC)
+=101
++                  this.m_charSelectionMC.addChildAt(box,0);
+=113
++               box.visible = true;
++               box.mouseEnabled = true;
++               box.mouseChildren = true;
++               box.scaleX = boxScale;
++               box.scaleY = 1;
++               box.x = tmpX;
++               box.y = boxY;
++               this.unsquishBoxContents(box,boxScale);
++               tmpX += boxStep;
+=93
+=566
+=89
++               box.visible = false;
++               box.mouseEnabled = false;
++               box.mouseChildren = false;
++               if(Boolean(box.parent))
+=101
++                  box.parent.removeChild(box);
+=113
+=93
++            if(this.m_playerChips && idx < this.m_playerChips.length)
+=89
++               var ch:Chip = this.m_playerChips[idx];
++               ch.MC.scaleX = chipScale;
++               ch.MC.scaleY = chipScale;
++               var ox:Number = box.x - this.m_charSelectionMC.charSelect.x + mappings.character_select_screen.chip_offset.x * boxScale;
++               var oy:Number = box.y + this.m_charSelectionMC.charSelect.y + mappings.character_select_screen.chip_offset.y;
++               ch.OriginalPosition.x = ox;
++               ch.OriginalPosition.y = oy;
++               if(idx >= count)
+=101
++                  ch.Visible = false;
+=113
++               else if(this.m_game && this.m_game.PlayerSettings && idx < this.m_game.PlayerSettings.length && !this.m_game.PlayerSettings[idx].character)
+=101
++                  ch.X = ox;
++                  ch.Y = oy;
+=113
+=93
+=94
++         if(this.m_cpuSlotBar)
+=87
++            this.m_cpuSlotBar.visible = this.m_playerLimit > 4;
+=94
++         if(this.m_addCpuBtn)
+=87
++            this.m_addCpuBtn.alpha = count < this.m_playerLimit ? 1 : 0.35;
+=94
++         if(this.m_remCpuBtn)
+=87
++            this.m_remCpuBtn.alpha = count > 4 ? 1 : 0.35;
+=94
+=126
++
++      private function unsquishBoxContents(box:MovieClip, boxScale:Number) : void
+=57
++         if(!box || box["_inUnsquish"])
+=87
+=425
+=94
++         box["_inUnsquish"] = true;
++         try
+=87
++         var pic:DisplayObject = box.getChildByName("pic");
++         if(pic)
+=87
++            if(!box["_picWatch"])
+=89
++               box["_picWatch"] = true;
++               var _wBox:MovieClip = box;
++               var _wPic:DisplayObject = pic;
++               var _selfMenu:CharacterSelectMenu = this;
++               pic.addEventListener(Event.ADDED,function(ev:Event):void
+=101
++                  if(ev.target && ev.target.parent == _wPic)
+=106
++                     _selfMenu.unsquishBoxContents(_wBox,_selfMenu.m_playerLimit > 4 && _selfMenu.m_visibleSlots > 4 ? 4 / _selfMenu.m_visibleSlots : 1);
+=108
++               });
+=93
++            if(box["_bPicX"] === undefined)
+=89
++               box["_bPicX"] = pic.x;
++               box["_bPicY"] = pic.y;
++               box["_bPicSX"] = pic.scaleX;
++               box["_bPicSY"] = pic.scaleY;
+=93
++            var bPicX:Number = Number(box["_bPicX"]);
++            var bPicY:Number = Number(box["_bPicY"]);
++            var bPicSX:Number = Number(box["_bPicSX"]);
++            var bPicSY:Number = Number(box["_bPicSY"]);
++            pic.scrollRect = null;
++            pic.y = bPicY;
++            pic.scaleX = bPicSX / boxScale;
++            pic.x = bPicX < 30 ? bPicX + 65 * (1 - 1 / boxScale) : bPicX;
++            if(boxScale < 1 && Boolean(box.charPortrait))
+=89
++               var pMask:Shape = box["_picMask"] as Shape;
++               if(!pMask)
+=101
++                  pMask = new Shape();
++                  pMask.name = "_picMask";
++                  pMask.alpha = 0;
++                  box.addChild(pMask);
++                  box["_picMask"] = pMask;
+=113
++               var pb:Rectangle = box.charPortrait.getBounds(box);
++               pMask.graphics.clear();
++               pMask.graphics.beginFill(0,1);
++               pMask.graphics.drawRect(pb.x,pb.y,pb.width,pb.height);
++               pMask.graphics.endFill();
++               pic.mask = pMask;
+=93
+=566
+=89
++               pic.mask = null;
++               var oldMask:Shape = box["_picMask"] as Shape;
++               if(oldMask && oldMask.parent)
+=101
++                  oldMask.parent.removeChild(oldMask);
++                  delete box["_picMask"];
+=113
+=93
+=94
++         var names:Array = ["icon","controlType","playerTxt"];
++         for(var nIdx:int = 0; nIdx < names.length; nIdx++)
+=87
++            var nm:String = names[nIdx];
++            var ch:DisplayObject = box.getChildByName(nm);
++            if(ch)
+=89
++               var syKey:String = "_bSY_" + nm;
++               var yKey:String = "_bY_" + nm;
++               if(box[syKey] === undefined)
+=101
++                  box[syKey] = ch.scaleY;
++                  box[yKey] = ch.y;
+=113
++               var baseSY:Number = Number(box[syKey]);
++               var baseY:Number = Number(box[yKey]);
++               var targetSY:Number = nm == "playerTxt" ? Math.max(0.65,boxScale) : boxScale;
++               ch.scaleY = baseSY * targetSY;
++               if(nm == "playerTxt")
+=101
++                  ch.y = baseY + (1 - targetSY) * 14;
+=113
+=1029
+=101
++                  ch.y = baseY;
+=113
+=93
+=94
++         var resetNames:Array = ["levelDisplay","nameDisplay"];
++         for(var rIdx:int = 0; rIdx < resetNames.length; rIdx++)
+=87
++            var rnm:String = resetNames[rIdx];
++            var rch:DisplayObject = box.getChildByName(rnm);
++            if(rch)
+=89
++               var rsyKey:String = "_bSY_" + rnm;
++               var ryKey:String = "_bY_" + rnm;
++               if(box[rsyKey] !== undefined)
+=101
++                  rch.scaleY = Number(box[rsyKey]);
++                  rch.y = Number(box[ryKey]);
+=113
+=93
+=94
++         var barSY:Number = Math.max(0.65,boxScale);
++         var nd:MovieClip = box.getChildByName("nameDisplay") as MovieClip;
++         if(nd && Boolean(nd["nameTxt"]))
+=87
++            var nt:DisplayObject = nd["nameTxt"] as DisplayObject;
++            if(box["_bSY_nt"] === undefined)
+=89
++               box["_bSY_nt"] = nt.scaleY;
++               box["_bY_nt"] = nt.y;
+=93
++            nt.scaleY = Number(box["_bSY_nt"]) * barSY;
++            nt.y = Number(box["_bY_nt"]) + (1 - barSY) * 6;
+=94
++         var ld:MovieClip = box.getChildByName("levelDisplay") as MovieClip;
++         if(ld && Boolean(ld["levelTxt"]))
+=87
++            var lt:DisplayObject = ld["levelTxt"] as DisplayObject;
++            if(box["_bSY_lt"] === undefined)
+=89
++               box["_bSY_lt"] = lt.scaleY;
++               box["_bX_lt"] = lt.x;
++               box["_bY_lt"] = lt.y;
++               var lb0:Rectangle = lt.getBounds(box);
++               box["_bMidY_lt"] = lb0.y + lb0.height * 0.5;
+=93
++            lt.x = Number(box["_bX_lt"]);
++            lt.y = Number(box["_bY_lt"]);
++            lt.scaleY = Number(box["_bSY_lt"]) * barSY;
++            var lb1:Rectangle = lt.getBounds(box);
++            var dyBox:Number = Number(box["_bMidY_lt"]) - (lb1.y + lb1.height * 0.5);
++            var p0:Point = ld.globalToLocal(box.localToGlobal(new Point(0,0)));
++            var p1:Point = ld.globalToLocal(box.localToGlobal(new Point(0,dyBox)));
++            lt.x += p1.x - p0.x;
++            lt.y += p1.y - p0.y;
+=94
++         for(var cIdx:int = 0; cIdx < box.numChildren; cIdx++)
+=87
++            var d:DisplayObject = box.getChildAt(cIdx);
++            if(d && d.name && (d.name.indexOf("alt_mic") == 0 || d.name == "alt_voice_label"))
+=89
++               d.scaleY = boxScale;
+=93
++            else if(d is Sprite && Sprite(d).buttonMode && !Sprite(d).mouseChildren && d.name && d.name.indexOf("instance") == 0)
+=89
++               d.scaleY = d.scaleX * boxScale;
+=93
+=94
+=94
++         finally
+=87
++            box["_inUnsquish"] = false;
+=94
+=126
++
 ## public function incLevel(_:int) : void
 ## why: CSS: guard CPU level bump against missing port/settings and log to game.log instead of crashing
 @@ 473 1 f3f9959faa8691e0 18
@@ -265,11 +706,10 @@
 =23
 ## protected function nextCostume_CLICK(_:MouseEvent) : void
 ## why: palette_maker: costume button opens the costume picker; cycles like vanilla when the mod is off
-@@ 646 1 367dd7019ce7a174 14
+@@ 646 1 367dd7019ce7a174 13
 +            if(CharacterAlts.hitVoiceMark(clickedMC,e.stageX,e.stageY))
 =89
-+               CharacterAlts.cycle(clickedMC.pid,String(this.m_game.PlayerSettings[clickedMC.pid - 1].character),this.m_game.PlayerSettings[clickedMC.pid - 1]);
-+               this.refreshAltName(clickedMC.pid,String(this.m_game.PlayerSettings[clickedMC.pid - 1].character));
++               this.cycleCharacterAlt(clickedMC.pid);
 +               return;
 =93
 +            if(Boolean(ModHost.isModEnabled("palette_maker")) && Boolean(MenuController.costumeSelectorDisplay) && !this.m_game.LevelData.teams)
@@ -435,10 +875,39 @@
 +                  _loc2_.removeChild(_loc1_);
 =113
 +               charMC = _loc2_.addChild(ResourceManager.getLibraryMC("blankmc")) as MovieClip;
-@@ 822 0 da39a3ee5e6b4b0d 16
+@@ 822 0 da39a3ee5e6b4b0d 45
 +         CharacterAlts.placeVoiceMark(charDisplay,"",num);
 =126
 =23
++      public function cycleCharacterAlt(pid:int) : void
++      {
++         var ps:* = this.m_game && this.m_game.PlayerSettings && pid > 0 && pid <= this.m_game.PlayerSettings.length ? this.m_game.PlayerSettings[pid - 1] : null;
++         var curChar:String = ps && ps.character ? String(ps.character) : "";
++         if(!curChar || CharacterAlts.count(curChar) <= 0)
++         {
++            return;
++         }
++         var costumeBefore:int = int(ps.costume);
++         CharacterAlts.cycle(pid,curChar,ps);
++         var nextChar:String = CharacterAlts.resolvedCharacter(pid,curChar);
++         if(nextChar && nextChar != curChar)
++         {
++            this.setPlayer(pid,nextChar);
++         }
++         else
++         {
++            if(int(ps.costume) != costumeBefore)
++            {
++               this.updateSeriesIconColors();
++               ModHost.runHook(ModHooks.CSS_CHANGE_COSTUME_INDEX,{
++                  "port":pid,
++                  "costume":int(ps.costume),
++                  "menu":this
++               });
++            }
++            this.refreshAltName(pid,curChar);
++         }
++      }
 +      public function refreshAltName(num:int, character:String) : void
 =57
 =807
@@ -567,6 +1036,8 @@
 =87
 +            charMC = ResourceManager.getSafeUiIconMC("smash_symbol");
 =94
+@@ 918 0 da39a3ee5e6b4b0d 1
++         this.unsquishBoxContents(charDisplay,this.m_playerLimit > 4 && this.m_visibleSlots > 4 ? 4 / this.m_visibleSlots : 1);
 ## public function setLevel(_:Number, _:Number) : void
 ## why: CSS: guard setLevel against bad port/missing UI and swallow SaveData write errors
 @@ 922 0 da39a3ee5e6b4b0d 4
@@ -696,6 +1167,48 @@
 +            "menu":this,
 +            "port":num
 =763
+## public function toggleControl(_:int) : void
+## why: TODO
+@@ 1149 1 9b46204bc2722535 1
++            if(this.m_game.PlayerSettings[num - 1].human && num <= Main.MAXPLAYERS)
+@@ 1157 0 da39a3ee5e6b4b0d 1
+=1151
+@@ 1165 1 edfc80f350821826 1
++            this.m_game.PlayerSettings[num - 1].human = num <= Main.MAXPLAYERS;
+## private function updateControl(_:int) : void
+## why: TODO
+@@ 1188 1 17f2b570fbbedb95 1
++               chip.MC.gotoAndStop(num <= Main.MAXPLAYERS ? "human" + num : "cpu");
+@@ 1198 0 da39a3ee5e6b4b0d 1
+=1187
+@@ 1219 1 46d9111b54a220fc 1
++            chip.MC.gotoAndStop(num <= Main.MAXPLAYERS ? "human" + num : "cpu");
+## public function showNamesKeypad(_:int) : void
+## why: TODO
+@@ 1226 0 da39a3ee5e6b4b0d 8
++         if((MenuController.rulesMenu && MenuController.rulesMenu.isOnscreen()) || (MenuController.controlsMenu && MenuController.controlsMenu.isOnscreen()) || MenuController.paletteUiBlocksCss())
+=87
+=425
+=94
++         if(!this.m_game || !this.m_game.PlayerSettings || pid < 1 || pid > this.m_game.PlayerSettings.length || !this.m_game.PlayerSettings[pid - 1] || !this.m_game.PlayerSettings[pid - 1].exist || !this.m_game.PlayerSettings[pid - 1].human)
+=87
+=425
+=94
+## public function hideNamesKeypad(_:int) : void
+## why: TODO
+@@ 1258 1 23507b07f457158d 1
++            if(pid - 1 >= 0 && pid - 1 < SaveData.Controllers.length && Boolean(SaveData.Controllers[pid - 1].GamepadInstance))
+## private function updatePlayerInfo(_:int) : void
+## why: TODO
+@@ 1303 0 da39a3ee5e6b4b0d 4
+=1053
++               default:
++                  display.charPortrait.gotoAndStop("cpu");
++                  display.playerTitle.gotoAndStop("cpu");
+## public function resetChipPosition(_:int) : void
+## why: TODO
+@@ 1316 1 86d8403a9bed8d3f 1
++         if(num >= 1 && num <= this.m_playerChips.length)
 ## public function updateLevelDisplay() : void
 ## why: CSS: null-guard level display refresh when ports/settings are missing
 @@ 1325 2 08e93758ca0a4366 4
@@ -751,6 +1264,10 @@
 =108
 =113
 =93
+@@ 1384 1 04d9aa18e67789a4 1
++            this.m_playerChips[i].MC.gotoAndStop(this.m_game.PlayerSettings[i].human && i < Main.MAXPLAYERS ? "human" + (i + 1) : "cpu");
+@@ 1427 0 da39a3ee5e6b4b0d 1
++         this.syncVisibleSlotsFromGame();
 ## public function hasVisibleKeypad() : Boolean
 ## why: CSS: null-guard selection boxes and keypad lookup
 @@ 1431 0 da39a3ee5e6b4b0d 4

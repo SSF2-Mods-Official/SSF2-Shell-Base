@@ -72,10 +72,27 @@
 ## why: safe UI icon lookup for expansion thumbnails/series icons + BEFORE_HEALTHBOX_PAINT hook
 @@ 1101 0 da39a3ee5e6b4b0d 1
 +         var _loc0_:Object = null;
-@@ 1112 1 7fe7a1c4c493df83 1
-+         mcLoad = ResourceManager.getSafeUiIconMC(thumbnail);
-@@ 1118 1 ff10b3551c23fc0b 1
+@@ 1106 0 da39a3ee5e6b4b0d 4
+=1102
+=238
+=1508
+=240
+@@ 1108 1 1e3eb0c68f9bbe1c 1
++         if(Boolean(this.m_healthBoxMC.charHead))
+@@ 1110 1 4d391726bfb5a77e 10
++            if(Boolean(this.m_healthBoxMC.charHead.getChildByName("charhead")))
+=393
++               this.m_healthBoxMC.charHead.removeChild(this.m_healthBoxMC.charHead.getChildByName("charhead"));
+=395
++            mcLoad = ResourceManager.getSafeUiIconMC(thumbnail);
++            if(mcLoad != null)
+=393
++               mcLoad.name = "charhead";
++               this.m_healthBoxMC.charHead.addChild(mcLoad);
+=395
+@@ 1112 8 8c80ec539852ea64 2
 +         mcLoad = ResourceManager.getSafeUiIconMC(seriesIcon);
++         if(mcLoad != null && Boolean(this.m_healthBoxMC.icon))
 @@ 1124 1 1315b7ca21cf3600 17
 +            _loc0_ = {
 +               "cancel":false,
@@ -94,6 +111,16 @@
 =393
 +               Utils.replacePalette(this.m_healthBoxMC.charHead,_loc0_.palette != null ? _loc0_.palette : this.getHealthBoxPaletteData(),12,true,true);
 =395
+@@ 1219 1 095a259aa67e8e6e 4
++         if(Boolean(this.m_healthBoxMC.charName))
+=238
++            this.m_healthBoxMC.charName.text = name || "";
+=240
+@@ 1226 1 7d5133692cd2940c 4
++         if(Boolean(this.STAGEDATA) && Boolean(this.STAGEDATA.HudRef))
+=238
++            this.STAGEDATA.HudRef.addHealthBox(this.m_healthBoxMC);
+=240
 ## public function dealDamage(_:Number) : void
 ## why: AFTER_APPLY_DAMAGE hook for mods
 @@ 1243 0 da39a3ee5e6b4b0d 6
@@ -105,7 +132,29 @@
 +         });
 ## public function setDamage(_:Number) : void
 ## why: HUD_UPDATE hook for mods when percent changes
-@@ 1288 0 da39a3ee5e6b4b0d 7
+@@ 1264 1 3e58ee2f7164e95a 2
++         var _hasStamina:Boolean = Boolean(this.m_baseStats) && this.m_baseStats.Stamina > 0;
++         if(_hasStamina && this.m_damage > this.m_baseStats.Stamina)
+@@ 1272 2 21459be3a102bf10 8
++            if(Boolean(this.m_healthBoxMC.damageMC_holder) && Boolean(this.m_healthBoxMC.damageMC_holder.damageMC) && Boolean(this.m_healthBoxMC.damageMC_holder.damageMC.damage))
+=393
++               this.m_healthBoxMC.damageMC_holder.damageMC.damage.text = this.m_damage > 0 && this.m_damage < 1.5 ? 1 : Math.ceil(this.m_damage);
+=395
++            if(Boolean(this.m_healthBoxMC.percent_mc) && Boolean(this.m_healthBoxMC.percent_mc.damage))
+=393
++               this.m_healthBoxMC.percent_mc.damage.text = _hasStamina ? "HP" : "%";
+=395
+@@ 1275 1 4c29398fe7791c19 1
++            if(_hasStamina)
+@@ 1286 2 d02febe7c0b73d34 15
++            if(Boolean(this.m_healthBoxMC.damageMC_holder) && Boolean(this.m_healthBoxMC.damageMC_holder.damageMC) && Boolean(this.m_healthBoxMC.damageMC_holder.damageMC.damage))
+=393
++               TextField(this.m_healthBoxMC.damageMC_holder.damageMC.damage).textColor = (red << 16) + (green << 8) + blue;
+=395
++            if(Boolean(this.m_healthBoxMC.percent_mc) && Boolean(this.m_healthBoxMC.percent_mc.damage))
+=393
++               TextField(this.m_healthBoxMC.percent_mc.damage).textColor = (red << 16) + (green << 8) + blue;
+=395
 +            ModHost.runHook(ModHooks.HUD_UPDATE,{
 +               "cancel":false,
 +               "sprite":this,
@@ -133,8 +182,8 @@
 =395
 +            hitStun = int(_loc0_.hitStun);
 +            paralysis = int(_loc0_.paralysis);
-## public function setYSpeed(_:Number) : void
-## why: FMC optional absolute so Character/9b timelines do not #1063 Expected 1 got 2
+## public function setYSpeed(_:Number, _:Boolean = true) : void
+## why: TODO
 @@ 2364 1 50df91f1ae9ffef7 1
 +      public function setYSpeed(amount:Number, absolute:Boolean = true) : void
 ## public function playFrame(_:String) : void
@@ -201,38 +250,30 @@
 +            flipXHandler = function(param1:Event):void
 @@ 4550 1 c68649215a383295 1
 +            hitStuncheckHandler = function(param1:Event):void
-## public function destroyTimer(_:Function) : void
-## why: 9b FSmash/FinalSmash call destroyTimer(1,0,func); pick Function among args (V09bActor already does)
-@@ 4712 11 d39bd30825c6bd7c 29
+## public function destroyTimer(_:* = null, _:* = null, _:* = null) : void
+## why: TODO
+@@ 4712 1 46f8b39988017824 1
 +      public function destroyTimer(a:* = null, b:* = null, c:* = null) : void
-+      {
+@@ 4714 1 78afe15a83f66643 19
 +         var func:Function = null;
-+         var i:int = 0;
+=229
 +         if(a is Function)
-+         {
+=238
 +            func = a as Function;
-+         }
+=240
 +         else if(b is Function)
-+         {
+=238
 +            func = b as Function;
-+         }
+=240
 +         else if(c is Function)
-+         {
+=238
 +            func = c as Function;
-+         }
+=240
 +         if(func == null)
-+         {
-+            return;
-+         }
+=238
+=1508
+=240
 +         for(i = 0; i < this.m_timers.length; i++)
-+         {
-+            if(this.m_timers[i].Callback == func)
-+            {
-+               this.m_timers[i].disableProcess();
-+               this.m_timers.splice(i--,1);
-+            }
-+         }
-+      }
 ## public function applyKnockbackSpeed(_:Number, _:Number) : void
 ## why: BEFORE/AFTER_APPLY_KNOCKBACK hooks so mods can alter or cancel knockback
 @@ 4749 0 da39a3ee5e6b4b0d 13

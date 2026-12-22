@@ -3,6 +3,8 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
+	import flash.utils.clearTimeout;
+	import flash.utils.setTimeout;
 	import ssf2mm.shared.UserStateFile;
 
 	/**
@@ -17,11 +19,15 @@ package
 		private static const LIST_REL:String = "data/ssf2mm/music-list.json";
 		private var m_stockSnapshot:Object;
 		private var m_diskSnapshot:Object;
+		private var m_saveTimer:uint;
+		private var m_saveDirty:Boolean;
 
 		public function MusicSongCache(owner:MusicCatalog)
 		{
 			cat = owner;
 			m_diskLoaded = false;
+			m_saveTimer = 0;
+			m_saveDirty = false;
 		}
 
 		/** Prefer immutable list.json over SWF reads / stale songcache empties. */
@@ -287,6 +293,22 @@ package
 
 		public function saveSongCache():void
 		{
+			m_saveDirty = true;
+			if (m_saveTimer != 0)
+			{
+				return;
+			};
+			m_saveTimer = setTimeout(flushSongCache, 250);
+		}
+
+		public function flushSongCache():void
+		{
+			if (m_saveTimer != 0)
+			{
+				clearTimeout(m_saveTimer);
+				m_saveTimer = 0;
+			};
+			m_saveDirty = false;
 			var stages:Object;
 			var tracks:Object;
 			var id:String;

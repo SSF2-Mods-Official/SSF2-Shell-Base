@@ -1,7 +1,7 @@
 # com/mcleodgaming/ssf2/menus/EventMenu.as
 ## class header
 ## why: events: imports; private->protected fields plus state for vanilla/expansion/GameBanana event lists and previews
-@@ 13 0 da39a3ee5e6b4b0d 9
+@@ 13 0 da39a3ee5e6b4b0d 10
 +   import com.mcleodgaming.ssf2.*;
 +   import com.mcleodgaming.ssf2.enums.*;
 +   import com.mcleodgaming.ssf2.modapi.*;
@@ -11,6 +11,7 @@
 +   import flash.events.*;
 +   import flash.geom.*;
 +   import flash.text.*;
++   import flash.utils.getQualifiedClassName;
 @@ 17 1 99e3c22706854ab1 1
 +      protected static const EXP_PREVIEW_X:Number = -24.3;
 @@ 19 1 5e2d5e55f2c2d45b 1
@@ -353,12 +354,75 @@
 =72
 +            return;
 =75
-@@ 189 144 9f57fda933d4a0d2 5
+@@ 189 6 e518413c855a09a4 13
 +         this.paintEventRows();
 =89
 =16
 +      protected function paintEventRows() : void
 =44
++         var _loc1_:int = 0;
++         var _loc2_:Number = 0;
++         var _loc3_:MovieClip = null;
++         var _loc4_:Object = null;
++         var _loc5_:Object = SaveData.Records && SaveData.Records.events ? SaveData.Records.events.wins : null;
++         var _loc6_:* = undefined;
++         var _loc7_:String = null;
++         if(!this.m_events || !this.m_eventButtons)
+## protected function paintEventRows() : void
+## why: TODO
+@@ 196 10 c0b2fc17bc6228a9 12
++            return;
+=75
++         if(Boolean(this.m_unlockIcon))
+=72
++            this.m_unlockIcon.visible = false;
+=75
++         _loc1_ = 0;
++         while(_loc1_ < this.m_events.length && _loc1_ < this.m_eventButtons.length)
+=72
++            _loc4_ = this.m_events[_loc1_];
++            _loc3_ = this.m_eventButtons[_loc1_] ? this.m_eventButtons[_loc1_].ButtonInstance : null;
++            if(!Boolean(_loc3_))
+@@ 207 2 a77509d9fae5b69a 29
++               _loc1_++;
++               continue;
+=111
++            _loc3_.eventName.text = _loc4_ != null && _loc4_.name != null ? String(_loc4_.name) : "";
++            _loc3_.name = "e" + _loc1_;
++            _loc3_.y = _loc2_ * 23;
++            _loc3_.visible = true;
++            _loc3_.addEventListener(MouseEvent.CLICK,this.event_CLICK);
++            _loc3_.addEventListener(MouseEvent.MOUSE_OVER,this.event_MOUSE_OVER);
++            _loc3_.addEventListener(MouseEvent.MOUSE_OUT,this.event_MOUSE_OUT);
++            if(Boolean(_loc4_) && Boolean(_loc4_.placeholder))
+=109
++               _loc3_.eventName.text = "";
++               _loc3_.complete.visible = false;
++               _loc3_.alpha = 0.35;
++               _loc2_++;
++               _loc1_++;
++               continue;
+=111
++            _loc3_.alpha = 1;
++            _loc6_ = _loc5_ && _loc4_ && _loc4_.id != null ? _loc5_[_loc4_.id] : null;
++            if(_loc6_ != null && _loc6_ !== undefined && _loc6_ !== false)
+=109
++               _loc7_ = _loc6_.rank != null ? String(_loc6_.rank).toUpperCase() : "";
++               if(_loc7_.length > 0)
+=135
++                  _loc3_.complete.gotoAndStop(_loc7_);
+=137
++               _loc3_.complete.visible = true;
+@@ 212 1 01eddb1d6d31aaf7 1
++               _loc3_.complete.visible = false;
+@@ 214 1 dc36c1ef9e388260 1
++            if(Boolean(_loc4_) && Boolean(_loc4_.dev) && !Main.DEBUG)
+@@ 216 1 ee5306addce712f5 1
++               _loc3_.visible = false;
+@@ 220 5 9cf5f0e05bb836a8 1
++               _loc2_++;
+@@ 226 106 d6bdbf718bf69f25 1
++            _loc1_++;
 ## override public function killEvents() : void
 ## why: events: remove toggle listeners and stop the frame pump unless only switching lists
 @@ 337 0 da39a3ee5e6b4b0d 7
@@ -389,7 +453,8 @@
 +            _loc1_++;
 ## override public function show() : void
 ## why: events: hide the expansion toggle chrome when it is not wanted
-@@ 356 0 da39a3ee5e6b4b0d 4
+@@ 356 0 da39a3ee5e6b4b0d 5
++         GameLog.write("[event_menu] show chromeWanted=" + this.expansionChromeWanted() + " expansionsEnabled=" + ModHost.isModEnabled("expansions") + " hasInfo=" + (ModHost.getModInfo("expansions") != null) + " isExpMenu=" + (getQualifiedClassName(this).indexOf("ExpansionEventMenu") >= 0));
 +         if(!this.expansionChromeWanted())
 =72
 +            this.detachExpansionChrome();

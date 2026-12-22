@@ -460,7 +460,7 @@ package com.mcleodgaming.ssf2.util
 				{
 					return true;
 				};
-				if (parsed.alts != null && String(parsed.alts).length > 0)
+				if (parsed.alts != null && String(parsed.alts).length > 0 && String(parsed.altKind || "").toLowerCase() != "echo")
 				{
 					return true;
 				};

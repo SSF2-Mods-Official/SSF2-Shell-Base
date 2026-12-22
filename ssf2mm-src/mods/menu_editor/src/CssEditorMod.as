@@ -39,6 +39,7 @@ package
 		internal var m_editing:Boolean;
 		/** Opened from the Options mod menu. Done returns there. */
 		internal var m_returnHub:Boolean;
+		private var m_pendingHubEdit:Boolean = false;
 		internal var m_mode:int;
 		internal var m_defaults:Array;
 		internal var m_defaultPos:Object;
@@ -386,13 +387,24 @@ package
 				catch (nameErr:*)
 				{
 				};
-				if (m_editing && q.indexOf("ModMenu") < 0 && q.indexOf("Jukebox") < 0)
+				if (m_editing && !CssShow.accepts(q) && q.indexOf("ModMenu") < 0 && q.indexOf("Jukebox") < 0)
 				{
 					exitLiveEdit(false);
 				};
 				if (!CssShow.accepts(q))
 				{
 					return;
+				};
+				if (!m_editing && m_host)
+				{
+					try
+					{
+						if (m_host["setInputBlocked"] is Function) m_host["setInputBlocked"](false);
+						if (m_host["setSessionFlag"] is Function) m_host["setSessionFlag"]("css.blockLevel", false);
+					}
+					catch (blkErr:*)
+					{
+					};
 				};
 				m_menu = menu;
 				m_menusReady = true;
@@ -402,6 +414,14 @@ package
 				m_loggedGrid = false;
 				cssLog("show " + q);
 				timeCssShowWork(menu);
+				if (m_pendingHubEdit)
+				{
+					m_pendingHubEdit = false;
+					if (!m_editing)
+					{
+						enterLiveEdit();
+					};
+				};
 			}
 			catch (stepErr:*)
 			{
@@ -658,8 +678,12 @@ package
 				h = Number(MainC["Height"]);
 				mask.x = w / 2;
 				mask.y = h / 2;
+				mask.mouseEnabled = false;
+				mask.mouseChildren = false;
 				root = MainC["Root"];
 				fill = new Sprite();
+				fill.mouseEnabled = false;
+				fill.mouseChildren = false;
 				fill.graphics.beginFill(0x000000);
 				fill.graphics.drawRect(0, 0, w, h);
 				fill.graphics.endFill();
@@ -670,6 +694,13 @@ package
 				};
 				m_rosterFill = fill;
 				m_rosterMask = mask;
+				setTimeout(function ():void
+				{
+					if (m_rosterMask == mask || m_rosterFill == fill)
+					{
+						hideRosterLoad(-1, -1);
+					};
+				}, 4000);
 			}
 			catch (showErr:*)
 			{
@@ -719,6 +750,11 @@ package
 			var hashN:int;
 			var need:int;
 			t0 = getTimer();
+			if (!m_editing && m_pages && m_pages.length > 1 && m_page != 0)
+			{
+				m_page = 0;
+				m_rosterLive = false;
+			};
 			need = savedRosterIdCount();
 			hashN = cssHashCount(menu);
 			if (!m_editing && (!m_rosterLive || !m_loadBaked || (need > 0 && hashN < need)))
@@ -750,6 +786,7 @@ package
 			};
 			if (!m_rosterLoadUsed && need > 0 && hashN >= 0 && hashN < need)
 			{
+				m_rosterLoadUsed = true;
 				showRosterLoad(menu, hashN, need);
 			};
 			applyMs = getTimer() - t0;
@@ -1075,6 +1112,7 @@ package
 			{
 				data = (e && e.data) ? e.data : null;
 				m_returnHub = Boolean(data && data.hub);
+				m_pendingHubEdit = m_returnHub;
 				if (m_returnHub)
 				{
 					showCharacterSelect();
@@ -1444,8 +1482,23 @@ package
 			var st:Stage;
 			var currentOn:int;
 			var menuOn:int;
+			var MC:*;
+			var liveCur:*;
 			try
 			{
+				m_pendingHubEdit = false;
+				try
+				{
+					MC = EngineRefs.MenuController;
+					liveCur = MC ? MC["CurrentCharacterSelectMenu"] : null;
+					if (liveCur && menuOnScreen(liveCur))
+					{
+						m_menu = liveCur;
+					};
+				}
+				catch (curErr:*)
+				{
+				};
 				currentOn = m_chrome.isCssOnscreen() ? 1 : 0;
 				menuOn = menuOnScreen(m_menu) ? 1 : 0;
 				cssLog("edit enter host=" + (m_host ? 1 : 0) + " currentOn=" + currentOn + " menuOn=" + menuOn);
@@ -1474,6 +1527,11 @@ package
 					st.addEventListener(MouseEvent.MOUSE_MOVE, m_input.onEditMouseMove, true, 80);
 					st.addEventListener(MouseEvent.MOUSE_UP, m_input.onEditMouseUp, true, 80);
 				};
+				armCompact();
+				m_chrome.refreshEditSlot(m_menu);
+				m_chrome.ensureEditChrome();
+				m_chrome.applyEditVisibility(m_menu);
+				m_chrome.raiseEditChrome();
 				m_chrome.layoutBar();
 				m_hands.raisePrimaryHand(m_menu);
 				m_hands.liftHandsOverChrome(m_menu);

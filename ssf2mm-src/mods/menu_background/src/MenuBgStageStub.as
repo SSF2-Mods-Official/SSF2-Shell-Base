@@ -389,6 +389,14 @@ package
 			{
 				try
 				{
+					if ("onPostCameraSync" in m_stageMC)
+					{
+						m_stageMC["onPostCameraSync"] = null;
+					};
+					if ("disposeStageListeners" in m_stageMC && m_stageMC["disposeStageListeners"] is Function)
+					{
+						m_stageMC["disposeStageListeners"]();
+					};
 					if (Utils)
 					{
 						Utils.recursiveMovieClipPlay(m_stageMC, false, false);

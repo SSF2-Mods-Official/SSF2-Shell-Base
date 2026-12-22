@@ -1,0 +1,29 @@
+# com/mcleodgaming/ssf2/modes/CustomMode.as
+## class header
+## why: TODO
+@@ 12 0 da39a3ee5e6b4b0d 1
++   import com.mcleodgaming.ssf2.util.Resource;
+## public function startMatch(_:CustomMatch) : void
+## why: TODO
+@@ 100 0 da39a3ee5e6b4b0d 21
++         var _stageId:String = this.m_currentGame.LevelData.stage;
++         if(!_stageId || !ResourceManager.poolHash[_stageId])
+=40
++            var _needle:String = _stageId ? String(_stageId).toLowerCase() : "";
++            var _resolvedStage:String = null;
++            for each(var _res:Resource in ResourceManager.pool)
+=108
++               if(_res && _res.Type == Resource.STAGE)
+=136
++                  var _rid:String = String(_res.ID || "").toLowerCase();
++                  var _rname:String = "";
++                  try { _rname = String(_res.getProp("name") || _res.getProp("displayName") || "").toLowerCase(); } catch(_rnErr:*){}
++                  if(_needle.length > 0 && (_rid == _needle || _rname == _needle))
++                  {
++                     _resolvedStage = _res.ID;
++                     break;
++                  }
+=138
+=110
++            this.m_currentGame.LevelData.stage = _resolvedStage || "battlefield";
+=42

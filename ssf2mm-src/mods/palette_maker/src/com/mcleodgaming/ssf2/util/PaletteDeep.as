@@ -762,7 +762,7 @@ package com.mcleodgaming.ssf2.util
          }
          if(node is Shape)
          {
-            replacePaletteShapeGraphics(node,paletteData,cache != null,rgbOnly);
+            replacePaletteShapeGraphics(node,paletteData,cache != null,rgbOnly,smoothing);
             return;
          }
          container = node as DisplayObjectContainer;
@@ -770,7 +770,7 @@ package com.mcleodgaming.ssf2.util
          {
             return;
          }
-         replacePaletteShapeGraphics(container,paletteData,cache != null,rgbOnly);
+         replacePaletteShapeGraphics(container,paletteData,cache != null,rgbOnly,smoothing);
          i = 0;
          while(i < container.numChildren)
          {
@@ -779,12 +779,12 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
-      public static function replacePaletteShapeGraphics(obj:DisplayObject, paletteData:Object, cacheOriginal:Boolean, rgbOnly:Boolean = false) : void
+      public static function replacePaletteShapeGraphics(obj:DisplayObject, paletteData:Object, cacheOriginal:Boolean, rgbOnly:Boolean = false, smoothing:Boolean = false) : void
       {
          var g:Graphics = null;
          var src:Vector.<IGraphicsData> = null;
          var painted:Vector.<IGraphicsData> = null;
-         if(!obj || !paletteData)
+         if(!obj || (!paletteData && smoothing))
          {
             return;
          }
@@ -827,7 +827,7 @@ package com.mcleodgaming.ssf2.util
          {
             return;
          }
-         painted = remapGraphicsData(src,paletteData,rgbOnly,cacheOriginal);
+         painted = remapGraphicsData(src,paletteData,rgbOnly,cacheOriginal,smoothing);
          if(!painted || painted.length == 0)
          {
             return;
@@ -842,7 +842,7 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
-      public static function remapGraphicsData(src:Vector.<IGraphicsData>, paletteData:Object, rgbOnly:Boolean, cacheOriginal:Boolean = false) : Vector.<IGraphicsData>
+      public static function remapGraphicsData(src:Vector.<IGraphicsData>, paletteData:Object, rgbOnly:Boolean, cacheOriginal:Boolean = false, smoothing:Boolean = false) : Vector.<IGraphicsData>
       {
          var out:Vector.<IGraphicsData> = null;
          var map:Object = null;
@@ -853,12 +853,12 @@ package com.mcleodgaming.ssf2.util
          {
             return out;
          }
-         map = buildShapeColorMap(paletteData,rgbOnly);
+         map = Boolean(paletteData) ? buildShapeColorMap(paletteData,rgbOnly) : {};
          i = 0;
          while(i < src.length)
          {
             item = src[i];
-            out.push(remapGraphicsItem(item,map,paletteData,rgbOnly,cacheOriginal));
+            out.push(remapGraphicsItem(item,map,paletteData,rgbOnly,cacheOriginal,smoothing));
             i++;
          }
          return out;
@@ -924,7 +924,7 @@ package com.mcleodgaming.ssf2.util
          return null;
       }
 
-      public static function remapGraphicsItem(item:IGraphicsData, map:Object, paletteData:Object, rgbOnly:Boolean, cacheOriginal:Boolean = false) : IGraphicsData
+      public static function remapGraphicsItem(item:IGraphicsData, map:Object, paletteData:Object, rgbOnly:Boolean, cacheOriginal:Boolean = false, smoothing:Boolean = false) : IGraphicsData
       {
          var solid:GraphicsSolidFill = null;
          var grad:GraphicsGradientFill = null;
@@ -968,18 +968,25 @@ package com.mcleodgaming.ssf2.util
          if(item is GraphicsBitmapFill)
          {
             bmpFill = item as GraphicsBitmapFill;
-            paintCachedBitmapFill(bmpFill.bitmapData,paletteData,rgbOnly,cacheOriginal);
+            if(Boolean(paletteData))
+            {
+               paintCachedBitmapFill(bmpFill.bitmapData,paletteData,rgbOnly,cacheOriginal);
+            }
+            if(bmpFill.smooth != smoothing)
+            {
+               return new GraphicsBitmapFill(bmpFill.bitmapData,bmpFill.matrix,bmpFill.repeat,smoothing);
+            }
             return item;
          }
          if(item is GraphicsStroke)
          {
             stroke = item as GraphicsStroke;
-            return new GraphicsStroke(stroke.thickness,stroke.pixelHinting,stroke.scaleMode,stroke.caps,stroke.joints,stroke.miterLimit,remapGraphicsFill(stroke.fill,map,paletteData,rgbOnly,cacheOriginal) as IGraphicsFill);
+            return new GraphicsStroke(stroke.thickness,stroke.pixelHinting,stroke.scaleMode,stroke.caps,stroke.joints,stroke.miterLimit,remapGraphicsFill(stroke.fill,map,paletteData,rgbOnly,cacheOriginal,smoothing) as IGraphicsFill);
          }
          return item;
       }
 
-      public static function remapGraphicsFill(fill:IGraphicsFill, map:Object, paletteData:Object, rgbOnly:Boolean, cacheOriginal:Boolean = false) : IGraphicsFill
+      public static function remapGraphicsFill(fill:IGraphicsFill, map:Object, paletteData:Object, rgbOnly:Boolean, cacheOriginal:Boolean = false, smoothing:Boolean = false) : IGraphicsFill
       {
          var item:IGraphicsData = null;
          if(!fill)
@@ -988,7 +995,7 @@ package com.mcleodgaming.ssf2.util
          }
          if(fill is IGraphicsData)
          {
-            item = remapGraphicsItem(fill as IGraphicsData,map,paletteData,rgbOnly,cacheOriginal);
+            item = remapGraphicsItem(fill as IGraphicsData,map,paletteData,rgbOnly,cacheOriginal,smoothing);
             if(item is IGraphicsFill)
             {
                return item as IGraphicsFill;

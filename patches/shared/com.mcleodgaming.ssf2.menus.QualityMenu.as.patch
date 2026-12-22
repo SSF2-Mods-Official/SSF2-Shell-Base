@@ -1,0 +1,31 @@
+# com/mcleodgaming/ssf2/menus/QualityMenu.as
+## public function QualityMenu()
+## why: crispness: add Crisp (Pixel Art) display quality option
+@@ 62 0 da39a3ee5e6b4b0d 1
++         this.m_display_quality.addItem({"label":"Crisp (Pixel Art)"});
+## private function getQualityPreset(_:String) : Object
+## why: crispness: fix High preset mapping to StageQuality.BEST instead of falling back to crisp
+@@ 291 0 da39a3ee5e6b4b0d 1
++            case "high":
+@@ 292 1 ddfe133c084b8175 4
+=295
++                  "fullscreen_quality":1,
++                  "display_quality":StageQuality.BEST
+=299
+## private function redrawDropdowns() : void
+## why: crispness: display crisp selection and applyDisplayQuality
+@@ 426 0 da39a3ee5e6b4b0d 4
++         else if(SaveData.Quality.display_quality === "crisp")
+=176
++            this.m_display_quality.selectedIndex = 4;
+=179
+@@ 448 1 daafcf949e95f91c 1
++         Main.applyDisplayQuality(false);
+## private function display_quality_CLICK(_:Event) : void
+## why: crispness: handle Crisp (Pixel Art) selection
+@@ 553 1 daafcf949e95f91c 5
++         else if(this.m_display_quality.selectedIndex === 4)
+=176
++            SaveData.Quality.display_quality = "crisp";
+=179
++         Main.applyDisplayQuality(false);

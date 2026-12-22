@@ -50,6 +50,39 @@
 =1330
 @@ 550 0 da39a3ee5e6b4b0d 1
 +         this.m_skipCountdownAfterEntrance = false;
+@@ 632 1 a7a5c9dfcd83cff5 32
++         for(var _rs:int = 0; _rs < this.GAME.PlayerSettings.length; _rs++)
++         {
++            var _rps:PlayerSetting = this.GAME.PlayerSettings[_rs];
++            if(Boolean(_rps) && Boolean(_rps.exist) && Boolean(_rps.character))
++            {
++               _rps.x_start = NaN;
++               _rps.x_respawn = NaN;
++            }
++         }
++         this.findObjects(this.STAGE);
++         for(var _fb:int = 0; _fb < this.GAME.PlayerSettings.length; _fb++)
+=366
++            var _fps:PlayerSetting = this.GAME.PlayerSettings[_fb];
++            if(Boolean(_fps) && Boolean(_fps.exist) && Boolean(_fps.character))
+=422
++               var _maxSp:int = this.START_POSITIONS.length < 4 ? this.START_POSITIONS.length : 4;
++               if(_maxSp > 0 && isNaN(_fps.x_start))
+=431
++                  var _fbStart:MovieClip = this.START_POSITIONS[_fb % _maxSp];
++                  _fps.x_start = _fbStart.x + (_fb % 2 == 0 ? -24 : 24);
++                  _fps.y_start = _fbStart.y;
++                  _fps.facingRight = _fbStart.transform.matrix.a >= 0;
+=436
++               var _maxRp:int = this.SPAWN_POSITIONS.length < 4 ? this.SPAWN_POSITIONS.length : 4;
++               if(_maxRp > 0 && isNaN(_fps.x_respawn))
+=431
++                  var _fbSpawn:MovieClip = this.SPAWN_POSITIONS[_fb % _maxRp];
++                  _fps.x_respawn = _fbSpawn.x + (_fb % 2 == 0 ? -24 : 24);
++                  _fps.y_respawn = _fbSpawn.y;
+=436
+=424
+=369
 @@ 653 0 da39a3ee5e6b4b0d 1
 +         this.applyHostPresentationDoors();
 @@ 724 0 da39a3ee5e6b4b0d 2
@@ -445,7 +478,7 @@
 +         if(param1 == "xp")
 =366
 +            characterStats = Stats.resolveExpansionCharacterData(param3);
-+            if(!characterStats)
++            if(!characterStats || !characterStats.StatsName)
 =422
 +               characterStats = Stats.getStats("xp",param3);
 =424
@@ -761,8 +794,23 @@
 =369
 ## private function makePlayer(_:int) : void
 ## why: expansion chars: resolve 'xp' slot stats; BEFORE/AFTER_CHARACTER_SPAWN hooks; mod-resolvable Character
-@@ 1321 0 da39a3ee5e6b4b0d 15
-=369
+@@ 1319 3 951b15313743c602 15
++         {
++            var _rc:CharacterData = Boolean(Main.RandCharList) && num - 1 >= 0 && num - 1 < Main.RandCharList.length ? Main.RandCharList[num - 1] : null;
++            if(!_rc || !_rc.StatsName)
++            {
++               _rc = Stats.getRandomCharacter();
++            }
++            if(Boolean(_rc))
++            {
++               characterStats = Stats.getStats(_rc.StatsName);
++            }
++            if(!characterStats)
++            {
++               characterStats = Stats.getStats("mario");
++            }
++         }
+@@ 1322 0 da39a3ee5e6b4b0d 15
 +         else if(playerSettings.character == "xp")
 =366
 +            if(Boolean(isNaN(playerSettings.expansion)) || playerSettings.expansion < 0)
@@ -777,6 +825,7 @@
 +            if(Boolean(characterStats))
 =422
 =424
+=369
 @@ 1336 1 53d2b2e4fdd6d1b9 14
 +         var _loc0_:Object = {
 +            "cancel":false,

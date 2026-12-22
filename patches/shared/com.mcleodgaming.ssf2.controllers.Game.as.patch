@@ -19,3 +19,8 @@
 =32
 +            return param1 as Number;
 +         }));
+## public function loadSavedVSOptions() : void
+## why: Default CPU level to 3 for slots 5-8 when not yet saved
+@@ 370 1 9632cd4f2d0de17d 2
++            var _lvl:* = currGame["VS_CPULevel" + (i + 1)];
++            this.m_playerSettings[i].level = (_lvl >= 1 && _lvl <= 9) ? Number(_lvl) : 3;

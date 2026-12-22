@@ -360,27 +360,40 @@ package
 			{
 				tryId = MusicStageVisuals.WAITING_ROOM_ID;
 			};
-			art = MusicStageVisuals.attachPreviewBitmap(m_cdArtHost, tryId, 52, 52);
-			if (!art && tryId != MusicStageVisuals.WAITING_ROOM_ID)
+			if (tryId.indexOf("file:") == 0)
 			{
-				while (m_cdArtHost.numChildren > 0)
-				{
-					m_cdArtHost.removeChildAt(0);
-				};
-				art = MusicStageVisuals.attachPreviewBitmap(m_cdArtHost, MusicStageVisuals.WAITING_ROOM_ID, 52, 52);
-				m_cdStageId = MusicStageVisuals.WAITING_ROOM_ID;
-			};
-			if (!art)
-			{
-				while (m_cdArtHost.numChildren > 0)
-				{
-					m_cdArtHost.removeChildAt(0);
-				};
 				art = MusicStageVisuals.attachTileArt(m_cdArtHost, tryId, 52, 52);
-				if (art)
+				if (m_cdArtHost.numChildren > 0)
 				{
-					art.x -= 26;
-					art.y -= 26;
+					var fileChild:DisplayObject = m_cdArtHost.getChildAt(m_cdArtHost.numChildren - 1);
+					fileChild.x = -26;
+					fileChild.y = -26;
+				};
+			}
+			else
+			{
+				art = MusicStageVisuals.attachPreviewBitmap(m_cdArtHost, tryId, 52, 52);
+				if (!art && tryId != MusicStageVisuals.WAITING_ROOM_ID)
+				{
+					while (m_cdArtHost.numChildren > 0)
+					{
+						m_cdArtHost.removeChildAt(0);
+					};
+					art = MusicStageVisuals.attachPreviewBitmap(m_cdArtHost, MusicStageVisuals.WAITING_ROOM_ID, 52, 52);
+					m_cdStageId = MusicStageVisuals.WAITING_ROOM_ID;
+				};
+				if (!art)
+				{
+					while (m_cdArtHost.numChildren > 0)
+					{
+						m_cdArtHost.removeChildAt(0);
+					};
+					art = MusicStageVisuals.attachTileArt(m_cdArtHost, tryId, 52, 52);
+					if (art)
+					{
+						art.x -= 26;
+						art.y -= 26;
+					};
 				};
 			};
 			mask = new Sprite();

@@ -144,6 +144,16 @@
       "swf": "replay_browser.swf"
     },
     {
+      "id": "roa_buddies",
+      "name": "RoA Buddies",
+      "description": "Spawns imported Rivals of Aether Workshop buddies next to Player 1 during matches.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "RoaBuddiesMod",
+      "enabledByDefault": true,
+      "swf": "roa_buddies.swf"
+    },
+    {
       "id": "rumble",
       "name": "Controller Rumble",
       "description": "Menu and match rumble. The engine only emits a RUMBLE hook.",

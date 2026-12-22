@@ -4,10 +4,17 @@ package
 	import flash.display.BitmapData;
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
+	import flash.display.Loader;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
+	import flash.events.Event;
+	import flash.filesystem.File;
+	import flash.filesystem.FileMode;
+	import flash.filesystem.FileStream;
 	import flash.geom.Matrix;
 	import flash.geom.Rectangle;
+	import flash.system.LoaderContext;
+	import flash.utils.ByteArray;
 	import ssf2mm.shared.EngineRefs;
 
 	/** Stage preview (stagePreviewer) and logo library lookups. */
@@ -180,6 +187,15 @@ package
 			frameId = stageId == OTHER_STAGE_ID ? OTHER_PREVIEW_ID : stageId;
 			if (!frameId || (stageId && String(stageId).indexOf("playlist:") == 0))
 			{
+				return (out);
+			};
+			if (frameId.indexOf("file:") == 0)
+			{
+				host = attachLocalImageCover(bgParent, frameId.substr(5), viewW, viewH, false);
+				if (host)
+				{
+					out.preview = host;
+				};
 				return (out);
 			};
 			// Bitmap cache only — never keep live stagePreviewer clones on the display list.
@@ -579,6 +595,22 @@ package
 			frame = previewerFrame(stageId);
 			if (!frame)
 			{
+				// Expansion stages (including ported RoA / Crusade stages) are not compiled into
+				// vanilla stagePreviewer; their preview PNG is registered as <stageId>_stage_select.
+				frame = getLibraryMC(stageId + "_stage_select");
+				if (frame)
+				{
+					try
+					{
+						frame = frame.clone() as MovieClip;
+					}
+					catch (cloneIconErr:*)
+					{
+					};
+				};
+			};
+			if (!frame)
+			{
 				return (null);
 			};
 			host = deepestContentHost(frame);
@@ -789,6 +821,17 @@ package
 			{
 				return (null);
 			};
+			if (stageId.indexOf("file:") == 0)
+			{
+				host = attachLocalImageCover(parent, stageId.substr(5), viewW, viewH, false);
+				if (!host)
+				{
+					return (null);
+				};
+				var fileMc:MovieClip = new MovieClip();
+				host.addChild(fileMc);
+				return (fileMc);
+			};
 			icon = getLibraryMC(stageId + "_stage_select");
 			if (!icon)
 			{
@@ -813,6 +856,59 @@ package
 			host.addChild(icon);
 			fitPreview(icon, viewW, viewH);
 			return (icon);
+		}
+
+		private static function attachLocalImageCover(parent:Sprite, filePath:String,
+			viewW:Number, viewH:Number, centered:Boolean):Sprite
+		{
+			var imgFile:File;
+			var host:Sprite;
+			if (!parent || !filePath)
+			{
+				return (null);
+			};
+			imgFile = new File(filePath);
+			if (!imgFile.exists)
+			{
+				return (null);
+			};
+			host = new Sprite();
+			host.graphics.beginFill(0x101018, 1);
+			host.graphics.drawRect(centered ? -viewW * 0.5 : 0, centered ? -viewH * 0.5 : 0, viewW, viewH);
+			host.graphics.endFill();
+			parent.addChild(host);
+			try
+			{
+				var fs:FileStream = new FileStream();
+				fs.open(imgFile, FileMode.READ);
+				var bytes:ByteArray = new ByteArray();
+				fs.readBytes(bytes, 0, fs.bytesAvailable);
+				fs.close();
+				var ldr:Loader = new Loader();
+				ldr.contentLoaderInfo.addEventListener(Event.COMPLETE, function (ev:Event):void
+				{
+					var content:DisplayObject = ldr.content;
+					if (content && content.width > 0 && content.height > 0)
+					{
+						var sc:Number = Math.max(viewW / content.width, viewH / content.height);
+						content.scaleX = sc;
+						content.scaleY = sc;
+						content.x = centered ? -content.width * 0.5 : (viewW - content.width) * 0.5;
+						content.y = centered ? -content.height * 0.5 : (viewH - content.height) * 0.5;
+					};
+					host.addChild(ldr);
+				});
+				var lctx:LoaderContext = new LoaderContext(false);
+				if ("allowCodeImport" in lctx)
+				{
+					lctx["allowCodeImport"] = false;
+				};
+				ldr.loadBytes(bytes, lctx);
+			}
+			catch (fileErr:*)
+			{
+			};
+			return (host);
 		}
 
 		/** Stage album icon: library logo, then the stage-select icon. */

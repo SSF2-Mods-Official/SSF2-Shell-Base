@@ -972,20 +972,40 @@ package com.sbxmod.paletteMaker
 			}
 			catch (selErr:Error)
 			{
+				Ssf2.gameLog("[Palette Maker] selectCovering ERR stats=" + statsName + " err=" + selErr.message);
 				selected = [];
 			}
 			finally
 			{
 				statsName = prevStats;
 			};
-			persistUniqueSpriteCache(selected, Number(st.mtime));
+			if ((!selected || selected.length == 0) && out && out.length > 0)
+			{
+				// Fallback: select directly from scanned candidates against PA colors (never return 0 when sprites exist!)
+				try
+				{
+					var fbPa:Array = collectPaColors();
+					selected = LinkedFormPaint.selectUniqueStrip(out, fbPa);
+					Ssf2.gameLog("[Palette Maker] selectCovering fallback stats=" + String(st.scanName)
+						+ " fbPa=" + (fbPa ? fbPa.length : 0) + " sel=" + (selected ? selected.length : 0));
+				}
+				catch (fbErr:*)
+				{
+					Ssf2.gameLog("[Palette Maker] selectCovering fallback ERR=" + fbErr);
+				};
+			};
+			if (selected && selected.length > 0)
+			{
+				persistUniqueSpriteCache(selected, Number(st.mtime));
+			};
 			uniquePaCoverCache = selected;
 			uniquePaScanStatsName = String(st.scanName);
 			uniquePaScanMTime = Number(st.mtime);
 			Ssf2.gameLog("[Palette Maker] unique scan stats=" + String(st.scanName)
 				+ " ms=" + (getTimer() - int(st.t0))
 				+ " scanned=" + i + "/" + linkages.length
-				+ " cands=" + out.length);
+				+ " cands=" + out.length
+				+ " sel=" + (selected ? selected.length : 0));
 			studioUniqueScanState = null;
 			return false;
 		}
@@ -1906,7 +1926,11 @@ package com.sbxmod.paletteMaker
 			return false;
 		}
 
-		/** Priority: body linkages, stock, then remaining exported symbols. */
+		/**
+		 * Priority: active body linkages (LinkageID / LinkageID2 / LinkageIDSpecial),
+		 * stock icon, and active projectiles/moves from Stats.
+		 * Avoids dumping orphaned/unused SWF library symbols when active linkages exist.
+		 */
 		private function buildCharacterLinkageList(scanStatsName:String):Array
 		{
 			var linkages:Array = [];
@@ -1928,6 +1952,7 @@ package com.sbxmod.paletteMaker
 			{
 				addFormLinkagesToList(scanStatsName, priority, seenLinkages);
 			};
+			addActiveMoveLinkagesFromStats(scanStatsName, priority, seenLinkages);
 			if (res)
 			{
 				try
@@ -1944,11 +1969,46 @@ package com.sbxmod.paletteMaker
 				catch (propErr:Error)
 				{
 				};
-				// Every exported linkage id (bitmap or clip), same rule as the wiki strip page.
 				addDomainBitmapLinkagesToList(res, rest, seenLinkages);
 			};
 			linkages = priority.concat(rest);
 			return linkages;
+		}
+
+		/** Collect any extra linkages referenced by active Attacks / Effects / Animations in CharacterStats. */
+		private function addActiveMoveLinkagesFromStats(formStatsName:String, priority:Array, seenLinkages:Object):void
+		{
+			if (!formStatsName) return;
+			try
+			{
+				var st:* = Ssf2.Stats.getStats(formStatsName);
+				if (!st) return;
+				if (st.Attacks)
+				{
+					for (var ak:* in st.Attacks)
+					{
+						var atk:* = st.Attacks[ak];
+						if (!atk || !(atk is Object)) continue;
+						if (atk.LinkageID) addUniqueLinkage(String(atk.LinkageID), priority, seenLinkages);
+						if (atk.EffectLinkageID) addUniqueLinkage(String(atk.EffectLinkageID), priority, seenLinkages);
+						if (atk.ProjectileLinkageID) addUniqueLinkage(String(atk.ProjectileLinkageID), priority, seenLinkages);
+					};
+				};
+				if (st.Animations)
+				{
+					for (var ank:* in st.Animations)
+					{
+						var anim:* = st.Animations[ank];
+						if (anim && anim is Object && anim.LinkageID)
+						{
+							addUniqueLinkage(String(anim.LinkageID), priority, seenLinkages);
+						};
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
 		}
 
 		/**

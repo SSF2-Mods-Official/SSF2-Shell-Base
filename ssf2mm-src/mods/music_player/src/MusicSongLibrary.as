@@ -138,20 +138,37 @@ package
 					continue;
 				};
 				seen[tid] = true;
+				var baseTid:String = tid.indexOf("bgm_upload_") == 0 ? tid.substr(11) : "";
+				var baseTitle:String = (baseTid && catalog && catalog.songMeta && catalog.songMeta[baseTid] && catalog.songMeta[baseTid].title)
+					? String(catalog.songMeta[baseTid].title)
+					: "";
+				var useTitle:String = (baseTitle && baseTitle != baseTid && baseTitle.indexOf("bgm_") != 0) ? baseTitle : titleFromName(name);
+				var existingMeta:Object = (catalog && catalog.songMeta) ? catalog.songMeta[tid] : null;
+				var lowerName:String = name.toLowerCase();
+				if (existingMeta && existingMeta.hydrated && existingMeta.file == file.nativePath
+					&& lowerName.length > 4 && lowerName.substr(lowerName.length - 4) == ".mp3")
+				{
+					if ((!existingMeta.title || String(existingMeta.title) == tid) && useTitle && useTitle != tid)
+					{
+						existingMeta.title = useTitle;
+						catalog.saveSongCache();
+					};
+					continue;
+				};
 				if (MusicUploadTranscode.isFlashMp3(file))
 				{
-					adopt(catalog, tid, file, titleFromName(name));
+					adopt(catalog, tid, file, useTitle);
 				}
 				else
 				{
 					ready = destForUpload(tid);
 					if (ready.exists && ready.nativePath != file.nativePath && MusicUploadTranscode.isFlashMp3(ready))
 					{
-						adopt(catalog, tid, ready, titleFromName(name));
+						adopt(catalog, tid, ready, useTitle);
 					}
 					else
 					{
-						pending.push({"id": tid, "file": file, "title": titleFromName(name)});
+						pending.push({"id": tid, "file": file, "title": useTitle});
 					};
 				};
 			};

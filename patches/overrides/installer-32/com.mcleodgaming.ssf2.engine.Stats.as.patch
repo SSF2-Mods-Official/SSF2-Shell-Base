@@ -239,6 +239,71 @@
 +               return false;
 =63
 @@ 132 1 0a382ff89e9560dc 0
+## private static function createCharacterDataFrom(_:Object) : CharacterData
+## why: TODO
+@@ 147 1 dc6fd1b4234f6306 8
++         if(data.aData != null)
+=24
+=157
+=158
+=159
+=160
+=30
++         else if(Stats.m_statObjects[cData.statsName] != null)
+@@ 154 7 582da6507fdf322d 0
+## public static function findExpansionForm(_:String, _:String = null, _:String = null) : CharacterData
+## why: TODO
+@@ 169 0 da39a3ee5e6b4b0d 50
++      public static function findExpansionForm(charName:String, ownerStatsName:String = null, preferredLinkage:String = null) : CharacterData
+=13
+=20
+=21
++         var row:CharacterData = null;
++         if(!charName || !Stats.m_expansions || Stats.m_expansions.length == 0)
+=24
+=174
+=30
++         if(Boolean(ownerStatsName) && ownerStatsName.length > 0)
+=24
++            i = 0;
++            while(i < Stats.m_expansions.length)
+=57
++               if(Boolean(Stats.m_expansions[i]) && Stats.m_expansions[i].length > 0 && Stats.m_expansions[i][0].StatsName == ownerStatsName)
+=59
++                  j = 0;
++                  while(j < Stats.m_expansions[i].length)
++                  {
++                     row = Stats.m_expansions[i][j];
++                     if(Boolean(row) && (row.StatsName == charName || Boolean(preferredLinkage) && preferredLinkage.length > 0 && row.LinkageID == preferredLinkage))
++                     {
++                        return row;
++                     }
++                     j++;
++                  }
+=61
++               i++;
+=63
+=30
++         i = 0;
++         while(i < Stats.m_expansions.length)
+=24
++            if(Boolean(Stats.m_expansions[i]))
+=57
++               j = 0;
++               while(j < Stats.m_expansions[i].length)
+=59
++                  row = Stats.m_expansions[i][j];
++                  if(Boolean(row) && (row.StatsName == charName || Boolean(preferredLinkage) && preferredLinkage.length > 0 && row.LinkageID == preferredLinkage))
++                  {
++                     return row;
++                  }
++                  j++;
+=61
+=63
+=64
+=30
++         return null;
+=15
 ## private static function getExpansionData(_:Number, _:String = null) : CharacterData
 ## why: expansion characters: look up by StatsName across expansion lists; guard empty lists
 @@ 171 0 da39a3ee5e6b4b0d 1
@@ -260,3 +325,7 @@
 =30
 +         if(!Stats.m_expansions[idNum] || Stats.m_expansions[idNum].length == 0)
 =24
+## public static function getCharacterList(_:Boolean = true, _:Boolean = true) : Array
+## why: random: skip characters missing from mappings.character (e.g. goku)
+@@ 204 1 a8be3a251a9c4b28 1
++            if((Main.DEBUG || !hideLocked || hideLocked && SaveData.Unlocks[charactersObj[i]] !== false) && Boolean(mappings.character && mappings.character[charactersObj[i]]))

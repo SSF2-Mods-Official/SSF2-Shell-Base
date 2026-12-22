@@ -1,6 +1,8 @@
 package com.sbxmod.paletteMaker
 {
 	import com.adobe.images.PNGEncoder;
+	import flash.desktop.Clipboard;
+	import flash.desktop.ClipboardFormats;
 	import flash.display.Bitmap;
 	import flash.display.BitmapData;
 	import flash.display.DisplayObject;
@@ -18,6 +20,7 @@ package com.sbxmod.paletteMaker
 	import flash.net.FileReference;
 	import flash.system.LoaderContext;
 	import flash.utils.ByteArray;
+	import flash.utils.Endian;
 
 	import ssf2mm.shared.JsonFile;
 
@@ -818,6 +821,129 @@ package com.sbxmod.paletteMaker
 			s_multiQueue = null;
 			s_multiResults = null;
 			s_multiIndex = 0;
+		}
+
+		// =========================================================
+		// PNG tEXt CHUNK EMBEDDING (SSF2Costume) + CLIPBOARD + BATCH
+		// =========================================================
+
+		private static var s_crcTable:Array = null;
+
+		private static function crc32Bytes(buf:ByteArray, offset:int, len:int):uint
+		{
+			if (!s_crcTable)
+			{
+				s_crcTable = [];
+				for (var n:int = 0; n < 256; n++)
+				{
+					var c:uint = uint(n);
+					for (var k:int = 0; k < 8; k++)
+					{
+						c = ((c & 1) != 0) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+					};
+					s_crcTable[n] = c;
+				};
+			};
+			var crc:uint = 0xFFFFFFFF;
+			for (var i:int = 0; i < len; i++)
+			{
+				var b:uint = buf[offset + i];
+				crc = uint(s_crcTable[(crc ^ b) & 0xFF]) ^ (crc >>> 8);
+			};
+			return (crc ^ 0xFFFFFFFF) >>> 0;
+		}
+
+		/** Encode BitmapData as PNG with a standard uncompressed tEXt chunk (keyword\0text) right before IEND. */
+		public static function encodePngWithText(bd:BitmapData, keyword:String, text:String):ByteArray
+		{
+			var raw:ByteArray = PNGEncoder.encode(bd);
+			if (!raw || raw.length < 24 || !keyword || !text) return raw;
+
+			// IEND chunk is always the final 12 bytes of a valid PNG
+			var iendPos:int = raw.length - 12;
+			var chunkData:ByteArray = new ByteArray();
+			chunkData.writeUTFBytes(keyword);
+			chunkData.writeByte(0);
+			chunkData.writeUTFBytes(text);
+
+			var typeAndData:ByteArray = new ByteArray();
+			typeAndData.writeUTFBytes("tEXt");
+			typeAndData.writeBytes(chunkData, 0, chunkData.length);
+			var crc:uint = crc32Bytes(typeAndData, 0, typeAndData.length);
+
+			var out:ByteArray = new ByteArray();
+			out.endian = Endian.BIG_ENDIAN;
+			out.writeBytes(raw, 0, iendPos);
+			out.writeUnsignedInt(uint(chunkData.length));
+			out.writeBytes(typeAndData, 0, typeAndData.length);
+			out.writeUnsignedInt(crc);
+			out.writeBytes(raw, iendPos, 12);
+			out.position = 0;
+			return out;
+		}
+
+		/** Save dialog for a PNG with embedded SSF2Costume tEXt chunk. */
+		public static function exportPngWithCode(bd:BitmapData, defaultName:String, jsonCode:String):void
+		{
+			if (!bd) return;
+			var bytes:ByteArray = encodePngWithText(bd, "SSF2Costume", jsonCode);
+			if (!bytes) return;
+			try
+			{
+				var fr:FileReference = new FileReference();
+				s_fileRef = fr;
+				fr.save(bytes, defaultName && defaultName.length > 0 ? defaultName : "colorsheet.png");
+			}
+			catch (err:Error)
+			{
+				Ssf2.gameLog("[ColorSheetIO] exportPngWithCode err: " + err);
+			};
+		}
+
+		/** Write PNG with embedded SSF2Costume tEXt chunk directly to a File. */
+		public static function writePngWithCodeToFile(bd:BitmapData, targetFile:File, jsonCode:String):Boolean
+		{
+			if (!bd || !targetFile) return false;
+			try
+			{
+				var bytes:ByteArray = encodePngWithText(bd, "SSF2Costume", jsonCode);
+				if (!bytes) return false;
+				var fs:FileStream = new FileStream();
+				fs.open(targetFile, FileMode.WRITE);
+				fs.writeBytes(bytes, 0, bytes.length);
+				fs.close();
+				return true;
+			}
+			catch (err:Error)
+			{
+				Ssf2.gameLog("[ColorSheetIO] writePngWithCodeToFile err: " + err);
+			};
+			return false;
+		}
+
+		/**
+		 * Copy PNG file (with embedded SSF2Costume tEXt chunk) to system clipboard as FILE_LIST_FORMAT
+		 * so pasting into Discord uploads the actual PNG file with the embedded code preserved!
+		 */
+		public static function copyPngWithCodeToClipboard(bd:BitmapData, fileName:String, jsonCode:String):Boolean
+		{
+			if (!bd) return false;
+			try
+			{
+				var safeName:String = (fileName && fileName.length > 0) ? fileName : "colorsheet.png";
+				var dir:File = File.documentsDirectory.resolvePath("SSF2 Custom Colors/_clipboard_export");
+				if (!dir.exists) dir.createDirectory();
+				var outFile:File = dir.resolvePath(safeName);
+				if (!writePngWithCodeToFile(bd, outFile, jsonCode)) return false;
+				Clipboard.generalClipboard.clear();
+				Clipboard.generalClipboard.setData(ClipboardFormats.FILE_LIST_FORMAT, [outFile], false);
+				return true;
+			}
+			catch (err:Error)
+			{
+				Ssf2.gameLog("[ColorSheetIO] copyPngWithCodeToClipboard err: " + err);
+			};
+			return false;
 		}
 	}
 }

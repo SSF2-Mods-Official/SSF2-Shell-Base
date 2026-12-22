@@ -19,6 +19,7 @@ package
 		private var m_banana:GameBananaClient;
 		private var m_browsing:Boolean;
 		private var m_installing:Boolean;
+		private var m_scanning:Boolean;
 		private var m_updates:Array;
 		private var m_notifyCls:Class;
 
@@ -31,6 +32,7 @@ package
 			m_banana = null;
 			m_browsing = false;
 			m_installing = false;
+			m_scanning = false;
 			m_updates = [];
 		}
 
@@ -56,7 +58,7 @@ package
 				}
 				catch (err:*)
 				{
-					trace("[event_expansions] hook/patch failed: " + err);
+					dbg("hook/patch failed: " + err);
 				};
 			};
 			/* Play: defer event SWF scan until AFTER_BOOT so Disclaimer stays Responding. */
@@ -113,11 +115,25 @@ package
 				mergeAndPushToMenu();
 				return;
 			};
-			m_loader.scanAndLoad(function ():void
+			if (m_scanning)
 			{
-				mergeAndPushToMenu();
-				dbg("scan complete packs=" + ExpansionEventRegistry.getPackIds().length);
-			});
+				return;
+			};
+			m_scanning = true;
+			try
+			{
+				m_loader.scanAndLoad(function ():void
+				{
+					m_scanning = false;
+					mergeAndPushToMenu();
+					dbg("scan complete packs=" + ExpansionEventRegistry.getPackIds().length);
+				});
+			}
+			catch (scanErr:*)
+			{
+				m_scanning = false;
+				dbg("onAfterBoot scan FAIL: " + scanErr);
+			};
 		}
 
 		/** EventMenu asks for the GameBanana event list; answered async via setDownloadList. */
@@ -500,17 +516,27 @@ package
 		/** Re-read expansions/events after an install so the new pack shows up without a relaunch. */
 		private function rescan():void
 		{
-			if (!m_loader)
+			if (!m_loader || m_scanning)
 			{
 				return;
 			};
+			m_scanning = true;
 			dbg("rescan after install");
-			m_loader.scanAndLoad(function ():void
+			try
 			{
-				mergeAndPushToMenu();
-				pushListToMenu(getEventMenu());
-				dbg("rescan complete packs=" + ExpansionEventRegistry.getPackIds().length);
-			});
+				m_loader.scanAndLoad(function ():void
+				{
+					m_scanning = false;
+					mergeAndPushToMenu();
+					pushListToMenu(getEventMenu());
+					dbg("rescan complete packs=" + ExpansionEventRegistry.getPackIds().length);
+				});
+			}
+			catch (scanErr:*)
+			{
+				m_scanning = false;
+				dbg("rescan FAIL: " + scanErr);
+			};
 		}
 
 		private function onResourceLoaded(ctx:Object):void
@@ -547,7 +573,9 @@ package
 			{
 				if (menu && isEventMenu(menu))
 				{
+					mergeAndPushToMenu();
 					pushListToMenu(menu);
+					rescan();
 					startSeries = m_host ? String(m_host.getSessionFlag(EventSeriesController.FLAG_SERIES_START, null) || "") : "";
 					if (startSeries)
 					{

@@ -99,7 +99,7 @@ package com.mcleodgaming.ssf2.util
          _loc3_ = null;
          try
          {
-            param1.unloadAndStop(true);
+            param1.unloadAndStop(System.totalMemory >= 786432000);
          }
          catch(unloadErr:*)
          {

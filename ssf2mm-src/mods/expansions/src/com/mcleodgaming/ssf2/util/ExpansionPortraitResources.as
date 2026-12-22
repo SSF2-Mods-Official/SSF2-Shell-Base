@@ -88,7 +88,17 @@ package com.mcleodgaming.ssf2.util
          {
             return bitmapDataToStockTempMC(clean,tw,th);
          }
-         return bitmapDataToFittedMC(clean,tw,th,ResourceManager.ALIGN_CENTER);
+         var stockMc:MovieClip = bitmapDataToFittedMC(clean,tw,th,ResourceManager.ALIGN_CENTER);
+         if(Boolean(stockMc) && stockMc.numChildren > 0)
+         {
+            var stockBmp:DisplayObject = stockMc.getChildAt(0);
+            if(Boolean(stockBmp))
+            {
+               stockBmp.x += tw * 0.5;
+               stockBmp.y += th * 0.5;
+            }
+         }
+         return stockMc;
       }
 
       /** PNG loader bitmapData can paint alpha as black — force a transparent buffer. */
@@ -160,8 +170,8 @@ package com.mcleodgaming.ssf2.util
          wrap = new MovieClip();
          bmp = new Bitmap(out);
          bmp.smoothing = true;
-         bmp.x = -targetW * 0.5;
-         bmp.y = -targetH * 0.5;
+         bmp.x = 0;
+         bmp.y = 0;
          wrap.addChild(bmp);
          wrap["__isSelectTemp"] = true;
          GameLog.write("[real_expansions] stock temp via=select_src size=" + int(targetW) + "x" + int(targetH));
@@ -1123,10 +1133,8 @@ package com.mcleodgaming.ssf2.util
          }
          try
          {
-            if(!ResourceManager.getLibraryMC(statsName + "_classic"))
-            {
-               return;
-            }
+            // Bail BEFORE getLibraryMC(statsName + "_classic") — otherwise every Page 2 CSS icon
+            // decode triggers ExpansionPickReady.ensureOnPick("lib-classic") on Training/VS CSS!
             root = classicMapStageRoot();
             if(!root)
             {
@@ -1134,6 +1142,10 @@ package com.mcleodgaming.ssf2.util
             }
             menuMc = findMenuClassicModeClip(root, 0);
             if(!menuMc)
+            {
+               return;
+            }
+            if(!ResourceManager.getLibraryMC(statsName + "_classic"))
             {
                return;
             }

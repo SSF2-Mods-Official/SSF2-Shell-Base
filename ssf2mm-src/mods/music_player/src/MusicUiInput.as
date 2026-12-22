@@ -2,6 +2,8 @@ package
 {
 	import flash.events.Event;
 	import flash.events.KeyboardEvent;
+	import flash.text.TextField;
+	import flash.text.TextFieldType;
 	import ssf2mm.shared.EngineRefs;
 
 	/**
@@ -43,6 +45,12 @@ package
 			m_prevKeys.start = padDown("START");
 		}
 
+		private function isTypingInTextField():Boolean
+		{
+			return Boolean(ui.stage && ui.stage.focus is TextField
+				&& TextField(ui.stage.focus).type == TextFieldType.INPUT);
+		}
+
 		internal function onFrame(e:Event):void
 		{
 			var up:Boolean;
@@ -62,6 +70,11 @@ package
 			right = padDown("RIGHT");
 			ok = padDown("BUTTON2");
 			back = padDown("BUTTON1");
+			if (isTypingInTextField())
+			{
+				latchKeys(up, down, left, right, ok, back);
+				return;
+			};
 			if (ui.m_blockingOverlay)
 			{
 				pollModalNav(up, down, left, right, ok, back);

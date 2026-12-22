@@ -1216,6 +1216,96 @@ def vanilla_launchers(vanilla):
     return sorted(p for p in Path(vanilla).glob("*.exe") if p.name.lower() != "unins000.exe")
 
 
+_DPI_MANIFEST_BYTES = (
+    b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n'
+    b'<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"'
+    b' xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">\r\n'
+    b'  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">\r\n'
+    b'    <security>\r\n'
+    b'      <requestedPrivileges>\r\n'
+    b'        <requestedExecutionLevel level="asInvoker" uiAccess="false"/>\r\n'
+    b'      </requestedPrivileges>\r\n'
+    b'    </security>\r\n'
+    b'  </trustInfo>\r\n'
+    b'  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">\r\n'
+    b'    <application>\r\n'
+    b'      <supportedOS Id="{e2011457-1546-43c5-a5fe-008deee3d3f0}"/>\r\n'
+    b'      <supportedOS Id="{35138b9a-5d96-4fbd-8e2d-a2440225f93a}"/>\r\n'
+    b'      <supportedOS Id="{4a2f28e3-53b9-4441-ba9c-d69d4a4a6e38}"/>\r\n'
+    b'      <supportedOS Id="{1f676c76-80e1-4239-95bb-83d0f6d0da78}"/>\r\n'
+    b'      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>\r\n'
+    b'    </application>\r\n'
+    b'  </compatibility>\r\n'
+    b'  <asmv3:application>\r\n'
+    b'    <asmv3:windowsSettings>\r\n'
+    b'      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>\r\n'
+    b'      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2, PerMonitor</dpiAwareness>\r\n'
+    b'    </asmv3:windowsSettings>\r\n'
+    b'  </asmv3:application>\r\n'
+    b'</assembly>\r\n'
+)
+
+
+def apply_dpi_manifest(exe_path):
+    """Stamp PerMonitorV2 DPI awareness into an AIR launcher's RT_MANIFEST resource (type 24, id 1)."""
+    if sys.platform != "win32":
+        return False
+    exe_path = Path(exe_path)
+    if not exe_path.is_file():
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.windll.kernel32
+        k32.BeginUpdateResourceW.argtypes = [wintypes.LPCWSTR, wintypes.BOOL]
+        k32.BeginUpdateResourceW.restype = wintypes.HANDLE
+        k32.UpdateResourceW.argtypes = [wintypes.HANDLE, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.WORD, wintypes.LPVOID, wintypes.DWORD]
+        k32.UpdateResourceW.restype = wintypes.BOOL
+        k32.EndUpdateResourceW.argtypes = [wintypes.HANDLE, wintypes.BOOL]
+        k32.EndUpdateResourceW.restype = wintypes.BOOL
+        h = k32.BeginUpdateResourceW(str(exe_path), False)
+        if not h:
+            log("dpi manifest skipped (BeginUpdateResourceW failed) %s" % exe_path.name)
+            return False
+        buf = ctypes.create_string_buffer(_DPI_MANIFEST_BYTES, len(_DPI_MANIFEST_BYTES))
+        ok = k32.UpdateResourceW(h, ctypes.cast(24, wintypes.LPCWSTR), ctypes.cast(1, wintypes.LPCWSTR), 1033, buf, len(_DPI_MANIFEST_BYTES))
+        if not k32.EndUpdateResourceW(h, not ok) or not ok:
+            log("dpi manifest failed %s" % exe_path.name)
+            return False
+        log("dpi manifest PerMonitorV2 -> %s" % exe_path.name)
+        return True
+    except Exception as e:
+        log("dpi manifest error %s: %s" % (exe_path.name, e))
+        return False
+
+
+def apply_large_address_aware(exe_path):
+    """Set IMAGE_FILE_LARGE_ADDRESS_AWARE (0x0020) on 32-bit x86 PE binaries so Windows grants 4 GB VA."""
+    exe_path = Path(exe_path)
+    if not exe_path.is_file():
+        return False
+    try:
+        data = bytearray(exe_path.read_bytes())
+        if len(data) < 64 or data[:2] != b"MZ":
+            return False
+        pe_off = struct.unpack_from("<I", data, 0x3C)[0]
+        if pe_off + 24 > len(data) or data[pe_off:pe_off + 4] != b"PE\x00\x00":
+            return False
+        machine, _nsec, _ts, _sym, _nsym, _optsz, chars = struct.unpack_from("<HHIIIHH", data, pe_off + 4)
+        if machine != 0x014C or (chars & 0x0020):
+            return False
+        struct.pack_into("<H", data, pe_off + 22, chars | 0x0020)
+        # Clear OptionalHeader CheckSum if set so loader does not reject modified header
+        if pe_off + 24 + 68 <= len(data):
+            struct.pack_into("<I", data, pe_off + 24 + 64, 0)
+        exe_path.write_bytes(bytes(data))
+        log("large address aware (4GB) -> %s" % exe_path.name)
+        return True
+    except Exception as e:
+        log("large address aware error %s: %s" % (exe_path.name, e))
+        return False
+
+
 def rewrite_extension_ids(path, kept):
     text = read_utf8(path)
     block = ""
@@ -1716,7 +1806,18 @@ def cmd_lite(a):
     if not getattr(a, "out", None):
         raise SystemExit("lite requires --out. It does not clear the output folder")
     cmd_engine(a)
-    dest = replace_ssf2mm(a.out)
+    out = Path(a.out).resolve()
+    dest = replace_ssf2mm(out)
+    for exe in vanilla_launchers(out):
+        apply_dpi_manifest(exe)
+        apply_large_address_aware(exe)
+    apply_large_address_aware(out / "Adobe AIR" / "Versions" / "1.0" / "Resources" / "CaptiveAppEntry.exe")
+    app_xml = out / "META-INF" / "AIR" / "application.xml"
+    if app_xml.is_file():
+        xml_txt = read_utf8(app_xml)
+        if "<requestedDisplayResolution>" not in xml_txt and "</initialWindow>" in xml_txt:
+            xml_txt = xml_txt.replace("</initialWindow>", "  <requestedDisplayResolution>high</requestedDisplayResolution>\n  </initialWindow>", 1)
+            app_xml.write_bytes(xml_txt.encode("utf-8"))
     log("ssf2mm replaced -> %s" % dest)
 
 
@@ -1810,6 +1911,9 @@ def cmd_build(a, engine_only=False):
         for exe in vanilla_launchers(vanilla):
             shutil.copyfile(exe, out / exe.name)
             log("copied %s from the vanilla folder" % exe.name)
+            apply_dpi_manifest(out / exe.name)
+            apply_large_address_aware(out / exe.name)
+        apply_large_address_aware(out / "Adobe AIR" / "Versions" / "1.0" / "Resources" / "CaptiveAppEntry.exe")
         for rel in ASSET_PATHS:
             if not (SHELL / rel).is_file():
                 log("asset missing shell/%s (not copied)" % rel)

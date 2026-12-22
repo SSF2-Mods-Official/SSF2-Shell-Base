@@ -363,6 +363,11 @@ package
 			profile = mod.m_data["profiles"][name];
 			if (name == ControllerProfilesMod.DEFAULT_TAG)
 			{
+				if (key == "keyboard" && ProfileBlobs.isBlankControls(blob["controls"]))
+				{
+					// Never let an all-zero gamepad ControlSettings snapshot wipe Default keyboard controls!
+					return;
+				};
 				writeDefaultBlob(pid, key, blob);
 				if (key == "keyboard")
 				{
@@ -504,6 +509,11 @@ package
 			{
 				slot = ProfileBlobs.seedDefaultProfile(pid);
 				profile["players"][String(pid)] = slot;
+			}
+			else if (!slot["keyboard"] || ProfileBlobs.isBlankControls(slot["keyboard"]["controls"]))
+			{
+				// Auto-heal Default keyboard controls if a previous gamepad session wiped them to all zeros
+				slot["keyboard"] = ProfileBlobs.defaultGameKeyboardBlob(pid);
 			};
 			if (!slot["pads"])
 			{
@@ -520,7 +530,10 @@ package
 			slot = defaultSlot(pid, root);
 			if (key == "keyboard")
 			{
-				slot["keyboard"] = blob;
+				if (blob && !ProfileBlobs.isBlankControls(blob["controls"]))
+				{
+					slot["keyboard"] = blob;
+				};
 			}
 			else
 			{
@@ -546,13 +559,17 @@ package
 					return;
 				};
 				stored = SD["ControlSettings"] ? SD["ControlSettings"]["player" + pid] : null;
-				if (stored)
+				if (stored && !ProfileBlobs.isBlankControls(stored))
 				{
 					controls = ProfileBlobs.copyOut(stored);
 				}
 				else
 				{
 					controls = ProfileBlobs.stockKeyboardControls(pid);
+					if (SD["ControlSettings"])
+					{
+						SD["ControlSettings"]["player" + pid] = ProfileBlobs.copyOut(controls);
+					};
 				};
 				controller["setControls"](controls);
 				// Always force toggles to 0/1 so uncheck applies (missing keys clear).

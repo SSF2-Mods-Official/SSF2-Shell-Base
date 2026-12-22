@@ -5,9 +5,11 @@ package com.mcleodgaming.ssf2.FrayReader
    import com.mcleodgaming.ssf2.engine.HitBoxSprite;
    import com.mcleodgaming.ssf2.engine.InteractiveSprite;
    import com.mcleodgaming.ssf2.util.GameLog;
+   import com.mcleodgaming.ssf2.util.Utils;
    import flash.display.Bitmap;
    import flash.display.BitmapData;
    import flash.display.MovieClip;
+   import flash.display.PixelSnapping;
    import flash.display.Sprite;
    import flash.events.Event;
    import flash.geom.Rectangle;
@@ -226,9 +228,30 @@ package com.mcleodgaming.ssf2.FrayReader
       
       private function onFrame(param1:Event) : void
       {
+         var k:String = null;
+         var bd:BitmapData = null;
          if(!this.m_who.MC.parent && !this.m_who.MC.stage)
          {
             this.m_who.MC.removeEventListener(Event.ENTER_FRAME,this.onFrame);
+            if(this.m_bits)
+            {
+               for(k in this.m_bits)
+               {
+                  bd = this.m_bits[k] as BitmapData;
+                  if(bd)
+                  {
+                     try
+                     {
+                        bd.dispose();
+                     }
+                     catch(dispErr:*)
+                     {
+                     }
+                  }
+               }
+            }
+            this.m_bits = null;
+            this.m_files = null;
             return;
          }
          if(this.m_left <= 0)
@@ -266,7 +289,10 @@ package com.mcleodgaming.ssf2.FrayReader
             this.m_cue = "";
             if(label == "b" || label == "b_air")
             {
-               this.fireShot();
+               if(!this.m_entity.roaMeta || !this.m_entity.roaMeta.projectiles)
+               {
+                  this.fireShot();
+               }
             }
          }
          frayName = FrayAnims.resolve(label);
@@ -294,7 +320,7 @@ package com.mcleodgaming.ssf2.FrayReader
             {
                length = 1;
             }
-            once = this.shouldFinish(label) || label == "jump" || label == "jump_midair";
+            once = this.shouldFinish(label) || label == "jump" || label == "jump_midair" || label == "land" || label == "heavyland";
             index = this.m_tick;
             if(once)
             {
@@ -321,6 +347,7 @@ package com.mcleodgaming.ssf2.FrayReader
          {
             this.m_art.removeChildAt(0);
          }
+         var crisp:Boolean = Utils.isCrispQuality();
          for each(part in pictures)
          {
             data = this.m_bits[part.path] as BitmapData;
@@ -338,12 +365,13 @@ package com.mcleodgaming.ssf2.FrayReader
             holder.rotation = part.rotation;
             holder.mouseEnabled = false;
             holder.mouseChildren = false;
-            bitmap = new Bitmap(data);
+            bitmap = new Bitmap(data,crisp ? PixelSnapping.ALWAYS : PixelSnapping.AUTO,!crisp);
             bitmap.x = 0;
             bitmap.y = 0;
             holder.addChild(bitmap);
             this.m_art.addChild(holder);
          }
+         this.applyRoaActions(label,this.m_tick - 1);
          if(!this.m_said)
          {
             this.m_said = true;
@@ -621,6 +649,18 @@ package com.mcleodgaming.ssf2.FrayReader
       
       private function soundId(param1:String, param2:String) : String
       {
+         var sndMap:Object = this.m_entity && this.m_entity.roaMeta ? this.m_entity.roaMeta.sounds : null;
+         if(sndMap)
+         {
+            if(sndMap[param2])
+            {
+               return String(sndMap[param2]);
+            }
+            if(sndMap[param1])
+            {
+               return String(sndMap[param1]);
+            }
+         }
          if(param2 == "jab1")
          {
             return "lightattack1";
@@ -685,6 +725,80 @@ package com.mcleodgaming.ssf2.FrayReader
             }
          }
          return null;
+      }
+      
+      private function applyRoaActions(param1:String, param2:int) : void
+      {
+         var meta:Object = this.m_entity ? this.m_entity.roaMeta : null;
+         var owner:Object = null;
+         var api:Object = null;
+         var imp:Object = null;
+         var dir:Number = 1;
+         var projList:Array = null;
+         var proj:Object = null;
+         if(!meta)
+         {
+            return;
+         }
+         owner = this.m_who;
+         api = owner && owner.APIInstance ? owner.APIInstance.instance : null;
+         if(!api)
+         {
+            return;
+         }
+         if(meta.impulses && meta.impulses[param1])
+         {
+            imp = meta.impulses[param1];
+            if(int(imp.tick) == param2)
+            {
+               try
+               {
+                  dir = api.isFacingLeft() ? -1 : 1;
+               }
+               catch(dirErr:*)
+               {
+                  dir = 1;
+               }
+               try
+               {
+                  if(imp.vx != null)
+                  {
+                     api.setXSpeed(Number(imp.vx) * dir);
+                  }
+                  if(imp.vy != null)
+                  {
+                     api.setYSpeed(Number(imp.vy));
+                  }
+               }
+               catch(spdErr:*)
+               {
+               }
+            }
+         }
+         if(meta.projectiles)
+         {
+            projList = meta.projectiles as Array;
+            for each(proj in projList)
+            {
+               if(proj && String(proj.label) == param1 && int(proj.fireTick) == param2)
+               {
+                  try
+                  {
+                     if("fireRoaProjectile" in api)
+                     {
+                        api.fireRoaProjectile(String(proj.slot));
+                     }
+                     else if(String(proj.slot) == "nspec")
+                     {
+                        api.fireNeutralSpecial();
+                     }
+                  }
+                  catch(projErr:*)
+                  {
+                  }
+               }
+            }
+         }
       }
       
       private function fireShot() : void

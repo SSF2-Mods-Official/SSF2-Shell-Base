@@ -44,7 +44,7 @@ package com.sbxmod.paletteMaker
 		private static var VanillaSpritesAsset:Class;
 		private static var s_vanillaSpritesCache:Object = null;
 
-		/** All 46 vanilla fighters with real recolors & hand-curated body-part color groups. */
+		/** All 47 vanilla fighters with real recolors & hand-curated body-part color groups. */
 		public static const SUPPORTED_CHARACTERS:Array = [
 			"mario", "luigi", "peach", "bowser", "gigabowser", "yoshi", "wario", "waluigi",
 			"link", "zelda", "sheik", "ganondorf",
@@ -606,7 +606,8 @@ package com.sbxmod.paletteMaker
 					basePrim: gPrim,
 					defTarget: uint(sg.defTarget) & 0x00FFFFFF,
 					members: memCopy,
-					hiddenOnly: (sg.hiddenOnly == true)
+					hiddenOnly: (sg.hiddenOnly == true),
+					sameDefault: (sg.sameDefault == true)
 				});
 			};
 			// Append any user-created custom groups from SharedObject
@@ -1173,11 +1174,7 @@ package com.sbxmod.paletteMaker
 				for (j = 0; j < members.length; j++)
 				{
 					mRgb = uint(members[j]) & 0x00FFFFFF;
-					if (i == flashGroupIdx || (flashRgbSet && flashRgbSet[mRgb]))
-					{
-						lut[mRgb] = 0xFFFF00FF;
-					}
-					else if (swatchOverrides && swatchOverrides[mRgb] !== undefined)
+					if (swatchOverrides && swatchOverrides[mRgb] !== undefined)
 					{
 						lut[mRgb] = uint(swatchOverrides[mRgb]);
 					}
@@ -1185,6 +1182,24 @@ package com.sbxmod.paletteMaker
 					{
 						outRgb = transformRampColor(mRgb, uint(g.basePrim), st.r, st.g, st.b);
 						lut[mRgb] = (alpha255 << 24) | outRgb;
+					};
+				};
+			};
+			if (flashGroupIdx >= 0 && flashGroupIdx < groups.length && groups[flashGroupIdx] && groups[flashGroupIdx].members is Array)
+			{
+				var flashMems:Array = groups[flashGroupIdx].members as Array;
+				for (j = 0; j < flashMems.length; j++)
+				{
+					lut[uint(flashMems[j]) & 0x00FFFFFF] = 0xFFFF00FF;
+				};
+			};
+			if (flashRgbSet != null)
+			{
+				for (var fk:* in flashRgbSet)
+				{
+					if (flashRgbSet[fk])
+					{
+						lut[uint(fk) & 0x00FFFFFF] = 0xFFFF00FF;
 					};
 				};
 			};

@@ -1,6 +1,9 @@
 package
 {
 	import flash.display.Sprite;
+	import flash.net.registerClassAlias;
+
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * 0.9b characters and stages. Character Ext/API live in this mod. Engine
@@ -26,6 +29,18 @@ package
 				};
 			}
 			catch (_:*)
+			{
+			};
+			try
+			{
+				var mpCls:Class = EngineRefs.ssf2("platforms.MovingPlatform") as Class;
+				if (mpCls)
+				{
+					registerClassAlias("DynamicPlatform", mpCls);
+					EngineRefs.gameLog("[v09b] alias DynamicPlatform->MovingPlatform");
+				};
+			}
+			catch (aliasErr:*)
 			{
 			};
 			V09bSsf2EventInject.install(host);

@@ -195,6 +195,16 @@ package
 			{
 				return false;
 			};
+			if (("isPortedStage" in mc) && mc.isPortedStage)
+			{
+				mc.v09b_frame_failed = true;
+				return false;
+			};
+			if (mc.loaderInfo && mc.loaderInfo.applicationDomain && mc.loaderInfo.applicationDomain.hasDefinition("StagePackRuntime"))
+			{
+				mc.v09b_frame_failed = true;
+				return false;
+			};
 			ok = V09bFrame.read(mc);
 			if (!ok)
 			{
@@ -207,6 +217,10 @@ package
 		public static function dress(resource:*, clip:MovieClip):void
 		{
 			if (!resource || !resource.MC)
+			{
+				return;
+			};
+			if (("getProp" in resource.MC) && !("cameraParameters" in resource.MC) && !("stageMusic" in resource.MC))
 			{
 				return;
 			};
@@ -287,6 +301,25 @@ package
 			if (raw.height_override !== undefined)
 			{
 				out.height = raw.height_override;
+			};
+			var mainCls:* = EngineRefs.Main;
+			var mainW:Number = (mainCls && Number(mainCls["Width"]) > 0) ? Number(mainCls["Width"]) : 640;
+			var mainH:Number = (mainCls && Number(mainCls["Height"]) > 0) ? Number(mainCls["Height"]) : 360;
+			var targetAspect:Number = mainW / mainH;
+			if (Number(out.width) > 0 && Number(out.height) > 0)
+			{
+				var curAspect:Number = Number(out.width) / Number(out.height);
+				if (Math.abs(curAspect - targetAspect) > 0.02)
+				{
+					if (curAspect < targetAspect)
+					{
+						out.width = Math.round(Number(out.height) * targetAspect);
+					}
+					else
+					{
+						out.height = Math.round(Number(out.width) / targetAspect);
+					};
+				};
 			};
 			if (backgroundLocked())
 			{

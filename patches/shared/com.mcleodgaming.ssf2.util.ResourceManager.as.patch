@@ -1,7 +1,7 @@
 # com/mcleodgaming/ssf2/util/ResourceManager.as
 ## class header
 ## why: expansion state (slots, costumes, stock/PA art, announcer, nudges) + plaintext manifest (no Utils.d decrypt)
-@@ 12 1 c7570dde85fbc2c1 11
+@@ 12 1 c7570dde85fbc2c1 12
 +   import com.mcleodgaming.ssf2.*;
 +   import com.mcleodgaming.ssf2.api.*;
 +   import com.mcleodgaming.ssf2.controllers.*;
@@ -12,6 +12,7 @@
 +   import flash.filesystem.*;
 +   import flash.media.*;
 +   import flash.system.*;
++   import flash.utils.*;
 +
 @@ 21 0 da39a3ee5e6b4b0d 4
 =15
@@ -349,16 +350,36 @@
 @@ 131 1 4226603d40516a19 2
 +               _loc2_ = 0;
 +               while(_loc2_ < _loc3_.movieclips.length)
-@@ 133 1 7e21cfb07deb3e8e 2
-+                  ResourceManager.getLibraryClass(_loc3_.movieclips[_loc2_]);
+@@ 133 1 7e21cfb07deb3e8e 12
++                  if(Boolean(param1.MC) && Boolean(param1.MC.loaderInfo) && Boolean(param1.MC.loaderInfo.applicationDomain) && param1.MC.loaderInfo.applicationDomain.hasDefinition(_loc3_.movieclips[_loc2_]))
+=196
++                     ResourceManager.resourceCache[_loc3_.movieclips[_loc2_]] = {
++                        "ref":param1.MC.loaderInfo.applicationDomain.getDefinition(_loc3_.movieclips[_loc2_]) as Class,
++                        "src":param1.ID
++                     };
+=198
++                  else
+=196
++                     ResourceManager.getLibraryClass(_loc3_.movieclips[_loc2_]);
+=198
 +                  _loc2_++;
 @@ 136 1 d173c2314ec8ed43 1
 +            if(Boolean(_loc3_.sounds))
 @@ 138 1 61586500a0625414 2
 +               _loc2_ = 0;
 +               while(_loc2_ < _loc3_.sounds.length)
-@@ 140 1 4fba9ae988a91a2f 2
-+                  ResourceManager.getLibraryClass(_loc3_.sounds[_loc2_]);
+@@ 140 1 4fba9ae988a91a2f 12
++                  if(Boolean(param1.MC) && Boolean(param1.MC.loaderInfo) && Boolean(param1.MC.loaderInfo.applicationDomain) && param1.MC.loaderInfo.applicationDomain.hasDefinition(_loc3_.sounds[_loc2_]))
+=196
++                     ResourceManager.resourceCache[_loc3_.sounds[_loc2_]] = {
++                        "ref":param1.MC.loaderInfo.applicationDomain.getDefinition(_loc3_.sounds[_loc2_]) as Class,
++                        "src":param1.ID
++                     };
+=198
++                  else
+=196
++                     ResourceManager.getLibraryClass(_loc3_.sounds[_loc2_]);
+=198
 +                  _loc2_++;
 ## public static function isRequiredResourceType(_:int) : Boolean
 ## why: expansions: treat CHARACTER_EXPANSION/STAGE_EXPANSION resources as required so they load at boot
@@ -409,13 +430,30 @@
 +               if(false) GameLog.write("[ResourceManager] Unloaded resource: " + resource.ID);
 ## public static function shouldDropResource(_:Resource) : Boolean
 ## why: memory: flush may drop character/stage/music except menuBackgroundPin
-@@ 238 0 da39a3ee5e6b4b0d 42
+@@ 238 0 da39a3ee5e6b4b0d 59
 +      public static function shouldDropResource(param1:Resource) : Boolean
 =53
 +         var pin:String = null;
++         var fn:String = null;
 +         if(!param1 || !param1.ID)
 =66
 +            return false;
+=69
++         if(param1.ID == "bgm_kkcruisin" || param1.ID.indexOf("menu_") == 0 || param1.ID.indexOf("bgm_menu") == 0)
+=66
++            return false;
+=69
++         if(param1.Type == Resource.MUSIC && System.totalMemory < 786432000)
+=66
++            return false;
+=69
++         if(param1.Type == Resource.MUSIC && param1.FileName != null)
+=66
++            fn = param1.FileName.toLowerCase();
++            if(fn.length >= 4 && (fn.lastIndexOf(".mp3") == fn.length - 4 || fn.lastIndexOf(".ogg") == fn.length - 4 || fn.lastIndexOf(".wav") == fn.length - 4))
+=130
+=530
+=135
 =69
 +         if(param1.Type != Resource.CHARACTER && param1.Type != Resource.STAGE && param1.Type != Resource.MUSIC)
 =66
@@ -454,15 +492,29 @@
 =15
 ## public static function flushUnusedResources() : void
 ## why: memory: flush through shouldDropResource and log the dropped count to game.log
-@@ 240 0 da39a3ee5e6b4b0d 1
+@@ 240 0 da39a3ee5e6b4b0d 5
 +         var _loc0_:int = 0;
++         if(System.totalMemory < 786432000)
+=66
+=155
+=69
 @@ 244 1 9d68f5c2bfa71be9 1
 +            if(ResourceManager.shouldDropResource(resource))
 @@ 246 0 da39a3ee5e6b4b0d 1
 +               if(false) GameLog.write("[ResourceManager] Unloaded resource: " + resource.ID);
 @@ 248 1 fa6a97f595f63d7c 1
 +               _loc0_++;
-@@ 251 0 da39a3ee5e6b4b0d 1
+@@ 251 0 da39a3ee5e6b4b0d 11
++         if(_loc0_ > 0)
+=66
++            try
+=130
++               System.gc();
+=135
++            catch(gcErr:*)
+=130
+=135
+=69
 +         GameLog.write("[ResourceManager] flush dropped=" + _loc0_);
 ## public static function flushLoadQueue() : void
 ## why: write load-queue removals to game.log
@@ -485,7 +537,9 @@
 +         ModHost.door(ModPatches.EXPANSION_RM,["checkMissingEmptyFrameOnes"],null);
 ## public static function load(_:Object) : void
 ## why: flushUnused load option, RESOURCE_POOL_READY hook, missing-frame check, game.log, music for loaded expansion stages
-@@ 292 1 63ddd29ab4625813 8
+@@ 292 1 63ddd29ab4625813 10
++         var _perfT0_:int = getTimer();
++         GameLog.write("[match_perf] load start q=" + ResourceManager.queue.length);
 +         if(Boolean(options) && Boolean(options.flushUnused))
 =66
 +            ResourceManager.flushUnusedResources();
@@ -494,7 +548,8 @@
 =66
 +            ResourceManager.unloadOldResources();
 =69
-@@ 317 0 da39a3ee5e6b4b0d 1
+@@ 317 0 da39a3ee5e6b4b0d 2
++                  GameLog.write("[match_perf] load done ms=" + (getTimer() - _perfT0_));
 +                  ModHost.runHook(ModHooks.RESOURCE_POOL_READY,{"multimode":true});
 @@ 319 0 da39a3ee5e6b4b0d 1
 +                     checkMissingEmptyFrameOnes();
@@ -503,6 +558,15 @@
 @@ 326 2 f44a6dad0a027193 2
 +               if(false) GameLog.write("[ResourceManager] Started loading resource: ",ResourceManager.queue[i].ID);
 +               if(Boolean(ResourceManager.queue[i].Loaded) && (ResourceManager.queue[i].Type === Resource.STAGE || ResourceManager.queue[i].Type === Resource.STAGE_EXPANSION))
+@@ 333 1 520f62676eb74322 8
+=490
+=130
++               checkFinished();
+=135
+=440
+=130
++               ResourceManager._isFinishedInterval = setInterval(checkFinished,16);
+=135
 ## public static function checkMusicToLoad(_:Resource) : void
 ## why: expansion stages: pick music for STAGE_EXPANSION too; drop dead 'if(false && ...)' block
 @@ 354 1 9fa366eca2051561 0
@@ -611,15 +675,15 @@
 +            if(Boolean(expansionChars) && expansionChars.length > 0)
 =130
 +               if(Boolean(expansionChars[0]) && Boolean(expansionChars[0]["cData"]) && Boolean(expansionChars[0]["cData"]["statsName"]))
-+               {
+=132
 +                  for(j = m_expansionData.length - 1; j >= 0; j--)
-+                  {
+=196
 +                     if(Boolean(m_expansionData[j]) && m_expansionData[j].length > 0 && Boolean(m_expansionData[j][0]) && Boolean(m_expansionData[j][0]["cData"]) && m_expansionData[j][0]["cData"]["statsName"] == expansionChars[0]["cData"]["statsName"])
-+                     {
+=377
 +                        m_expansionData.splice(j,1);
-+                     }
-+                  }
-+               }
+=379
+=198
+=134
 +               m_expansionData.push(new Vector.<Object>());
 +               j = 0;
 +               while(j < expansionChars.length)
@@ -778,35 +842,35 @@
 =132
 =134
 +               if(res.Type === Resource.CHARACTER_EXPANSION)
-+               {
+=132
 +                  try
-+                  {
+=196
 +                     for(expIdx = 0; expIdx < m_expansionData.length; expIdx++)
-+                     {
+=377
 +                        expVec = m_expansionData[expIdx];
 +                        if(!expVec)
-+                        {
+=383
 +                           continue;
-+                        }
+=389
 +                        for(expEntryIdx = 0; expEntryIdx < expVec.length; expEntryIdx++)
-+                        {
+=383
 +                           expItem = expVec[expEntryIdx];
 +                           if(Boolean(expItem) && Boolean(expItem["cData"]) && expItem["cData"]["statsName"] == res.ID)
-+                           {
+=386
 +                              delete expItem["cData"]["classAPI"];
 +                              delete expItem["aData"];
 +                              delete expItem["pData"];
 +                              delete expItem["iData"];
-+                           }
-+                        }
-+                     }
+=388
+=389
+=379
 +                     Stats.clearStats(res.ID);
 +                     Stats.syncExpansionsFromResources();
-+                  }
+=198
 +                  catch(expClearErr:*)
-+                  {
-+                  }
-+               }
+=196
+=198
+=134
 =135
 @@ 648 3 8177eb7f2dbf0832 3
 +            ResourceManager.resources[_loc4_] = null;
@@ -817,7 +881,7 @@
 @@ 654 1 19805db259e6bf3f 2
 +                  ResourceManager.resourceCache[_loc2_] = null;
 +                  delete ResourceManager.resourceCache[_loc2_];
-@@ 661 0 da39a3ee5e6b4b0d 9
+@@ 661 0 da39a3ee5e6b4b0d 8
 +            for(_loc2_ in ResourceManager.resourceCache)
 =130
 +               if(Boolean(ResourceManager.resourceCache[_loc2_]) && ResourceManager.resourceCache[_loc2_].src === res.ID)
@@ -826,7 +890,6 @@
 =134
 =135
 +            GameLog.write("[ResourceManager] drop id=" + res.ID + " flashBefore=" + (flashBefore >> 20) + " flashAfter=" + (System.totalMemory >> 20) + " parent=" + parented + " kids=" + kids + " cache=" + cacheLeft);
-+            setTimeout(ResourceManager.collectUnloaded,1,res.ID,flashBefore);
 @@ 662 0 da39a3ee5e6b4b0d 35
 =55
 =15
@@ -865,7 +928,7 @@
 +         GameLog.write("[ResourceManager] drop settled id=" + param1 + " flashBefore=" + (param2 >> 20) + " flashSettled=" + (System.totalMemory >> 20) + " loadedChars=" + _loc3_ + " poolMovies=" + _loc4_ + " cacheKeys=" + _loc5_);
 ## private static function unloadOldestDroppableStage() : Boolean
 ## why: menu BG pin: localhost STAGE_LIMIT=1 must not unload menuBackgroundPin
-@@ 676 0 da39a3ee5e6b4b0d 27
+@@ 676 0 da39a3ee5e6b4b0d 52
 +      private static function unloadOldestDroppableStage() : Boolean
 =53
 +         var pin:String = null;
@@ -893,19 +956,56 @@
 +         return false;
 =55
 =15
++      private static function unloadOldestDroppableMusic() : Boolean
+=53
++         var nowId:String = null;
++         var res:Resource = null;
+=123
++         try
+=66
++            nowId = String(ModHost.getSessionFlag("music_player.now_id","") || "");
+=69
++         catch(mpErr:*)
+=66
++            nowId = "";
+=69
++         while(i < ResourceManager.resources.length)
+=66
++            res = ResourceManager.resources[i];
++            if(Boolean(res) && res.Type == Resource.MUSIC && Boolean(res.MC) && res.ID != "bgm_kkcruisin" && !(nowId.length > 0 && res.ID == nowId) && !Boolean(ResourceManager.queueHash[res.ID]))
+=130
++               ResourceManager.unloadResource(res);
++               return true;
+=135
++            i++;
+=69
++         return false;
+=55
 ## private static function unloadOldResources() : void
 ## why: memory: raise localhost character cache to 6 and unload in a while loop until each type is under its cap
-@@ 679 1 93b0119c794b106a 1
+@@ 679 1 93b0119c794b106a 3
 +         var CHARACTER_LIMIT:int = !Main.LOCALHOST ? 12 : 6;
++         var _stageCap_:int = !Main.LOCALHOST ? 10 : (System.totalMemory < 629145600 ? 2 : 1);
++         var _musicCap_:int = !Main.LOCALHOST ? 16 : 4;
+@@ 685 0 da39a3ee5e6b4b0d 4
++            if(ResourceManager.resources[i].Type == Resource.MUSIC && !Boolean(ResourceManager.resources[i].MC))
+=130
++               continue;
+=135
 @@ 703 1 62f0493b25dacc2b 1
-+                  while(totals[key] > STAGE_LIMIT)
++                  while(totals[key] > _stageCap_)
 @@ 705 1 2c04e48bb0122649 4
 +                     if(!ResourceManager.unloadOldestDroppableStage())
 =132
 =844
 =134
 @@ 710 1 df1e5bc9f026d83d 1
-+                  while(totals[key] > MUSIC_LIMIT)
++                  while(totals[key] > _musicCap_)
+@@ 712 1 1f8852c533becaad 4
++                     if(!ResourceManager.unloadOldestDroppableMusic())
+=377
+=844
+=379
 ## private static function promoteResource(_:Resource) : void
 ## why: fix decompile/vanilla bug: 'return' made promoteResource a no-op; 'break' lets it reorder
 @@ 727 1 705c9a146d96af2e 1
@@ -965,8 +1065,15 @@
 =66
 +            return _loc0_;
 =69
-@@ 751 1 6412b76fb401e2a4 41
-+            _loc2_ = new myClass() as MovieClip;
+@@ 751 1 6412b76fb401e2a4 48
++            try
+=130
++               _loc2_ = new myClass() as MovieClip;
+=135
++            catch(_mcErr:*)
+=130
++               _loc2_ = null;
+=135
 +            if(Boolean(_loc2_))
 =130
 +               return _loc2_;

@@ -1,0 +1,12 @@
+# com/mcleodgaming/ssf2/audio/SoundObject.as
+## public function play(_:Sound, _:Number, _:String) : void
+## why: TODO
+@@ 108 1 a6c53275e68d32de 8
++            try
+=101
++               this.m_channel = this.m_sound.play(0,0,new SoundTransform(this.m_volume));
+=103
++            catch(_sndErr:*)
+=101
++               this.m_channel = null;
+=103

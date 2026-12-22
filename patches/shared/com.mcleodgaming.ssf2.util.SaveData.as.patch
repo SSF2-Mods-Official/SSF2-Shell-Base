@@ -13,11 +13,30 @@
 +      public static var rumbleEnabled:Object = null;
 =17
 ## public static function initializeSaveData(_:Boolean = true) : void
-## why: controller fixes: apply saved rumble setting to Gamepad at startup
+## why: crispness: one-time migration to crisp pixel-art gameplay default
 @@ 92 1 285f196ab995c9a4 0
-@@ 94 0 da39a3ee5e6b4b0d 1
+@@ 94 0 da39a3ee5e6b4b0d 16
++         if(Boolean(m_localObject.game))
+=75
++            if(!m_localObject.game.once)
+=77
++               m_localObject.game.once = {};
+=79
++            if(!m_localObject.game.once.crispPixelDefaultV1)
+=77
++               m_localObject.game.once.crispPixelDefaultV1 = true;
++               if(Boolean(m_localObject.game.quality))
+=105
++                  m_localObject.game.quality.display_quality = "crisp";
+=177
+=79
+=80
 +         Gamepad.setGlobalRumbleEnabled(Boolean(SaveData.getRumbleEnabled(1)) || Boolean(SaveData.getRumbleEnabled(2)) || Boolean(SaveData.getRumbleEnabled(3)) || Boolean(SaveData.getRumbleEnabled(4)));
 @@ 221 4 7df840fbb0b72a25 0
+## public static function eraseGame() : void
+## why: TODO
+@@ 253 1 daafcf949e95f91c 1
++         Main.applyDisplayQuality(false);
 ## public static function saveGame() : void
 ## why: compile fix for decompiled int cast; mods: SAVE_WRITE hook
 @@ 262 1 27984c49a67bbe83 1
@@ -97,6 +116,10 @@
 @@ 343 0 da39a3ee5e6b4b0d 2
 +         ModHost.runHook(ModHooks.SAVE_LOAD,{"saveFile":m_currentSaveFileName});
 +         ModHost.runHook(ModHooks.CONFIG_LOADED,{"source":"save"});
+## public static function importSaveData(_:String, _:DataSettings = null) : Boolean
+## why: TODO
+@@ 737 1 daafcf949e95f91c 1
++         Main.applyDisplayQuality(false);
 ## public static function getRumbleEnabled(_:int = 1) : Boolean
 ## why: controller fixes: per-player rumble get/set; mods: ModEnabled map stored in save options
 @@ 1361 0 da39a3ee5e6b4b0d 79

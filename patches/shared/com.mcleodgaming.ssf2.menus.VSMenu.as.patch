@@ -1,4 +1,21 @@
 # com/mcleodgaming/ssf2/menus/VSMenu.as
+## override public function reset() : void
+## why: 8-player VS CSS defaulting to 4 visible slots with +/- CPU controls
+@@ 68 0 da39a3ee5e6b4b0d 2
++         this.m_playerLimit = 8;
++         this.m_visibleSlots = 4;
+@@ 69 0 da39a3ee5e6b4b0d 11
++         if(Boolean(this.m_game) && Boolean(this.m_game.PlayerSettings))
+=22
++            for(var _p8:int = 4; _p8 < this.m_game.PlayerSettings.length; _p8++)
+=78
++               this.m_game.PlayerSettings[_p8].exist = false;
++               this.m_game.PlayerSettings[_p8].human = false;
++               this.m_game.PlayerSettings[_p8].name = null;
+=81
++            this.updateDisplay();
++            this.syncVisibleSlotsFromGame();
+=25
 ## override public function backMain_CLICK(_:MouseEvent) : void
 ## why: VSMenu: null-guard m_game when leaving back to main menu
 @@ 74 1 1c8fdf67686f633d 1

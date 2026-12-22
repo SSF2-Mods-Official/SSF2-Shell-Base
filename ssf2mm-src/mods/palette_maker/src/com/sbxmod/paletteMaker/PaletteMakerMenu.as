@@ -6,7 +6,10 @@ package com.sbxmod.paletteMaker
 	import flash.utils.getTimer;
 	import flash.utils.setTimeout;
     import flash.display.MovieClip;
+    import flash.filters.GlowFilter;
     import flash.text.TextField;
+    import flash.text.TextFieldAutoSize;
+    import flash.text.TextFormat;
     import flash.events.FocusEvent;
     import flash.geom.Rectangle;
     import flash.geom.Point;
@@ -52,6 +55,10 @@ package com.sbxmod.paletteMaker
 		/** Stage select Attack while the studio is choosing a stage. */
 		public static function onStudioStageSelect(ctx:Object):void
 		{
+			if (SimplePaletteView.handleSimpleStageSelect(ctx))
+			{
+				return;
+			};
 			var menu:PaletteMakerMenu;
 			var stageId:String;
 			menu = Ssf2.MenuController.paletteMakerMenu as PaletteMakerMenu;
@@ -172,6 +179,7 @@ package com.sbxmod.paletteMaker
 		private var saturationArrowStartY:Number;
 		private var alphaArrowStartX:Number;
 		private var alphaArrowStartY:Number;
+		private var simpleView:SimplePaletteView = null;
 		
         public function PaletteMakerMenu()
         {
@@ -225,12 +233,296 @@ package com.sbxmod.paletteMaker
         {
         	try
         	{
-        		showStudio();
+        		if (!statsName || statsName.length == 0)
+        		{
+        			statsName = "mario";
+        		};
+        		if (SimplePaletteData.isSupported(statsName))
+        		{
+        			showSimpleMode();
+        			return;
+        		};
+        		showNotReadyPopup(statsName);
+        		statsName = null;
         	}
         	catch (err:*)
         	{
         		PaletteGuard.fail("menu show", err);
         		throw err;
+        	};
+        }
+
+        private function showNotReadyPopup(charId:String):void
+        {
+        	var root:* = Ssf2.Main ? Ssf2.Main.Root : null;
+        	if (!root)
+        	{
+        		Ssf2.MultiplayerManager.notify("Not ready yet!");
+        		return;
+        	};
+        	var old:DisplayObject = root.getChildByName("simpleNotReadyPopup");
+        	if (old && old.parent) old.parent.removeChild(old);
+
+        	var theme:Object = SimplePaletteData.getCurrentTheme();
+        	var w:Number = Ssf2.Main.Width;
+        	var h:Number = Ssf2.Main.Height;
+        	var dispName:String = PaletteMakerUtils.displayNameFor(charId);
+        	if (!dispName || dispName.length == 0) dispName = charId ? charId.toUpperCase() : "This fighter";
+
+        	var pop:Sprite = new Sprite();
+        	pop.name = "simpleNotReadyPopup";
+
+        	var backdrop:Sprite = new Sprite();
+        	backdrop.graphics.beginFill(0x000000, 0.62);
+        	backdrop.graphics.drawRect(0, 0, w, h);
+        	backdrop.graphics.endFill();
+        	pop.addChild(backdrop);
+
+        	var pw:Number = 286;
+        	var ph:Number = 110;
+        	var panel:Sprite = new Sprite();
+        	panel.x = Math.round((w - pw) * 0.5);
+        	panel.y = Math.round((h - ph) * 0.5);
+        	panel.graphics.beginFill(theme.barBot, 0.97);
+        	panel.graphics.lineStyle(2, 0x000000, 1);
+        	panel.graphics.drawRoundRect(0, 0, pw, ph, 7, 7);
+        	panel.graphics.endFill();
+        	panel.graphics.lineStyle(1.5, theme.accent, 0.9);
+        	panel.graphics.drawRoundRect(1.5, 1.5, pw - 3, ph - 3, 6, 6);
+        	pop.addChild(panel);
+
+        	var outline:GlowFilter = new GlowFilter(0x000000, 1.0, 2.4, 2.4, 8, 1);
+
+        	var titleTf:TextField = new TextField();
+        	titleTf.autoSize = TextFieldAutoSize.LEFT;
+        	titleTf.selectable = false;
+        	titleTf.mouseEnabled = false;
+        	titleTf.defaultTextFormat = new TextFormat("_sans", 12, 0xFFFFFF, true);
+        	titleTf.filters = [outline];
+        	titleTf.text = dispName.toUpperCase() + " — NOT READY YET";
+        	titleTf.x = Math.round((pw - titleTf.width) * 0.5);
+        	titleTf.y = 16;
+        	panel.addChild(titleTf);
+
+        	var bodyTf:TextField = new TextField();
+        	bodyTf.autoSize = TextFieldAutoSize.LEFT;
+        	bodyTf.selectable = false;
+        	bodyTf.mouseEnabled = false;
+        	bodyTf.defaultTextFormat = new TextFormat("_sans", 10, 0xE2E8F0, true);
+        	bodyTf.filters = [outline];
+        	bodyTf.text = "Custom Colors is currently available for the vanilla roster.";
+        	bodyTf.x = Math.round((pw - bodyTf.width) * 0.5);
+        	bodyTf.y = 42;
+        	panel.addChild(bodyTf);
+
+        	var okBtn:Sprite = new Sprite();
+        	okBtn.buttonMode = true;
+        	okBtn.useHandCursor = true;
+        	okBtn.graphics.beginFill(theme.boxSel, 1);
+        	okBtn.graphics.lineStyle(1.5, 0x000000, 1);
+        	okBtn.graphics.drawRoundRect(0, 0, 76, 24, 4, 4);
+        	okBtn.graphics.endFill();
+        	okBtn.graphics.lineStyle(1, theme.accent, 0.9);
+        	okBtn.graphics.drawRoundRect(1, 1, 74, 22, 3, 3);
+        	var okTf:TextField = new TextField();
+        	okTf.autoSize = TextFieldAutoSize.LEFT;
+        	okTf.selectable = false;
+        	okTf.mouseEnabled = false;
+        	okTf.defaultTextFormat = new TextFormat("_sans", 10, 0xFFFFFF, true);
+        	okTf.filters = [outline];
+        	okTf.text = "OK";
+        	okTf.x = Math.round((76 - okTf.width) * 0.5);
+        	okTf.y = Math.round((24 - okTf.height) * 0.5);
+        	okBtn.addChild(okTf);
+        	okBtn.x = Math.round((pw - 76) * 0.5);
+        	okBtn.y = 74;
+        	panel.addChild(okBtn);
+
+        	var padReady:Boolean = false;
+        	var onPadTick:Function = function(ev:Event):void
+        	{
+        		if (!pop.parent)
+        		{
+        			pop.removeEventListener(Event.ENTER_FRAME, onPadTick);
+        			return;
+        		};
+        		var SaveData:* = Ssf2.SaveData;
+        		if (!SaveData || !SaveData.Controllers) return;
+        		var pads:* = SaveData.Controllers;
+        		var anyDown:Boolean = false;
+        		for (var pi:int = 0; pi < pads.length; pi++)
+        		{
+        			var p:* = pads[pi];
+        			if (!p) continue;
+        			if (p.IsDown(p._BUTTON1) || p.IsDown(p._BUTTON2) || p.IsDown(p._START))
+        			{
+        				anyDown = true;
+        				break;
+        			};
+        		};
+        		if (!padReady)
+        		{
+        			if (!anyDown) padReady = true;
+        			return;
+        		};
+        		if (anyDown)
+        		{
+        			closeFn(null);
+        		};
+        	};
+        	var closeFn:Function = function(e:Event = null):void
+        	{
+        		pop.removeEventListener(Event.ENTER_FRAME, onPadTick);
+        		if (pop.parent) pop.parent.removeChild(pop);
+        		try { Ssf2.SoundQueue.instance.playSoundEffect("menu_back"); } catch (sfx:*) {};
+        		exitSimpleMode();
+        	};
+        	pop.addEventListener(Event.ENTER_FRAME, onPadTick);
+        	backdrop.addEventListener(MouseEvent.CLICK, closeFn);
+        	okBtn.addEventListener(MouseEvent.CLICK, closeFn);
+
+        	root.addChild(pop);
+        	try { Ssf2.SoundQueue.instance.playSoundEffect("menu_error"); } catch (err2:*) {};
+        }
+
+        private function showSimpleMode():void
+        {
+        	try
+        	{
+        		PaletteMakerUtils.showPaletteMakerLoadingScreen(statsName, false);
+        	}
+        	catch (lsErr:*)
+        	{
+        	};
+        	try
+        	{
+        		if (Ssf2.MenuController && Ssf2.MenuController.vaultMenu)
+        		{
+        			Ssf2.MenuController.vaultMenu.removeSelf();
+        		};
+        	}
+        	catch (vaultErr:Error)
+        	{
+        	};
+        	destroySimpleView();
+        	simpleView = new SimplePaletteView(statsName, exitSimpleMode);
+        	super.show();
+        	if (m_subMenu)
+        	{
+        		m_subMenu.visible = false;
+        	};
+        	m_container.addChild(simpleView);
+        	sessionActive = true;
+        	try
+        	{
+        		Ssf2.SoundQueue.instance.playSoundEffect("menu_select");
+        	}
+        	catch (sfxErr:*)
+        	{
+        	};
+        }
+
+        private function destroySimpleView():void
+        {
+        	if (simpleView)
+        	{
+        		try
+        		{
+        			simpleView.dispose();
+        		}
+        		catch (dErr:*)
+        		{
+        		};
+        		if (simpleView.parent)
+        		{
+        			simpleView.parent.removeChild(simpleView);
+        		};
+        		simpleView = null;
+        	};
+        	if (m_subMenu)
+        	{
+        		m_subMenu.visible = true;
+        	};
+        }
+
+        public function switchSimpleCharacter(newStatsName:String):void
+        {
+        	if (!newStatsName || newStatsName.length == 0) return;
+        	statsName = newStatsName;
+        	destroySimpleView();
+        	simpleView = new SimplePaletteView(statsName, exitSimpleMode);
+        	if (m_subMenu)
+        	{
+        		m_subMenu.visible = false;
+        	};
+        	m_container.addChild(simpleView);
+        	sessionActive = true;
+        }
+
+        public function startSimpleUniqueScan(charName:String, paDisplay:DisplayObject = null, fallbackColors:Array = null):Boolean
+        {
+        	statsName = charName;
+        	suppressUniqueSpriteNotify = true;
+        	if (paDisplay)
+        	{
+        		PixelArt = paDisplay as MovieClip;
+        	};
+        	currentPaletteData = null;
+        	try
+        	{
+        		var baseCostume:Object = Ssf2.ResourceManager.getCostume(charName, 0);
+        		if (!baseCostume) baseCostume = Ssf2.ResourceManager.getCostume(charName, null);
+        		if (baseCostume)
+        		{
+        			currentPaletteData = Ssf2.Utils.cloneObject(baseCostume);
+        		};
+        	}
+        	catch (cErr:*)
+        	{
+        	};
+        	if ((!currentPaletteData || (!currentPaletteData.paletteSwap && !currentPaletteData.paletteSwapPA)) && fallbackColors && fallbackColors.length > 0)
+        	{
+        		var argbList:Array = [];
+        		for (var fi:int = 0; fi < fallbackColors.length; fi++)
+        		{
+        			argbList.push(0xFF000000 | (uint(fallbackColors[fi]) & 0x00FFFFFF));
+        		};
+        		currentPaletteData = {
+        			paletteSwap: { colors: argbList, replacements: argbList.concat() },
+        			paletteSwapPA: { colors: argbList.concat(), replacements: argbList.concat() }
+        		};
+        	};
+        	var needsStep:Boolean = beginStudioUniqueSpriteScan(false);
+        	if (!needsStep && (!uniquePaCoverCache || uniquePaCoverCache.length == 0))
+        	{
+        		needsStep = beginStudioUniqueSpriteScan(true);
+        	};
+        	return needsStep;
+        }
+
+        public function stepSimpleUniqueScan(budgetMs:int = 25):Boolean
+        {
+        	return stepStudioUniqueSpriteScan(budgetMs);
+        }
+
+        public function getSimpleUniqueCover():Array
+        {
+        	return uniquePaCoverCache ? uniquePaCoverCache.concat() : [];
+        }
+
+        private function exitSimpleMode():void
+        {
+        	destroySimpleView();
+        	sessionActive = false;
+        	statsName = null;
+        	Ssf2.MenuController.disposeAllMenus(true);
+        	Ssf2.MenuController.vaultMenu.show();
+        	try
+        	{
+        		Ssf2.SoundQueue.instance.playSoundEffect("menu_back");
+        	}
+        	catch (sfxErr:*)
+        	{
         	};
         }
 
@@ -336,6 +628,11 @@ package com.sbxmod.paletteMaker
 
         override public function makeEvents():void
         {
+            if (simpleView != null)
+            {
+                super.makeEvents();
+                return;
+            };
             if (m_showCount == 0)
             {
                 findSubMenuButtons();
@@ -388,6 +685,18 @@ package com.sbxmod.paletteMaker
 
         override public function killEvents():void
         {
+            if (simpleView != null)
+            {
+                if (simpleView.isSuspendedForOverlay())
+                {
+                    super.killEvents();
+                    return;
+                };
+                destroySimpleView();
+                super.killEvents();
+                sessionActive = false;
+                return;
+            };
             super.killEvents();
 			sessionActive = false;
 			studioUniqueScanState = null;

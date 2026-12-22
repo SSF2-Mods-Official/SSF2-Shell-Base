@@ -57,13 +57,14 @@ package com.mcleodgaming.ssf2.util
 		 * hue:-40 saturation:-50 on top of paletteSwapPA.
 		 */
 		public static function paintChipExactMap(
-			natural:BitmapData, packId:String):BitmapData
+			natural:BitmapData, packId:String, displayName:String = null, sourceCharId:String = null):BitmapData
 		{
 			var RM:*;
 			var UtilsCls:*;
 			var costume:Object;
 			var pal:Object;
 			var chose:String;
+			var fallbackChar:String;
 			var bd:BitmapData;
 			var hits:int;
 			var hs:Boolean;
@@ -77,6 +78,7 @@ package com.mcleodgaming.ssf2.util
 				: null;
 			pal = null;
 			chose = "none";
+			fallbackChar = "";
 			if (costume)
 			{
 				if (costume.paletteSwapPA && costume.paletteSwapPA.colors is Array
@@ -92,8 +94,59 @@ package com.mcleodgaming.ssf2.util
 					chose = "body";
 				};
 			};
+			if (!pal && !costumeHasAdjust(costume) && RM && sourceCharId && sourceCharId != packId)
+			{
+				var srcCostume:Object = null;
+				try { srcCostume = RM.getCostume(sourceCharId, null, -1) as Object; } catch (scErr:*) { srcCostume = null; };
+				if (srcCostume)
+				{
+					if (srcCostume.paletteSwapPA && srcCostume.paletteSwapPA.colors is Array
+						&& (srcCostume.paletteSwapPA.colors as Array).length > 0)
+					{
+						costume = srcCostume;
+						pal = srcCostume.paletteSwapPA;
+						chose = "pa";
+						fallbackChar = sourceCharId;
+					}
+					else if (srcCostume.paletteSwap && srcCostume.paletteSwap.colors is Array
+						&& (srcCostume.paletteSwap.colors as Array).length > 0)
+					{
+						costume = srcCostume;
+						pal = srcCostume.paletteSwap;
+						chose = "body";
+						fallbackChar = sourceCharId;
+					}
+					else if (costumeHasAdjust(srcCostume))
+					{
+						costume = srcCostume;
+						fallbackChar = sourceCharId;
+					};
+				};
+			};
+			if (!pal && !costumeHasAdjust(costume) && RM && displayName)
+			{
+				var fb:Object = findBaseCostumeByDisplayName(RM, packId, displayName);
+				if (fb)
+				{
+					costume = fb.costume;
+					fallbackChar = String(fb.id || "");
+					if (costume.paletteSwapPA && costume.paletteSwapPA.colors is Array
+						&& (costume.paletteSwapPA.colors as Array).length > 0)
+					{
+						pal = costume.paletteSwapPA;
+						chose = "pa";
+					}
+					else if (costume.paletteSwap && costume.paletteSwap.colors is Array
+						&& (costume.paletteSwap.colors as Array).length > 0)
+					{
+						pal = costume.paletteSwap;
+						chose = "body";
+					};
+				};
+			};
 			ExpansionSelectFromHead.logBake(
 				"pa_recolor id=" + packId
+				+ (fallbackChar ? (" fallback_char=" + fallbackChar) : "")
 				+ " body=" + paletteDiffStats(costume ? costume.paletteSwap : null)
 				+ " pa=" + paletteDiffStats(costume ? costume.paletteSwapPA : null)
 				+ " chose=" + chose
@@ -140,6 +193,83 @@ package com.mcleodgaming.ssf2.util
 				};
 				return null;
 			};
+		}
+
+		private static function findBaseCostumeByDisplayName(
+			RM:*, packId:String, displayName:String):Object
+		{
+			var target:String = String(displayName || "").replace(/^\s+|\s+$/g, "").toLowerCase();
+			if (!target || !RM || !("getCostume" in RM) || !("getResourceByID" in RM))
+			{
+				return null;
+			};
+			var mappingsRes:* = null;
+			try { mappingsRes = RM["getResourceByID"]("mappings"); } catch (mrErr:*) { return null; };
+			if (!mappingsRes)
+			{
+				return null;
+			};
+			var meta:Object = null;
+			try { meta = mappingsRes.getProp("metadata"); } catch (mdErr:*) { return null; };
+			if (!meta || !meta.character)
+			{
+				return null;
+			};
+			var chars:Object = meta.character;
+			var vanillaHits:Array = [];
+			var otherHits:Array = [];
+			var cid:String;
+			var entry:Object;
+			var entryName:String;
+			for (cid in chars)
+			{
+				if (!cid || cid == packId)
+				{
+					continue;
+				};
+				entry = chars[cid];
+				if (!entry || !entry.name)
+				{
+					continue;
+				};
+				entryName = String(entry.name).replace(/^\s+|\s+$/g, "").toLowerCase();
+				if (entryName != target)
+				{
+					continue;
+				};
+				if (entry.expansion || entry.isExpansion)
+				{
+					otherHits.push(cid);
+				}
+				else
+				{
+					vanillaHits.push(cid);
+				};
+			};
+			var ordered:Array = vanillaHits.concat(otherHits);
+			var i:int;
+			var candId:String;
+			var c:Object;
+			var hasPal:Boolean;
+			for (i = 0; i < ordered.length; i++)
+			{
+				candId = String(ordered[i]);
+				c = null;
+				try { c = RM.getCostume(candId, null, -1) as Object; } catch (gcErr:*) { c = null; };
+				if (!c)
+				{
+					continue;
+				};
+				hasPal = Boolean(
+					(c.paletteSwapPA && c.paletteSwapPA.colors is Array && (c.paletteSwapPA.colors as Array).length > 0)
+					|| (c.paletteSwap && c.paletteSwap.colors is Array && (c.paletteSwap.colors as Array).length > 0)
+					|| costumeHasAdjust(c));
+				if (hasPal)
+				{
+					return { id:candId, costume:c };
+				};
+			};
+			return null;
 		}
 
 		private static function costumeAdjustField(costume:Object, key:String):String
@@ -203,8 +333,8 @@ package com.mcleodgaming.ssf2.util
 			return true;
 		}
 
-		/** Max per-channel delta for soft match when exact RGB misses (8× SWF AA). */
-		private static const NEAR_RGB_SLACK:int = 12;
+		/** Max per-channel delta for soft match when exact RGB misses (AA rounding only). */
+		private static const NEAR_RGB_SLACK:int = 4;
 
 		private static function applyExactRgbMap(bd:BitmapData, pal:Object):int
 		{
@@ -259,6 +389,11 @@ package com.mcleodgaming.ssf2.util
 				srcRgb = src & 0x00FFFFFF;
 				if (srcRgb == (dst & 0x00FFFFFF))
 				{
+					// Protect identity palette entries (e.g. skin tones) from being stolen by near-match.
+					if (map[srcRgb] === undefined)
+					{
+						map[srcRgb] = -2;
+					};
 					continue;
 				};
 				if (map[srcRgb] === undefined)
@@ -293,6 +428,10 @@ package com.mcleodgaming.ssf2.util
 				cached = map[rgb];
 				if (cached !== undefined)
 				{
+					if (cached === -2)
+					{
+						continue;
+					};
 					dst = uint(cached);
 					if (((dst >>> 24) & 0xFF) != 0)
 					{
@@ -329,12 +468,13 @@ package com.mcleodgaming.ssf2.util
 				{
 					dr = pr - srcR[j];
 					if (dr < 0) dr = -dr;
-					if (dr >= bestD) continue;
+					if (dr > NEAR_RGB_SLACK || dr >= bestD) continue;
 					dg = pg - srcG[j];
 					if (dg < 0) dg = -dg;
-					if (dr + dg >= bestD) continue;
+					if (dg > NEAR_RGB_SLACK || dr + dg >= bestD) continue;
 					db = pb - srcB[j];
 					if (db < 0) db = -db;
+					if (db > NEAR_RGB_SLACK) continue;
 					d = dr + dg + db;
 					if (d < bestD)
 					{

@@ -152,6 +152,9 @@ package com.mcleodgaming.ssf2.menus
             this.m_commands["generate"] = match.generate;
             this.m_commands["winmode"] = match.winmode;
             this.m_commands["peril"] = match.peril;
+            this.m_commands["damage"] = match.damage;
+            this.m_commands["pct"] = match.damage;
+            this.m_commands["percent"] = match.damage;
             this.m_commands["debug"] = settings.debug;
             this.m_commands["config"] = settings.config;
             this.m_commands["hack"] = hacks.hack;

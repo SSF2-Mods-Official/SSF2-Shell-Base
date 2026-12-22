@@ -186,13 +186,19 @@ package
 			{
 				MusicSeriesResolver.attachIcon(cell, id, SIZE * 0.7, true);
 			};
-			cell.addEventListener(MouseEvent.CLICK, cellClick(id));
+			cell.addEventListener(MouseEvent.MOUSE_DOWN, cellClick(id));
 			cell.addEventListener(MouseEvent.ROLL_OVER, cellOver(id, abs));
 			return (cell);
 		}
 
 		private function tipFor(id:String):String
 		{
+			if (id && id.indexOf("file:") == 0)
+			{
+				var rawPath:String = id.substr(5);
+				var slash:int = Math.max(rawPath.lastIndexOf("/"), rawPath.lastIndexOf("\\"));
+				return (slash >= 0 ? rawPath.substr(slash + 1) : rawPath);
+			};
 			return (m_stageMode
 				? MusicStageVisuals.stageDisplayName(id)
 				: (MusicSeriesResolver.seriesLabel(id) || id));
@@ -216,6 +222,10 @@ package
 			return function (e:MouseEvent):void
 			{
 				m_tipTf.text = tipFor(picked);
+				if (ui.m_modalIndex == abs)
+				{
+					return;
+				};
 				ui.m_modalIndex = abs;
 				rebuild();
 			};
@@ -252,6 +262,14 @@ package
 			else
 			{
 				m_scroll = Math.min(maxScroll, m_scroll + 1);
+			};
+			if (ui.m_modalIndex < m_scroll * COLS)
+			{
+				ui.m_modalIndex = m_scroll * COLS;
+			};
+			if (ui.m_modalIndex >= (m_scroll + MAX_ROWS) * COLS)
+			{
+				ui.m_modalIndex = Math.min(Math.max(0, m_ids.length - 1), (m_scroll + MAX_ROWS) * COLS - 1);
 			};
 			rebuild();
 		}

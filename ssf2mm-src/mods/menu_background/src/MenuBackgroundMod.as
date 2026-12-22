@@ -147,6 +147,7 @@ package
 			host.addHook("ATTRACT_MEDIA", onAttractMedia);
 			host.addHook("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
 			host.addHook("MODE_START", onModeStart);
+			host.addHook("MATCH_START", onMatchStart);
 			host.addHook("MATCH_END", onMatchEnd);
 			host.addHook("MODE_END", onMatchEnd);
 			host.patch("applyMenuBackground", onApplyMenuBackground);
@@ -895,15 +896,68 @@ package
 			});
 		}
 
+		private function isStageSelectOnscreen():Boolean
+		{
+			var MC:*;
+			var menu:*;
+			try
+			{
+				MC = EngineRefs.MenuController;
+				menu = MC ? MC["stageSelectMenu"] : null;
+				return Boolean(menu && menu["isOnscreen"] is Function && menu["isOnscreen"]());
+			}
+			catch (err:*)
+			{
+			};
+			return false;
+		}
+
+		private function clearPickState():void
+		{
+			m_awaitingPick = false;
+			m_hubPick = false;
+			m_previewId = null;
+			if (m_host && m_host.setSessionFlag is Function)
+			{
+				try
+				{
+					m_host.setSessionFlag("menu_background.blockSpecialBack", false);
+				}
+				catch (flagErr:*)
+				{
+				};
+			};
+			disarmPickPoll();
+			hidePickBar();
+		}
+
 		/** Re-paint underlying onscreen menu when an overlay menu (ControlsMenu, RulesMenu) hides. */
 		private function onMenuHide(ctx:Object):void
 		{
 			var menu:*;
+			var q:String;
 			if (!ctx || m_matchSuspended)
 			{
 				return;
 			};
 			menu = ctx["menu"];
+			if (m_awaitingPick && menu)
+			{
+				q = "";
+				try
+				{
+					q = getQualifiedClassName(menu);
+				}
+				catch (qErr:*)
+				{
+					q = "";
+				};
+				if ((EngineRefs.MenuController && menu == EngineRefs.MenuController["stageSelectMenu"])
+					|| q.indexOf("StageSelect") >= 0)
+				{
+					clearPickState();
+				};
+			};
 			if (menu && m_pendingMenu === menu)
 			{
 				m_pendingMenu = null;
@@ -917,12 +971,29 @@ package
 			var menu:*;
 			var container:*;
 			var paintId:String;
+			var q:String;
 			if (!ctx || m_matchSuspended)
 			{
 				return;
 			};
 			armStage();
 			menu = ctx["menu"];
+			if (m_awaitingPick && menu)
+			{
+				q = "";
+				try
+				{
+					q = getQualifiedClassName(menu);
+				}
+				catch (qErr:*)
+				{
+					q = "";
+				};
+				if (q.indexOf("StageSelect") < 0 && q.indexOf("ModMenu") < 0)
+				{
+					clearPickState();
+				};
+			};
 			if (m_pendingMenu === menu)
 			{
 				return;
@@ -964,6 +1035,11 @@ package
 		{
 			if (!ctx || !m_awaitingPick)
 			{
+				return;
+			};
+			if (!isStageSelectOnscreen())
+			{
+				clearPickState();
 				return;
 			};
 			ctx["cancel"] = true;
@@ -1010,6 +1086,11 @@ package
 			var stageId:String;
 			if (!ctx || !m_awaitingPick)
 			{
+				return;
+			};
+			if (!isStageSelectOnscreen())
+			{
+				clearPickState();
 				return;
 			};
 			stageId = resolveStageId(ctx);
@@ -2673,6 +2754,11 @@ package
 			catch (err:*)
 			{
 			};
+		}
+
+		private function onMatchStart(ctx:Object = null):void
+		{
+			disarmStage();
 		}
 
 		private function armStage():void

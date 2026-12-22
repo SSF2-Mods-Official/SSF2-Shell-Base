@@ -61,6 +61,18 @@ package
 			{
 				return timestampNow();
 			};
+			if (key == "getCamera")
+			{
+				return null;
+			};
+			if (key == "getGameTimer")
+			{
+				return null;
+			};
+			if (key == "isHazardsOn")
+			{
+				return false;
+			};
 			if (key == "getPlatform")
 			{
 				return platformByName(rest.length > 0 ? rest[0] : null);
@@ -135,6 +147,27 @@ package
 			{
 				return (timestampNow as Function);
 			};
+			if (key == "getCamera")
+			{
+				return function(... rest):*
+				{
+					return null;
+				};
+			};
+			if (key == "getGameTimer")
+			{
+				return function(... rest):*
+				{
+					return null;
+				};
+			};
+			if (key == "isHazardsOn")
+			{
+				return function(... rest):Boolean
+				{
+					return false;
+				};
+			};
 			if (key == "getPlatform")
 			{
 				return (platformByName as Function);
@@ -196,7 +229,8 @@ package
 			var key:String;
 			key = String(name);
 			if (key == "isReady" || key == "getQualitySettings" || key == "getStage" || key == "getCurrentMusicInfo"
-				|| key == "getTimestamp" || key == "getPlatform" || key == "getPlatforms"
+				|| key == "getTimestamp" || key == "getCamera" || key == "getGameTimer" || key == "isHazardsOn"
+				|| key == "getPlatform" || key == "getPlatforms"
 				|| key == "safeRandom" || key == "random" || key == "safeRandomInteger" || key == "randomInteger"
 				|| key == "getCharacters" || key == "getDeathBounds" || key == "playSound" || key == "print"
 				|| key == "spawnEnemy")

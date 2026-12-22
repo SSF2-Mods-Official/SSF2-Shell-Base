@@ -22,6 +22,7 @@ package com.sbxmod.paletteMaker
 	import flash.utils.Timer;
 	import flash.media.SoundMixer;
 	import flash.text.TextField;
+	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
 	import flash.text.TextFormatAlign;
 	import flash.geom.ColorTransform;
@@ -118,6 +119,14 @@ package com.sbxmod.paletteMaker
 						costumeData[ci] = repairCostumeData(costumeData[ci]);
 					};
 					costumesDictionary[statsName] = costumeData;
+					try
+					{
+						if (Ssf2.ResourceManager && Ssf2.ResourceManager["clearMergedCostumeCache"] != null)
+						{
+							Ssf2.ResourceManager["clearMergedCostumeCache"](statsName);
+						};
+					}
+					catch (clrErr1:*) {};
 					if(options && options.onComplete != null) 
 					{
 						options.onComplete();
@@ -195,6 +204,14 @@ package com.sbxmod.paletteMaker
 					ci++;
 				};
 				costumesDictionary[statsName] = costumeData;
+				try
+				{
+					if (Ssf2.ResourceManager && Ssf2.ResourceManager["clearMergedCostumeCache"] != null)
+					{
+						Ssf2.ResourceManager["clearMergedCostumeCache"](statsName);
+					};
+				}
+				catch (clrErr2:*) {};
 				trace("[PaletteMakerUtils] Sync-loaded", file.nativePath, "(" + costumeData.length + ")");
 				if (isFormLinked(statsName))
 				{
@@ -920,8 +937,59 @@ package com.sbxmod.paletteMaker
 				return null;
 			};
 			ensureCostumeFileLoaded(statsName);
-			at = fileIndexForGameSlot(statsName, gameSlot);
+			partner = getLinkedFormPartner(statsName);
 			list = getCostume(statsName);
+
+			// 1. Direct lookup on the exact costume object currently selected at gameSlot (immune to expansion/stock index offsets!)
+			var liveCostume:Object = null;
+			try
+			{
+				liveCostume = Ssf2.ResourceManager.getCostume(statsName, null, gameSlot);
+			}
+			catch (liveErr:*)
+			{
+				liveCostume = null;
+			};
+			if (liveCostume)
+			{
+				if (liveCostume.pairedPalette && liveCostume.pairedPalette.paletteSwap)
+				{
+					return liveCostume.pairedPalette;
+				};
+				// Match liveCostume by profile/info in the saved custom list to get its true file index!
+				var lProf:String = liveCostume.profile ? trimString(String(liveCostume.profile)) : "";
+				var lInfo:String = liveCostume.info ? trimString(String(liveCostume.info)) : "";
+				if (list && (lProf.length > 0 || lInfo.length > 0))
+				{
+					for (var li:int = 0; li < list.length; li++)
+					{
+						var cand:Object = list[li];
+						if (!cand) continue;
+						var cProf:String = cand.profile ? trimString(String(cand.profile)) : "";
+						var cInfo:String = cand.info ? trimString(String(cand.info)) : "";
+						if ((lProf.length > 0 && cProf == lProf) || (lInfo.length > 0 && cInfo == lInfo))
+						{
+							if (cand.pairedPalette && cand.pairedPalette.paletteSwap)
+							{
+								return cand.pairedPalette;
+							};
+							if (partner)
+							{
+								ensureCostumeFileLoaded(partner);
+								theirs = getCostume(partner);
+								if (theirs && li < theirs.length && theirs[li] && !isPairBase(theirs[li]) && theirs[li].paletteSwap)
+								{
+									return theirs[li];
+								};
+							};
+							break;
+						};
+					};
+				};
+			};
+
+			// 2. Fallback: catalogSlotOrigin index arithmetic
+			at = fileIndexForGameSlot(statsName, gameSlot);
 			if (!list || at < 0 || at >= list.length)
 			{
 				return null;
@@ -931,7 +999,6 @@ package com.sbxmod.paletteMaker
 			{
 				return item.pairedPalette;
 			};
-			partner = getLinkedFormPartner(statsName);
 			if (!partner)
 			{
 				return null;
@@ -1493,6 +1560,46 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
+		private static function makeGigaBowserPaClip():MovieClip
+		{
+			var mc:MovieClip = Ssf2.ResourceManager.getLibraryMC("gbow_jab4")
+				|| Ssf2.ResourceManager.getLibraryMC("giga_bowser_classic_trophy")
+				|| Ssf2.ResourceManager.getLibraryMC("gigabowser_classic_trophy");
+			if (mc) return mc;
+			var bd:flash.display.BitmapData = null;
+			try
+			{
+				var cls:* = Ssf2.ResourceManager.getLibraryClass("gbow_jab4");
+				if (cls)
+				{
+					var inst:* = new cls();
+					if (inst is flash.display.BitmapData) bd = inst as flash.display.BitmapData;
+				};
+			}
+			catch (err:*) {};
+			if (!bd)
+			{
+				try
+				{
+					var raw:* = Ssf2.ResourceManager.getLibraryBitmapData("gbow_jab4");
+					if (raw is flash.display.BitmapData) bd = (raw as flash.display.BitmapData).clone();
+				}
+				catch (err2:*) {};
+			};
+			if (bd)
+			{
+				var wrap:MovieClip = new MovieClip();
+				var bmp:flash.display.Bitmap = new flash.display.Bitmap(bd, "auto", false);
+				bmp.scaleX = 0.78;
+				bmp.scaleY = 0.78;
+				bmp.x = -Math.round(bd.width * 0.78 * 0.74);
+				bmp.y = -Math.round(bd.height * 0.78 * 0.54);
+				wrap.addChild(bmp);
+				return wrap;
+			};
+			return null;
+		}
+
 		private static function noteTilePa(via:String, statsName:String):void
 		{
 			var key:String = via + "|" + statsName;
@@ -1552,9 +1659,7 @@ package com.sbxmod.paletteMaker
 			};
 			if (!PA && statsName == "gigabowser")
 			{
-				PA = Ssf2.ResourceManager.getLibraryMC("gbow_jab4")
-					|| Ssf2.ResourceManager.getLibraryMC("giga_bowser_classic_trophy")
-					|| Ssf2.ResourceManager.getLibraryMC("gigabowser_classic_trophy");
+				PA = makeGigaBowserPaClip();
 				via = PA ? "giga" : via;
 			};
 			if (!PA)
@@ -1629,9 +1734,7 @@ package com.sbxmod.paletteMaker
 			};
 			if (statsName == "gigabowser")
 			{
-				PA = Ssf2.ResourceManager.getLibraryMC("gbow_jab4")
-					|| Ssf2.ResourceManager.getLibraryMC("giga_bowser_classic_trophy")
-					|| Ssf2.ResourceManager.getLibraryMC("gigabowser_classic_trophy");
+				PA = makeGigaBowserPaClip();
 				paintName = "bowser";
 				if (PA)
 				{
@@ -2254,6 +2357,25 @@ package com.sbxmod.paletteMaker
 			catch (err:Error)
 			{
 				costume = null;
+			};
+			if (!isCustomCostume(costume) && formName == "beastganon" && baseStatsName && baseStatsName != formName)
+			{
+				// Beast Ganon is a projectile with no CSS costumes; its colors live in Ganondorf's own palette.
+				try
+				{
+					costume = Ssf2.ResourceManager.getCostume(baseStatsName, null, gameCostumeIndex);
+				}
+				catch (baseErr:Error)
+				{
+					costume = null;
+				};
+				if (isCustomCostume(costume))
+				{
+					return {
+						paletteSwap: costume.paletteSwap,
+						paletteSwapPA: ((costume.paletteSwapPA) || (costume.paletteSwap))
+					};
+				};
 			};
 			if (!isCustomCostume(costume))
 			{
@@ -3759,14 +3881,149 @@ package com.sbxmod.paletteMaker
 			}, 400);
 		}
 
+		/**
+		 * Mounts an EditBar Look-4 style pill toggle (SIMPLE | ADVANCED) above the
+		 * Palette Maker stock icon grid, matching SORT | REMOVE in Edit Stage Select.
+		 */
+		private static function attachSimpleModeToggle(sub:DisplayObjectContainer):void
+		{
+			var existing:DisplayObject;
+			var pill:Sprite;
+			var pillW:Number = 156;
+			var pillH:Number = 22;
+			if (!sub)
+			{
+				return;
+			};
+			existing = sub.getChildByName("simpleModePill");
+			if (existing)
+			{
+				paintSimpleModePill(existing as Sprite, SimplePaletteData.isSimpleMode, pillW, pillH);
+				sub.setChildIndex(existing, sub.numChildren - 1);
+				return;
+			};
+			pill = new Sprite();
+			pill.name = "simpleModePill";
+			pill.x = 128;
+			pill.y = -173;
+			pill.buttonMode = true;
+			pill.useHandCursor = true;
+			paintSimpleModePill(pill, SimplePaletteData.isSimpleMode, pillW, pillH);
+			pill.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				var wantSimple:Boolean = (e.localX < pillW * 0.5);
+				if (wantSimple == SimplePaletteData.isSimpleMode)
+				{
+					wantSimple = !SimplePaletteData.isSimpleMode;
+				};
+				SimplePaletteData.isSimpleMode = wantSimple;
+				paintSimpleModePill(pill, wantSimple, pillW, pillH);
+				try
+				{
+					Ssf2.SoundQueue.instance.playSoundEffect("menu_select");
+				}
+				catch (sfxErr:*)
+				{
+				};
+				try
+				{
+					Ssf2.MultiplayerManager.notify(wantSimple
+						? "Palette Maker: SIMPLE mode (Mario v1)"
+						: "Palette Maker: ADVANCED mode");
+				}
+				catch (nErr:*)
+				{
+				};
+				e.stopPropagation();
+			});
+			sub.addChild(pill);
+		}
+
+		private static function paintSimpleModePill(btn:Sprite, simpleOn:Boolean, w:Number, h:Number):void
+		{
+			if (!btn)
+			{
+				return;
+			};
+			btn.graphics.clear();
+			btn.graphics.beginFill(0x000000, 1);
+			btn.graphics.lineStyle(1, 0x3A4358, 0.85);
+			btn.graphics.drawRoundRect(0, 0, w, h, h, h);
+			btn.graphics.endFill();
+			btn.graphics.beginFill(0x2A2A2A, 1);
+			btn.graphics.lineStyle(0, 0, 0);
+			btn.graphics.drawRoundRect(simpleOn ? 3 : w * 0.5, 3, w * 0.5 - 3, h - 6, h, h);
+			btn.graphics.endFill();
+			placeSimplePillWord(btn, "pillSimple", "SIMPLE", 0, w, h, simpleOn);
+			placeSimplePillWord(btn, "pillAdvanced", "ADVANCED", w * 0.5, w, h, !simpleOn);
+		}
+
+		private static function placeSimplePillWord(btn:Sprite, name:String, text:String, sideX:Number, w:Number, h:Number, on:Boolean):void
+		{
+			var word:TextField = btn.getChildByName(name) as TextField;
+			if (!word)
+			{
+				word = new TextField();
+				word.name = name;
+				word.autoSize = TextFieldAutoSize.LEFT;
+				word.selectable = false;
+				word.mouseEnabled = false;
+				btn.addChild(word);
+			};
+			word.defaultTextFormat = new TextFormat("_sans", 10, on ? 0xF2F2F2 : 0x6A6A6A, true);
+			word.text = text;
+			word.setTextFormat(word.defaultTextFormat);
+			word.x = sideX + (w * 0.5 - word.width) * 0.5;
+			word.y = int((h - word.height) * 0.5);
+		}
+
 		public static function startPaletteMakerFreshnessCheck(onComplete:Function):void
 		{
+			removeSimpleModeToggleFromVault();
 			CacheWarmPreload.startPaletteMakerFreshnessCheck(onComplete);
 		}
 
 		public static function cancelPaletteMakerFreshnessCheck():void
 		{
+			removeSimpleModeToggleFromVault();
 			CacheWarmPreload.cancelPaletteMakerFreshnessCheck();
+		}
+
+		private static function attachSimpleModeToggleToVault():void
+		{
+			try
+			{
+				var vm:* = Ssf2.MenuController ? Ssf2.MenuController.vaultMenu : null;
+				var sub:DisplayObjectContainer = vm ? (vm.SubMenu as DisplayObjectContainer) : null;
+				if (sub)
+				{
+					attachSimpleModeToggle(sub);
+				};
+			}
+			catch (err:*)
+			{
+				trace("[PaletteMakerUtils] attachSimpleModeToggleToVault fail: " + err);
+			};
+		}
+
+		private static function removeSimpleModeToggleFromVault():void
+		{
+			try
+			{
+				var vm:* = Ssf2.MenuController ? Ssf2.MenuController.vaultMenu : null;
+				var sub:DisplayObjectContainer = vm ? (vm.SubMenu as DisplayObjectContainer) : null;
+				if (sub)
+				{
+					var existing:DisplayObject = sub.getChildByName("simpleModePill");
+					if (existing && existing.parent)
+					{
+						existing.parent.removeChild(existing);
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
 		}
 
 		public static function startPaletteMakerPreload(options:Object = null):void

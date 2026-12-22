@@ -2226,39 +2226,65 @@ package com.mcleodgaming.ssf2.modhost
          }
       }
       
-      private static function discoverFlatMods(param1:String, param2:Boolean) : void
+      private static function readFlatModsArray(param1:File) : Array
       {
-         var dir:File = null;
-         var indexFile:File = null;
          var stream:FileStream = null;
          var data:Object = null;
-         var mods:Array = null;
-         var i:int = 0;
-         var row:Object = null;
-         var info:ModInfo = null;
-         dir = File.applicationDirectory.resolvePath(param1);
-         indexFile = dir.resolvePath("index.json");
-         if(!indexFile.exists)
+         if(!param1 || !param1.exists)
          {
-            return;
+            return null;
          }
          try
          {
             stream = new FileStream();
-            stream.open(indexFile,FileMode.READ);
+            stream.open(param1,FileMode.READ);
             data = JSON.parse(stream.readUTFBytes(stream.bytesAvailable));
             stream.close();
          }
          catch(err:Error)
          {
-            GameLog.write("[ModHost] index.json " + err.message);
-            return;
+            try
+            {
+               if(Boolean(stream))
+               {
+                  stream.close();
+               }
+            }
+            catch(closeErr:*)
+            {
+            }
+            GameLog.write("[ModHost] " + param1.name + " " + err.message);
+            return null;
          }
-         if(!(data.Mods is Array))
+         if(data is Array && (data as Array).length > 0)
+         {
+            return data as Array;
+         }
+         if(Boolean(data) && data.Mods is Array && (data.Mods as Array).length > 0)
+         {
+            return data.Mods as Array;
+         }
+         return null;
+      }
+      
+      private static function discoverFlatMods(param1:String, param2:Boolean) : void
+      {
+         var dir:File = null;
+         var mods:Array = null;
+         var i:int = 0;
+         var row:Object = null;
+         var info:ModInfo = null;
+         dir = File.applicationDirectory.resolvePath(param1);
+         mods = readFlatModsArray(dir.resolvePath("index.json"));
+         if(mods == null || mods.length == 0)
+         {
+            GameLog.write("[ModHost] " + param1 + "/index.json missing Mods — trying mods-manifest.json");
+            mods = readFlatModsArray(dir.resolvePath("mods-manifest.json"));
+         }
+         if(mods == null || mods.length == 0)
          {
             return;
          }
-         mods = data.Mods as Array;
          i = 0;
          while(i < mods.length)
          {

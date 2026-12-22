@@ -1,6 +1,8 @@
 # com/mcleodgaming/ssf2/util/Resource.as
 ## class header
 ## why: flash.filesystem import and numChildren cache for the loaded movie
+@@ 14 0 da39a3ee5e6b4b0d 1
++   import flash.utils.Endian;
 @@ 16 1 c7570dde85fbc2c1 7
 +   import com.mcleodgaming.ssf2.*;
 +   import flash.display.*;
@@ -15,6 +17,8 @@
 ## public function Resource(_:String, _:String, _:String, _:String, _:int)
 ## why: mappings: read plaintext data/misc/mappings.json and drop entries whose SWF is missing (logged to game.log)
 @@ 115 1 0573fff3fbad550f 0
+@@ 133 0 da39a3ee5e6b4b0d 1
++         Resource.hookLoader(this.m_loader);
 @@ 141 0 da39a3ee5e6b4b0d 185
 =141
 =19
@@ -128,16 +132,16 @@
 =114
 +            if(param2.indexOf("expansions/character/") != 0)
 =172
-+            {
+=172
 +               if(param2.indexOf("expansions/") == 0)
-+               {
+=306
 +                  param2 = "expansions/character/" + param2.substring(11);
-+               }
+=308
 +               else if(param2.indexOf("data/") != 0)
-+               {
+=306
 +                  param2 = "data/character/" + param2;
-+               }
-+            }
+=308
+=174
 =174
 =117
 +         else if(param1 == "stage")
@@ -203,6 +207,11 @@
 =117
 ## public function get Location() : String
 ## why: expansion packs: resolve expansions/packs, ssf2mm/ and expansions/ paths for characters and stages
+@@ 179 0 da39a3ee5e6b4b0d 4
++            if(!Main.ENCRYPTED && this.m_fileName != null && (this.m_fileName.indexOf("expansions/") == 0 || this.m_fileName.indexOf("data/") == 0))
+=172
++               return prefix + this.m_fileName;
+=174
 @@ 191 0 da39a3ee5e6b4b0d 16
 +            if(this.m_fileName != null && this.m_fileName.indexOf("expansions/packs/") == 0)
 =172
@@ -317,8 +326,25 @@
 +            this.m_fileName = _loc3_;
 =117
 ## public function load(_:Function = null, _:Function = null) : void
-## why: load whichever of .ssf or .swf exists on disk; already-loaded callback lives in engine2-only until next shellbase rebaseline
-@@ 324 0 da39a3ee5e6b4b0d 1
+## why: load whichever of .ssf or .swf exists on disk; skip URLLoader for external .mp3/.ogg/.wav music_player tracks
+@@ 324 0 da39a3ee5e6b4b0d 18
++            if((this.m_type == Resource.MUSIC || this.m_type == Resource.AUDIO) && this.m_fileName != null)
+=172
++               var _ext_:String = this.m_fileName.toLowerCase();
++               if(_ext_.length >= 4 && (_ext_.lastIndexOf(".mp3") == _ext_.length - 4 || _ext_.lastIndexOf(".ogg") == _ext_.length - 4 || _ext_.lastIndexOf(".wav") == _ext_.length - 4))
+=306
++                  this.Loaded = true;
++                  if(this.m_loadFunction != null)
++                  {
++                     this.m_loadFunction(this);
++                  }
++                  else
++                  {
++                     Main.Root.addEventListener(Event.ENTER_FRAME,this.finalFuncs);
++                  }
+=413
+=308
+=174
 +            this.useFileThatExists();
 ## private function initialLoadComplete(_:Event) : void
 ## why: load plain (non-zlib-container) SWFs, drop 50ms delay, free URL bytes, use SwfRelease loader context
@@ -333,7 +359,7 @@
 +            _loc1_ = null;
 @@ 398 14 ce94fe2e01c4d480 1
 +               if(!m_urlLoader || !m_loader)
-@@ 415 0 da39a3ee5e6b4b0d 50
+@@ 415 0 da39a3ee5e6b4b0d 54
 +               _loc1_ = m_urlLoader.data as ByteArray;
 +               if(!_loc1_)
 =306
@@ -382,6 +408,10 @@
 +               m_loader.contentLoaderInfo.addEventListener(Event.INIT,loadComplete);
 +               m_loader.contentLoaderInfo.addEventListener(Event.COMPLETE,loadComplete);
 +               m_loaderContext = SwfRelease.context();
++               if(m_type == Resource.CHARACTER_EXPANSION || m_type == Resource.STAGE_EXPANSION || Boolean(m_fileName) && (m_fileName.indexOf("expansions/") >= 0 || m_fileName.indexOf("expansions\\") >= 0))
+=306
++                  _loc1_ = Resource.sanitizeSwfSymbolClass(_loc1_,m_id || m_fileName);
+=308
 +               m_loader.loadBytes(_loc1_,m_loaderContext);
 +               _loc1_ = null;
 @@ 416 6 08e012b8abbcfa5c 10
@@ -412,7 +442,7 @@
 =474
 +               this.m_loader = null;
 @@ 474 1 b1187998125aca94 0
-@@ 481 0 da39a3ee5e6b4b0d 28
+@@ 481 0 da39a3ee5e6b4b0d 30
 +               if(Boolean(_loc1_))
 =306
 +                  try
@@ -436,8 +466,993 @@
 =308
 +               if(Boolean(_loc0_))
 =306
++                  Resource.unhookLoader(_loc0_);
 +                  SwfRelease.release(_loc0_);
 +                  _loc0_ = null;
 =308
-+               this.m_metadata = {};
+=480
 =472
++               Resource.hookLoader(this.m_loader);
+## private static function hookLoader(_:Loader) : void
+## why: TODO
+@@ 484 0 da39a3ee5e6b4b0d 980
++
++      private static function hookLoader(param1:Loader) : void
+=111
++         if(!param1)
+=114
++            return;
+=117
++         try
+=114
++            if(param1.uncaughtErrorEvents != null)
+=172
++               param1.uncaughtErrorEvents.addEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR,Resource.onLoaderUncaughtError);
+=174
+=117
++         catch(e1:*)
+=114
+=117
++         try
+=114
++            if(param1.contentLoaderInfo != null && param1.contentLoaderInfo.uncaughtErrorEvents != null)
+=172
++               param1.contentLoaderInfo.uncaughtErrorEvents.addEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR,Resource.onLoaderUncaughtError);
+=174
+=117
++         catch(e2:*)
+=114
+=117
+=141
++
++      private static function unhookLoader(param1:Loader) : void
+=111
++         if(!param1)
+=114
++            return;
+=117
++         try
+=114
++            if(param1.uncaughtErrorEvents != null)
+=172
++               param1.uncaughtErrorEvents.removeEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR,Resource.onLoaderUncaughtError);
+=174
+=117
++         catch(e1:*)
+=114
+=117
++         try
+=114
++            if(param1.contentLoaderInfo != null && param1.contentLoaderInfo.uncaughtErrorEvents != null)
+=172
++               param1.contentLoaderInfo.uncaughtErrorEvents.removeEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR,Resource.onLoaderUncaughtError);
+=174
+=117
++         catch(e2:*)
+=114
+=117
+=141
++
++      private static var s_lastUncaughtErr:* = null;
++
++      private static function onLoaderUncaughtError(param1:UncaughtErrorEvent) : void
+=111
++         try
+=114
++            var _loc2_:* = param1.error;
++            if(_loc2_ is Error && (Error(_loc2_).errorID == 3207 || String(Error(_loc2_).message).indexOf("Error #3207") >= 0))
+=172
++               param1.preventDefault();
++               return;
+=174
++            if(_loc2_ === Resource.s_lastUncaughtErr)
+=172
++               return;
+=174
++            Resource.s_lastUncaughtErr = _loc2_;
++            if(_loc2_ is Error)
+=172
++               var _loc3_:Error = Error(_loc2_);
++               var _loc4_:String = _loc3_.name + " #" + _loc3_.errorID + ": " + _loc3_.message;
++               var _loc5_:String = _loc3_.getStackTrace();
++               if(_loc5_ != null && _loc5_.length > 0)
+=306
++                  GameLog.write("[UNCAUGHT][loader] " + _loc4_ + "\n" + _loc5_);
+=308
++               else
+=306
++                  GameLog.write("[UNCAUGHT][loader] " + _loc4_);
+=308
+=174
++            else if(_loc2_ is ErrorEvent)
+=172
++               var _loc6_:ErrorEvent = ErrorEvent(_loc2_);
++               GameLog.write("[UNCAUGHT][loader] ErrorEvent #" + _loc6_.errorID + ": " + _loc6_.text);
+=174
++            else
+=172
++               GameLog.write("[UNCAUGHT][loader] " + String(_loc2_));
+=174
+=117
++         catch(eLog:*)
+=114
+=117
+=141
++
++      private static function sanitizeSwfSymbolClass(param1:ByteArray, param2:String) : ByteArray
+=111
++         try
+=114
++            if(!param1 || param1.length < 12)
+=172
++               return param1;
+=174
++            var _loc3_:String = String.fromCharCode(param1[0],param1[1],param1[2]);
++            if(_loc3_ != "FWS" && _loc3_ != "CWS")
+=172
++               return param1;
+=174
++            var _loc4_:ByteArray = new ByteArray();
++            _loc4_.endian = Endian.LITTLE_ENDIAN;
++            _loc4_.writeBytes(param1,0,8);
++            var _loc5_:ByteArray = new ByteArray();
++            _loc5_.writeBytes(param1,8,param1.length - 8);
++            if(_loc3_ == "CWS")
+=172
++               _loc5_.uncompress();
+=174
++            _loc5_.endian = Endian.LITTLE_ENDIAN;
++            _loc4_.writeBytes(_loc5_,0,_loc5_.length);
++            _loc5_ = null;
++            if(_loc4_.length < 16)
+=172
++               return param1;
+=174
++            var _loc6_:int = int(_loc4_[8] >> 3);
++            var _loc7_:int = 8 + int((5 + 4 * _loc6_ + 7) / 8) + 4;
++            var _loc38_:Boolean = false;
++            var _loc39_:Array = [];
++            var _loc40_:Array = Resource.scanSwfSanitizeTags(_loc4_,_loc7_);
++            var _loc8_:Array = _loc40_[0];
++            var _loc9_:Array = _loc40_[1];
++            var _loc35_:Object = _loc40_[2];
++            if(_loc8_.length == 0)
+=172
++               return param1;
+=174
++            var _loc41_:ByteArray = Resource.renameAbcSoundCollisions(_loc4_,_loc8_,_loc39_);
++            if(_loc41_ != null)
+=172
++               _loc4_ = _loc41_;
++               _loc38_ = true;
++               GameLog.write("[swf_sanitize] renamed Sound collision id=" + param2 + " renamed=" + _loc39_.join(","));
++               _loc40_ = Resource.scanSwfSanitizeTags(_loc4_,_loc7_);
++               _loc8_ = _loc40_[0];
++               _loc9_ = _loc40_[1];
++               _loc35_ = _loc40_[2];
+=174
++            if(_loc9_.length == 0)
+=172
++               return _loc38_ ? Resource.finalizeFws(_loc4_) : param1;
+=174
++            var _loc36_:Object = Resource.collectAbcSoundClasses(_loc4_,_loc8_);
++            var _loc18_:Array = [];
++            var _loc19_:Array = [];
++            var _loc17_:int = 0;
++            while(_loc17_ < _loc9_.length)
+=172
++               var _loc20_:Object = _loc9_[_loc17_];
++               _loc4_.position = _loc20_.payloadStart;
++               var _loc21_:int = int(_loc4_.readUnsignedShort());
++               var _loc22_:Array = [];
++               var _loc23_:int = 0;
++               while(_loc23_ < _loc21_ && _loc4_.position < _loc20_.payloadStart + _loc20_.len)
+=306
++                  var _loc24_:int = int(_loc4_.readUnsignedShort());
++                  var _loc25_:int = int(_loc4_.position);
++                  while(_loc4_.position < _loc20_.payloadStart + _loc20_.len && _loc4_[_loc4_.position] != 0)
++                  {
++                     _loc4_.position++;
++                  }
++                  var _loc26_:int = int(_loc4_.position) - _loc25_;
++                  _loc4_.position = _loc25_;
++                  var _loc27_:String = _loc26_ > 0 ? _loc4_.readUTFBytes(_loc26_) : "";
++                  if(_loc4_.position < _loc20_.payloadStart + _loc20_.len)
++                  {
++                     _loc4_.position++;
++                  }
++                  var _loc28_:int = _loc27_.lastIndexOf(".");
++                  var _loc29_:String = _loc28_ >= 0 ? _loc27_.substring(_loc28_ + 1) : _loc27_;
++                  var _loc37_:Boolean = _loc35_[_loc24_] === true && _loc36_[_loc29_] === true;
++                  if(_loc24_ == 0 || _loc29_.length == 0 || Resource.abcHasName(_loc4_,_loc8_,_loc29_) && !_loc37_)
++                  {
++                     _loc22_.push({"cid":_loc24_,"name":_loc27_});
++                  }
++                  else
++                  {
++                     _loc18_.push(_loc27_);
++                  }
++                  _loc23_++;
+=308
++               _loc19_.push({"tagStart":_loc20_.tagStart,"tagEnd":_loc20_.payloadStart + _loc20_.len,"kept":_loc22_});
++               _loc17_++;
+=174
++            if(_loc18_.length == 0)
+=172
++               return _loc38_ ? Resource.finalizeFws(_loc4_) : param1;
+=174
++            var _loc30_:ByteArray = new ByteArray();
++            _loc30_.endian = Endian.LITTLE_ENDIAN;
++            var _loc31_:int = 0;
++            _loc17_ = 0;
++            while(_loc17_ < _loc19_.length)
+=172
++               var _loc32_:Object = _loc19_[_loc17_];
++               if(_loc32_.tagStart > _loc31_)
+=306
++                  _loc30_.writeBytes(_loc4_,_loc31_,_loc32_.tagStart - _loc31_);
+=308
++               var _loc33_:ByteArray = new ByteArray();
++               _loc33_.endian = Endian.LITTLE_ENDIAN;
++               _loc33_.writeShort(_loc32_.kept.length);
++               var _loc34_:int = 0;
++               while(_loc34_ < _loc32_.kept.length)
+=306
++                  _loc33_.writeShort(_loc32_.kept[_loc34_].cid);
++                  _loc33_.writeUTFBytes(_loc32_.kept[_loc34_].name);
++                  _loc33_.writeByte(0);
++                  _loc34_++;
+=308
++               _loc30_.writeShort(76 << 6 | 63);
++               _loc30_.writeUnsignedInt(_loc33_.length);
++               _loc30_.writeBytes(_loc33_,0,_loc33_.length);
++               _loc31_ = _loc32_.tagEnd;
++               _loc17_++;
+=174
++            if(_loc31_ < _loc4_.length)
+=172
++               _loc30_.writeBytes(_loc4_,_loc31_,_loc4_.length - _loc31_);
+=174
++            GameLog.write("[swf_sanitize] stripped invalid SymbolClass id=" + param2 + " dropped=" + _loc18_.join(","));
++            return Resource.finalizeFws(_loc30_);
+=117
++         catch(sanErr:*)
+=114
++            GameLog.write("[swf_sanitize] err=" + sanErr);
++            return param1;
+=117
++         return param1;
+=141
++
++      private static function finalizeFws(param1:ByteArray) : ByteArray
+=111
++         param1.endian = Endian.LITTLE_ENDIAN;
++         param1[0] = 70;
++         param1[1] = 87;
++         param1[2] = 83;
++         param1.position = 4;
++         param1.writeUnsignedInt(param1.length);
++         param1.position = 0;
++         return param1;
+=141
++
++      private static function scanSwfSanitizeTags(param1:ByteArray, param2:int) : Array
+=111
++         var _loc3_:Array = [];
++         var _loc4_:Array = [];
++         var _loc5_:Object = {};
++         var _loc6_:int = param2;
++         while(_loc6_ + 2 <= param1.length)
+=114
++            var _loc7_:int = _loc6_;
++            param1.position = _loc6_;
++            var _loc8_:int = int(param1.readUnsignedShort());
++            _loc6_ += 2;
++            var _loc9_:int = _loc8_ >> 6;
++            var _loc10_:int = _loc8_ & 63;
++            if(_loc10_ == 63)
+=172
++               if(_loc6_ + 4 > param1.length)
+=306
++                  break;
+=308
++               _loc10_ = int(param1.readUnsignedInt());
++               _loc6_ += 4;
+=174
++            var _loc11_:int = _loc6_;
++            if(_loc11_ + _loc10_ > param1.length)
+=172
++               break;
+=174
++            if(_loc9_ == 82)
+=172
++               _loc3_.push({"tagStart":_loc7_,"start":_loc11_,"len":_loc10_,"tagEnd":_loc11_ + _loc10_});
+=174
++            else if(_loc9_ == 76)
+=172
++               _loc4_.push({"tagStart":_loc7_,"payloadStart":_loc11_,"len":_loc10_});
+=174
++            else if(_loc9_ == 39 && _loc10_ >= 2)
+=172
++               param1.position = _loc11_;
++               _loc5_[int(param1.readUnsignedShort())] = true;
+=174
++            _loc6_ = _loc11_ + _loc10_;
+=117
++         return [_loc3_,_loc4_,_loc5_];
+=141
++
++      private static function writeAbcU30(param1:ByteArray, param2:int) : void
+=111
++         var _loc3_:uint = uint(param2);
++         while(true)
+=114
++            if(_loc3_ < 128)
+=172
++               param1.writeByte(_loc3_);
++               return;
+=174
++            param1.writeByte(_loc3_ & 127 | 128);
++            _loc3_ >>>= 7;
+=117
+=141
++
++      private static function renameAbcSoundCollisions(param1:ByteArray, param2:Array, param3:Array) : ByteArray
+=111
++         var _loc4_:Array = [];
++         var _loc5_:int = 0;
++         while(_loc5_ < param2.length)
+=114
++            var _loc6_:Object = param2[_loc5_];
++            var _loc7_:Object = Resource.findAbcSoundStringPatches(param1,_loc6_.start,_loc6_.len);
++            if(_loc7_ != null)
+=172
++               _loc4_.push({"tag":_loc6_,"patches":_loc7_.patches});
++               var _loc8_:int = 0;
++               while(_loc8_ < _loc7_.names.length)
+=306
++                  param3.push(_loc7_.names[_loc8_]);
++                  _loc8_++;
+=308
+=174
++            _loc5_++;
+=117
++         if(_loc4_.length == 0)
+=114
++            return null;
+=117
++         var _loc9_:ByteArray = new ByteArray();
++         _loc9_.endian = Endian.LITTLE_ENDIAN;
++         var _loc10_:int = 0;
++         _loc5_ = 0;
++         while(_loc5_ < _loc4_.length)
+=114
++            var _loc11_:Object = _loc4_[_loc5_];
++            var _loc12_:Object = _loc11_.tag;
++            var _loc13_:Array = _loc11_.patches;
++            if(_loc12_.tagStart > _loc10_)
+=172
++               _loc9_.writeBytes(param1,_loc10_,_loc12_.tagStart - _loc10_);
+=174
++            var _loc14_:ByteArray = new ByteArray();
++            _loc14_.endian = Endian.LITTLE_ENDIAN;
++            var _loc15_:int = int(_loc12_.start);
++            var _loc16_:int = 0;
++            while(_loc16_ < _loc13_.length)
+=172
++               var _loc17_:Object = _loc13_[_loc16_];
++               if(_loc17_.start > _loc15_)
+=306
++                  _loc14_.writeBytes(param1,_loc15_,_loc17_.start - _loc15_);
+=308
++               var _loc18_:ByteArray = new ByteArray();
++               _loc18_.writeUTFBytes(_loc17_.newName);
++               Resource.writeAbcU30(_loc14_,_loc18_.length);
++               _loc14_.writeBytes(_loc18_,0,_loc18_.length);
++               _loc15_ = _loc17_.end;
++               _loc16_++;
+=174
++            if(_loc15_ < _loc12_.tagEnd)
+=172
++               _loc14_.writeBytes(param1,_loc15_,_loc12_.tagEnd - _loc15_);
+=174
++            _loc9_.writeShort(82 << 6 | 63);
++            _loc9_.writeUnsignedInt(_loc14_.length);
++            _loc9_.writeBytes(_loc14_,0,_loc14_.length);
++            _loc10_ = _loc12_.tagEnd;
++            _loc5_++;
+=117
++         if(_loc10_ < param1.length)
+=114
++            _loc9_.writeBytes(param1,_loc10_,param1.length - _loc10_);
+=117
++         return _loc9_;
+=141
++
++      private static function findAbcSoundStringPatches(param1:ByteArray, param2:int, param3:int) : Object
+=111
++         try
+=114
++            var _loc4_:int = param2 + param3;
++            param1.position = param2 + 4;
++            while(param1.position < _loc4_ && param1[param1.position] != 0)
+=172
++               param1.position++;
+=174
++            if(param1.position < _loc4_)
+=172
++               param1.position++;
+=174
++            if(param1.position + 4 > _loc4_)
+=172
++               return null;
+=174
++            param1.position += 4;
++            var _loc5_:int = Resource.readAbcU30(param1);
++            var _loc6_:int = 1;
++            while(_loc6_ < _loc5_)
+=172
++               Resource.readAbcU30(param1);
++               _loc6_++;
+=174
++            _loc5_ = Resource.readAbcU30(param1);
++            _loc6_ = 1;
++            while(_loc6_ < _loc5_)
+=172
++               Resource.readAbcU30(param1);
++               _loc6_++;
+=174
++            _loc5_ = Resource.readAbcU30(param1);
++            if(_loc5_ > 1)
+=172
++               param1.position += (_loc5_ - 1) * 8;
+=174
++            var _loc7_:Array = [""];
++            var _loc8_:Array = [null];
++            _loc5_ = Resource.readAbcU30(param1);
++            _loc6_ = 1;
++            while(_loc6_ < _loc5_)
+=172
++               var _loc9_:int = int(param1.position);
++               var _loc10_:int = Resource.readAbcU30(param1);
++               _loc7_.push(_loc10_ > 0 ? param1.readUTFBytes(_loc10_) : "");
++               _loc8_.push({"start":_loc9_,"end":int(param1.position)});
++               _loc6_++;
+=174
++            _loc5_ = Resource.readAbcU30(param1);
++            _loc6_ = 1;
++            while(_loc6_ < _loc5_)
+=172
++               param1.position++;
++               Resource.readAbcU30(param1);
++               _loc6_++;
+=174
++            _loc5_ = Resource.readAbcU30(param1);
++            _loc6_ = 1;
++            while(_loc6_ < _loc5_)
+=172
++               var _loc11_:int = Resource.readAbcU30(param1);
++               var _loc12_:int = 0;
++               while(_loc12_ < _loc11_)
+=306
++                  Resource.readAbcU30(param1);
++                  _loc12_++;
+=308
++               _loc6_++;
+=174
++            var _loc13_:Array = [""];
++            var _loc14_:Array = [0];
++            _loc5_ = Resource.readAbcU30(param1);
++            _loc6_ = 1;
++            while(_loc6_ < _loc5_)
+=172
++               var _loc15_:int = int(param1.readUnsignedByte());
++               var _loc16_:int = 0;
++               if(_loc15_ == 7 || _loc15_ == 13)
+=306
++                  Resource.readAbcU30(param1);
++                  _loc16_ = Resource.readAbcU30(param1);
++                  _loc13_.push(String(_loc7_[_loc16_] || ""));
++                  _loc14_.push(_loc16_);
+=308
++               else if(_loc15_ == 15 || _loc15_ == 16)
+=306
++                  _loc16_ = Resource.readAbcU30(param1);
++                  _loc13_.push(String(_loc7_[_loc16_] || ""));
++                  _loc14_.push(_loc16_);
+=308
++               else if(_loc15_ == 17 || _loc15_ == 18)
+=306
++                  _loc13_.push("");
++                  _loc14_.push(0);
+=308
++               else if(_loc15_ == 9 || _loc15_ == 14)
+=306
++                  _loc16_ = Resource.readAbcU30(param1);
++                  _loc13_.push(String(_loc7_[_loc16_] || ""));
++                  _loc14_.push(_loc16_);
++                  Resource.readAbcU30(param1);
+=308
++               else if(_loc15_ == 27 || _loc15_ == 28)
+=306
++                  Resource.readAbcU30(param1);
++                  _loc13_.push("");
++                  _loc14_.push(0);
+=308
++               else if(_loc15_ == 29)
+=306
++                  Resource.readAbcU30(param1);
++                  var _loc17_:int = Resource.readAbcU30(param1);
++                  var _loc18_:int = 0;
++                  while(_loc18_ < _loc17_)
++                  {
++                     Resource.readAbcU30(param1);
++                     _loc18_++;
++                  }
++                  _loc13_.push("");
++                  _loc14_.push(0);
+=308
++               else
+=306
++                  return null;
+=308
++               _loc6_++;
+=174
++            var _loc19_:int = Resource.readAbcU30(param1);
++            _loc6_ = 0;
++            while(_loc6_ < _loc19_)
+=172
++               var _loc20_:int = Resource.readAbcU30(param1);
++               Resource.readAbcU30(param1);
++               var _loc21_:int = 0;
++               while(_loc21_ < _loc20_)
+=306
++                  Resource.readAbcU30(param1);
++                  _loc21_++;
+=308
++               Resource.readAbcU30(param1);
++               var _loc22_:int = int(param1.readUnsignedByte());
++               if((_loc22_ & 8) != 0)
+=306
++                  var _loc23_:int = Resource.readAbcU30(param1);
++                  _loc21_ = 0;
++                  while(_loc21_ < _loc23_)
++                  {
++                     Resource.readAbcU30(param1);
++                     param1.position++;
++                     _loc21_++;
++                  }
+=308
++               if((_loc22_ & 128) != 0)
+=306
++                  _loc21_ = 0;
++                  while(_loc21_ < _loc20_)
++                  {
++                     Resource.readAbcU30(param1);
++                     _loc21_++;
++                  }
+=308
++               _loc6_++;
+=174
++            var _loc24_:int = Resource.readAbcU30(param1);
++            _loc6_ = 0;
++            while(_loc6_ < _loc24_)
+=172
++               Resource.readAbcU30(param1);
++               var _loc25_:int = Resource.readAbcU30(param1);
++               _loc21_ = 0;
++               while(_loc21_ < _loc25_ * 2)
+=306
++                  Resource.readAbcU30(param1);
++                  _loc21_++;
+=308
++               _loc6_++;
+=174
++            var _loc26_:int = Resource.readAbcU30(param1);
++            var _loc27_:Object = {};
++            var _loc28_:Object = {};
++            _loc6_ = 0;
++            while(_loc6_ < _loc26_)
+=172
++               var _loc29_:int = Resource.readAbcU30(param1);
++               var _loc30_:int = Resource.readAbcU30(param1);
++               var _loc31_:int = int(param1.readUnsignedByte());
++               if((_loc31_ & 8) != 0)
+=306
++                  Resource.readAbcU30(param1);
+=308
++               var _loc32_:int = Resource.readAbcU30(param1);
++               _loc21_ = 0;
++               while(_loc21_ < _loc32_)
+=306
++                  Resource.readAbcU30(param1);
++                  _loc21_++;
+=308
++               Resource.readAbcU30(param1);
++               var _loc33_:int = Resource.readAbcU30(param1);
++               _loc21_ = 0;
++               while(_loc21_ < _loc33_)
+=306
++                  Resource.readAbcU30(param1);
++                  var _loc34_:int = int(param1.readUnsignedByte());
++                  var _loc35_:int = _loc34_ & 15;
++                  if(_loc35_ == 0 || _loc35_ == 6)
++                  {
++                     Resource.readAbcU30(param1);
++                     Resource.readAbcU30(param1);
++                     if(Resource.readAbcU30(param1) != 0)
++                     {
++                        param1.position++;
++                     }
++                  }
++                  else if(_loc35_ >= 1 && _loc35_ <= 4)
++                  {
++                     Resource.readAbcU30(param1);
++                     Resource.readAbcU30(param1);
++                  }
++                  if((_loc34_ & 64) != 0)
++                  {
++                     var _loc36_:int = Resource.readAbcU30(param1);
++                     var _loc37_:int = 0;
++                     while(_loc37_ < _loc36_)
++                     {
++                        Resource.readAbcU30(param1);
++                        _loc37_++;
++                     }
++                  }
++                  _loc21_++;
+=308
++               var _loc38_:String = String(_loc13_[_loc29_] || "");
++               var _loc39_:String = String(_loc13_[_loc30_] || "");
++               var _loc40_:int = int(_loc14_[_loc29_]);
++               if(_loc38_.length > 0 && _loc40_ > 0)
+=306
++                  if(_loc39_ == "Sound")
++                  {
++                     if(!(_loc38_ in _loc27_))
++                     {
++                        _loc27_[_loc38_] = _loc40_;
++                     }
++                  }
++                  else if(!(_loc38_ in _loc28_))
++                  {
++                     _loc28_[_loc38_] = _loc40_;
++                  }
+=308
++               _loc6_++;
+=174
++            var _loc41_:Array = [];
++            var _loc42_:Array = [];
++            var _loc43_:Object = {};
++            for(var _loc44_:String in _loc27_)
+=172
++               if(_loc44_ in _loc28_)
+=306
++                  var _loc45_:int = int(_loc27_[_loc44_]);
++                  var _loc46_:int = int(_loc28_[_loc44_]);
++                  if(_loc45_ != _loc46_ && !(_loc45_ in _loc43_))
++                  {
++                     var _loc47_:Object = _loc8_[_loc45_];
++                     if(_loc47_ != null)
++                     {
++                        _loc43_[_loc45_] = true;
++                        var _loc48_:String = _loc44_ + "_snd";
++                        _loc41_.push({"start":_loc47_.start,"end":_loc47_.end,"newName":_loc48_});
++                        _loc42_.push(_loc44_ + "->" + _loc48_);
++                     }
++                  }
+=308
+=174
++            if(_loc41_.length == 0)
+=172
++               return null;
+=174
++            _loc41_.sortOn("start",Array.NUMERIC);
++            return {"patches":_loc41_,"names":_loc42_};
+=117
++         catch(err:*)
+=114
++            GameLog.write("[swf_sanitize] abc_patch err=" + err);
++            return null;
+=117
+=217
+=141
++
++      private static function readAbcU30(param1:ByteArray) : int
+=111
++         var _loc2_:int = 0;
++         var _loc3_:int = 0;
++         while(_loc3_ < 5 && param1.bytesAvailable > 0)
+=114
++            var _loc4_:int = int(param1.readUnsignedByte());
++            _loc2_ |= (_loc4_ & 127) << 7 * _loc3_;
++            if((_loc4_ & 128) == 0)
+=172
++               return _loc2_;
+=174
++            _loc3_++;
+=117
++         return _loc2_;
+=141
++
++      private static function collectAbcSoundClasses(param1:ByteArray, param2:Array) : Object
+=111
++         var _loc3_:Object = {};
++         var _loc4_:Object = {};
++         var _loc5_:int = 0;
++         while(_loc5_ < param2.length)
+=114
+=396
+=172
++               var _loc6_:int = int(param2[_loc5_].start);
++               var _loc7_:int = _loc6_ + int(param2[_loc5_].len);
++               param1.position = _loc6_ + 4;
++               while(param1.position < _loc7_ && param1[param1.position] != 0)
+=306
++                  param1.position++;
+=308
++               if(param1.position < _loc7_)
+=306
++                  param1.position++;
+=308
++               if(param1.position + 4 > _loc7_)
+=306
++                  _loc5_++;
++                  continue;
+=308
++               param1.position += 4;
++               var _loc8_:int = Resource.readAbcU30(param1);
++               var _loc9_:int = 1;
++               while(_loc9_ < _loc8_)
+=306
++                  Resource.readAbcU30(param1);
++                  _loc9_++;
+=308
++               _loc8_ = Resource.readAbcU30(param1);
++               _loc9_ = 1;
++               while(_loc9_ < _loc8_)
+=306
++                  Resource.readAbcU30(param1);
++                  _loc9_++;
+=308
++               _loc8_ = Resource.readAbcU30(param1);
++               if(_loc8_ > 1)
+=306
++                  param1.position += (_loc8_ - 1) * 8;
+=308
++               var _loc10_:Array = [""];
++               _loc8_ = Resource.readAbcU30(param1);
++               _loc9_ = 1;
++               while(_loc9_ < _loc8_)
+=306
++                  var _loc11_:int = Resource.readAbcU30(param1);
++                  _loc10_.push(_loc11_ > 0 ? param1.readUTFBytes(_loc11_) : "");
++                  _loc9_++;
+=308
++               _loc8_ = Resource.readAbcU30(param1);
++               _loc9_ = 1;
++               while(_loc9_ < _loc8_)
+=306
++                  param1.position++;
++                  Resource.readAbcU30(param1);
++                  _loc9_++;
+=308
++               _loc8_ = Resource.readAbcU30(param1);
++               _loc9_ = 1;
++               while(_loc9_ < _loc8_)
+=306
++                  var _loc12_:int = Resource.readAbcU30(param1);
++                  var _loc13_:int = 0;
++                  while(_loc13_ < _loc12_)
++                  {
++                     Resource.readAbcU30(param1);
++                     _loc13_++;
++                  }
++                  _loc9_++;
+=308
++               var _loc14_:Array = [""];
++               _loc8_ = Resource.readAbcU30(param1);
++               _loc9_ = 1;
++               while(_loc9_ < _loc8_)
+=306
++                  var _loc15_:int = int(param1.readUnsignedByte());
++                  if(_loc15_ == 7 || _loc15_ == 13)
++                  {
++                     Resource.readAbcU30(param1);
++                     _loc14_.push(String(_loc10_[Resource.readAbcU30(param1)] || ""));
++                  }
++                  else if(_loc15_ == 15 || _loc15_ == 16)
++                  {
++                     _loc14_.push(String(_loc10_[Resource.readAbcU30(param1)] || ""));
++                  }
++                  else if(_loc15_ == 17 || _loc15_ == 18)
++                  {
++                     _loc14_.push("");
++                  }
++                  else if(_loc15_ == 9 || _loc15_ == 14)
++                  {
++                     _loc14_.push(String(_loc10_[Resource.readAbcU30(param1)] || ""));
++                     Resource.readAbcU30(param1);
++                  }
++                  else if(_loc15_ == 27 || _loc15_ == 28)
++                  {
++                     Resource.readAbcU30(param1);
++                     _loc14_.push("");
++                  }
++                  else if(_loc15_ == 29)
++                  {
++                     Resource.readAbcU30(param1);
++                     var _loc16_:int = Resource.readAbcU30(param1);
++                     var _loc17_:int = 0;
++                     while(_loc17_ < _loc16_)
++                     {
++                        Resource.readAbcU30(param1);
++                        _loc17_++;
++                     }
++                     _loc14_.push("");
++                  }
++                  else
++                  {
++                     throw new Error("mn");
++                  }
++                  _loc9_++;
+=308
++               var _loc18_:int = Resource.readAbcU30(param1);
++               _loc9_ = 0;
++               while(_loc9_ < _loc18_)
+=306
++                  var _loc19_:int = Resource.readAbcU30(param1);
++                  Resource.readAbcU30(param1);
++                  var _loc20_:int = 0;
++                  while(_loc20_ < _loc19_)
++                  {
++                     Resource.readAbcU30(param1);
++                     _loc20_++;
++                  }
++                  Resource.readAbcU30(param1);
++                  var _loc21_:int = int(param1.readUnsignedByte());
++                  if((_loc21_ & 8) != 0)
++                  {
++                     var _loc22_:int = Resource.readAbcU30(param1);
++                     _loc20_ = 0;
++                     while(_loc20_ < _loc22_)
++                     {
++                        Resource.readAbcU30(param1);
++                        param1.position++;
++                        _loc20_++;
++                     }
++                  }
++                  if((_loc21_ & 128) != 0)
++                  {
++                     _loc20_ = 0;
++                     while(_loc20_ < _loc19_)
++                     {
++                        Resource.readAbcU30(param1);
++                        _loc20_++;
++                     }
++                  }
++                  _loc9_++;
+=308
++               var _loc23_:int = Resource.readAbcU30(param1);
++               _loc9_ = 0;
++               while(_loc9_ < _loc23_)
+=306
++                  Resource.readAbcU30(param1);
++                  var _loc24_:int = Resource.readAbcU30(param1);
++                  _loc20_ = 0;
++                  while(_loc20_ < _loc24_ * 2)
++                  {
++                     Resource.readAbcU30(param1);
++                     _loc20_++;
++                  }
++                  _loc9_++;
+=308
++               var _loc25_:int = Resource.readAbcU30(param1);
++               _loc9_ = 0;
++               while(_loc9_ < _loc25_)
+=306
++                  var _loc26_:int = Resource.readAbcU30(param1);
++                  var _loc27_:int = Resource.readAbcU30(param1);
++                  var _loc28_:int = int(param1.readUnsignedByte());
++                  if((_loc28_ & 8) != 0)
++                  {
++                     Resource.readAbcU30(param1);
++                  }
++                  var _loc29_:int = Resource.readAbcU30(param1);
++                  _loc20_ = 0;
++                  while(_loc20_ < _loc29_)
++                  {
++                     Resource.readAbcU30(param1);
++                     _loc20_++;
++                  }
++                  Resource.readAbcU30(param1);
++                  var _loc30_:int = Resource.readAbcU30(param1);
++                  _loc20_ = 0;
++                  while(_loc20_ < _loc30_)
++                  {
++                     Resource.readAbcU30(param1);
++                     var _loc31_:int = int(param1.readUnsignedByte());
++                     var _loc32_:int = _loc31_ & 15;
++                     if(_loc32_ == 0 || _loc32_ == 6)
++                     {
++                        Resource.readAbcU30(param1);
++                        Resource.readAbcU30(param1);
++                        if(Resource.readAbcU30(param1) != 0)
++                        {
++                           param1.position++;
++                        }
++                     }
++                     else if(_loc32_ >= 1 && _loc32_ <= 4)
++                     {
++                        Resource.readAbcU30(param1);
++                        Resource.readAbcU30(param1);
++                     }
++                     if((_loc31_ & 64) != 0)
++                     {
++                        var _loc33_:int = Resource.readAbcU30(param1);
++                        var _loc34_:int = 0;
++                        while(_loc34_ < _loc33_)
++                        {
++                           Resource.readAbcU30(param1);
++                           _loc34_++;
++                        }
++                     }
++                     _loc20_++;
++                  }
++                  var _loc35_:String = String(_loc14_[_loc26_] || "");
++                  var _loc36_:String = String(_loc14_[_loc27_] || "");
++                  if(_loc35_.length > 0 && !(_loc35_ in _loc4_))
++                  {
++                     _loc4_[_loc35_] = _loc36_;
++                     if(_loc36_ == "Sound")
++                     {
++                        _loc3_[_loc35_] = true;
++                     }
++                  }
++                  _loc9_++;
+=308
+=174
++            catch(abcErr:*)
+=172
+=174
++            _loc5_++;
+=117
++         return _loc3_;
+=141
++
++      private static function abcHasName(param1:ByteArray, param2:Array, param3:String) : Boolean
+=111
++         var _loc4_:ByteArray = new ByteArray();
++         _loc4_.writeUTFBytes(param3);
++         var _loc5_:int = int(_loc4_.length);
++         if(_loc5_ == 0)
+=114
++            return true;
+=117
++         var _loc6_:int = int(_loc4_[0]);
++         var _loc7_:int = 0;
++         while(_loc7_ < param2.length)
+=114
++            var _loc8_:int = int(param2[_loc7_].start);
++            var _loc9_:int = _loc8_ + int(param2[_loc7_].len) - _loc5_;
++            var _loc10_:int = _loc8_;
++            while(_loc10_ <= _loc9_)
+=172
++               if(param1[_loc10_] == _loc6_)
+=306
++                  var _loc11_:int = 1;
++                  while(_loc11_ < _loc5_ && param1[_loc10_ + _loc11_] == _loc4_[_loc11_])
++                  {
++                     _loc11_++;
++                  }
++                  if(_loc11_ == _loc5_)
++                  {
++                     return true;
++                  }
+=308
++               _loc10_++;
+=174
++            _loc7_++;
+=117
++         return false;
+=141

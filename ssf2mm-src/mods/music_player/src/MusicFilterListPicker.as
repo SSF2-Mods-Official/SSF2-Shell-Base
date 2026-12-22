@@ -210,7 +210,7 @@ package
 				m_decorateFn(key, row);
 			};
 			row.addChild(ui.makeText(String(m_labelFn(key)), 40, 5, 12, MusicTheme.ui(), false));
-			row.addEventListener(MouseEvent.CLICK, rowClick(key));
+			row.addEventListener(MouseEvent.MOUSE_DOWN, rowClick(key));
 			row.addEventListener(MouseEvent.ROLL_OVER, rowOver(key, selAbs));
 			return (row);
 		}
@@ -233,6 +233,10 @@ package
 			return function (e:MouseEvent):void
 			{
 				m_tipTf.text = String(m_labelFn(picked));
+				if (ui.m_modalIndex == abs)
+				{
+					return;
+				};
 				ui.m_modalIndex = abs;
 				rebuild();
 			};
@@ -275,6 +279,14 @@ package
 			else
 			{
 				m_scroll = Math.min(maxScroll, m_scroll + 1);
+			};
+			if (ui.m_modalIndex < m_scroll)
+			{
+				ui.m_modalIndex = m_scroll;
+			};
+			if (ui.m_modalIndex >= m_scroll + MAX_VIS)
+			{
+				ui.m_modalIndex = Math.min(Math.max(0, m_filtered.length - 1), m_scroll + MAX_VIS - 1);
 			};
 			rebuild();
 		}
