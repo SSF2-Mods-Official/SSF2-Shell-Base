@@ -80,6 +80,34 @@ package
 				{
 					mod.m_data["profiles"][name] = mod.m_blobs.seedProfileFromLast(pid);
 				};
+				// Release this named profile from any other port so two players never share controls/nametag.
+				var otherPid:int = 1;
+				while (otherPid <= 4)
+				{
+					if (otherPid != pid && String(mod.m_data["last"][String(otherPid)] || "") == name)
+					{
+						mod.m_data["last"][String(otherPid)] = ControllerProfilesMod.DEFAULT_TAG;
+						try
+						{
+							var oGame:* = mod.m_cssMenu ? mod.m_cssMenu["GameObj"] : null;
+							var oSettings:* = oGame ? oGame["PlayerSettings"] : null;
+							if (oSettings && (otherPid - 1) >= 0 && (otherPid - 1) < int(oSettings["length"]))
+							{
+								oSettings[otherPid - 1]["name"] = "";
+							};
+							var oDisp:* = ProfileCssHooks.findNameDisplay(mod.m_cssMenu, otherPid);
+							if (oDisp && oDisp["nameTxt"])
+							{
+								oDisp["nameTxt"].text = slotLabel(otherPid);
+							};
+						}
+						catch (relErr:*)
+						{
+						};
+						mod.m_bar.applyProfile(otherPid, ControllerProfilesMod.DEFAULT_TAG, false);
+					};
+					otherPid++;
+				};
 				mod.m_data["last"][String(pid)] = name;
 				displayName = name;
 			};

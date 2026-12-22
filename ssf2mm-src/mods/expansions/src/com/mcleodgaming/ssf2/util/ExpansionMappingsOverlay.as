@@ -5,20 +5,23 @@ package com.mcleodgaming.ssf2.util
 	import ssf2mm.shared.JsonFile;
 
 	/**
-	 * FMC-style plaintext overlay: data/misc/mappings.json merges onto stock mappings.swf
-	 * metadata. Pack install writes the JSON only; boot scan write-back keeps names/files/guids.
+	 * Two-layer plaintext overlay:
+	 * 1. data/misc/mappings.json (read-only shipped base) merges onto stock mappings.swf.
+	 * 2. data/misc/mappings.user.json (user/mod overlay) merges on top and receives all runtime writes.
 	 */
 	public class ExpansionMappingsOverlay
 	{
 		public static const REL:String = "data/misc/mappings.json";
+		public static const USER_REL:String = "data/misc/mappings.user.json";
 		private static const SECTIONS:Array = ["character", "character_9b", "stage", "music"];
 
 		private static var s_applied:Boolean;
 
-		/** Merge JSON onto live mappings; register missing music Resources. Idempotent per boot. */
+		/** Merge base + user JSON onto live mappings; register missing music Resources. Idempotent per boot. */
 		public static function apply(host:* = null):void
 		{
-			var disk:Object;
+			var baseDisk:Object;
+			var userDisk:Object;
 			var live:Object;
 			var chars:int;
 			var stages:int;
@@ -28,8 +31,9 @@ package com.mcleodgaming.ssf2.util
 			{
 				return;
 			};
-			disk = readDisk();
-			if (!disk)
+			baseDisk = readDiskPath(REL);
+			userDisk = readDiskPath(USER_REL);
+			if (!baseDisk && !userDisk)
 			{
 				logLine("apply skip=missing");
 				s_applied = true;
@@ -41,22 +45,36 @@ package com.mcleodgaming.ssf2.util
 				logLine("apply skip=no-live");
 				return;
 			};
-			chars = mergeSection(live, disk, "character");
-			chars += mergeSection(live, disk, "character_9b");
-			stages = mergeSection(live, disk, "stage");
-			songs = mergeSection(live, disk, "music");
-			// Do not mass-addResource every music row from a full mappings export — that
-			// bloated the pool and OOM'd stage preview (Error #1000). PassKey fix only.
-			n = retargetExistingMusicPassKeys(disk.music);
+			chars = 0;
+			stages = 0;
+			songs = 0;
+			n = 0;
+			if (baseDisk)
+			{
+				chars += mergeSection(live, baseDisk, "character");
+				chars += mergeSection(live, baseDisk, "character_9b");
+				stages += mergeSection(live, baseDisk, "stage");
+				songs += mergeSection(live, baseDisk, "music");
+				n += retargetExistingMusicPassKeys(baseDisk.music);
+				registerMissingPackMusic(baseDisk.music);
+			};
+			if (userDisk)
+			{
+				chars += mergeSection(live, userDisk, "character");
+				chars += mergeSection(live, userDisk, "character_9b");
+				stages += mergeSection(live, userDisk, "stage");
+				songs += mergeSection(live, userDisk, "music");
+				n += retargetExistingMusicPassKeys(userDisk.music);
+				registerMissingPackMusic(userDisk.music);
+			};
 			registerCharactersFromSection(live.character, host);
-			registerMissingPackMusic(disk.music);
 			s_applied = true;
-			logLine("apply chars=" + chars + " stages=" + stages + " songs=" + songs + " passKeys=" + n);
+			logLine("apply base=" + (baseDisk ? "1" : "0") + " user=" + (userDisk ? "1" : "0") + " chars=" + chars + " stages=" + stages + " songs=" + songs + " passKeys=" + n);
 		}
 
 		/**
-		 * After folder scan: upsert expansion character/stage rows (and known music) into JSON.
-		 * Does not dump the full stock metadata — only keys already on disk plus scan deltas.
+		 * After folder scan: upsert expansion character/stage rows into mappings.user.json only.
+		 * Leaves shipped data/misc/mappings.json untouched.
 		 */
 		public static function syncFromDiskScan(host:* = null):void
 		{
@@ -71,7 +89,7 @@ package com.mcleodgaming.ssf2.util
 			{
 				return;
 			};
-			disk = readDisk();
+			disk = readDiskPath(USER_REL);
 			if (!disk)
 			{
 				disk = {};
@@ -83,7 +101,7 @@ package com.mcleodgaming.ssf2.util
 			dirty = chars > 0 || stages > 0;
 			if (dirty)
 			{
-				dirty = writeDisk(disk);
+				dirty = writeDiskPath(USER_REL, disk);
 			};
 			// Folder scan may add live rows after apply(); register so ModHost knows Toon_Link etc.
 			try
@@ -96,7 +114,7 @@ package com.mcleodgaming.ssf2.util
 			logLine("sync chars=" + chars + " stages=" + stages + " songs=" + songs + " wrote=" + (dirty ? "1" : "0"));
 		}
 
-		/** Upsert one live+disk entry (pack install path from AS is rare; manager writes JSON). */
+		/** Upsert one live+user-overlay entry (never mutates shipped mappings.json). */
 		public static function upsert(section:String, id:String, fields:Object):void
 		{
 			var live:Object;
@@ -107,7 +125,7 @@ package com.mcleodgaming.ssf2.util
 				return;
 			};
 			live = liveMappings();
-			disk = readDisk();
+			disk = readDiskPath(USER_REL);
 			if (!disk)
 			{
 				disk = {};
@@ -137,7 +155,7 @@ package com.mcleodgaming.ssf2.util
 				disk[section][id] = entry;
 			};
 			copyFields(entry, fields);
-			writeDisk(disk);
+			writeDiskPath(USER_REL, disk);
 		}
 
 		private static function mergeSection(live:Object, disk:Object, section:String):int
@@ -813,11 +831,11 @@ package com.mcleodgaming.ssf2.util
 			return null;
 		}
 
-		private static function readDisk():Object
+		private static function readDiskPath(relPath:String):Object
 		{
 			try
 			{
-				return JsonFile.read(File.applicationDirectory.resolvePath(REL));
+				return JsonFile.read(File.applicationDirectory.resolvePath(relPath));
 			}
 			catch (err:*)
 			{
@@ -825,11 +843,11 @@ package com.mcleodgaming.ssf2.util
 			return null;
 		}
 
-		private static function writeDisk(data:Object):Boolean
+		private static function writeDiskPath(relPath:String, data:Object):Boolean
 		{
 			try
 			{
-				return JsonFile.write(File.applicationDirectory.resolvePath(REL), data, true);
+				return JsonFile.write(File.applicationDirectory.resolvePath(relPath), data, true);
 			}
 			catch (err:*)
 			{

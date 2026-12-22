@@ -73,6 +73,7 @@ package
 					host.addHook("AFTER_TRANSFORM", onAfterTransform);
 					host.addHook("AFTER_STANCE_PAINT", onAfterStancePaint);
 					host.addHook("ONLINE_MENU_SHOW", onOnlineMenuShow);
+					CostumeFxPaletteRuntime.boot(host);
 				}
 				catch (err:*)
 				{

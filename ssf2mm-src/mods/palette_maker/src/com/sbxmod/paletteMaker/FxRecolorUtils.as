@@ -281,7 +281,7 @@ package com.sbxmod.paletteMaker
 				return;
 			};
 			// Strong tint so strip preview is obvious (esp. after sat=-100).
-			amt = (sat <= -50) ? 0.92 : 0.75;
+			amt = (Number(group.strength) > 0) ? Math.max(0.05, Math.min(1.0, Number(group.strength))) : ((sat <= -50) ? 0.92 : 0.75);
 			r = (color >> 16) & 0xFF;
 			g = (color >> 8) & 0xFF;
 			b = color & 0xFF;
@@ -1179,7 +1179,6 @@ package com.sbxmod.paletteMaker
 			maxDepth:int = 8,
 			maxNodes:int = 200):Object
 		{
-			var painted:int;
 			var usedFilters:int;
 			if (!target || !costume || !group)
 			{
@@ -1191,9 +1190,7 @@ package com.sbxmod.paletteMaker
 				applyFxGroupFilters(target, group);
 				usedFilters = 1;
 			};
-			painted = applyFxPaletteSwapToDisplayObject(
-				target, costume, false, maxDepth, maxNodes, null);
-			return { "painted": painted, "fallbackFilters": usedFilters };
+			return { "painted": 0, "fallbackFilters": usedFilters };
 		}
 
 		/** Clear FX filters and tint on a display object. */
@@ -1266,47 +1263,49 @@ package com.sbxmod.paletteMaker
 			sat = isNaN(Number(group.saturation)) ? 0 : Number(group.saturation);
 			bri = isNaN(Number(group.brightness)) ? 0 : Number(group.brightness);
 			contrast = isNaN(Number(group.contrast)) ? 0 : Number(group.contrast);
-			applyAdjustColorFilters(target, hue, sat, bri, contrast);
-			if (target is DisplayObjectContainer)
+			if (hue != 0 || sat != 0 || bri != 0 || contrast != 0)
 			{
-				holder = target as DisplayObjectContainer;
-				i = 0;
-				while (i < holder.numChildren)
+				applyAdjustColorFilters(target, hue, sat, bri, contrast);
+				if (target is DisplayObjectContainer)
 				{
-					child = holder.getChildAt(i);
-					if (child is Bitmap)
+					holder = target as DisplayObjectContainer;
+					i = 0;
+					while (i < holder.numChildren)
 					{
-						applyAdjustColorFilters(child, hue, sat, bri, contrast);
+						child = holder.getChildAt(i);
+						if (child is Bitmap)
+						{
+							applyAdjustColorFilters(child, hue, sat, bri, contrast);
+						};
+						i++;
 					};
-					i++;
 				};
 			};
 			color = PaletteMakerUtils.coerceColorValue(group.color);
 			if (color == 0 || (color & 0x00FFFFFF) == 0)
 			{
-				try
-				{
-					target.transform.colorTransform = new ColorTransform();
-				}
-				catch (ctClear:*)
-				{
-				};
 				return;
 			};
-			amt = (sat <= -50) ? 0.92 : 0.75;
-			r = (color >> 16) & 0xFF;
-			g = (color >> 8) & 0xFF;
-			b = color & 0xFF;
-			ct = new ColorTransform(
-				1 - amt, 1 - amt, 1 - amt, 1,
-				r * amt, g * amt, b * amt, 0);
-			try
-			{
-				target.transform.colorTransform = ct;
-			}
-			catch (ctErr:*)
-			{
-			};
+			// Starman-style luminance colorize ColorMatrixFilter: preserves crisp black outlines,
+			// bright white-hot cores, timeline alpha tweens, and existing GlowFilter/BlurFilter!
+			amt = (Number(group.strength) > 0) ? Math.max(0.05, Math.min(1.0, Number(group.strength))) : 1.0;
+			r = ((color >> 16) & 0xFF) / 255.0;
+			g = ((color >> 8) & 0xFF) / 255.0;
+			b = (color & 0xFF) / 255.0;
+			var gr:Number = 0.16 + 1.18 * r;
+			var gg:Number = 0.16 + 1.18 * g;
+			var gb:Number = 0.16 + 1.18 * b;
+			var invAmt:Number = 1.0 - amt;
+			var lr:Number = 0.299;
+			var lg:Number = 0.587;
+			var lb:Number = 0.114;
+			var cm:ColorMatrixFilter = new ColorMatrixFilter([
+				invAmt + amt * (lr * gr), amt * (lg * gr),          amt * (lb * gr),          0, 0,
+				amt * (lr * gg),          invAmt + amt * (lg * gg), amt * (lb * gg),          0, 0,
+				amt * (lr * gb),          amt * (lg * gb),          invAmt + amt * (lb * gb), 0, 0,
+				0,                        0,                        0,                        1, 0
+			]);
+			appendColorMatrixPreserving(target, cm);
 			if (target is DisplayObjectContainer)
 			{
 				holder = target as DisplayObjectContainer;
@@ -1316,16 +1315,36 @@ package com.sbxmod.paletteMaker
 					child = holder.getChildAt(i);
 					if (child is Bitmap)
 					{
-						try
-						{
-							child.transform.colorTransform = ct;
-						}
-						catch (childCt:*)
-						{
-						};
+						appendColorMatrixPreserving(child, cm);
 					};
 					i++;
 				};
+			};
+		}
+
+		/** Keep existing GlowFilter/BlurFilter/etc. on obj while replacing only any prior ColorMatrixFilter. */
+		private static function appendColorMatrixPreserving(obj:DisplayObject, cm:ColorMatrixFilter):void
+		{
+			if (!obj || !cm) return;
+			try
+			{
+				var kept:Array = [];
+				var existing:Array = obj.filters;
+				if (existing)
+				{
+					for (var i:int = 0; i < existing.length; i++)
+					{
+						if (!(existing[i] is ColorMatrixFilter))
+						{
+							kept.push(existing[i]);
+						};
+					};
+				};
+				kept.push(cm);
+				obj.filters = kept;
+			}
+			catch (fErr:*)
+			{
 			};
 		}
 
@@ -1458,6 +1477,8 @@ package com.sbxmod.paletteMaker
 			g.saturation = isNaN(Number(g.saturation)) ? 0 : Number(g.saturation);
 			g.brightness = isNaN(Number(g.brightness)) ? 0 : Number(g.brightness);
 			g.contrast = isNaN(Number(g.contrast)) ? 0 : Number(g.contrast);
+			g.strength = isNaN(Number(g.strength)) ? 0 : Math.max(0, Math.min(1, Number(g.strength)));
+			g.catchAll = (g.catchAll == true);
 			return g;
 		}
 
@@ -1495,17 +1516,24 @@ package com.sbxmod.paletteMaker
 						fallback = g;
 					};
 				}
-				else if (low)
+				else
 				{
-					j = 0;
-					while (j < links.length)
+					if (g.catchAll == true && !fallback)
 					{
-						link = String(links[j] || "").toLowerCase();
-						if (link && fxLinkagesMatch(link, low, aliasMap))
+						fallback = g;
+					};
+					if (low)
+					{
+						j = 0;
+						while (j < links.length)
 						{
-							return g;
+							link = String(links[j] || "").toLowerCase();
+							if (link && fxLinkagesMatch(link, low, aliasMap))
+							{
+								return g;
+							};
+							j++;
 						};
-						j++;
 					};
 				};
 				i++;
@@ -1521,13 +1549,21 @@ package com.sbxmod.paletteMaker
 			var list:*;
 			var i:int;
 			var s:String;
-			la = a ? String(a).toLowerCase() : "";
-			lb = b ? String(b).toLowerCase() : "";
+			la = a ? String(a).toLowerCase().replace("::", ".") : "";
+			lb = b ? String(b).toLowerCase().replace("::", ".") : "";
 			if (!la || !lb)
 			{
 				return false;
 			};
 			if (la == lb)
+			{
+				return true;
+			};
+			var da:int = la.lastIndexOf(".");
+			var db:int = lb.lastIndexOf(".");
+			var sa:String = (da >= 0) ? la.substr(da + 1) : la;
+			var sb:String = (db >= 0) ? lb.substr(db + 1) : lb;
+			if (sa.length > 0 && sa == sb)
 			{
 				return true;
 			};

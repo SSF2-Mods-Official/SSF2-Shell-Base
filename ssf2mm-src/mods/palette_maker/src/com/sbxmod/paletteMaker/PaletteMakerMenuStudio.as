@@ -703,6 +703,11 @@ package com.sbxmod.paletteMaker
 			{
 				return;
 			};
+			// Never suppress companions if a live Training Test session is active.
+			if (SimplePaletteView.isTestActive())
+			{
+				return;
+			};
 			try
 			{
 				if (c.getGlobalVariable("telly"))

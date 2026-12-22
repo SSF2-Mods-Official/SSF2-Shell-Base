@@ -389,12 +389,51 @@ package
 		{
 			var pid:int;
 			var name:String;
+			var game:*;
+			var settings:*;
+			var ps:*;
+			var usedNames:Object;
+			usedNames = {};
+			game = null;
+			settings = null;
+			try
+			{
+				game = menu ? menu["GameObj"] : null;
+				settings = game ? game["PlayerSettings"] : null;
+			}
+			catch (gErr:*)
+			{
+				settings = null;
+			};
 			pid = 1;
 			while (pid <= 4)
 			{
+				ps = (settings && (pid - 1) < int(settings["length"])) ? settings[pid - 1] : null;
+				// Never apply a saved human profile/nametag to a CPU slot.
+				if (ps && !Boolean(ps["human"]))
+				{
+					try
+					{
+						ps["name"] = "";
+					}
+					catch (cErr:*)
+					{
+					};
+					pid++;
+					continue;
+				};
 				name = String(mod.m_data["last"][String(pid)] || "");
 				if (name.length > 0)
 				{
+					// Never let two human ports share the same named profile/controls.
+					if (name != ControllerProfilesMod.DEFAULT_TAG && usedNames[name])
+					{
+						name = ControllerProfilesMod.DEFAULT_TAG;
+					};
+					if (name != ControllerProfilesMod.DEFAULT_TAG)
+					{
+						usedNames[name] = true;
+					};
 					mod.m_cssMenu = menu;
 					mod.m_tags.selectName(pid, name);
 				};

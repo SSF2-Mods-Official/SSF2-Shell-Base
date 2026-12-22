@@ -44,6 +44,10 @@ package com.sbxmod.paletteMaker
 		private static var VanillaSpritesAsset:Class;
 		private static var s_vanillaSpritesCache:Object = null;
 
+		[Embed(source="simple_vanilla_fx.json", mimeType="application/octet-stream")]
+		private static var VanillaFxAsset:Class;
+		private static var s_vanillaFxCache:Object = null;
+
 		/** All 47 vanilla fighters with real recolors & hand-curated body-part color groups. */
 		public static const SUPPORTED_CHARACTERS:Array = [
 			"mario", "luigi", "peach", "bowser", "gigabowser", "yoshi", "wario", "waluigi",
@@ -551,6 +555,26 @@ package com.sbxmod.paletteMaker
 			};
 			var low:String = statsName.toLowerCase();
 			return (s_vanillaSpritesCache && s_vanillaSpritesCache[low] is Array) ? (s_vanillaSpritesCache[low] as Array) : null;
+		}
+
+		public static function getCuratedFxGroupsForCharacter(statsName:String):Array
+		{
+			if (!statsName) return null;
+			if (!s_vanillaFxCache)
+			{
+				try
+				{
+					var bytes:* = new VanillaFxAsset();
+					var txt:String = bytes.readUTFBytes(bytes.length);
+					s_vanillaFxCache = JSON.parse(txt);
+				}
+				catch (err:*)
+				{
+					s_vanillaFxCache = {};
+				};
+			};
+			var low:String = statsName.toLowerCase();
+			return (s_vanillaFxCache && s_vanillaFxCache[low] is Array) ? (s_vanillaFxCache[low] as Array) : null;
 		}
 
 		private static function getVanillaGroupsMap():Object

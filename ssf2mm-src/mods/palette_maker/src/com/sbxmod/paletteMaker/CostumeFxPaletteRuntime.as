@@ -45,11 +45,13 @@ package com.sbxmod.paletteMaker
 		private static var s_attachMissLogged:Object = {};
 		private static var s_stageMissLogged:Object = {};
 		private static var s_tickCount:int = 0;
-		/**
-		 * Studio RE harvest callback: function(linkage:String):void.
+		/** Studio RE harvest callback: function(linkage:String):void.
 		 * Invoked on AFTER_ATTACH_EFFECT* even when costume has no FX adjust yet.
 		 */
 		public static var studioAttachHarvest:Function = null;
+		/** Live Test Mode override costume for P1 (so Attack FX previews in Training Mode). */
+		public static var testCostumeOverride:Object = null;
+		public static var testOwnerStatsName:String = null;
 
 		public static function boot(host:*):void
 		{
@@ -376,10 +378,6 @@ package com.sbxmod.paletteMaker
 					{
 						p = players[i];
 						applyPlayerEffects(p);
-						if (fighterNeedsApply(p))
-						{
-							applyFighterFxChildren(p);
-						};
 						i++;
 					};
 				};
@@ -955,6 +953,14 @@ package com.sbxmod.paletteMaker
 			if (!owner)
 			{
 				return null;
+			};
+			if (testCostumeOverride != null && testOwnerStatsName)
+			{
+				var ovName:String = resolveCostumeName(owner);
+				if (ovName && ovName.toLowerCase() == testOwnerStatsName.toLowerCase())
+				{
+					return testCostumeOverride;
+				};
 			};
 			cached = s_costumeByOwner[owner];
 			if (cached !== undefined)
