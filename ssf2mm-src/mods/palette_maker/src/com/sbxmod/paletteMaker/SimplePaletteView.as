@@ -9963,8 +9963,9 @@ package com.sbxmod.paletteMaker
 		{
 			closeAllPopups();
 			var pop:Sprite = createModalBackdrop();
+			var showCode:Boolean = SimplePaletteData.devMode;
 			var pw:Number = 304;
-			var ph:Number = 226;
+			var ph:Number = showCode ? 226 : 172;
 			var box:Sprite = createModalPanel(pw, ph);
 			pop.addChild(box);
 
@@ -10006,23 +10007,26 @@ package com.sbxmod.paletteMaker
 			});
 			impSheetBtn.x = 158; impSheetBtn.y = 96; box.addChild(impSheetBtn);
 
-			// Row 3: Palette Code (Text)
-			var codeLbl:TextField = makeText("PALETTE CODE (TEXT):", 8, 0xFFFFFF, true, true);
-			codeLbl.x = 12; codeLbl.y = 130; box.addChild(codeLbl);
-
-			var copyBtn:Sprite = makeButton("COPY CODE", 134, 24, m_theme.dark, 0xFFFFFF, m_theme.border, function(ev:MouseEvent):void
+			// Row 3: Palette Code (Text) — Dev Mode only so normal users use Copy Sheet / Save Sheet
+			if (showCode)
 			{
-				onCopyCodeClick(ev);
-				closeAllPopups();
-			});
-			copyBtn.x = 12; copyBtn.y = 145; box.addChild(copyBtn);
+				var codeLbl:TextField = makeText("PALETTE CODE (TEXT):", 8, 0xFFFFFF, true, true);
+				codeLbl.x = 12; codeLbl.y = 130; box.addChild(codeLbl);
 
-			var pasteBtn:Sprite = makeButton("PASTE CODE", 134, 24, m_theme.dark, 0xFFFFFF, m_theme.border, function(ev:MouseEvent):void
-			{
-				onPasteCodeClick(ev);
-				closeAllPopups();
-			});
-			pasteBtn.x = 158; pasteBtn.y = 145; box.addChild(pasteBtn);
+				var copyBtn:Sprite = makeButton("COPY CODE", 134, 24, m_theme.dark, 0xFFFFFF, m_theme.border, function(ev:MouseEvent):void
+				{
+					onCopyCodeClick(ev);
+					closeAllPopups();
+				});
+				copyBtn.x = 12; copyBtn.y = 145; box.addChild(copyBtn);
+
+				var pasteBtn:Sprite = makeButton("PASTE CODE", 134, 24, m_theme.dark, 0xFFFFFF, m_theme.border, function(ev:MouseEvent):void
+				{
+					onPasteCodeClick(ev);
+					closeAllPopups();
+				});
+				pasteBtn.x = 158; pasteBtn.y = 145; box.addChild(pasteBtn);
+			}
 
 			var closeBtn:Sprite = makeButton("CLOSE", 76, 22, m_theme.dark, 0xFFFFFF, m_theme.border, function(ev:MouseEvent):void
 			{
@@ -10419,9 +10423,6 @@ package com.sbxmod.paletteMaker
 				var tpl:BitmapData = tplBmp.bitmapData;
 				var tw:int = tpl.width;
 				var th:int = tpl.height;
-				var outW:int = Math.max(tw, m_allPaletteColors.length);
-				var out:BitmapData = new BitmapData(outW, th + 1, true, 0x00000000);
-				out.copyPixels(tpl, tpl.rect, new Point(0, 0));
 
 				var lut:Dictionary = overrideLut ? overrideLut : SimplePaletteData.buildColorLut(m_groups, m_states, -1, m_swatchOverrides, null);
 				var payload:Object = overridePayload ? PaletteMakerUtils.repairCostumeData(overridePayload) : PaletteMakerUtils.repairCostumeData(
@@ -10457,103 +10458,11 @@ package com.sbxmod.paletteMaker
 					workSheet = tempSheet;
 				};
 
-				// 1. Top PALETTES strips: 1st = Portrait (paletteSwapPA), 2nd = Fighter (paletteSwap)
-				var drawStripPair:Function = function(blk:Object, startY:int):void
-				{
-					if (!blk || !(blk.colors is Array) || !(blk.replacements is Array)) return;
-					var cols:Array = blk.colors as Array;
-					var reps:Array = blk.replacements as Array;
-					var cnt:int = Math.min(cols.length, reps.length);
-					if (cnt <= 0) return;
-					var swW:int = (cnt * 2 <= tw - 4) ? 2 : 1;
-					var maxCnt:int = Math.min(cnt, int((tw - 4) / swW));
-					for (var si:int = 0; si < maxCnt; si++)
-					{
-						var cBase:uint = 0xFF000000 | (uint(cols[si]) & 0x00FFFFFF);
-						var cRep:uint = uint(reps[si]);
-						if ((cRep >>> 24) == 0) cRep = 0xFF000000 | (cRep & 0x00FFFFFF);
-						out.fillRect(new Rectangle(2 + si * swW, startY, swW, 2), cBase);
-						out.fillRect(new Rectangle(2 + si * swW, startY + 2, swW, 2), cRep);
-					};
-				};
-				if (payload)
-				{
-					drawStripPair(payload.paletteSwapPA, 20);
-					drawStripPair(payload.paletteSwap, 26);
-				};
-
 				var sheetMaskPal:Object = (payload && payload.paletteSwap && TextureMaskRuntime.hasMasks(payload.paletteSwap))
 					? payload.paletteSwap
 					: ((m_textureMasks && m_textureMasks.length > 0) ? { "textureMasks": m_textureMasks } : null);
 
-				// 2. PORTRAIT box (x:476, y:71, w:308, h:292) — STRICT INTEGER PIXEL-PERFECT SCALING (1x, 2x, or 3x)
-				if (workSheet && m_paCrop)
-				{
-					var paCopy:BitmapData = new BitmapData(m_paCrop.w, m_paCrop.h, true, 0x00000000);
-					paCopy.copyPixels(workSheet, new Rectangle(m_paCrop.x, m_paCrop.y, m_paCrop.w, m_paCrop.h), new Point(0, 0));
-					if (sheetMaskPal && m_srcSheet)
-					{
-						var paOrig:BitmapData = new BitmapData(m_paCrop.w, m_paCrop.h, true, 0x00000000);
-						paOrig.copyPixels(m_srcSheet, new Rectangle(m_paCrop.x, m_paCrop.y, m_paCrop.w, m_paCrop.h), new Point(0, 0));
-						TextureMaskRuntime.applyToBitmapData(paCopy, sheetMaskPal, paOrig);
-						paOrig.dispose();
-					};
-					var paBoxX:int = 480, paBoxY:int = 75, paBoxW:int = 300, paBoxH:int = 284;
-					var intSc:int = int(Math.floor(Math.min(paBoxW / paCopy.width, paBoxH / paCopy.height)));
-					if (intSc < 1) intSc = 1;
-					if (intSc > 3) intSc = 3;
-					var paM:Matrix = new Matrix();
-					paM.scale(intSc, intSc);
-					paM.translate(
-						paBoxX + int((paBoxW - paCopy.width * intSc) * 0.5),
-						paBoxY + int((paBoxH - paCopy.height * intSc) * 0.5)
-					);
-					out.draw(paCopy, paM, null, null, null, false);
-					if (m_paOverlayBd)
-					{
-						out.draw(m_paOverlayBd, paM, null, null, null, false);
-					};
-					paCopy.dispose();
-				};
-
-				// Helper: STRICT 1x PIXEL-PERFECT PACKING (zero fractional distortion!)
-				var packPixelPerfect:Function = function(bds:Array, bx:int, by:int, bw:int, bh:int):void
-				{
-					if (!bds || bds.length == 0) return;
-					var gap:int = 6;
-					var curX:int = 0, curY:int = 0, rowH:int = 0;
-					var maxW:int = 0;
-					var placed:Array = [];
-					for (var bi:int = 0; bi < bds.length; bi++)
-					{
-						var b:BitmapData = bds[bi] as BitmapData;
-						if (!b) continue;
-						var sw:int = b.width;
-						var sh:int = b.height;
-						if (curX > 0 && curX + sw > bw)
-						{
-							curX = 0;
-							curY += rowH + gap;
-							rowH = 0;
-						};
-						if (curY + sh > bh) break; // Keep pixel-perfect 1x without squishing
-						placed.push({ bd: b, x: curX, y: curY });
-						curX += sw + gap;
-						if (curX - gap > maxW) maxW = curX - gap;
-						if (sh > rowH) rowH = sh;
-					};
-					var totalH:int = curY + rowH;
-					var offX:int = bx + Math.max(0, int((bw - maxW) * 0.5));
-					var offY:int = by + Math.max(0, int((bh - totalH) * 0.5));
-					for (var pi:int = 0; pi < placed.length; pi++)
-					{
-						var p:Object = placed[pi];
-						var srcB:BitmapData = p.bd as BitmapData;
-						out.copyPixels(srcB, srcB.rect, new Point(offX + p.x, offY + p.y), null, null, true);
-					};
-				};
-
-				// Extract fresh recolored sprite bitmaps from ALL loaded sprites (including hidden & extra sprites!)
+				// Extract fresh recolored sprite bitmaps from ALL loaded sprites BEFORE sizing the 9-slice template!
 				var spriteBds:Array = [];
 				var miscBds:Array = [];
 				var tempAlloc:Array = [];
@@ -10644,18 +10553,249 @@ package com.sbxmod.paletteMaker
 					spriteBds = miscBds.concat();
 				};
 
-				// 3. SPRITES box (x:16, y:72, w:424, h:272) — 1x pixel-perfect!
-				packPixelPerfect(spriteBds, 22, 78, 412, 260);
+				// Measure row-packed footprint so the existing template 9-slice expands only when sprites overflow.
+				var measurePack:Function = function(bds:Array, maxRowW:int):Object
+				{
+					var gap:int = 6;
+					var curX:int = 0, curY:int = 0, rowH:int = 0, maxW:int = 0;
+					for (var bi:int = 0; bi < bds.length; bi++)
+					{
+						var b:BitmapData = bds[bi] as BitmapData;
+						if (!b) continue;
+						if (curX > 0 && curX + b.width > maxRowW)
+						{
+							curX = 0;
+							curY += rowH + gap;
+							rowH = 0;
+						};
+						curX += b.width + gap;
+						if (curX - gap > maxW) maxW = curX - gap;
+						if (b.height > rowH) rowH = b.height;
+					};
+					return { w: maxW, h: curY + rowH };
+				};
 
-				// 4. MISC box (x:8, y:389, w:784, h:203) — 1x pixel-perfect!
-				packPixelPerfect(miscBds, 14, 395, 772, 191);
+				var baseSprW:int = 412, baseSprH:int = 260;
+				var baseMiscW:int = 772, baseMiscH:int = 191;
+				var maxSingleSprW:int = 0;
+				for (var swi:int = 0; swi < spriteBds.length; swi++)
+				{
+					var sb0:BitmapData = spriteBds[swi] as BitmapData;
+					if (sb0 && sb0.width > maxSingleSprW) maxSingleSprW = sb0.width;
+				};
+				var maxSingleMiscW:int = 0;
+				for (var mwi:int = 0; mwi < miscBds.length; mwi++)
+				{
+					var mb0:BitmapData = miscBds[mwi] as BitmapData;
+					if (mb0 && mb0.width > maxSingleMiscW) maxSingleMiscW = mb0.width;
+				};
+				var extraW:int = Math.max(0, Math.max(maxSingleSprW - baseSprW, maxSingleMiscW - baseMiscW));
+				var sprPackW:int = baseSprW + extraW;
+				var sprMeas:Object = measurePack(spriteBds, sprPackW);
+				var extraTopH:int = Math.max(0, int(sprMeas.h) - baseSprH);
+				var miscPackW:int = baseMiscW + extraW;
+				var miscMeas:Object = measurePack(miscBds, miscPackW);
+				var extraMiscH:int = Math.max(0, int(miscMeas.h) - baseMiscH);
 
-				// 5. Lossless ColorSheetIO bottom import strip at y = th (600)
+				var tplW:int = tw + extraW;
+				var tplH:int = th + extraTopH + extraMiscH;
+				var outW:int = Math.max(tplW, m_allPaletteColors.length);
+				var out:BitmapData = new BitmapData(outW, tplH + 1, true, 0x00000000);
+
+				if (extraW == 0 && extraTopH == 0 && extraMiscH == 0)
+				{
+					out.copyPixels(tpl, tpl.rect, new Point(0, 0));
+				}
+				else
+				{
+					// Exact 9-slice stretch of color_sheet_template.png (divX=458, topY=36, miscY=379)
+					var divX:int = 458;
+					var topY:int = 36;
+					var miscY:int = 379;
+					var tileRect:Function = function(srcX:int, srcY:int, srcW:int, srcH:int, dstX:int, dstY:int, dstW:int, dstH:int):void
+					{
+						if (dstW <= 0 || dstH <= 0 || srcW <= 0 || srcH <= 0) return;
+						var yy:int = 0;
+						while (yy < dstH)
+						{
+							var ch:int = Math.min(srcH, dstH - yy);
+							var xx:int = 0;
+							while (xx < dstW)
+							{
+								var cw:int = Math.min(srcW, dstW - xx);
+								out.copyPixels(tpl, new Rectangle(srcX, srcY, cw, ch), new Point(dstX + xx, dstY + yy));
+								xx += cw;
+							};
+							yy += ch;
+						};
+					};
+
+					// 1. Top PALETTES bar (y: 0..topY+2)
+					out.copyPixels(tpl, new Rectangle(0, 0, tw, topY + 2), new Point(0, 0));
+					tileRect(tw - 16, 0, 16, topY + 2, tw, 0, extraW, topY + 2);
+
+					// 2. SPRITES header (y: topY..70)
+					out.copyPixels(tpl, new Rectangle(0, topY, divX - 16, 70 - topY), new Point(0, topY));
+					tileRect(divX - 32, topY, 16, 70 - topY, divX - 16, topY, extraW, 70 - topY);
+					out.copyPixels(tpl, new Rectangle(divX - 16, topY, 16, 70 - topY), new Point(divX - 16 + extraW, topY));
+
+					// 3. SPRITES body (x: 0..divX, y: 70..miscY) — stretch x in [100..divX-40], y in [150..miscY-40]
+					var sprTopH:int = 80; // 70..150
+					var sprBotY:int = miscY - 40;
+					var sprBotH:int = 40;
+					var sprMidH:int = (sprBotY - 150) + extraTopH;
+					var sprRightX:int = divX - 40;
+					var sprMidW:int = (sprRightX - 100) + extraW;
+					// Top band of SPRITES body
+					out.copyPixels(tpl, new Rectangle(0, 70, 100, sprTopH), new Point(0, 70));
+					tileRect(100, 70, 32, sprTopH, 100, 70, sprMidW, sprTopH);
+					out.copyPixels(tpl, new Rectangle(sprRightX, 70, 40, sprTopH), new Point(100 + sprMidW, 70));
+					// Middle band of SPRITES body
+					tileRect(0, 150, 100, 32, 0, 150, 100, sprMidH);
+					tileRect(100, 150, 32, 32, 100, 150, sprMidW, sprMidH);
+					tileRect(sprRightX, 150, 40, 32, 100 + sprMidW, 150, 40, sprMidH);
+					// Bottom band of SPRITES body
+					out.copyPixels(tpl, new Rectangle(0, sprBotY, 100, sprBotH), new Point(0, 150 + sprMidH));
+					tileRect(100, sprBotY, 32, sprBotH, 100, 150 + sprMidH, sprMidW, sprBotH);
+					out.copyPixels(tpl, new Rectangle(sprRightX, sprBotY, 40, sprBotH), new Point(100 + sprMidW, 150 + sprMidH));
+
+					// 4. PORTRAIT section (x: divX..tw, y: topY..miscY) — shifted right by extraW, stretched vertically by extraTopH
+					var portW:int = tw - divX;
+					out.copyPixels(tpl, new Rectangle(divX, topY, portW, 150 - topY), new Point(divX + extraW, topY));
+					tileRect(divX, 150, portW, 32, divX + extraW, 150, portW, sprMidH);
+					out.copyPixels(tpl, new Rectangle(divX, sprBotY, portW, sprBotH), new Point(divX + extraW, 150 + sprMidH));
+
+					// 5. MISC section (y: miscY..th) — shifted down by extraTopH, stretched x by extraW and y by extraMiscH
+					var miscDstY:int = miscY + extraTopH;
+					var miscTopH:int = 71; // miscY (379) .. 450
+					var miscBotY:int = th - 30;
+					var miscBotH:int = 30;
+					var miscMidH:int = (miscBotY - 450) + extraMiscH;
+					var miscMidW:int = (tw - 240) + extraW;
+					// Top band of MISC
+					out.copyPixels(tpl, new Rectangle(0, miscY, 120, miscTopH), new Point(0, miscDstY));
+					tileRect(200, miscY, 32, miscTopH, 120, miscDstY, miscMidW, miscTopH);
+					out.copyPixels(tpl, new Rectangle(tw - 120, miscY, 120, miscTopH), new Point(120 + miscMidW, miscDstY));
+					// Middle band of MISC
+					tileRect(0, 450, 120, 32, 0, miscDstY + miscTopH, 120, miscMidH);
+					tileRect(200, 450, 32, 32, 120, miscDstY + miscTopH, miscMidW, miscMidH);
+					tileRect(tw - 120, 450, 120, 32, 120 + miscMidW, miscDstY + miscTopH, 120, miscMidH);
+					// Bottom band of MISC
+					out.copyPixels(tpl, new Rectangle(0, miscBotY, 120, miscBotH), new Point(0, miscDstY + miscTopH + miscMidH));
+					tileRect(200, miscBotY, 32, miscBotH, 120, miscDstY + miscTopH + miscMidH, miscMidW, miscBotH);
+					out.copyPixels(tpl, new Rectangle(tw - 120, miscBotY, 120, miscBotH), new Point(120 + miscMidW, miscDstY + miscTopH + miscMidH));
+				};
+
+				// 1. Top PALETTES strips: 1st = Portrait (paletteSwapPA), 2nd = Fighter (paletteSwap)
+				var drawStripPair:Function = function(blk:Object, startY:int):void
+				{
+					if (!blk || !(blk.colors is Array) || !(blk.replacements is Array)) return;
+					var cols:Array = blk.colors as Array;
+					var reps:Array = blk.replacements as Array;
+					var cnt:int = Math.min(cols.length, reps.length);
+					if (cnt <= 0) return;
+					var swW:int = (cnt * 2 <= tplW - 4) ? 2 : 1;
+					var maxCnt:int = Math.min(cnt, int((tplW - 4) / swW));
+					for (var si:int = 0; si < maxCnt; si++)
+					{
+						var cBase:uint = 0xFF000000 | (uint(cols[si]) & 0x00FFFFFF);
+						var cRep:uint = uint(reps[si]);
+						if ((cRep >>> 24) == 0) cRep = 0xFF000000 | (cRep & 0x00FFFFFF);
+						out.fillRect(new Rectangle(2 + si * swW, startY, swW, 2), cBase);
+						out.fillRect(new Rectangle(2 + si * swW, startY + 2, swW, 2), cRep);
+					};
+				};
+				if (payload)
+				{
+					drawStripPair(payload.paletteSwapPA, 20);
+					drawStripPair(payload.paletteSwap, 26);
+				};
+
+				// 2. PORTRAIT box — STRICT INTEGER PIXEL-PERFECT SCALING (1x, 2x, or 3x)
+				if (workSheet && m_paCrop)
+				{
+					var paCopy:BitmapData = new BitmapData(m_paCrop.w, m_paCrop.h, true, 0x00000000);
+					paCopy.copyPixels(workSheet, new Rectangle(m_paCrop.x, m_paCrop.y, m_paCrop.w, m_paCrop.h), new Point(0, 0));
+					if (sheetMaskPal && m_srcSheet)
+					{
+						var paOrig:BitmapData = new BitmapData(m_paCrop.w, m_paCrop.h, true, 0x00000000);
+						paOrig.copyPixels(m_srcSheet, new Rectangle(m_paCrop.x, m_paCrop.y, m_paCrop.w, m_paCrop.h), new Point(0, 0));
+						TextureMaskRuntime.applyToBitmapData(paCopy, sheetMaskPal, paOrig);
+						paOrig.dispose();
+					};
+					var paBoxX:int = 480 + extraW, paBoxY:int = 75, paBoxW:int = 300, paBoxH:int = 284 + extraTopH;
+					var intSc:int = int(Math.floor(Math.min(paBoxW / paCopy.width, paBoxH / paCopy.height)));
+					if (intSc < 1) intSc = 1;
+					if (intSc > 3) intSc = 3;
+					var paM:Matrix = new Matrix();
+					paM.scale(intSc, intSc);
+					paM.translate(
+						paBoxX + int((paBoxW - paCopy.width * intSc) * 0.5),
+						paBoxY + int((paBoxH - paCopy.height * intSc) * 0.5)
+					);
+					var paClip:Rectangle = new Rectangle(paBoxX, paBoxY, paBoxW, paBoxH);
+					out.draw(paCopy, paM, null, null, paClip, false);
+					if (m_paOverlayBd)
+					{
+						out.draw(m_paOverlayBd, paM, null, null, paClip, false);
+					};
+					paCopy.dispose();
+				};
+
+				// Helper: STRICT 1x PIXEL-PERFECT PACKING (centered for SPRITES, top-left for MISC, clipped to box!)
+				var packPixelPerfect:Function = function(bds:Array, bx:int, by:int, bw:int, bh:int, centerInBox:Boolean = true):void
+				{
+					if (!bds || bds.length == 0) return;
+					var gap:int = 6;
+					var curX:int = 0, curY:int = 0, rowH:int = 0;
+					var maxW:int = 0;
+					var placed:Array = [];
+					for (var bi:int = 0; bi < bds.length; bi++)
+					{
+						var b:BitmapData = bds[bi] as BitmapData;
+						if (!b) continue;
+						var sw:int = b.width;
+						var sh:int = b.height;
+						if (curX > 0 && curX + sw > bw)
+						{
+							curX = 0;
+							curY += rowH + gap;
+							rowH = 0;
+						};
+						if (curY + sh > bh) break;
+						placed.push({ bd: b, x: curX, y: curY });
+						curX += sw + gap;
+						if (curX - gap > maxW) maxW = curX - gap;
+						if (sh > rowH) rowH = sh;
+					};
+					var totalH:int = curY + rowH;
+					var offX:int = centerInBox ? (bx + Math.max(0, int((bw - maxW) * 0.5))) : bx;
+					var offY:int = centerInBox ? (by + Math.max(0, int((bh - totalH) * 0.5))) : by;
+					for (var pi:int = 0; pi < placed.length; pi++)
+					{
+						var p:Object = placed[pi];
+						var srcB:BitmapData = p.bd as BitmapData;
+						var drawW:int = Math.min(srcB.width, (bx + bw) - (offX + p.x));
+						var drawH:int = Math.min(srcB.height, (by + bh) - (offY + p.y));
+						if (drawW > 0 && drawH > 0)
+						{
+							out.copyPixels(srcB, new Rectangle(0, 0, drawW, drawH), new Point(offX + p.x, offY + p.y), null, null, true);
+						};
+					};
+				};
+
+				// 3. SPRITES box — 1x pixel-perfect, auto-expanded so big sprites never overflow!
+				packPixelPerfect(spriteBds, 22, 78, sprPackW, baseSprH + extraTopH, true);
+
+				// 4. MISC box — 1x pixel-perfect, starting from upper-left corner!
+				packPixelPerfect(miscBds, 14, 395 + extraTopH, miscPackW, baseMiscH + extraMiscH, false);
+
+				// 5. Lossless ColorSheetIO bottom import strip at y = tplH
 				for (var ci:int = 0; ci < m_allPaletteColors.length; ci++)
 				{
 					var baseRgb:uint = uint(m_allPaletteColors[ci]) & 0x00FFFFFF;
 					var outArgb:uint = (lut[baseRgb] !== undefined) ? uint(lut[baseRgb]) : (0xFF000000 | baseRgb);
-					out.setPixel32(ci, th, outArgb);
+					out.setPixel32(ci, tplH, outArgb);
 				};
 
 				for (var ta:int = 0; ta < tempAlloc.length; ta++) (tempAlloc[ta] as BitmapData).dispose();
