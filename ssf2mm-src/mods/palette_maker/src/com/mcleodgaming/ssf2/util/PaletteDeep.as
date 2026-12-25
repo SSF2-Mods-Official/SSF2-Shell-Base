@@ -14,6 +14,7 @@ package com.mcleodgaming.ssf2.util
       private static var s_deepPaletteCaches:flash.utils.Dictionary = new flash.utils.Dictionary(true);
       private static var s_shapeGraphicsCaches:flash.utils.Dictionary = new flash.utils.Dictionary(true);
       private static var s_shapeBitmapOriginals:flash.utils.Dictionary = new flash.utils.Dictionary(true);
+      private static var s_combinedBlockCache:flash.utils.Dictionary = new flash.utils.Dictionary(true);
 
 
       private static var s_print:Function = null;
@@ -27,7 +28,14 @@ package com.mcleodgaming.ssf2.util
             return s_print;
          }
          s_printTried = true;
-         API = flash.utils.getDefinitionByName("com.mcleodgaming.ssf2.api.SSF2API") as Class;
+         try
+         {
+            API = flash.utils.getDefinitionByName("com.mcleodgaming.ssf2.api.SSF2API") as Class;
+         }
+         catch(apiErr:*)
+         {
+            API = null;
+         }
          if(API && API["print"] is Function)
          {
             s_print = API["print"];
@@ -492,6 +500,15 @@ package com.mcleodgaming.ssf2.util
       /** Merge two palette blocks in first-seen color order; the later block wins on a shared source color. */
       public static function combinePaletteBlocksStock(a:Object, b:Object) : Object
       {
+         var subCache:flash.utils.Dictionary = null;
+         if(a && b)
+         {
+            subCache = s_combinedBlockCache[a] as flash.utils.Dictionary;
+            if(subCache && subCache[b])
+            {
+               return subCache[b];
+            }
+         }
          var block:Object = null;
          var i:int = 0;
          var key:String = null;
@@ -521,10 +538,34 @@ package com.mcleodgaming.ssf2.util
             colors.push(uint(key));
             replacements.push(uint(seen[key]));
          }
-         return {
+         var outBlock:Object = {
             "colors":colors,
             "replacements":replacements
          };
+         var mergedMasks:Array = [];
+         if(a && a.textureMasks is Array)
+         {
+            mergedMasks = mergedMasks.concat(a.textureMasks as Array);
+         }
+         if(b && b.textureMasks is Array)
+         {
+            mergedMasks = mergedMasks.concat(b.textureMasks as Array);
+         }
+         if(mergedMasks.length > 0)
+         {
+            outBlock.textureMasks = mergedMasks;
+         }
+         if(a && b)
+         {
+            subCache = s_combinedBlockCache[a] as flash.utils.Dictionary;
+            if(!subCache)
+            {
+               subCache = new flash.utils.Dictionary(true);
+               s_combinedBlockCache[a] = subCache;
+            }
+            subCache[b] = outBlock;
+         }
+         return outBlock;
       }
 
       public static function applyCostumeMcName(root:DisplayObject, statsName:String, costume:Object) : void
@@ -751,10 +792,24 @@ package com.mcleodgaming.ssf2.util
             {
                s_pristineBitmaps[bmp] = bd.clone();
             }
-            bd = (s_pristineBitmaps[bmp] as BitmapData).clone();
+            var pristineBmp:BitmapData = s_pristineBitmaps[bmp] as BitmapData;
+            bd = pristineBmp.clone();
             if(Boolean(paletteData))
             {
-               replacePaletteHelper(bd,paletteData,rgbOnly);
+               if(TextureMaskRuntime.wantsHd(paletteData))
+               {
+                  // Run flat swaps at 1x first, then let TextureMaskRuntime upscale to HD on the Bitmap node
+                  var flatOnly:Object = {
+                     "colors":paletteData.colors,
+                     "replacements":paletteData.replacements
+                  };
+                  replacePaletteHelper(bd,flatOnly,rgbOnly,pristineBmp);
+                  bmp.bitmapData = bd;
+                  bmp.smoothing = smoothing;
+                  TextureMaskRuntime.applyToTree(bmp,paletteData,0);
+                  return;
+               }
+               replacePaletteHelper(bd,paletteData,rgbOnly,pristineBmp);
             }
             bmp.bitmapData = bd;
             bmp.smoothing = smoothing;
@@ -1040,7 +1095,7 @@ package com.mcleodgaming.ssf2.util
                }
             }
          }
-         replacePaletteHelper(bd,paletteData,rgbOnly);
+         replacePaletteHelper(bd,paletteData,rgbOnly,original);
       }
 
       public static function isUsableBitmapData(bd:BitmapData) : Boolean
@@ -1063,7 +1118,7 @@ package com.mcleodgaming.ssf2.util
          return true;
       }
 
-      public static function replacePaletteHelper(bitmapData:BitmapData, paletteData:Object, rgbOnly:Boolean = false) : void
+      public static function replacePaletteHelper(bitmapData:BitmapData, paletteData:Object, rgbOnly:Boolean = false, pristineBitmapData:BitmapData = null) : void
       {
          var _loc4_:int = 0;
          var _loc5_:* = undefined;
@@ -1083,13 +1138,38 @@ package com.mcleodgaming.ssf2.util
          var source:BitmapData = null;
          var replByKey:Object = null;
          var hasRepl:Boolean = false;
-         if(!bitmapData || !paletteData || !(paletteData.colors is Array) || !(paletteData.replacements is Array))
+         var hasMasks:Boolean = TextureMaskRuntime.hasMasks(paletteData);
+         var maskSrc:BitmapData = null;
+         if(!bitmapData || !paletteData)
          {
             return;
          }
          if(!isUsableBitmapData(bitmapData))
          {
             return;
+         }
+         if(!(paletteData.colors is Array) || !(paletteData.replacements is Array))
+         {
+            if(hasMasks)
+            {
+               TextureMaskRuntime.applyToBitmapData(bitmapData,paletteData,pristineBitmapData);
+            }
+            return;
+         }
+         if(hasMasks && !pristineBitmapData)
+         {
+            try
+            {
+               maskSrc = bitmapData.clone();
+            }
+            catch(maskCloneErr:Error)
+            {
+               maskSrc = null;
+            }
+         }
+         else
+         {
+            maskSrc = pristineBitmapData;
          }
          colors = paletteData.colors as Array;
          repls = paletteData.replacements as Array;
@@ -1123,21 +1203,28 @@ package com.mcleodgaming.ssf2.util
             {
                hasRepl = true;
             }
-            if(!hasRepl)
+            if(hasRepl)
             {
-               return;
-            }
-            for(key in replByKey)
-            {
-               if(!source)
+               for(key in replByKey)
                {
-                  source = bitmapData.clone();
+                  if(!source)
+                  {
+                     source = bitmapData.clone();
+                  }
+                  bitmapData.threshold(source,paletteRect,palettePoint,"==",uint(replByKey[key].c),uint(replByKey[key].r),uint(4294967295),false);
                }
-               bitmapData.threshold(source,paletteRect,palettePoint,"==",uint(replByKey[key].c),uint(replByKey[key].r),uint(4294967295),false);
+               if(Boolean(source))
+               {
+                  source.dispose();
+               }
             }
-            if(Boolean(source))
+            if(hasMasks)
             {
-               source.dispose();
+               TextureMaskRuntime.applyToBitmapData(bitmapData,paletteData,maskSrc);
+               if(maskSrc && maskSrc !== pristineBitmapData)
+               {
+                  maskSrc.dispose();
+               }
             }
             return;
          }
@@ -1177,6 +1264,14 @@ package com.mcleodgaming.ssf2.util
             i++;
          }
          bitmapData.setVector(bitmapData.rect,pixels);
+         if(hasMasks)
+         {
+            TextureMaskRuntime.applyToBitmapData(bitmapData,paletteData,maskSrc);
+            if(maskSrc && maskSrc !== pristineBitmapData)
+            {
+               maskSrc.dispose();
+            }
+         }
       }
 
       public static function removeActionScript(target:MovieClip) : void

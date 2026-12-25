@@ -48,6 +48,33 @@
 =395
 =1508
 =240
+## public function playSound(_:*, _:Boolean = false) : int
+## why: TODO
+@@ 981 1 5ccfb164feecc0f8 2
++         var _altP:int = this.m_player_id;
++         if(_altP > 0)
+@@ 983 1 3d720579a4ba21a8 1
++            CharacterAlts.pushSoundContext(_altP,this is Character ? Character(this).StatsName : null);
+@@ 985 1 181c4f1b477e3bef 1
++         try
+@@ 987 1 24171711a9072051 9
++            if(linkage is Array)
+=393
++               return this.STAGEDATA.SoundQueueRef.playChainedAudio(linkage,vfx);
+=395
++            if(vfx)
+=393
++               return this.STAGEDATA.SoundQueueRef.playVoiceEffect(linkage);
+=395
++            return this.STAGEDATA.SoundQueueRef.playSoundEffect(linkage);
+@@ 989 1 80bb9a4771c55265 7
++         finally
+=238
++            if(_altP > 0)
+=393
++               CharacterAlts.popSoundContext();
+=395
+=240
 ## public function updatePaletteSwap() : void
 ## why: custom costumes: deeper recursive replacePalette so nested stance clips recolor
 @@ 1013 1 2cda7da6ed3d2315 1

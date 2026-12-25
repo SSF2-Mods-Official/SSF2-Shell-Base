@@ -20,6 +20,8 @@ package
 		private var m_profileText:TextField;
 		private var m_assignAllTxt:TextField;
 		private var m_assignAllHit:Sprite;
+		private var m_showTagTxt:TextField;
+		private var m_showTagHit:Sprite;
 
 		public function ProfileControlsBar(owner:ControllerProfilesMod)
 		{
@@ -93,6 +95,27 @@ package
 				m_assignAllHit.addChild(m_assignAllTxt);
 				m_assignAllHit.addEventListener(MouseEvent.CLICK, mod.m_assign.onAssignAllClick);
 			};
+			if (!m_showTagTxt)
+			{
+				m_showTagTxt = ProfileUi.menuText("Show Tag: ON", 13, 0xFFCC00);
+				m_showTagTxt.selectable = false;
+				m_showTagTxt.mouseEnabled = false;
+				if (fmt)
+				{
+					m_showTagTxt.defaultTextFormat = new TextFormat(
+						fmt.font, 13, 0xFFCC00, fmt.bold, fmt.italic, fmt.underline);
+					m_showTagTxt.setTextFormat(m_showTagTxt.defaultTextFormat);
+				};
+				ProfileUi.copyFilters(sub["autoDashTxt"] || sub["rumbleTxt"], m_showTagTxt);
+			};
+			if (!m_showTagHit)
+			{
+				m_showTagHit = new Sprite();
+				m_showTagHit.buttonMode = true;
+				m_showTagHit.mouseChildren = false;
+				m_showTagHit.addChild(m_showTagTxt);
+				m_showTagHit.addEventListener(MouseEvent.CLICK, onShowTagClick);
+			};
 			// Keep Profiles at checkbox/graphics depth — not above the whole Controls menu.
 			ref = sub["autoDashTxt"] || sub["tapJumpTxt"] || sub["rumbleTxt"] || drop;
 			idx = -1;
@@ -133,6 +156,17 @@ package
 					sub.addChild(m_assignAllHit);
 				};
 			};
+			if (m_showTagHit.parent != sub)
+			{
+				if (idx >= 0)
+				{
+					sub.addChildAt(m_showTagHit, Math.min(idx + 4, sub.numChildren));
+				}
+				else
+				{
+					sub.addChild(m_showTagHit);
+				};
+			};
 			halfW = Number(drop.width) > 20 ? Number(drop.width) * 0.5 : 90;
 			if (halfW < 90)
 			{
@@ -163,6 +197,9 @@ package
 			m_assignAllHit.graphics.beginFill(0x000000, 0);
 			m_assignAllHit.graphics.drawRect(0, 0, m_assignAllTxt.textWidth + 8, 22);
 			m_assignAllHit.graphics.endFill();
+			m_showTagHit.x = m_assignAllHit.x + m_assignAllTxt.textWidth + 14;
+			m_showTagHit.y = m_assignAllHit.y;
+			refreshShowTagButton();
 			drawBar(halfW);
 			mod.m_playNum = int(menu["playNum"] || 1);
 			mod.m_deviceKey = ProfileBlobs.deviceKey(mod.m_playNum);
@@ -196,11 +233,39 @@ package
 				{
 					hand["addClickEventClipCheckBounds"](m_assignAllHit);
 				};
+				if (m_showTagHit)
+				{
+					hand["addClickEventClipCheckBounds"](m_showTagHit);
+				};
 			}
 			catch (err:*)
 			{
 				log("hookControlsHandTargets failed: " + err);
 			};
+		}
+
+		private function refreshShowTagButton():void
+		{
+			if (!m_showTagTxt || !m_showTagHit) return;
+			var on:Boolean = mod.m_tags.showNicknamesEnabled();
+			m_showTagTxt.text = on ? "Auto-Tag: ON" : "Auto-Tag: OFF";
+			m_showTagTxt.textColor = on ? 0xFFCC00 : 0xB0B0B0;
+			m_showTagHit.graphics.clear();
+			m_showTagHit.graphics.beginFill(0x000000, 0);
+			m_showTagHit.graphics.drawRect(0, 0, m_showTagTxt.textWidth + 10, 20);
+			m_showTagHit.graphics.endFill();
+		}
+
+		private function onShowTagClick(e:MouseEvent = null):void
+		{
+			mod.m_tags.toggleShowNicknames();
+			refreshShowTagButton();
+			try
+			{
+				var sq:* = EngineRefs.ssf2("audio.SoundQueue");
+				if (sq && sq.instance) sq.instance.playSoundEffect("menu_select");
+			}
+			catch (err:*) {}
 		}
 
 		internal function setControlsHandEnabled(on:Boolean):void
@@ -449,7 +514,8 @@ package
 			profile = mod.m_data["profiles"][name];
 			if (name == ControllerProfilesMod.DEFAULT_TAG)
 			{
-				profile = defaultSlot(pid, profile);
+				defaultSlot(pid, profile);
+				profile = mod.m_data["profiles"][name];
 			}
 			else if (!profile)
 			{
@@ -460,6 +526,10 @@ package
 			blob = key == "keyboard"
 				? ProfileBind.keyboardBlob(profile, pid, name == ControllerProfilesMod.DEFAULT_TAG)
 				: ProfileBind.padBlob(profile, pid, name == ControllerProfilesMod.DEFAULT_TAG, key);
+			if (key == "keyboard" && blob && collidesWithActiveKeyboard(pid, blob["controls"]))
+			{
+				blob = ProfileBlobs.stockKeyboardBlob(pid);
+			};
 			if (!blob)
 			{
 				blob = key == "keyboard"
@@ -489,6 +559,67 @@ package
 			};
 			pushBlobToController(pid, blob);
 			mod.m_pendingTogglePid = pid;
+		}
+
+		/**
+		 * First-come, first-serve keyboard guard: true if another port currently
+		 * using the keyboard (not a gamepad) already owns these movement/attack keys.
+		 */
+		private static function collidesWithActiveKeyboard(pid:int, controls:Object):Boolean
+		{
+			var SD:Class;
+			var otherPid:int;
+			var otherCtrl:*;
+			var otherKeys:Object;
+			var keys:Array;
+			var i:int;
+			var same:int;
+			var k:String;
+			if (!controls)
+			{
+				return (false);
+			};
+			try
+			{
+				SD = EngineRefs.ssf2("util.SaveData") as Class;
+				if (!SD || !SD["Controllers"])
+				{
+					return (false);
+				};
+				keys = ["UP", "DOWN", "LEFT", "RIGHT", "BUTTON1", "BUTTON2"];
+				otherPid = 1;
+				while (otherPid <= 4)
+				{
+					if (otherPid != pid && ProfileBlobs.deviceKey(otherPid) == "keyboard")
+					{
+						otherCtrl = SD["Controllers"][otherPid - 1];
+						otherKeys = otherCtrl && otherCtrl["getControls"] ? otherCtrl["getControls"]() : null;
+						if (otherKeys && !ProfileBlobs.isBlankControls(otherKeys))
+						{
+							same = 0;
+							i = 0;
+							while (i < keys.length)
+							{
+								k = String(keys[i]);
+								if (int(controls[k]) != 0 && int(controls[k]) == int(otherKeys[k]))
+								{
+									same++;
+								};
+								i++;
+							};
+							if (same >= 4)
+							{
+								return (true);
+							};
+						};
+					};
+					otherPid++;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (false);
 		}
 
 		/** Default lives under profiles.Default.players[pid], never the shared keyboard. */

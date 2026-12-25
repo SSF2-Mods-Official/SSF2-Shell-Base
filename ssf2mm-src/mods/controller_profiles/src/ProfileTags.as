@@ -52,7 +52,51 @@ package
 			return ("P" + pid);
 		}
 
-		internal function selectName(pid:int, name:String):void
+		internal function showNicknamesEnabled():Boolean
+		{
+			if (!mod || !mod.m_data) return true;
+			if (!("showNicknames" in mod.m_data)) return true;
+			var v:* = mod.m_data["showNicknames"];
+			return (v !== false && v !== "false" && v !== 0);
+		}
+
+		internal function toggleShowNicknames():void
+		{
+			if (!mod || !mod.m_data) return;
+			var next:Boolean = !showNicknamesEnabled();
+			mod.m_data["showNicknames"] = next;
+			mod.saveData();
+			// Immediately sync active PlayerSettings & CSS nameTxt so the toggle takes effect right away
+			try
+			{
+				var MC:Class = EngineRefs.ssf2("controllers.MenuController") as Class;
+				var cssMenu:* = mod.m_cssMenu || (MC ? MC["CurrentCharacterSelectMenu"] : null);
+				var game:* = cssMenu ? cssMenu["GameObj"] : null;
+				var settings:* = game ? game["PlayerSettings"] : null;
+				var pid:int = 1;
+				while (pid <= 4)
+				{
+					var name:String = String(mod.m_data["last"][String(pid)] || ControllerProfilesMod.DEFAULT_TAG);
+					var showName:Boolean = next && name.length > 0 && name != ControllerProfilesMod.DEFAULT_TAG;
+					if (settings && (pid - 1) < int(settings["length"]) && settings[pid - 1])
+					{
+						var isHuman:Boolean = Boolean(settings[pid - 1]["human"]);
+						settings[pid - 1]["name"] = (showName && isHuman) ? name : "";
+					};
+					var disp:* = ProfileCssHooks.findNameDisplay(cssMenu, pid);
+					if (disp && disp["nameTxt"])
+					{
+						disp["nameTxt"].text = showName ? name : slotLabel(pid);
+					};
+					pid++;
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		internal function selectName(pid:int, name:String, showOnCss:Boolean = true):void
 		{
 			var game:*;
 			var settings:*;
@@ -109,7 +153,7 @@ package
 					otherPid++;
 				};
 				mod.m_data["last"][String(pid)] = name;
-				displayName = name;
+				displayName = showOnCss ? name : slotLabel(pid);
 			};
 			try
 			{
@@ -117,9 +161,8 @@ package
 				settings = game ? game["PlayerSettings"] : null;
 				if (settings && (pid - 1) >= 0 && (pid - 1) < int(settings["length"]))
 				{
-					// Default = no nametag (empty). P# is display-only.
-					// A short list throws RangeError #1125 on settings[pid - 1].
-					settings[pid - 1]["name"] = name == ControllerProfilesMod.DEFAULT_TAG ? "" : displayName;
+					// Default = no nametag (empty). When Auto-Tag is OFF on CSS entry, keep controls without stamping tag!
+					settings[pid - 1]["name"] = (name == ControllerProfilesMod.DEFAULT_TAG || !showOnCss) ? "" : name;
 				};
 			}
 			catch (err:*)

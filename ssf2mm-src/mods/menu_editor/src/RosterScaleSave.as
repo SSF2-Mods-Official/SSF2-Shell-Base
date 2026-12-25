@@ -18,6 +18,8 @@ package
 		private static var s_enabled:Boolean;
 		private static var s_ids:Array;
 		private static var s_idMap:Object;
+		private static var s_nameMap:Object;
+		private static var s_echoMap:Object;
 		private static var s_pages:Array;
 
 		public static function reset():void
@@ -26,6 +28,8 @@ package
 			s_enabled = false;
 			s_ids = null;
 			s_idMap = null;
+			s_nameMap = null;
+			s_echoMap = null;
 			s_pages = null;
 		}
 
@@ -45,6 +49,22 @@ package
 		{
 			ensure();
 			return Boolean(id && s_idMap && s_idMap[id]);
+		}
+
+		public static function isEchoId(id:String):Boolean
+		{
+			ensure();
+			return Boolean(id && s_echoMap && s_echoMap[id]);
+		}
+
+		public static function displayName(id:String):String
+		{
+			ensure();
+			if (id && s_nameMap && s_nameMap[id])
+			{
+				return String(s_nameMap[id]);
+			};
+			return id ? id : "";
 		}
 
 		public static function fixturePages():Array
@@ -72,6 +92,8 @@ package
 			s_enabled = false;
 			s_ids = [];
 			s_idMap = {};
+			s_nameMap = {};
+			s_echoMap = {};
 			s_pages = null;
 			try
 			{
@@ -112,10 +134,23 @@ package
 							if (e)
 							{
 								id = String(e.Id || e.id || "");
+								if (e.IsEcho === true || e.isEcho === true)
+								{
+									if (id)
+									{
+										s_echoMap[id] = true;
+									};
+									i++;
+									continue;
+								};
 								if (id)
 								{
 									s_ids.push(id);
 									s_idMap[id] = true;
+									if (e.DisplayName || e.displayName)
+									{
+										s_nameMap[id] = String(e.DisplayName || e.displayName);
+									};
 								};
 							};
 							i++;

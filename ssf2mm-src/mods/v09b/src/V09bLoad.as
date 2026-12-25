@@ -10,6 +10,34 @@ package
 	 */
 	public class V09bLoad
 	{
+		private static var s_formMaps:Object = {};
+
+		/**
+		 * Resolves an unmapped 0.9b secondary form name (e.g. "seriousgojo") to its
+		 * remapped Beta statsName (e.g. "gojo__seriousgojo") using the table recorded
+		 * by remapForms().
+		 */
+		public static function resolveFormName(currentStatsName:String, targetStatsName:String):String
+		{
+			var baseId:String;
+			var sep:int;
+			var map:Object;
+			if (!targetStatsName)
+			{
+				return targetStatsName;
+			};
+			if (currentStatsName)
+			{
+				sep = currentStatsName.indexOf("__");
+				baseId = sep > 0 ? currentStatsName.substring(0, sep) : currentStatsName;
+				map = s_formMaps[baseId];
+				if (map && map[targetStatsName])
+				{
+					return String(map[targetStatsName]);
+				};
+			};
+			return targetStatsName;
+		}
 		/**
 		 * Match reload fires RESOURCE_LOADED without v09b.characters. Re-run
 		 * initAPI + SSF2Event ensure on the fresh MC so stub m_api is live.
@@ -69,7 +97,44 @@ package
 				// Instance host: character stubs call m_api.addEventListener with 4
 				// args. A Class from this SWF does not bind those statics (Error #1063
 				// before the body). FMC's Adapt update does the same null-split on the host.
-				initFn(V09bApiHost.instance());
+				try
+				{
+					initFn(V09bApiHost.instance());
+				}
+				catch (initErr:*)
+				{
+					EngineRefs.gameLog("[v09b] initAPI fallback id=" + id + " err=" + initErr);
+				};
+			};
+			try
+			{
+				if (mc.loaderInfo && mc.loaderInfo.applicationDomain)
+				{
+					var ad:ApplicationDomain = mc.loaderInfo.applicationDomain as ApplicationDomain;
+					if (ad && ad.hasDefinition("SSF2API"))
+					{
+						var bareApi:* = ad.getDefinition("SSF2API");
+						if (bareApi && ("setEngineApi" in bareApi))
+						{
+							bareApi["setEngineApi"](EngineRefs.ssf2("api.SSF2API"));
+						};
+						if (bareApi && ("init" in bareApi))
+						{
+							bareApi["init"](V09bApiHost.instance());
+						};
+					};
+					if (ad && ad.hasDefinition("com.mcleodgaming.ssf2api.core.SSF2API"))
+					{
+						var pkgApi:* = ad.getDefinition("com.mcleodgaming.ssf2api.core.SSF2API");
+						if (pkgApi && ("init" in pkgApi))
+						{
+							pkgApi["init"](V09bApiHost.instance());
+						};
+					};
+				};
+			}
+			catch (_pkgErr:*)
+			{
 			};
 		}
 
@@ -170,6 +235,10 @@ package
 						formMap[origForm] = origForm;
 					};
 				};
+			};
+			if (id)
+			{
+				s_formMaps[id] = formMap;
 			};
 			for (k = 0; k < rawRows.length; k++)
 			{

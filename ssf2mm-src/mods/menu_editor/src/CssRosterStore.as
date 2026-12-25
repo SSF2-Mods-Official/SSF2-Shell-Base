@@ -4,6 +4,7 @@ package
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 	import flash.utils.ByteArray;
+	import flash.utils.getDefinitionByName;
 	import flash.utils.getTimer;
 
 	/**
@@ -16,6 +17,7 @@ package
 		private static const SAVE_KEY_OLD:String = "css_editor.rows";
 		private static const SAVE_PAGES:String = "css_editor_pages";
 		private static const SAVE_SEEN:String = "css_editor_seen_expansions";
+		private static const SAVE_CUSTOM:String = "css_editor_custom";
 		[Embed(source="../og_character_select.json", mimeType="application/octet-stream")]
 		private static const OgScreenBytes:Class;
 
@@ -40,6 +42,17 @@ package
 			};
 			mod.m_pages = null;
 			mod.m_page = 0;
+			mod.m_hasCustomLayout = false;
+			try
+			{
+				if (mod.m_host)
+				{
+					mod.m_host.setSaveData(SAVE_CUSTOM, false);
+				};
+			}
+			catch (custErr:*)
+			{
+			};
 			applyRows(GridRows.cloneRows(mod.m_defaults), false);
 			mod.m_paging.hidePageClips();
 			clearSaved();
@@ -124,6 +137,13 @@ package
 				{
 					return;
 				};
+				try
+				{
+					mod.m_hasCustomLayout = mod.m_host.getSaveData(SAVE_CUSTOM) === true;
+				}
+				catch (custLoadErr:*)
+				{
+				};
 				t0 = getTimer();
 				mappings = EditorEngine.mappings();
 				if (!mappings || !mappings.character_select_screen)
@@ -196,6 +216,10 @@ package
 			var k:String;
 			for (k in charsObj)
 			{
+				if (isEchoAltId(k))
+				{
+					continue;
+				};
 				valid[k] = true;
 				validCount++;
 			};
@@ -401,6 +425,13 @@ package
 				{
 					return;
 				};
+				try
+				{
+					mod.m_hasCustomLayout = mod.m_host.getSaveData(SAVE_CUSTOM) === true;
+				}
+				catch (custLoadErr:*)
+				{
+				};
 				if (!mod.m_pages || mod.m_pages.length < 1)
 				{
 					mod.m_pages = [[]];
@@ -414,6 +445,21 @@ package
 			catch (stepErr:*)
 			{
 				mod.cssLog("fail step=writePages err=" + stepErr);
+			};
+		}
+
+		internal function markCustomLayout():void
+		{
+			mod.m_hasCustomLayout = true;
+			try
+			{
+				if (mod.m_host)
+				{
+					mod.m_host.setSaveData(SAVE_CUSTOM, true);
+				};
+			}
+			catch (err:*)
+			{
 			};
 		}
 
@@ -889,9 +935,37 @@ package
 			return (id == "cxp" || id == "xp");
 		}
 
+		private function isEchoAltId(id:String):Boolean
+		{
+			if (!id)
+			{
+				return (false);
+			};
+			if (RosterScaleSave.isEchoId(id))
+			{
+				return (true);
+			};
+			try
+			{
+				var CA:Class = getDefinitionByName("com.mcleodgaming.ssf2.util.CharacterAlts") as Class;
+				if (CA && CA["isEchoCharacter"] is Function && Boolean(CA["isEchoCharacter"](id)))
+				{
+					return (true);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return (false);
+		}
+
 		private function isJunkId(id:String):Boolean
 		{
 			if (!id)
+			{
+				return (true);
+			};
+			if (isEchoAltId(id))
 			{
 				return (true);
 			};

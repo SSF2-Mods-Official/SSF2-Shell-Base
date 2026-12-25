@@ -475,7 +475,7 @@
 +               Resource.hookLoader(this.m_loader);
 ## private static function hookLoader(_:Loader) : void
 ## why: TODO
-@@ 484 0 da39a3ee5e6b4b0d 980
+@@ 484 0 da39a3ee5e6b4b0d 1039
 +
 +      private static function hookLoader(param1:Loader) : void
 =111
@@ -533,12 +533,19 @@
 =117
 =141
 +
++      public static var suppressLoaderUncaught:Boolean = false;
++
 +      private static var s_lastUncaughtErr:* = null;
 +
 +      private static function onLoaderUncaughtError(param1:UncaughtErrorEvent) : void
 =111
 +         try
 =114
++            if(Resource.suppressLoaderUncaught)
+=172
++               param1.preventDefault();
++               return;
+=174
 +            var _loc2_:* = param1.error;
 +            if(_loc2_ is Error && (Error(_loc2_).errorID == 3207 || String(Error(_loc2_).message).indexOf("Error #3207") >= 0))
 =172
@@ -663,7 +670,7 @@
 +                  }
 +                  var _loc28_:int = _loc27_.lastIndexOf(".");
 +                  var _loc29_:String = _loc28_ >= 0 ? _loc27_.substring(_loc28_ + 1) : _loc27_;
-+                  var _loc37_:Boolean = _loc35_[_loc24_] === true && _loc36_[_loc29_] === true;
++                  var _loc37_:Boolean = int(_loc35_[_loc24_]) > 0 && _loc36_[_loc29_] === true;
 +                  if(_loc24_ == 0 || _loc29_.length == 0 || Resource.abcHasName(_loc4_,_loc8_,_loc29_) && !_loc37_)
 +                  {
 +                     _loc22_.push({"cid":_loc24_,"name":_loc27_});
@@ -676,6 +683,56 @@
 =308
 +               _loc19_.push({"tagStart":_loc20_.tagStart,"tagEnd":_loc20_.payloadStart + _loc20_.len,"kept":_loc22_});
 +               _loc17_++;
+=174
++            var _loc42_:Object = {};
++            var _loc43_:Array = [];
++            var _loc44_:int = 0;
++            while(_loc44_ < _loc19_.length)
+=172
++               var _loc45_:Array = _loc19_[_loc44_].kept;
++               var _loc46_:int = 0;
++               while(_loc46_ < _loc45_.length)
+=306
++                  var _loc47_:Object = _loc45_[_loc46_];
++                  if(_loc47_.cid > 0 && _loc47_.name.length > 0)
++                  {
++                     var _loc48_:int = int(_loc35_[_loc47_.cid]);
++                     var _loc49_:Object = _loc42_[_loc47_.name];
++                     if(!_loc49_ || _loc48_ >= _loc49_.frames)
++                     {
++                        _loc42_[_loc47_.name] = {"cid":_loc47_.cid,"frames":_loc48_};
++                     }
++                  }
++                  _loc46_++;
+=308
++               _loc44_++;
+=174
++            _loc44_ = 0;
++            while(_loc44_ < _loc19_.length)
+=172
++               var _loc50_:Array = _loc19_[_loc44_].kept;
++               var _loc51_:Array = [];
++               var _loc52_:int = 0;
++               while(_loc52_ < _loc50_.length)
+=306
++                  var _loc53_:Object = _loc50_[_loc52_];
++                  if(_loc53_.cid > 0 && _loc53_.name.length > 0 && _loc42_[_loc53_.name] && _loc42_[_loc53_.name].cid != _loc53_.cid)
++                  {
++                     _loc43_.push(_loc53_.name + "#" + _loc53_.cid);
++                     _loc18_.push("dup:" + _loc53_.name);
++                  }
++                  else
++                  {
++                     _loc51_.push(_loc53_);
++                  }
++                  _loc52_++;
+=308
++               _loc19_[_loc44_].kept = _loc51_;
++               _loc44_++;
+=174
++            if(_loc43_.length > 0)
+=172
++               GameLog.write("[swf_sanitize] dedup SymbolClass id=" + param2 + " dropped=" + _loc43_.join(","));
 =174
 +            if(_loc18_.length == 0)
 =172
@@ -775,7 +832,9 @@
 +            else if(_loc9_ == 39 && _loc10_ >= 2)
 =172
 +               param1.position = _loc11_;
-+               _loc5_[int(param1.readUnsignedShort())] = true;
++               var _loc12_:int = int(param1.readUnsignedShort());
++               var _loc13_:int = _loc10_ >= 4 ? int(param1.readUnsignedShort()) : 1;
++               _loc5_[_loc12_] = _loc13_ > 0 ? _loc13_ : 1;
 =174
 +            _loc6_ = _loc11_ + _loc10_;
 =117

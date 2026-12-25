@@ -1414,8 +1414,187 @@ package com.mcleodgaming.ssf2.menus
          return -1;
       }
 
+      private var m_depBanner:Sprite = null;
+      private var m_depBannerUntil:int = 0;
+
+      private function isContentInstalled(id:String, isStage:Boolean) : Boolean
+      {
+         var maps:Object = null;
+         var list:Array = null;
+         var i:int = 0;
+         var entry:Object = null;
+         var lower:String = null;
+         if(!id || id.length == 0)
+         {
+            return true;
+         }
+         lower = id.toLowerCase();
+         try
+         {
+            if(ResourceManager.getResourceByID(id) != null)
+            {
+               return true;
+            }
+            maps = ResourceManager.getResourceByID("mappings").getProp("metadata");
+            list = maps ? (isStage ? maps.stages : maps.characters) as Array : null;
+            if(list)
+            {
+               i = 0;
+               while(i < list.length)
+               {
+                  entry = list[i];
+                  if(entry && (String(entry.id || "").toLowerCase() == lower
+                     || String(entry.linkage_id || "").toLowerCase() == lower))
+                  {
+                     return true;
+                  }
+                  i++;
+               }
+            }
+         }
+         catch(err:*)
+         {
+         }
+         return false;
+      }
+
+      private function findMissingDependencies(ev:Object) : Array
+      {
+         var missing:Array = [];
+         var reqChars:Array = null;
+         var reqStages:Array = null;
+         var i:int = 0;
+         var cid:String = null;
+         var sid:String = null;
+         if(!ev)
+         {
+            return missing;
+         }
+         reqChars = ev.requiredCharacters as Array;
+         if(reqChars)
+         {
+            i = 0;
+            while(i < reqChars.length)
+            {
+               cid = String(reqChars[i] || "");
+               if(cid.length > 0 && !this.isContentInstalled(cid,false))
+               {
+                  missing.push("Character: " + cid);
+               }
+               i++;
+            }
+         }
+         reqStages = ev.requiredStages as Array;
+         if(reqStages)
+         {
+            i = 0;
+            while(i < reqStages.length)
+            {
+               sid = String(reqStages[i] || "");
+               if(sid.length > 0 && !this.isContentInstalled(sid,true))
+               {
+                  missing.push("Stage: " + sid);
+               }
+               i++;
+            }
+         }
+         return missing;
+      }
+
+      private function clearMissingDepsBanner() : void
+      {
+         if(this.m_depBanner)
+         {
+            try
+            {
+               this.m_depBanner.removeEventListener(Event.ENTER_FRAME,this.onDepBannerFrame);
+               if(this.m_depBanner.parent)
+               {
+                  this.m_depBanner.parent.removeChild(this.m_depBanner);
+               }
+            }
+            catch(err:*)
+            {
+            }
+            this.m_depBanner = null;
+         }
+      }
+
+      private function onDepBannerFrame(e:Event) : void
+      {
+         if(getTimer() >= this.m_depBannerUntil)
+         {
+            this.clearMissingDepsBanner();
+         }
+      }
+
+      private function showMissingDepsBanner(missing:Array, deps:Array) : void
+      {
+         var host:DisplayObjectContainer = null;
+         var box:Sprite = null;
+         var tf:TextField = null;
+         var fmt:TextFormat = null;
+         var lines:String = null;
+         var w:Number = 500;
+         var h:Number = 84;
+         this.clearMissingDepsBanner();
+         try
+         {
+            host = m_subMenu && m_subMenu.stage ? m_subMenu.stage : (m_subMenu as DisplayObjectContainer);
+         }
+         catch(hostErr:*)
+         {
+            host = null;
+         }
+         if(!host)
+         {
+            return;
+         }
+         lines = "MISSING REQUIRED MOD(S)\n" + missing.join(", ");
+         if(deps && deps.length > 0)
+         {
+            lines += "\nGameBanana ID(s): " + deps.join(", ");
+         }
+         lines += "\nInstall the required mod(s) in Mod Manager first.";
+         box = new Sprite();
+         box.mouseEnabled = false;
+         box.mouseChildren = false;
+         box.graphics.beginFill(0x14161F,0.94);
+         box.graphics.lineStyle(2,0xFF5555,1);
+         box.graphics.drawRoundRect(0,0,w,h,8,8);
+         box.graphics.endFill();
+         fmt = new TextFormat("_sans",12,0xFFFFFF,true);
+         fmt.align = TextFormatAlign.CENTER;
+         tf = new TextField();
+         tf.defaultTextFormat = fmt;
+         tf.wordWrap = true;
+         tf.multiline = true;
+         tf.selectable = false;
+         tf.width = w - 20;
+         tf.height = h - 12;
+         tf.x = 10;
+         tf.y = 8;
+         tf.text = lines;
+         box.addChild(tf);
+         box.x = Math.round((640 - w) * 0.5);
+         box.y = Math.round((360 - h) * 0.5);
+         host.addChild(box);
+         this.m_depBanner = box;
+         this.m_depBannerUntil = getTimer() + 4500;
+         box.addEventListener(Event.ENTER_FRAME,this.onDepBannerFrame);
+      }
+
       private function beginListedEvent() : void
       {
+         var missing:Array = this.findMissingDependencies(this.m_currentEvent);
+         if(missing && missing.length > 0)
+         {
+            SoundQueue.instance.playSoundEffect("menu_back");
+            GameLog.write("[event_expansions] blocked missing deps id=" + (this.m_currentEvent ? this.m_currentEvent.id : "none") + " missing=" + missing.join(", "));
+            this.showMissingDepsBanner(missing,this.m_currentEvent ? this.m_currentEvent.dependencies as Array : null);
+            return;
+         }
+         this.clearMissingDepsBanner();
          removeSelf();
          this.applyStageBackground();
          if(Boolean(this.m_currentEvent.chooseCharacter))

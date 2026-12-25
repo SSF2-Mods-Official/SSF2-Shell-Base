@@ -154,7 +154,7 @@ package
 			m_eventClickTries = 0;
 			m_forcedMusicId = "";
 			m_musicEverywhere = false;
-			m_bootIntro = "default";
+			m_bootIntro = "random";
 			m_bootIntroPath = "";
 			m_wantFullscreen = false;
 			m_randomPool = null;

@@ -121,6 +121,11 @@ package com.sbxmod.paletteMaker
 			m_gridPaCls = movieClipClass(pa);
 			stock = PaletteMakerUtils.getStockIconForGrid(statsName);
 			m_gridStockCls = movieClipClass(stock);
+			if (statsName == "sandbag" && Ssf2.ModHost && Ssf2.ModHost["hasPatch"] is Function && Ssf2.ModHost["hasPatch"]("perhaps_sandbag.overrideLibraryMC"))
+			{
+				m_gridPaCls = null;
+				m_gridStockCls = null;
+			};
 			shell = Ssf2.ResourceManager.getLibraryMC("costume_selector_fla.container") as MovieClip;
 			m_gridShellCls = movieClipClass(shell);
 			m_profSymGetMs = getTimer() - t0;

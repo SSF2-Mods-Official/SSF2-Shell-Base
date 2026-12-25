@@ -48,6 +48,11 @@ package com.sbxmod.paletteMaker
 		private static var VanillaFxAsset:Class;
 		private static var s_vanillaFxCache:Object = null;
 
+		private static var s_expansionIndexLoaded:Boolean = false;
+		private static var s_expansionList:Array = [];
+		private static var s_expansionById:Object = {};
+		private static var s_expansionColorGroupsCache:Object = {};
+
 		/** All 47 vanilla fighters with real recolors & hand-curated body-part color groups. */
 		public static const SUPPORTED_CHARACTERS:Array = [
 			"mario", "luigi", "peach", "bowser", "gigabowser", "yoshi", "wario", "waluigi",
@@ -528,13 +533,270 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
+		private static function ensureExpansionIndexLoaded():void
+		{
+			if (s_expansionIndexLoaded) return;
+			s_expansionIndexLoaded = true;
+			s_expansionList = [];
+			s_expansionById = {};
+			try
+			{
+				var appRoot:File = new File(File.applicationDirectory.nativePath);
+				var idxFile:File = appRoot.resolvePath("expansions/state/roster-index.json");
+				if (!idxFile || !idxFile.exists) return;
+				var fs:FileStream = new FileStream();
+				fs.open(idxFile, FileMode.READ);
+				var raw:String = fs.readUTFBytes(fs.bytesAvailable);
+				fs.close();
+				var parsed:Object = JSON.parse(raw);
+				var entries:Array = (parsed && parsed.Entries is Array) ? (parsed.Entries as Array) : null;
+				if (!entries) return;
+				var vanillaSet:Object = {};
+				for (var vi:int = 0; vi < SUPPORTED_CHARACTERS.length; vi++)
+				{
+					vanillaSet[String(SUPPORTED_CHARACTERS[vi]).toLowerCase()] = true;
+				};
+				var seen:Object = {};
+				for (var i:int = 0; i < entries.length; i++)
+				{
+					var e:Object = entries[i];
+					if (!e || !e.Id || e.IsV9b === true) continue;
+					var id:String = String(e.Id);
+					var low:String = id.toLowerCase();
+					if (vanillaSet[low] || seen[low]) continue;
+					seen[low] = true;
+					var rec:Object = {
+						id: id,
+						displayName: (e.DisplayName && String(e.DisplayName).length > 0) ? String(e.DisplayName) : id,
+						folderRel: e.FolderRelative ? String(e.FolderRelative) : "",
+						isEcho: Boolean(e.IsEcho)
+					};
+					s_expansionList.push(rec);
+					s_expansionById[low] = rec;
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		public static function getAllCharacters():Array
+		{
+			ensureExpansionIndexLoaded();
+			var out:Array = SUPPORTED_CHARACTERS.concat();
+			for (var i:int = 0; i < s_expansionList.length; i++)
+			{
+				out.push(String(s_expansionList[i].id));
+			};
+			return out;
+		}
+
+		public static function getExpansionEntry(statsName:String):Object
+		{
+			if (!statsName) return null;
+			ensureExpansionIndexLoaded();
+			return s_expansionById[statsName.toLowerCase()] || null;
+		}
+
+		public static function isExpansionCharacter(statsName:String):Boolean
+		{
+			return getExpansionEntry(statsName) != null;
+		}
+
+		public static function canonicalStatsName(statsName:String):String
+		{
+			if (!statsName || statsName.length == 0) return "mario";
+			var low:String = statsName.toLowerCase();
+			if (SUPPORTED_CHARACTERS.indexOf(low) != -1) return low;
+			var exp:Object = getExpansionEntry(statsName);
+			if (exp && exp.id) return String(exp.id);
+			return statsName;
+		}
+
+		public static function getExpansionDisplayName(statsName:String):String
+		{
+			var exp:Object = getExpansionEntry(statsName);
+			return (exp && exp.displayName) ? String(exp.displayName) : "";
+		}
+
+		public static function getExpansionFolder(statsName:String):File
+		{
+			var exp:Object = getExpansionEntry(statsName);
+			if (!exp || !exp.folderRel) return null;
+			try
+			{
+				var appRoot:File = new File(File.applicationDirectory.nativePath);
+				var f:File = appRoot.resolvePath(String(exp.folderRel));
+				if (f && f.exists && f.isDirectory) return f;
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		public static function getExpansionColorGroupsFile(statsName:String):File
+		{
+			var folder:File = getExpansionFolder(statsName);
+			return folder ? folder.resolvePath("color_groups.json") : null;
+		}
+
+		public static function invalidateExpansionColorGroups(statsName:String):void
+		{
+			if (!statsName) return;
+			delete s_expansionColorGroupsCache[statsName.toLowerCase()];
+		}
+
+		public static function loadExpansionColorGroups(statsName:String):Object
+		{
+			if (!statsName) return null;
+			var low:String = statsName.toLowerCase();
+			if (s_expansionColorGroupsCache.hasOwnProperty(low))
+			{
+				return s_expansionColorGroupsCache[low];
+			};
+			var result:Object = null;
+			try
+			{
+				var f:File = getExpansionColorGroupsFile(statsName);
+				if (f && f.exists && !f.isDirectory)
+				{
+					var fs:FileStream = new FileStream();
+					fs.open(f, FileMode.READ);
+					var raw:String = fs.readUTFBytes(fs.bytesAvailable);
+					fs.close();
+					var parsed:* = JSON.parse(raw);
+					if (parsed is Array)
+					{
+						result = { groups: parsed as Array, sprites: null, fx: null };
+					}
+					else if (parsed is Object)
+					{
+						result = {
+							groups: (parsed.groups is Array) ? (parsed.groups as Array) : null,
+							sprites: (parsed.sprites is Array) ? (parsed.sprites as Array) : null,
+							fx: (parsed.fx is Array) ? (parsed.fx as Array) : null
+						};
+					};
+				};
+			}
+			catch (err:*)
+			{
+				result = null;
+			};
+			s_expansionColorGroupsCache[low] = result;
+			return result;
+		}
+
+		/** Writes curated color_groups.json straight into the expansion character's folder. Returns nativePath or null. */
+		public static function saveExpansionColorGroups(statsName:String, groups:Array, sprites:Array = null, fx:Array = null):String
+		{
+			var f:File = getExpansionColorGroupsFile(statsName);
+			if (!f || !groups) return null;
+			try
+			{
+				var outGroups:Array = [];
+				for (var i:int = 0; i < groups.length; i++)
+				{
+					var g:Object = groups[i];
+					if (!g || g.isFxGroup || g.isAttackFx || !(g.members is Array) || (g.members as Array).length == 0) continue;
+					var mems:Array = [];
+					for (var j:int = 0; j < g.members.length; j++)
+					{
+						mems.push(uint(g.members[j]) & 0x00FFFFFF);
+					};
+					var bp:uint = (g.origBasePrim !== undefined) ? (uint(g.origBasePrim) & 0x00FFFFFF) : (uint(g.basePrim) & 0x00FFFFFF);
+					if (mems.indexOf(bp) < 0) bp = uint(mems[0]);
+					var rec:Object = {
+						id: String(g.id || ("group_" + i)),
+						name: String(g.name || ("Group " + (i + 1))),
+						basePrim: bp,
+						defTarget: bp,
+						members: mems
+					};
+					if (g.hiddenOnly == true) rec.hiddenOnly = true;
+					if (g.sameDefault == true) rec.sameDefault = true;
+					outGroups.push(rec);
+				};
+				var payload:Object = {
+					version: 1,
+					groups: outGroups
+				};
+				if (sprites && sprites.length > 0) payload.sprites = sprites;
+				if (fx && fx.length > 0) payload.fx = fx;
+				var jsonText:String = JSON.stringify(payload, null, 2);
+				var fs:FileStream = new FileStream();
+				fs.open(f, FileMode.WRITE);
+				fs.writeUTFBytes(jsonText);
+				fs.close();
+				invalidateExpansionColorGroups(statsName);
+				return f.nativePath;
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		public static function getExpansionScannedSprites(statsName:String):Array
+		{
+			if (!statsName) return null;
+			try
+			{
+				var so:SharedObject = SharedObject.getLocal("ssf2_palette_maker_settings");
+				if (so && so.data && so.data.simpleExpansionSprites)
+				{
+					var arr:Array = so.data.simpleExpansionSprites[statsName.toLowerCase()] as Array;
+					if (arr && arr.length > 0) return arr;
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return null;
+		}
+
+		public static function saveExpansionScannedSprites(statsName:String, specs:Array):void
+		{
+			if (!statsName || !specs || specs.length == 0) return;
+			try
+			{
+				var so:SharedObject = SharedObject.getLocal("ssf2_palette_maker_settings");
+				if (!so || !so.data) return;
+				if (!so.data.simpleExpansionSprites) so.data.simpleExpansionSprites = {};
+				so.data.simpleExpansionSprites[statsName.toLowerCase()] = specs;
+				so.flush();
+			}
+			catch (err:*)
+			{
+			};
+		}
+
+		public static function clearExpansionScannedSprites(statsName:String):void
+		{
+			if (!statsName) return;
+			try
+			{
+				var so:SharedObject = SharedObject.getLocal("ssf2_palette_maker_settings");
+				if (so && so.data && so.data.simpleExpansionSprites)
+				{
+					delete so.data.simpleExpansionSprites[statsName.toLowerCase()];
+					so.flush();
+				};
+			}
+			catch (err:*)
+			{
+			};
+		}
+
 		public static function isSupported(statsName:String):Boolean
 		{
 			if (!statsName)
 			{
 				return false;
 			};
-			return SUPPORTED_CHARACTERS.indexOf(statsName.toLowerCase()) != -1;
+			if (SUPPORTED_CHARACTERS.indexOf(statsName.toLowerCase()) != -1) return true;
+			return isExpansionCharacter(statsName);
 		}
 
 		public static function getCuratedSpritesForCharacter(statsName:String):Array
@@ -554,7 +816,21 @@ package com.sbxmod.paletteMaker
 				};
 			};
 			var low:String = statsName.toLowerCase();
-			return (s_vanillaSpritesCache && s_vanillaSpritesCache[low] is Array) ? (s_vanillaSpritesCache[low] as Array) : null;
+			if (s_vanillaSpritesCache && s_vanillaSpritesCache[low] is Array)
+			{
+				return s_vanillaSpritesCache[low] as Array;
+			};
+			var expData:Object = loadExpansionColorGroups(statsName);
+			if (expData && expData.sprites is Array && (expData.sprites as Array).length > 0)
+			{
+				return expData.sprites as Array;
+			};
+			var cachedExp:Array = getExpansionScannedSprites(statsName);
+			if (cachedExp && cachedExp.length > 0)
+			{
+				return cachedExp;
+			};
+			return null;
 		}
 
 		public static function getCuratedFxGroupsForCharacter(statsName:String):Array
@@ -574,7 +850,16 @@ package com.sbxmod.paletteMaker
 				};
 			};
 			var low:String = statsName.toLowerCase();
-			return (s_vanillaFxCache && s_vanillaFxCache[low] is Array) ? (s_vanillaFxCache[low] as Array) : null;
+			if (s_vanillaFxCache && s_vanillaFxCache[low] is Array)
+			{
+				return s_vanillaFxCache[low] as Array;
+			};
+			var expData:Object = loadExpansionColorGroups(statsName);
+			if (expData && expData.fx is Array && (expData.fx as Array).length > 0)
+			{
+				return expData.fx as Array;
+			};
+			return null;
 		}
 
 		private static function getVanillaGroupsMap():Object
@@ -593,6 +878,59 @@ package com.sbxmod.paletteMaker
 			return s_vanillaGroupsCache;
 		}
 
+		private static function isPerhapsSandbagActive():Boolean
+		{
+			try
+			{
+				if (Ssf2.ModHost && Ssf2.ModHost["hasPatch"] is Function && Ssf2.ModHost["hasPatch"]("perhaps_sandbag.isEnabled"))
+				{
+					return Boolean(Ssf2.ModHost["applyPatch"]("perhaps_sandbag.isEnabled", [], null));
+				};
+				if (Ssf2.ModHost && Ssf2.ModHost["hasPatch"] is Function && Ssf2.ModHost["hasPatch"]("perhaps_sandbag.overrideLibraryMC"))
+				{
+					return true;
+				};
+			}
+			catch (e:*)
+			{
+			};
+			return false;
+		}
+
+		private static function getPerhapsSandbagGroups():Array
+		{
+			return [
+				{ id: "body", name: "Bag Body", basePrim: 0xF0F0FF, defTarget: 0xF0F0FF,
+				  members: [0xF0F0FF, 0xE3E1EE, 0xCDCCD5, 0xABA9B5, 0x8D8B94, 0x605E69, 0x2D2E33] },
+				{ id: "top_cap", name: "Top Cap", basePrim: 0xFDC34F, defTarget: 0xFDC34F,
+				  members: [0xFDC34F, 0xF0A320, 0xD7731C, 0x9A4012, 0x612709, 0x2A1104] },
+				{ id: "top_seam", name: "Top Seam", basePrim: 0x4D99FC, defTarget: 0x4D99FC,
+				  members: [0x99C5FF, 0x4D99FC, 0x2266C0, 0x10468C, 0x072B59, 0x031630, 0x000915] },
+				{ id: "top_strap", name: "Top Strap", basePrim: 0xA659F9, defTarget: 0xA659F9,
+				  members: [0xA659F9, 0x8740D2, 0x592293, 0x3D136A, 0x260A44, 0x0B0215] },
+				{ id: "bottom_seam", name: "Bottom Seam", basePrim: 0xE739FE, defTarget: 0xE739FE,
+				  members: [0xEF75FF, 0xE739FE, 0xBD1AD2, 0x840E93, 0x5E0969, 0x2D0432, 0x19021C] },
+				{ id: "bottom_base", name: "Bottom Base", basePrim: 0x8DCA12, defTarget: 0x8DCA12,
+				  members: [0xC5FB5A, 0x8DCA12, 0x6CA005, 0x446404, 0x314904, 0x131C03] },
+				{ id: "left_eye", name: "Left Eye", basePrim: 0x040B2A, defTarget: 0x040B2A,
+				  members: [0x040B2A, 0x06113E, 0x0C184D, 0x1A2C7E] },
+				{ id: "left_eye_shine", name: "Left Eye Highlight", basePrim: 0xBAC7FF, defTarget: 0xBAC7FF,
+				  members: [0xBAC7FF, 0x788BE1, 0x3B55C6] },
+				{ id: "right_eye", name: "Right Eye", basePrim: 0x0A0A0B, defTarget: 0x0A0A0B,
+				  members: [0x0A0A0B, 0x2B2B2D, 0x2B2B2F, 0x636363] },
+				{ id: "right_eye_shine", name: "Right Eye Highlight", basePrim: 0xFFFFFF, defTarget: 0xFFFFFF,
+				  members: [0xFFFFFF, 0xD3D3D3, 0x9F9F9F] },
+				{ id: "blush", name: "Blush", basePrim: 0xFF9182, defTarget: 0xFF9182,
+				  members: [0xFFCCC5, 0xFFAFA4, 0xFF9182, 0xA04134] },
+				{ id: "bandage", name: "Bandage", basePrim: 0xBFC9BD, defTarget: 0xBFC9BD,
+				  members: [0xBFC9BD, 0x869684, 0x4C634B, 0x31402F, 0x1B2B19, 0x0B110B] },
+				{ id: "fs_left_eye", name: "FS Left Eye", basePrim: 0x19E194, defTarget: 0x19E194,
+				  members: [0xDFFFF3, 0x8AFCD0, 0x19E194, 0x10A46B, 0x056641] },
+				{ id: "fs_right_eye", name: "FS Right Eye", basePrim: 0xF4AD09, defTarget: 0xF4AD09,
+				  members: [0xFFF4DC, 0xFCD178, 0xF4AD09, 0xD67E0A, 0xA76307] }
+			];
+		}
+
 		/**
 		 * Returns curated + user-created custom groups for any supported character.
 		 */
@@ -600,8 +938,35 @@ package com.sbxmod.paletteMaker
 		{
 			if (!statsName) return [];
 			var low:String = statsName.toLowerCase();
-			var map:Object = getVanillaGroupsMap();
-			var src:Array = (map && map[low] is Array) ? (map[low] as Array) : [];
+			var src:Array = null;
+			if (low == "sandbag" && isPerhapsSandbagActive())
+			{
+				src = getPerhapsSandbagGroups();
+			}
+			else
+			{
+				var map:Object = getVanillaGroupsMap();
+				if (map && map[low] is Array)
+				{
+					src = map[low] as Array;
+				}
+				else
+				{
+					var expCfg:Object = loadExpansionColorGroups(statsName);
+					if (expCfg && expCfg.groups is Array && (expCfg.groups as Array).length > 0)
+					{
+						src = expCfg.groups as Array;
+					}
+					else if (low == "perhaps_sandbag")
+					{
+						src = getPerhapsSandbagGroups();
+					}
+					else
+					{
+						src = [];
+					};
+				};
+			};
 			var list:Array = [];
 			for (var k:int = 0; k < src.length; k++)
 			{

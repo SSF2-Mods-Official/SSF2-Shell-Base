@@ -3,7 +3,9 @@ package
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
 	import flash.display.MovieClip;
+	import flash.display.Shape;
 	import flash.display.Sprite;
+	import flash.events.Event;
 	import flash.events.MouseEvent;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
@@ -24,6 +26,7 @@ package
 		private var m_optionsBtn:Sprite;
 		private var m_optionsMenu:*;
 		private var m_box:Dictionary;
+		private var m_discTrack:Dictionary;
 		private var m_sssHandX:Number;
 		private var m_sssHandY:Number;
 
@@ -34,6 +37,7 @@ package
 			m_sssBtn = null;
 			m_optionsBtn = null;
 			m_box = new Dictionary(true);
+			m_discTrack = new Dictionary(true);
 			m_sssHandX = 0;
 			m_sssHandY = 0;
 		}
@@ -238,9 +242,9 @@ package
 				return;
 			};
 			size = gameSize();
-			m_sssBtn = makeJukeboxButton(94, 22, 12, 2, 0);
+			m_sssBtn = makeJukeboxButton(106, 24, 12, 2, 0);
 			m_sssBtn.x = size.w * 0.5 - Number(m_box[m_sssBtn].w) - 18;
-			m_sssBtn.y = size.h * 0.5 - 34;
+			m_sssBtn.y = size.h * 0.5 - 35;
 			m_sssBtn.addEventListener(MouseEvent.CLICK, onSssJukeboxClick);
 			m_sssBtn.addEventListener(MouseEvent.MOUSE_OVER, onSssJukeboxOver);
 			m_sssBtn.addEventListener(MouseEvent.MOUSE_OUT, onSssJukeboxOut);
@@ -421,7 +425,7 @@ package
 			var iconBox:int;
 			btn = new MovieClip();
 			m_box[btn] = {"w": w, "h": h, "stroke": stroke};
-			iconBox = h - 8;
+			iconBox = h - 6;
 			tf = new TextField();
 			tf.name = "label";
 			tf.autoSize = TextFieldAutoSize.LEFT;
@@ -437,11 +441,12 @@ package
 				m_box[btn].w = int(tf.x + tf.width + 8);
 			};
 			paintJuke(btn, false);
-			drawNotes(btn, 0xB0B0B0);
+			ensureDiscIcon(btn);
 			btn.buttonMode = true;
 			btn.useHandCursor = true;
 			btn.addEventListener(MouseEvent.MOUSE_OVER, onJukeOver);
 			btn.addEventListener(MouseEvent.MOUSE_OUT, onJukeOut);
+			btn.addEventListener(Event.ENTER_FRAME, onDiscFrame);
 			return (btn);
 		}
 
@@ -462,11 +467,188 @@ package
 			{
 				tf.textColor = hot ? 0x000000 : 0xB0B0B0;
 			};
-			drawNotes(btn, hot ? 0x000000 : 0xB0B0B0);
+			ensureDiscIcon(btn);
+		}
+
+		private function ensureDiscIcon(btn:Sprite):void
+		{
+			var h:Number = m_box[btn] ? Number(m_box[btn].h) : 36;
+			var dia:Number = h - 6;
+			var rad:Number = dia * 0.5;
+			var disc:Sprite = btn.getChildByName("cdDisc") as Sprite;
+			if (!disc)
+			{
+				disc = new Sprite();
+				disc.name = "cdDisc";
+				disc.mouseEnabled = false;
+				disc.mouseChildren = false;
+				disc.x = 5 + rad;
+				disc.y = h * 0.5;
+				btn.addChild(disc);
+			};
+			refreshDiscArt(btn, disc, dia);
+		}
+
+		private function currentActiveTrackId():String
+		{
+			try
+			{
+				if (mod && mod.m_currentMusicId) return String(mod.m_currentMusicId);
+				if (mod && mod.m_host && mod.m_host.getSessionFlag is Function)
+				{
+					var flagId:String = String(mod.m_host.getSessionFlag("music_player.now_id") || "");
+					if (flagId.length > 0) return flagId;
+				};
+			}
+			catch (err:*) {}
+			return "";
+		}
+
+		private function isMusicPaused():Boolean
+		{
+			try
+			{
+				if (mod && mod.m_paused && !currentActiveTrackId()) return true;
+			}
+			catch (err:*) {}
+			return false;
+		}
+
+		private function refreshDiscArt(btn:Sprite, disc:Sprite, dia:Number):void
+		{
+			var tid:String = currentActiveTrackId();
+			var lastTid:String = m_discTrack[btn] as String;
+			if (lastTid == tid && disc.numChildren > 0)
+			{
+				return;
+			};
+			m_discTrack[btn] = tid;
+			while (disc.numChildren > 0)
+			{
+				disc.removeChildAt(0);
+			};
+			var rad:Number = dia * 0.5;
+			// Base vinyl disc
+			var base:Shape = new Shape();
+			base.graphics.beginFill(0x181A24, 1);
+			base.graphics.lineStyle(1, 0x3A3F54, 0.9);
+			base.graphics.drawCircle(0, 0, rad);
+			base.graphics.endFill();
+			disc.addChild(base);
+
+			// Resolve active song's stage album art + series symbol
+			var sid:String = null;
+			var key:String = null;
+			try
+			{
+				var cat:MusicCatalog = mod ? mod.m_catalog : null;
+				if (tid && cat)
+				{
+					if (cat.songMeta && cat.songMeta[tid])
+					{
+						if (cat.songMeta[tid].symbolKey) key = String(cat.songMeta[tid].symbolKey);
+						if (!key && cat.songMeta[tid].seriesKey) key = String(cat.songMeta[tid].seriesKey);
+					};
+					sid = cat.stageForTrack(tid);
+				};
+			}
+			catch (catErr:*) {}
+			if (!sid || sid == MusicStageVisuals.OTHER_STAGE_ID)
+			{
+				sid = MusicStageVisuals.WAITING_ROOM_ID;
+			};
+			if (!key)
+			{
+				key = MusicSeriesResolver.keyForStage(sid);
+			};
+
+			// Circular masked album art
+			var artHost:Sprite = new Sprite();
+			artHost.mouseEnabled = false;
+			artHost.mouseChildren = false;
+			var art:DisplayObject = null;
+			try
+			{
+				if (sid.indexOf("file:") == 0)
+				{
+					art = MusicStageVisuals.attachTileArt(artHost, sid, int(dia), int(dia));
+					if (artHost.numChildren > 0)
+					{
+						var fc:DisplayObject = artHost.getChildAt(artHost.numChildren - 1);
+						fc.x = -rad;
+						fc.y = -rad;
+					};
+				}
+				else
+				{
+					art = MusicStageVisuals.attachPreviewBitmap(artHost, sid, int(dia), int(dia));
+					if (!art)
+					{
+						art = MusicStageVisuals.attachTileArt(artHost, sid, int(dia), int(dia));
+						if (art) { art.x -= rad; art.y -= rad; };
+					};
+				};
+			}
+			catch (artErr:*) {}
+			var maskShape:Shape = new Shape();
+			maskShape.graphics.beginFill(0xFFFFFF, 1);
+			maskShape.graphics.drawCircle(0, 0, Math.max(2, rad - 1));
+			maskShape.graphics.endFill();
+			disc.addChild(artHost);
+			disc.addChild(maskShape);
+			artHost.mask = maskShape;
+
+			// Series icon overlay centered on the disc
+			try
+			{
+				var symHost:Sprite = new Sprite();
+				symHost.mouseEnabled = false;
+				symHost.mouseChildren = false;
+				var icon:DisplayObject = MusicSeriesResolver.attachIcon(symHost, key, int(dia * 0.58), true);
+				if (icon)
+				{
+					MusicStageVisuals.mountCenteredIcon(symHost, icon, int(dia * 0.58));
+					symHost.alpha = 0.85;
+					disc.addChild(symHost);
+				};
+			}
+			catch (symErr:*) {}
+
+			// Center spindle hole + outer glossy rim
+			var rim:Shape = new Shape();
+			rim.graphics.lineStyle(1, 0xFFFFFF, 0.35);
+			rim.graphics.drawCircle(0, 0, Math.max(2, rad - 0.5));
+			rim.graphics.lineStyle(1, 0x000000, 0.85);
+			rim.graphics.beginFill(0x0A0B10, 1);
+			rim.graphics.drawCircle(0, 0, Math.max(2, rad * 0.24));
+			rim.graphics.endFill();
+			disc.addChild(rim);
+		}
+
+		private function onDiscFrame(e:Event):void
+		{
+			var btn:Sprite = e.currentTarget as Sprite;
+			if (!btn || !btn.stage || !btn.visible)
+			{
+				return;
+			};
+			var disc:Sprite = btn.getChildByName("cdDisc") as Sprite;
+			if (!disc)
+			{
+				return;
+			};
+			var h:Number = m_box[btn] ? Number(m_box[btn].h) : 36;
+			refreshDiscArt(btn, disc, h - 6);
+			if (!isMusicPaused())
+			{
+				disc.rotation = (disc.rotation + 2.2) % 360;
+			};
 		}
 
 		private function drawNotes(btn:Sprite, color:uint):void
 		{
+			ensureDiscIcon(btn);
+			return;
 			var icon:Sprite;
 			var h:Number;
 			var box:int;

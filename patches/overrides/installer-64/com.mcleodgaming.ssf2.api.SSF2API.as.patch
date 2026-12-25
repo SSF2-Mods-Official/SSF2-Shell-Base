@@ -149,6 +149,14 @@
 +            "CornerX":0,
 +            "CornerY":0
 =700
+## public static function getPlayer(_:*) : *
+## why: guard _api.getPlayerByID(id) null when a player slot failed to spawn
+@@ 110 1 7f5773ecca7d8336 5
++            instance = _api.getPlayerByID(id);
++            if(Boolean(instance))
++            {
++               gameObject = instance.APIInstance;
++            }
 ## public static function getCharacter(_:*) : *
 ## why: menu preview support; resolve a character from nested clips via parent chain
 @@ 117 0 da39a3ee5e6b4b0d 1

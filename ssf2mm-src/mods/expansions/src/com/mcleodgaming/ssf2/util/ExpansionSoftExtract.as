@@ -303,9 +303,31 @@ package com.mcleodgaming.ssf2.util
 				{
 					return;
 				};
+				var doneFile:File = File.applicationDirectory.resolvePath("expansions/state/extract.done");
+				var ageMs:Number = 0;
+				try
+				{
+					if (file.modificationDate)
+					{
+						ageMs = new Date().time - file.modificationDate.time;
+					};
+				}
+				catch (ageErr:*)
+				{
+					ageMs = 0;
+				};
+				// If extract.done already exists or extract.json is older than 90s, this job is an
+				// orphan from an interrupted Mod Manager install — clean it up and boot normally.
+				if ((doneFile && doneFile.exists) || ageMs > 90000)
+				{
+					softLog("stale extract.json ignored done=" + (doneFile && doneFile.exists ? 1 : 0) + " ageMs=" + int(ageMs));
+					deleteStateFiles(true);
+					return;
+				};
 				data = JsonFile.read(file);
 				if (!data)
 				{
+					deleteStateFiles(true);
 					return;
 				};
 				list = data.characters as Array;
@@ -393,6 +415,8 @@ package com.mcleodgaming.ssf2.util
 			{
 				softLog("done write err " + writeErr);
 			};
+			// Remove extract.json on finish so a direct SSF2 launch can never re-run this job.
+			deleteStateFiles(false);
 			softLog("exit chars=1 stages=1");
 			removeHud();
 			try
@@ -406,6 +430,30 @@ package com.mcleodgaming.ssf2.util
 			catch (exitErr:*)
 			{
 				softLog("exit err " + exitErr);
+			};
+		}
+
+		private static function deleteStateFiles(includeDone:Boolean):void
+		{
+			var rels:Array = includeDone
+				? ["expansions/state/extract.json", "expansions/state/extract.done", "expansions/state/extract.progress.json"]
+				: ["expansions/state/extract.json"];
+			var i:int = 0;
+			while (i < rels.length)
+			{
+				try
+				{
+					var f:File = File.applicationDirectory.resolvePath(String(rels[i]));
+					f = new File(f.nativePath);
+					if (f.exists)
+					{
+						f.deleteFile();
+					};
+				}
+				catch (delErr:*)
+				{
+				};
+				i++;
 			};
 		}
 

@@ -5,6 +5,8 @@ package com.sbxmod.paletteMaker
 	import flash.display.MovieClip;
 	import flash.events.Event;
 	import flash.utils.Dictionary;
+	import flash.utils.getQualifiedClassName;
+	import com.mcleodgaming.ssf2.util.TextureMaskRuntime;
 
 	/**
 	 * Shell match runtime: apply costume fxGroups (HSBC + color) on projectiles /
@@ -34,6 +36,7 @@ package com.sbxmod.paletteMaker
 		private static var s_uidCostumes:Array = [];
 		private static var s_forceFighterApply:Boolean = false;
 		private static var s_applied:Dictionary = new Dictionary(true);
+		private static var s_tmApplied:Dictionary = new Dictionary(true);
 		/** owner -> full costume object (or null) */
 		private static var s_costumeByOwner:Dictionary = new Dictionary(true);
 		private static var s_loggedMatch:Boolean = false;
@@ -115,6 +118,7 @@ package com.sbxmod.paletteMaker
 		private static function resetMatchState():void
 		{
 			s_applied = new Dictionary(true);
+			s_tmApplied = new Dictionary(true);
 			s_costumeByOwner = new Dictionary(true);
 			s_fighterRootKids = new Dictionary(true);
 			s_fighterStanceKids = new Dictionary(true);
@@ -159,6 +163,14 @@ package com.sbxmod.paletteMaker
 			};
 			owner = resolveOwner(proj);
 			mc = resolveMc(proj);
+			if (mc && owner)
+			{
+				var projTmPal:Object = TextureMaskRuntime.getCharacterPalette(owner);
+				if (projTmPal && TextureMaskRuntime.hasMasks(projTmPal))
+				{
+					TextureMaskRuntime.attachProjectileWatcher(mc, projTmPal);
+				};
+			};
 			linkage = resolveFxLinkage(mc, proj, ctx.proj);
 			if ((!linkage || linkage.length == 0) && proj)
 			{
@@ -236,6 +248,14 @@ package com.sbxmod.paletteMaker
 			if (effect === resolveMc(character))
 			{
 				return;
+			};
+			if (character)
+			{
+				var fxTmPal:Object = TextureMaskRuntime.getCharacterPalette(character);
+				if (fxTmPal && TextureMaskRuntime.hasMasks(fxTmPal))
+				{
+					TextureMaskRuntime.attachProjectileWatcher(effect, fxTmPal);
+				};
 			};
 			linkage = resolveFxLinkage(effect, null, id);
 			if (studioAttachHarvest != null && linkage)
@@ -368,6 +388,7 @@ package com.sbxmod.paletteMaker
 			applyOwnedList(tryGetList(stageData, "Items"));
 			applyStageEffectLayer(tryGetDisplayContainer(stageData, "StageRef"), uidMap, forceLayers);
 			applyStageEffectLayer(tryGetDisplayContainer(stageData, "StageEffectsRef"), uidMap, forceLayers);
+			applyFinalSmashVisuals(stageData, uidMap);
 			try
 			{
 				players = stageData.Players;
@@ -519,7 +540,7 @@ package com.sbxmod.paletteMaker
 				while (i < players.length)
 				{
 					p = players[i];
-					if (FxRecolorUtils.costumeHasFxAdjust(costumeFromOwner(p)))
+					if (FxRecolorUtils.costumeHasFxAdjust(costumeFromOwner(p)) || TextureMaskRuntime.getCharacterPalette(p) != null || TextureMaskRuntime.getCharacterPalettePA(p) != null)
 					{
 						return true;
 					};
@@ -551,7 +572,7 @@ package com.sbxmod.paletteMaker
 				while (i < players.length)
 				{
 					p = players[i];
-					if (p && FxRecolorUtils.costumeHasFxAdjust(costumeFromOwner(p)))
+					if (p && (FxRecolorUtils.costumeHasFxAdjust(costumeFromOwner(p)) || TextureMaskRuntime.getCharacterPalette(p) != null || TextureMaskRuntime.getCharacterPalettePA(p) != null))
 					{
 						uid = resolveUid(p);
 						if (uid != 0)
@@ -619,13 +640,25 @@ package com.sbxmod.paletteMaker
 						continue;
 					};
 					owner = resolveOwner(obj);
+					mc = resolveMc(obj);
+					if (mc && owner)
+					{
+						var itemTmPal:Object = TextureMaskRuntime.getCharacterPalette(owner);
+						if (itemTmPal && TextureMaskRuntime.hasMasks(itemTmPal))
+						{
+							TextureMaskRuntime.attachProjectileWatcher(mc, itemTmPal);
+						};
+					};
 					costume = costumeFromOwner(owner);
 					if (!FxRecolorUtils.costumeHasFxAdjust(costume))
 					{
+						if (mc && owner && TextureMaskRuntime.getCharacterPalette(owner) != null)
+						{
+							s_applied[obj] = true;
+						};
 						i++;
 						continue;
 					};
-					mc = resolveMc(obj);
 					if (mc)
 					{
 						applyFxForObject(mc, costume, obj, null);
@@ -703,9 +736,22 @@ package com.sbxmod.paletteMaker
 						i++;
 						continue;
 					};
+					if (!s_tmApplied[child])
+					{
+						var stTmPal:Object = TextureMaskRuntime.getCharacterPalette(owner);
+						if (stTmPal && TextureMaskRuntime.hasMasks(stTmPal))
+						{
+							TextureMaskRuntime.attachProjectileWatcher(child, stTmPal);
+							s_tmApplied[child] = true;
+						};
+					};
 					costume = costumeFromOwner(owner);
 					if (!FxRecolorUtils.costumeHasFxAdjust(costume))
 					{
+						if (s_tmApplied[child])
+						{
+							s_applied[child] = true;
+						};
 						i++;
 						continue;
 					};
@@ -727,6 +773,8 @@ package com.sbxmod.paletteMaker
 			var n:int;
 			var obj:*;
 			var mc:DisplayObject;
+			var hasFx:Boolean;
+			var plTmPal:Object;
 			if (!player)
 			{
 				return;
@@ -744,7 +792,9 @@ package com.sbxmod.paletteMaker
 				return;
 			};
 			costume = costumeFromOwner(player);
-			if (!FxRecolorUtils.costumeHasFxAdjust(costume))
+			hasFx = FxRecolorUtils.costumeHasFxAdjust(costume);
+			plTmPal = TextureMaskRuntime.getCharacterPalette(player);
+			if (!hasFx && (!plTmPal || !TextureMaskRuntime.hasMasks(plTmPal)))
 			{
 				return;
 			};
@@ -770,7 +820,15 @@ package com.sbxmod.paletteMaker
 					mc = resolveMc(obj);
 					if (mc)
 					{
-						applyFxForObject(mc, costume, obj, null);
+						if (plTmPal && TextureMaskRuntime.hasMasks(plTmPal) && !s_tmApplied[mc])
+						{
+							TextureMaskRuntime.attachProjectileWatcher(mc, plTmPal);
+							s_tmApplied[mc] = true;
+						};
+						if (hasFx)
+						{
+							applyFxForObject(mc, costume, obj, null);
+						};
 						s_applied[obj] = true;
 					};
 				}
@@ -779,6 +837,174 @@ package com.sbxmod.paletteMaker
 				};
 				i++;
 			};
+		}
+
+		/** Covers Final Smash triangle cut-in PAs (HudForegroundRef), FPS HUD overlays, and FS cutscenes (FSCutscene). */
+		private static function applyFinalSmashVisuals(stageData:*, uidMap:Dictionary):void
+		{
+			var players:* = null;
+			try { players = stageData.Players; } catch (pErr:*) {}
+			// 1) HudForegroundRef: finalsmash_cutin triangle PA + SpecialType 4 m_attachedFPS
+			var hudFg:DisplayObjectContainer = tryGetDisplayContainer(stageData, "HudForegroundRef");
+			if (hudFg)
+			{
+				var hn:int = hudFg.numChildren;
+				for (var hi:int = 0; hi < hn; hi++)
+				{
+					try
+					{
+						var hc:DisplayObject = hudFg.getChildAt(hi);
+						if (!hc) continue;
+						// Check for finalsmash_cutin (has cutinbox.pa.placeholder)
+						var placeholder:DisplayObjectContainer = null;
+						try
+						{
+							var mcH:* = hc;
+							if (mcH["cutinbox"] && mcH["cutinbox"]["pa"] && mcH["cutinbox"]["pa"]["placeholder"])
+							{
+								placeholder = mcH["cutinbox"]["pa"]["placeholder"] as DisplayObjectContainer;
+							}
+						}
+						catch (ciErr:*) {}
+						if (placeholder && placeholder.numChildren > 0)
+						{
+							for (var pci:int = placeholder.numChildren - 1; pci >= 0; pci--)
+							{
+								var paChild:DisplayObject = placeholder.getChildAt(pci);
+								if (!paChild || s_tmApplied[paChild]) continue;
+								var cutOwner:* = resolveCutinOwner(paChild, players);
+								if (cutOwner)
+								{
+									var paPal:Object = TextureMaskRuntime.getCharacterPalettePA(cutOwner);
+									if (paPal && TextureMaskRuntime.hasMasks(paPal))
+									{
+										TextureMaskRuntime.attachProjectileWatcher(paChild, paPal);
+									}
+									s_tmApplied[paChild] = true;
+								}
+							}
+							continue;
+						}
+						// Check for uid-tagged HUD overlay (e.g. SpecialType 4 m_attachedFPS)
+						if (!s_tmApplied[hc] && uidMap)
+						{
+							var hUid:int = 0;
+							try { hUid = int(hc["uid"]); } catch (huErr:*) { hUid = 0; }
+							if (hUid != 0 && uidMap[hUid] != undefined)
+							{
+								var hOwner:* = uidMap[hUid];
+								var hPal:Object = TextureMaskRuntime.getCharacterPalette(hOwner);
+								if (hPal && TextureMaskRuntime.hasMasks(hPal))
+								{
+									TextureMaskRuntime.attachProjectileWatcher(hc, hPal);
+								}
+								s_tmApplied[hc] = true;
+							}
+						}
+					}
+					catch (hcErr:*) {}
+				}
+			}
+			// 2) FSCutscene: SpecialType 6 cutscene root + p1..p4 victim holders
+			try
+			{
+				var fsCut:DisplayObjectContainer = stageData.FSCutscene as DisplayObjectContainer;
+				if (fsCut)
+				{
+					// Mask victim holders inside p1..p4 with each victim's own texture mask
+					for (var pi:int = 1; pi <= 4; pi++)
+					{
+						try
+						{
+							var slot:DisplayObjectContainer = fsCut["p" + pi] as DisplayObjectContainer;
+							if (!slot) continue;
+							for (var si:int = 0; si < slot.numChildren; si++)
+							{
+								var holder:DisplayObject = slot.getChildAt(si);
+								if (!holder || s_tmApplied[holder]) continue;
+								var vUid:int = 0;
+								try { vUid = int(holder["uid"]); } catch (vuErr:*) { vUid = 0; }
+								if (vUid != 0 && uidMap && uidMap[vUid] != undefined)
+								{
+									var vPal:Object = TextureMaskRuntime.getCharacterPalette(uidMap[vUid]);
+									if (vPal && TextureMaskRuntime.hasMasks(vPal))
+									{
+										TextureMaskRuntime.attachProjectileWatcher(holder, vPal);
+									}
+									s_tmApplied[holder] = true;
+								}
+							}
+						}
+						catch (slotErr:*) {}
+					}
+					// Mask attacker's own cutscene art (skipping p1..p4 victim slots)
+					var fsUid:int = 0;
+					try { fsUid = int(fsCut["uid"]); } catch (fsuErr:*) { fsUid = 0; }
+					if (fsUid != 0 && uidMap && uidMap[fsUid] != undefined)
+					{
+						var aPal:Object = TextureMaskRuntime.getCharacterPalette(uidMap[fsUid]);
+						if (aPal && TextureMaskRuntime.hasMasks(aPal))
+						{
+							for (var fi:int = 0; fi < fsCut.numChildren; fi++)
+							{
+								var fc:DisplayObject = fsCut.getChildAt(fi);
+								if (!fc || s_tmApplied[fc]) continue;
+								var fn:String = String(fc.name || "");
+								if (fn == "p1" || fn == "p2" || fn == "p3" || fn == "p4") continue;
+								TextureMaskRuntime.attachProjectileWatcher(fc, aPal);
+								s_tmApplied[fc] = true;
+							}
+						}
+					}
+				}
+			}
+			catch (fsErr:*) {}
+		}
+
+		private static function resolveCutinOwner(paChild:DisplayObject, players:*):*
+		{
+			if (!players) return null;
+			var n:int = 0;
+			try { n = int(players.length); } catch (e:*) { return null; }
+			var qn:String = "";
+			try { qn = getQualifiedClassName(paChild).toLowerCase(); } catch (qErr:*) {}
+			var sep:int = qn.lastIndexOf("::");
+			var cls:String = (sep >= 0) ? qn.substr(sep + 2) : qn;
+			var bestUsing:* = null;
+			var bestName:* = null;
+			for (var i:int = 0; i < n; i++)
+			{
+				var p:* = players[i];
+				if (!p) continue;
+				var isUsing:Boolean = false;
+				try { isUsing = Boolean(p.UsingFinalSmash); } catch (uErr:*) {}
+				var pName:String = "";
+				try { pName = String(p.CostumeName || "").toLowerCase(); } catch (nErr:*) {}
+				var fsName:String = "";
+				try
+				{
+					if (p.CharacterStats && p.CharacterStats.FinalSmashCutin)
+					{
+						fsName = String(p.CharacterStats.FinalSmashCutin).toLowerCase();
+					}
+				}
+				catch (fErr:*) {}
+				var nameMatch:Boolean = (fsName.length > 0 && cls == fsName)
+					|| (pName.length > 0 && cls.indexOf(pName + "_") == 0);
+				if (isUsing && nameMatch)
+				{
+					return p;
+				}
+				if (isUsing && !bestUsing)
+				{
+					bestUsing = p;
+				}
+				if (nameMatch && !bestName)
+				{
+					bestName = p;
+				}
+			}
+			return bestUsing || bestName;
 		}
 
 		/**

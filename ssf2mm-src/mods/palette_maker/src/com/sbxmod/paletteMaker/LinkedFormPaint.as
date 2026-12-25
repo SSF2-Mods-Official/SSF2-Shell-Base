@@ -884,6 +884,30 @@ package com.sbxmod.paletteMaker
 			return index;
 		}
 
+		/** Stock Giga Bowser palette index (12=red, 13=green, 14=blue) for a Bowser cssTeam slot, or -1. */
+		public static function gigaStockIndexForCssTeam(costume:Object):int
+		{
+			var team:String;
+			if (!costume || !costume.cssTeam)
+			{
+				return -1;
+			};
+			team = String(costume.cssTeam).toLowerCase();
+			if (team == "red")
+			{
+				return 12;
+			};
+			if (team == "green")
+			{
+				return 13;
+			};
+			if (team == "blue")
+			{
+				return 14;
+			};
+			return -1;
+		}
+
 		/** Giga Bowser's match transform stays on activateFinalForm's reapplyCostume. */
 		public static function matchUsesStockTransform(statsName:String):Boolean
 		{

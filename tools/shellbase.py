@@ -1812,12 +1812,6 @@ def cmd_lite(a):
         apply_dpi_manifest(exe)
         apply_large_address_aware(exe)
     apply_large_address_aware(out / "Adobe AIR" / "Versions" / "1.0" / "Resources" / "CaptiveAppEntry.exe")
-    app_xml = out / "META-INF" / "AIR" / "application.xml"
-    if app_xml.is_file():
-        xml_txt = read_utf8(app_xml)
-        if "<requestedDisplayResolution>" not in xml_txt and "</initialWindow>" in xml_txt:
-            xml_txt = xml_txt.replace("</initialWindow>", "  <requestedDisplayResolution>high</requestedDisplayResolution>\n  </initialWindow>", 1)
-            app_xml.write_bytes(xml_txt.encode("utf-8"))
     log("ssf2mm replaced -> %s" % dest)
 
 

@@ -46,6 +46,16 @@
       "swf": "debug.swf"
     },
     {
+      "id": "dynamic_ai_recovery",
+      "name": "Smart CPU Recovery",
+      "description": "Guides CPUs to recover onto the nearest active platform on dynamic/moving stages like Poke Floats.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "DynamicAiRecoveryMod",
+      "enabledByDefault": true,
+      "swf": "dynamic_ai_recovery.swf"
+    },
+    {
       "id": "expansions",
       "name": "Expansions",
       "description": "Drop-in characters (expansions/character), real CSS slots from assets.swf, and drop-in events (expansions/events).",
@@ -134,6 +144,16 @@
       "swf": "palette_maker.swf"
     },
     {
+      "id": "perhaps_sandbag",
+      "name": "Perhaps Sandbag",
+      "description": "Adds 6-region color separation to 1.4.0.1 Sandbag, 11 classic Perhaps Sandbag costumes, and Haitam's Google Chrome alt while keeping vanilla and Color Vault costumes identical.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "PerhapsSandbagMod",
+      "enabledByDefault": false,
+      "swf": "perhaps_sandbag.swf"
+    },
+    {
       "id": "replay_browser",
       "name": "Vault Replays",
       "description": "Vault Replays opens a folder browser with previews (PSB-style) instead of a single-file picker.",
@@ -164,6 +184,16 @@
       "swf": "rumble.swf"
     },
     {
+      "id": "stadium_tv",
+      "name": "Stadium TV",
+      "description": "Shows live gameplay (broadcast and zoomed player cam) on Pokemon Colosseum's background jumbotron.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "StadiumTvMod",
+      "enabledByDefault": true,
+      "swf": "stadium_tv.swf"
+    },
+    {
       "id": "v09b",
       "name": "0.9b characters and stages",
       "description": "Loads a Super Smash Flash 2 0.9b character or stage SWF in Beta.",
@@ -172,6 +202,26 @@
       "entryClass": "V09bMod",
       "enabledByDefault": true,
       "swf": "v09b.swf"
+    },
+    {
+      "id": "perf_boost",
+      "name": "Performance & GPU Upscaler",
+      "description": "Adds GPU (Speed + Quality) fullscreen upscaler to the Quality Menu, plus cached shadows and static BG optimization.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "PerfBoostMod",
+      "enabledByDefault": true,
+      "swf": "perf_boost.swf"
+    },
+    {
+      "id": "match_recorder",
+      "name": "Match Recorder (Last 10 MP4)",
+      "description": "Auto-records the last 10 matches to recordings/match_*.mp4 via GPU H.264+AAC. Ctrl+Shift+R manual toggle.",
+      "version": "0.1.0",
+      "lifetime": "boot",
+      "entryClass": "MatchRecorderMod",
+      "enabledByDefault": true,
+      "swf": "match_recorder.swf"
     }
   ]
 }

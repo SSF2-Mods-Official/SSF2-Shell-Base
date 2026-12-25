@@ -84,6 +84,12 @@ package
 		/** Look 4: one black pill. Both words stay up. The lighter half marks the active one. */
 		public static function paintPill(btn:Sprite, remove:Boolean, w:Number, h:Number):void
 		{
+			paintPillCustom(btn, remove, w, h, "SORT", "REMOVE");
+		}
+
+		/** Generic two-option pill matching the Sort/Remove toggle style. */
+		public static function paintPillCustom(btn:Sprite, rightActive:Boolean, w:Number, h:Number, leftText:String, rightText:String):void
+		{
 			var stock:TextField;
 			if (!btn)
 			{
@@ -96,15 +102,15 @@ package
 			btn.graphics.drawRoundRect(0, 0, w, h, h, h);
 			btn.graphics.endFill();
 			btn.graphics.beginFill(0x2A2A2A, 1);
-			btn.graphics.drawRoundRect(remove ? w * 0.5 : 3, 3, w * 0.5 - 3, h - 6, h, h);
+			btn.graphics.drawRoundRect(rightActive ? w * 0.5 : 3, 3, w * 0.5 - 3, h - 6, h, h);
 			btn.graphics.endFill();
 			stock = btn.getChildByName("label") as TextField;
 			if (stock)
 			{
 				stock.visible = false;
 			};
-			placePillWord(btn, "pillSort", "SORT", 0, w, h, !remove);
-			placePillWord(btn, "pillRemove", "REMOVE", w * 0.5, w, h, remove);
+			placePillWord(btn, "pillSort", leftText, 0, w, h, !rightActive);
+			placePillWord(btn, "pillRemove", rightText, w * 0.5, w, h, rightActive);
 			btn.alpha = 1;
 		}
 

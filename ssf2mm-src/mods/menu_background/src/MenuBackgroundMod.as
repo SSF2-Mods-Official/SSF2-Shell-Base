@@ -1,6 +1,7 @@
 package
 {
 	import flash.display.Bitmap;
+	import flash.display.BitmapData;
 	import flash.display.Loader;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
@@ -10,6 +11,8 @@ package
 	import flash.filesystem.File;
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
+	import flash.geom.Matrix;
+	import flash.geom.Rectangle;
 	import flash.media.SoundTransform;
 	import flash.media.Video;
 	import flash.net.FileFilter;
@@ -40,12 +43,14 @@ package
 		private static const INFO_REL:String = "data/ssf2mm/index.json";
 		private static const SAVE_KEY:String = "menu_background_stage_id";
 		private static const SAVE_FILE_KEY:String = "menu_background_file";
+		private static const SAVE_FULL_KEY:String = "menu_background_full_stage";
 		/** index.json stamp the saved pick was made against; a newer index (Manager edit) wins. */
 		private static const SAVE_STAMP_KEY:String = "menu_background_info_stamp";
 		/** ResourceManager flush / STAGE_LIMIT must not drop this stage between menus. */
 		private static const PIN_FLAG:String = "menuBackgroundPin";
 		private var m_host:*;
 		private var m_stageId:String;
+		private var m_fullStage:Boolean;
 		/** Temporary SSS backdrop while a camera BG is queued — not written to SAVE_KEY. */
 		private var m_previewId:String;
 		private var m_lastInfoStamp:String;
@@ -158,6 +163,18 @@ package
 			host.addEventListener("menu_background.upload", onPickUpload);
 			host.addEventListener("menu_background.useDefault", onPickDefault);
 			host.addEventListener("menu_background.stage", onStageEvent);
+			host.addEventListener("menu_background.setFullStage", onSetFullStage);
+			host.addEventListener("camera_background.setFullStage", onCamFullStagePreview);
+			try
+			{
+				m_fullStage = Boolean(host.getSaveData(SAVE_FULL_KEY));
+				if (host.setSessionFlag is Function)
+					host.setSessionFlag("menu_background.fullStage", m_fullStage);
+			}
+			catch (fsErr:*)
+			{
+				m_fullStage = false;
+			};
 			armStage();
 			registerMenu();
 			/* A resource load while another mod's loadBytes is in flight never finishes that mod. */
@@ -890,6 +907,10 @@ package
 			EngineRefs.gameLog("[menu_background] preload id=" + stageId);
 			m_host.ensureResourcesLoaded([stageId], function():void
 			{
+				if (!m_matchSuspended)
+				{
+					reapplyLiveMenus();
+				};
 			}, function():void
 			{
 				m_preloadKicked = false;
@@ -1635,6 +1656,7 @@ package
 				};
 				cam = res.getProp("camera") as Object;
 				arr = cam && cam.backgrounds is Array ? cam.backgrounds as Array : null;
+				var useFull:Boolean = effectiveFullStage();
 				if (arr && arr.length > 0)
 				{
 					m_liveClips = [];
@@ -1657,9 +1679,9 @@ package
 						{
 							continue;
 						};
-						// PSB: foreground camera layers stay hidden on menus; do not offset —
-						// submenu is already centered, clips are authored around (0,0).
-						if (entry.foreground)
+						// PSB: foreground camera layers stay hidden on menus in Camera BG mode;
+						// Full Stage mode shows all layers (including foreground + world stage movieclips).
+						if (entry.foreground && !useFull)
 						{
 							clip.visible = false;
 						};
@@ -1676,15 +1698,32 @@ package
 							};
 						};
 					};
+					if (useFull)
+					{
+						mountFullStageLayers(stageId, RM, container, Utils);
+					};
 					m_pendingContainer = container;
 					if (m_liveClips.length < 1)
 					{
 						return false;
 					};
 					bootStageStub(stageId, res, container);
-					EngineRefs.gameLog("[menu_background] stage id " + stageId);
+					EngineRefs.gameLog("[menu_background] stage id " + stageId + (useFull ? " mode=full" : ""));
 					afterPaint(stageId, previous, t0);
 					return true;
+				};
+				if (useFull)
+				{
+					m_liveClips = [];
+					mountFullStageLayers(stageId, RM, container, Utils);
+					if (m_liveClips.length > 0)
+					{
+						m_pendingContainer = container;
+						bootStageStub(stageId, res, container);
+						EngineRefs.gameLog("[menu_background] stage id " + stageId + " mode=full-only");
+						afterPaint(stageId, previous, t0);
+						return true;
+					};
 				};
 				// 0.9b: no beta camera.backgrounds — clips live on the stage MC.
 				if (paintNineBBackgrounds(stageId, res, container, Utils))
@@ -2298,6 +2337,168 @@ package
 				return;
 			};
 			defaultMenuBg("space", container);
+		}
+
+		private function effectiveFullStage():Boolean
+		{
+			if (m_previewId && m_host && m_host.getSessionFlag is Function)
+			{
+				try
+				{
+					return Boolean(m_host.getSessionFlag("camera_background.fullStage", false));
+				}
+				catch (e:*) {}
+			};
+			return m_fullStage;
+		}
+
+		private function onCamFullStagePreview(e:*):void
+		{
+			if (m_previewId && m_pendingContainer)
+			{
+				m_paintedId = null;
+				ensureAndPaint(m_previewId, m_pendingContainer, "space");
+			};
+		}
+
+		private function onSetFullStage(e:*):void
+		{
+			var data:Object = (e && e.data) ? e.data : null;
+			var next:Boolean = Boolean(data && data.full);
+			m_fullStage = next;
+			try
+			{
+				if (m_host)
+				{
+					m_host.setSaveData(SAVE_FULL_KEY, m_fullStage);
+					if (m_host.setSessionFlag is Function)
+						m_host.setSessionFlag("menu_background.fullStage", m_fullStage);
+				};
+			}
+			catch (err:*)
+			{
+			};
+			EngineRefs.gameLog("[menu_background] setFullStage=" + m_fullStage);
+			// Re-paint the live menu background immediately so the user sees the change
+			m_paintedId = null;
+			var targetId:String = m_previewId || m_stageId;
+			if (targetId && m_pendingContainer)
+			{
+				ensureAndPaint(targetId, m_pendingContainer, "space");
+			};
+		}
+
+		private function mountFullStageLayers(stageId:String, RM:*, container:*, Utils:*):void
+		{
+			var stageMc:MovieClip;
+			var i:int;
+			var child:*;
+			var cname:String;
+			try
+			{
+				stageMc = RM.getLibraryMC("stage_" + stageId) as MovieClip;
+			}
+			catch (e:*)
+			{
+				stageMc = null;
+			};
+			if (!stageMc)
+			{
+				return;
+			};
+			stageMc.mouseEnabled = false;
+			stageMc.mouseChildren = false;
+			// Hide collision/boundary/spawn/ledge/camera guide layers inside stage MC
+			try
+			{
+				for (i = 0; i < stageMc.numChildren; i++)
+				{
+					child = stageMc.getChildAt(i);
+					if (!child) continue;
+					cname = String(child.name || "").toLowerCase();
+					if (cname.indexOf("collision") >= 0 || cname.indexOf("boundary") >= 0
+						|| cname.indexOf("bounds") >= 0 || cname.indexOf("mask") >= 0
+						|| cname.indexOf("ledge") >= 0 || cname.indexOf("spawn") >= 0
+						|| cname.indexOf("death") >= 0 || cname.indexOf("blast") >= 0
+						|| cname.indexOf("kill") >= 0 || cname.indexOf("hitbox") >= 0
+						|| cname.indexOf("hurtbox") >= 0 || cname.indexOf("trigger") >= 0
+						|| cname.indexOf("sensor") >= 0 || cname.indexOf("cam") == 0
+						|| cname.indexOf("plat") == 0 || cname.indexOf("wall") >= 0
+						|| cname.indexOf("floor") >= 0 || cname.indexOf("ceiling") >= 0
+						|| cname.indexOf("terrain") >= 0 || cname.indexOf("respawn") >= 0
+						|| cname.indexOf("guide") >= 0 || cname == "p1" || cname == "p2"
+						|| cname == "p3" || cname == "p4")
+					{
+						child.visible = false;
+					};
+				};
+			}
+			catch (cErr:*) {}
+			// Compute tight opaque visual bounds (ignores alpha==0 guides & empty clips)
+			try
+			{
+				var minX:Number = 1e9;
+				var minY:Number = 1e9;
+				var maxX:Number = -1e9;
+				var maxY:Number = -1e9;
+				var hasBounds:Boolean = false;
+				for (i = 0; i < stageMc.numChildren; i++)
+				{
+					child = stageMc.getChildAt(i);
+					if (!child || !child.visible || child.alpha < 0.05) continue;
+					var cb:Rectangle = child.getBounds(stageMc);
+					if (!cb || cb.width < 2 || cb.height < 2) continue;
+					if (cb.x < minX) minX = cb.x;
+					if (cb.y < minY) minY = cb.y;
+					if (cb.x + cb.width > maxX) maxX = cb.x + cb.width;
+					if (cb.y + cb.height > maxY) maxY = cb.y + cb.height;
+					hasBounds = true;
+				};
+				if (hasBounds)
+				{
+					var rect:Rectangle = new Rectangle(minX, minY, maxX - minX, maxY - minY);
+					if (rect.width > 10 && rect.height > 10)
+					{
+						try
+						{
+							var bmd:BitmapData = new BitmapData(256, 256, true, 0x00000000);
+							var bs:Number = Math.min(254 / rect.width, 254 / rect.height);
+							var mat:Matrix = new Matrix();
+							mat.translate(-rect.x, -rect.y);
+							mat.scale(bs, bs);
+							mat.translate(1, 1);
+							bmd.draw(stageMc, mat, null, null, null, false);
+							var px:Rectangle = bmd.getColorBoundsRect(0xFF000000, 0x00000000, false);
+							bmd.dispose();
+							if (px && px.width > 4 && px.height > 4)
+							{
+								rect = new Rectangle(
+									rect.x + (px.x - 1) / bs,
+									rect.y + (px.y - 1) / bs,
+									px.width / bs,
+									px.height / bs
+								);
+							};
+						}
+						catch (bmdErr:*) {}
+						// Fill / cover the full 853x480 menu viewport cleanly with overscan
+						var sc:Number = Math.max(880 / rect.width, 500 / rect.height);
+						if (sc > 5.0) sc = 5.0;
+						if (sc < 0.25) sc = 0.25;
+						stageMc.scaleX = sc;
+						stageMc.scaleY = sc;
+						stageMc.x = -(rect.x + rect.width * 0.5) * sc;
+						stageMc.y = -(rect.y + rect.height * 0.5) * sc;
+					};
+				};
+			}
+			catch (bErr:*) {}
+			container.addChild(stageMc);
+			m_liveClips.push(stageMc);
+			if (Utils)
+			{
+				try { Utils.recursiveMovieClipPlay(stageMc, true, true); } catch (pErr:*) {}
+			};
 		}
 
 		private function showPickBar():void

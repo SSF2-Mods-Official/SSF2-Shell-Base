@@ -1,8 +1,13 @@
 package
 {
+	import flash.display.DisplayObject;
+	import flash.display.DisplayObjectContainer;
 	import flash.display.MovieClip;
 	import flash.display.Sprite;
+	import flash.events.Event;
 	import flash.utils.Dictionary;
+	import flash.utils.getDefinitionByName;
+	import flash.utils.getQualifiedClassName;
 	import flash.utils.getTimer;
 	import com.sbxmod.paletteMaker.PaletteMakerUtils;
 	import com.sbxmod.paletteMaker.LinkedFormPaint;
@@ -21,6 +26,7 @@ package
 	import com.sbxmod.paletteMaker.ColorVaultSync;
 	import com.sbxmod.paletteMaker.Ssf2;
 	import com.mcleodgaming.ssf2.util.PaletteDeep;
+	import com.mcleodgaming.ssf2.util.TextureMaskRuntime;
 
 	/**
 	 * Palette Maker pack — registers Host patches/hooks only (no getService).
@@ -36,7 +42,8 @@ package
 			PaletteMakerShortcuts,
 			CostumeFxPaletteRuntime,
 			SimplePaletteData,
-			SimplePaletteView
+			SimplePaletteView,
+			TextureMaskRuntime
 		];
 
 
@@ -64,15 +71,23 @@ package
 				{
 					registerPaletteDoors(host);
 					host["patch"]("combinePaletteBlocks", PaletteDeep.combinePaletteBlocksStock);
+					host["patch"]("replacePaletteDeep", PaletteDeep.replacePaletteDeepStock);
+					host["patch"]("cssPreviewPaint", onCssPreviewPaint);
 					host["patch"]("applyCostumeMcName", PaletteDeep.applyCostumeMcName);
 					host["patch"]("advanceEffectFrame", PaletteDeep.advanceEffectFrame);
 					host["patch"]("isFragileTimelineClip", PaletteDeep.isFragileTimelineClip);
+					TextureMaskRuntime.preloadAll();
 					host.addHook("STAGE_SELECT", PaletteMakerMenu.onStudioStageSelect);
 					host.addHook("CAMERA_UPDATE", PaletteMakerMenu.nudgeStudioCamera);
 					host.addHook("CSS_SELECT_CHARACTER", onCssSelectMenu);
 					host.addHook("AFTER_TRANSFORM", onAfterTransform);
 					host.addHook("AFTER_STANCE_PAINT", onAfterStancePaint);
+					host.addHook("BEFORE_HEALTHBOX_PAINT", onBeforeHealthBoxPaintMask);
+					host.addHook("CSS_APPLY_COSTUME", onCssApplyCostumeMask);
+					host.addHook("MENU_SHOW", onMenuShowTextureMasks);
+					host.addHook("MENU_HIDE", onMenuHideTextureMasks);
 					host.addHook("ONLINE_MENU_SHOW", onOnlineMenuShow);
+					hookClassicPaListener();
 					CostumeFxPaletteRuntime.boot(host);
 				}
 				catch (err:*)
@@ -88,6 +103,388 @@ package
 			catch (probeErr:*)
 			{
 			};
+		}
+
+		private function onCssPreviewPaint(charMC:MovieClip, team:int, statsName:String, costumeIndex:int, isPA:Boolean = true, cacheOrig:Boolean = true):void
+		{
+			try
+			{
+				Ssf2.Utils.setColorFilterCharacter(charMC, team, statsName, costumeIndex, isPA, cacheOrig);
+			}
+			catch (baseErr:*)
+			{
+			}
+			if (!charMC || !statsName)
+			{
+				return;
+			}
+			try
+			{
+				var colorStr:String = Ssf2.Utils.getColorString(team);
+				var costume:Object = Ssf2.ResourceManager.getCostume(statsName, colorStr, costumeIndex);
+				var block:Object = null;
+				if (costume)
+				{
+					if (isPA && TextureMaskRuntime.hasMasks(costume.paletteSwapPA))
+					{
+						block = costume.paletteSwapPA;
+					}
+					else if (TextureMaskRuntime.hasMasks(costume.paletteSwap))
+					{
+						block = costume.paletteSwap;
+					}
+				}
+				if (block)
+				{
+					m_lastCssMaskByChar[String(statsName).toLowerCase()] = block;
+				}
+				else
+				{
+					delete m_lastCssMaskByChar[String(statsName).toLowerCase()];
+				}
+				var painted:int = TextureMaskRuntime.applyToTree(charMC, block, 14);
+				if (painted > 0)
+				{
+					PaletteDeep.note("[TextureMask] css painted=" + painted + " char=" + statsName + " slot=" + costumeIndex);
+				}
+			}
+			catch (tmErr:*)
+			{
+				PaletteDeep.note("[Palette Maker] cssPreviewPaint textureMask err: " + tmErr);
+			}
+		}
+
+		private var m_classicPaHooked:Boolean = false;
+		private var m_lastCssMaskByChar:Object = {};
+
+		private function hookClassicPaListener():void
+		{
+			if (m_classicPaHooked) return;
+			try
+			{
+				var root:* = Ssf2.Main ? Ssf2.Main.Root : null;
+				if (root && root.stage)
+				{
+					m_classicPaHooked = true;
+					root.stage.addEventListener(Event.ADDED_TO_STAGE, onStageAddedClassicPa, true, 0, true);
+				}
+				else
+				{
+					setTimeout(hookClassicPaListener, 500);
+				}
+			}
+			catch (err:*)
+			{
+			}
+		}
+
+		/** Masks Classic Mode map screen PAs (`<char>_classic`) right after ClassicModeMenu paints them. */
+		private function onStageAddedClassicPa(e:Event):void
+		{
+			var target:DisplayObject = e.target as DisplayObject;
+			if (!target || !(target is MovieClip)) return;
+			var qn:String = getQualifiedClassName(target);
+			if (!qn || qn.indexOf("_classic") < 0) return;
+			var sep:int = qn.lastIndexOf("::");
+			var clsName:String = (sep >= 0) ? qn.substr(sep + 2) : qn;
+			var idx:int = clsName.indexOf("_classic");
+			if (idx <= 0) return;
+			var charName:String = clsName.substr(0, idx).toLowerCase();
+
+			var onOnce:Function = function(ev:Event):void
+			{
+				target.removeEventListener(Event.EXIT_FRAME, onOnce);
+				try
+				{
+					var ps:* = null;
+					var cur:DisplayObject = target.parent;
+					while (cur)
+					{
+						try
+						{
+							if (cur["gameSettings"] && cur["gameSettings"].playerSettings && cur["gameSettings"].playerSettings.length > 0)
+							{
+								ps = cur["gameSettings"].playerSettings[0];
+								break;
+							}
+						}
+						catch (gsErr:*) {}
+						cur = cur.parent;
+					}
+					var block:Object = null;
+					if (ps && String(ps.character || "").toLowerCase() == charName)
+					{
+						var colorStr:String = Ssf2.Utils.getColorString(int(ps.team));
+						var costume:Object = Ssf2.ResourceManager.getCostume(String(ps.character), colorStr, int(ps.costume));
+						if (costume)
+						{
+							block = TextureMaskRuntime.hasMasks(costume.paletteSwapPA) ? costume.paletteSwapPA : (TextureMaskRuntime.hasMasks(costume.paletteSwap) ? costume.paletteSwap : null);
+						}
+					}
+					if (!block && m_lastCssMaskByChar[charName])
+					{
+						block = m_lastCssMaskByChar[charName];
+					}
+					if (block)
+					{
+						TextureMaskRuntime.applyToTree(target, block, 12, null, false);
+					}
+				}
+				catch (apErr:*)
+				{
+				}
+			};
+			target.addEventListener(Event.EXIT_FRAME, onOnce, false, 0, true);
+		}
+
+		/** Covers CSS stock icons, Classic Mode PAs & stock icons, Victory/Results PAs, etc. */
+		private function onCssApplyCostumeMask(ctx:Object):void
+		{
+			if (!ctx || !ctx.mc || !ctx.colorObj)
+			{
+				return;
+			}
+			try
+			{
+				var mc:DisplayObject = ctx.mc as DisplayObject;
+				var costume:Object = ctx.colorObj;
+				var isPA:Boolean = Boolean(ctx.PAPalette);
+				var block:Object = null;
+				if (isPA && TextureMaskRuntime.hasMasks(costume.paletteSwapPA))
+				{
+					block = costume.paletteSwapPA;
+				}
+				else if (TextureMaskRuntime.hasMasks(costume.paletteSwap))
+				{
+					block = costume.paletteSwap;
+				}
+				else if (TextureMaskRuntime.hasMasks(costume.paletteSwapPA))
+				{
+					block = costume.paletteSwapPA;
+				}
+				if (!block)
+				{
+					if (ctx.statsName) delete m_lastCssMaskByChar[String(ctx.statsName).toLowerCase()];
+					TextureMaskRuntime.applyToTree(mc, null, 12, null, false);
+					return;
+				}
+				if (ctx.statsName) m_lastCssMaskByChar[String(ctx.statsName).toLowerCase()] = block;
+				// Run on EXIT_FRAME right after Utils.setColorFilterCharacter finishes Utils.replacePalette
+				var onOnce:Function = function(e:Event):void
+				{
+					mc.removeEventListener(Event.EXIT_FRAME, onOnce);
+					try
+					{
+						TextureMaskRuntime.applyToTree(mc, block, 12, null, false);
+					}
+					catch (apErr:*)
+					{
+					}
+				};
+				mc.addEventListener(Event.EXIT_FRAME, onOnce, false, 0, true);
+			}
+			catch (err:*)
+			{
+			}
+		}
+
+		private var m_resultsSubMenu:DisplayObjectContainer = null;
+		private var m_resultsMasksByPid:Object = null;
+
+		/** Applies texture masks to animated win/clap character sprites on MatchResultsMenu. */
+		private function onMenuShowTextureMasks(ctx:Object):void
+		{
+			if (!ctx || !ctx.menu)
+			{
+				return;
+			}
+			try
+			{
+				var qn:String = getQualifiedClassName(ctx.menu);
+				if (!qn || qn.indexOf("MatchResultsMenu") < 0)
+				{
+					return;
+				}
+				detachResultsMasks();
+				var sub:DisplayObjectContainer = ctx.menu.SubMenu as DisplayObjectContainer;
+				if (!sub)
+				{
+					return;
+				}
+				var GC:Class = getDefinitionByName("com.mcleodgaming.ssf2.controllers.GameController") as Class;
+				var sd:* = GC ? GC["stageData"] : null;
+				var chars:* = sd ? sd.Characters : null;
+				if (!chars || !chars.length)
+				{
+					return;
+				}
+				var masks:Object = {};
+				var anyMask:Boolean = false;
+				var i:int = 0;
+				while (i < chars.length)
+				{
+					var pl:* = chars[i];
+					if (pl)
+					{
+						var pid:int = int(pl.ID);
+						var colorObj:Object = Ssf2.ResourceManager.getCostume(
+							pl.StatsName,
+							Ssf2.Utils.getColorString(pl.Team),
+							pl.getPlayerSetting("costume")
+						);
+						if (colorObj)
+						{
+							var blk:Object = TextureMaskRuntime.hasMasks(colorObj.paletteSwap)
+								? colorObj.paletteSwap
+								: (TextureMaskRuntime.hasMasks(colorObj.paletteSwapPA) ? colorObj.paletteSwapPA : null);
+							if (blk)
+							{
+								masks[pid] = blk;
+								anyMask = true;
+							}
+						}
+					}
+					i++;
+				}
+				if (!anyMask)
+				{
+					return;
+				}
+				m_resultsSubMenu = sub;
+				m_resultsMasksByPid = masks;
+				sub.addEventListener(Event.EXIT_FRAME, onResultsExitFrame, false, 0, true);
+				sub.addEventListener(Event.REMOVED_FROM_STAGE, onResultsRemoved, false, 0, true);
+				applyResultsMasksWalk(sub, 6);
+			}
+			catch (err:*)
+			{
+			}
+		}
+
+		private function onMenuHideTextureMasks(ctx:Object):void
+		{
+			if (!m_resultsSubMenu || !ctx || !ctx.menu)
+			{
+				return;
+			}
+			try
+			{
+				var qn:String = getQualifiedClassName(ctx.menu);
+				if (qn && qn.indexOf("MatchResultsMenu") >= 0)
+				{
+					detachResultsMasks();
+				}
+			}
+			catch (err:*)
+			{
+			}
+		}
+
+		private function onResultsRemoved(e:Event):void
+		{
+			detachResultsMasks();
+		}
+
+		private function detachResultsMasks():void
+		{
+			if (m_resultsSubMenu)
+			{
+				try
+				{
+					m_resultsSubMenu.removeEventListener(Event.EXIT_FRAME, onResultsExitFrame);
+					m_resultsSubMenu.removeEventListener(Event.REMOVED_FROM_STAGE, onResultsRemoved);
+				}
+				catch (e:*)
+				{
+				}
+			}
+			m_resultsSubMenu = null;
+			m_resultsMasksByPid = null;
+		}
+
+		private function onResultsExitFrame(e:Event):void
+		{
+			if (!m_resultsSubMenu || !m_resultsMasksByPid)
+			{
+				return;
+			}
+			try
+			{
+				applyResultsMasksWalk(m_resultsSubMenu, 6);
+			}
+			catch (err:*)
+			{
+			}
+		}
+
+		private function applyResultsMasksWalk(node:DisplayObjectContainer, depth:int):void
+		{
+			if (!node || depth < 0)
+			{
+				return;
+			}
+			var i:int = 0;
+			var n:int = node.numChildren;
+			while (i < n)
+			{
+				var child:DisplayObject = node.getChildAt(i);
+				if (child is MovieClip)
+				{
+					var mc:MovieClip = child as MovieClip;
+					var pid:* = mc["player_id"];
+					if (pid !== undefined && pid != null && int(pid) > 0 && mc.scaleY > 0)
+					{
+						var blk:Object = m_resultsMasksByPid[int(pid)];
+						if (blk)
+						{
+							TextureMaskRuntime.applyToTree(mc, blk, 12, null, false);
+							i++;
+							continue;
+						}
+					}
+				}
+				if (child is DisplayObjectContainer)
+				{
+					applyResultsMasksWalk(child as DisplayObjectContainer, depth - 1);
+				}
+				i++;
+			}
+		}
+
+		/** Covers in-game HUD charHead portrait + HUD stock icons on HealthBox. */
+		private function onBeforeHealthBoxPaintMask(ctx:Object):void
+		{
+			if (!ctx || !ctx.palette || !TextureMaskRuntime.hasMasks(ctx.palette))
+			{
+				return;
+			}
+			try
+			{
+				var pal:Object = ctx.palette;
+				var charHead:DisplayObject = ctx.charHead as DisplayObject;
+				var healthBox:DisplayObject = ctx.healthBox as DisplayObject;
+				var scheduleMask:Function = function(target:DisplayObject):void
+				{
+					if (!target) return;
+					var onOnce:Function = function(e:Event):void
+					{
+						target.removeEventListener(Event.EXIT_FRAME, onOnce);
+						try
+						{
+							TextureMaskRuntime.applyToTree(target, pal, 10, null, false);
+						}
+						catch (tErr:*)
+						{
+						}
+					};
+					target.addEventListener(Event.EXIT_FRAME, onOnce, false, 0, true);
+				};
+				scheduleMask(charHead);
+				scheduleMask(healthBox);
+			}
+			catch (err:*)
+			{
+			}
 		}
 
 		private function onAfterStancePaint(ctx:Object):void
@@ -112,6 +509,13 @@ package
 			if (m_applyingFormCostume || !ctx || !ctx.character)
 			{
 				return;
+			};
+			try
+			{
+				TextureMaskRuntime.applyToCharacter(ctx.character, ctx.paletteSwapData, ctx.paletteSwapPAData);
+			}
+			catch (tmErr:*)
+			{
 			};
 			toName = String(ctx.statsName);
 			character = ctx.character;
@@ -138,14 +542,50 @@ package
 				if (isGigaSwap)
 				{
 					var gPaired:Object = (bgSlot >= 0) ? PaletteMakerUtils.pairedPaletteForSlot("bowser", bgSlot) : null;
+					if (!gPaired && bgSlot >= 0)
+					{
+						// Hidden vanilla palettes (Team Red/Green/Blue, Metal) live at the end of the merged
+						// costume list after custom palettes, so BowserExt's (getCostume() + 1) % 15 lands on
+						// the wrong Giga Bowser slot in non-team matches.
+						var gTeamId:int = -1;
+						var gIgnoreTeam:Boolean = false;
+						var gIsMetalNow:Boolean = false;
+						var gLiveBowser:Object = null;
+						try { gTeamId = int(character.Team); } catch (gtErr:*) {};
+						try
+						{
+							var mfCls:* = Ssf2.cls("com.mcleodgaming.ssf2.enums.ModeFeatures");
+							if (Ssf2.SSF2API && mfCls && (Ssf2.SSF2API.hasFeature is Function))
+							{
+								gIgnoreTeam = Boolean(Ssf2.SSF2API.hasFeature(mfCls.IGNORE_TEAM_COSTUME));
+							};
+						}
+						catch (giErr:*) {};
+						try { gIsMetalNow = Boolean(character.getMetalStatus()); } catch (gmErr:*) {};
+						try { gLiveBowser = Ssf2.ResourceManager.getCostume("bowser", null, bgSlot); } catch (glbErr:*) {};
+						if (gLiveBowser && !gIsMetalNow && (gTeamId <= 0 || gIgnoreTeam))
+						{
+							var gTeamIdx:int = LinkedFormPaint.gigaStockIndexForCssTeam(gLiveBowser);
+							if (gTeamIdx >= 0)
+							{
+								gPaired = GigaStockPalettes.costume(gTeamIdx);
+							}
+							else if (gLiveBowser.metal === true)
+							{
+								try { gPaired = Ssf2.ResourceManager.getMetalCostume("gigabowser"); } catch (gMetErr:*) {};
+							};
+						};
+					};
 					if (gPaired && gPaired.paletteSwap && LinkedFormPaint.blockHasRecolor(gPaired.paletteSwap))
 					{
 						var gPa:Object = gPaired.paletteSwapPA ? gPaired.paletteSwapPA : gPaired.paletteSwap;
 						var curFirst:uint = (ctx.paletteSwapData && ctx.paletteSwapData.replacements is Array && ctx.paletteSwapData.replacements.length > 0) ? uint(ctx.paletteSwapData.replacements[0]) : 0;
 						var wantFirst:uint = (gPaired.paletteSwap.replacements is Array && gPaired.paletteSwap.replacements.length > 0) ? uint(gPaired.paletteSwap.replacements[0]) : 1;
+						var curMid:uint = (ctx.paletteSwapData && ctx.paletteSwapData.replacements is Array && ctx.paletteSwapData.replacements.length > 51) ? uint(ctx.paletteSwapData.replacements[51]) : 0;
+						var wantMid:uint = (gPaired.paletteSwap.replacements is Array && gPaired.paletteSwap.replacements.length > 51) ? uint(gPaired.paletteSwap.replacements[51]) : 1;
 						var curLen:int = (ctx.paletteSwapData && ctx.paletteSwapData.colors is Array) ? ctx.paletteSwapData.colors.length : 0;
 						var wantLen:int = (gPaired.paletteSwap.colors is Array) ? gPaired.paletteSwap.colors.length : 0;
-						if (curFirst != wantFirst || curLen != wantLen)
+						if (curFirst != wantFirst || curMid != wantMid || curLen != wantLen)
 						{
 							m_applyingFormCostume = true;
 							try
@@ -614,10 +1054,10 @@ package
 				// (During boot preload, vaultMenu.stage is null — must return full list so all custom costumes load!)
 				var vm:* = (Ssf2.MenuController && Ssf2.MenuController.vaultMenu) ? Ssf2.MenuController.vaultMenu : null;
 				var vaultOpen:Boolean = false;
-				try { vaultOpen = Boolean(vm && vm.stage != null); } catch (voErr:*) {};
+				try { vaultOpen = Boolean(vm && ((vm.Container && vm.Container.stage != null) || vm.stage != null)); } catch (voErr:*) {};
 				if (vaultOpen && !PaletteMakerMenu.isSessionActive && Ssf2.MenuController.paletteMakerMenu)
 				{
-					var lastCh:String = SimplePaletteData.lastCharacter;
+					var lastCh:String = SimplePaletteData.lastCharacter || "mario";
 					setTimeout(function():void
 					{
 						try

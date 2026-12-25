@@ -47,8 +47,8 @@
 @@ 145 0 da39a3ee5e6b4b0d 1
 +         this.playExpansionAnnouncer(false);
 ## private function checkControls() : void
-## why: custom CSS: taunt/jump fire CSS_SLOT_ACTION undo/redo hook
-@@ 150 0 da39a3ee5e6b4b0d 4
+## why: custom CSS: null-guard before GameObj access; taunt/jump fire CSS_SLOT_ACTION undo/redo hook
+@@ 149 0 da39a3ee5e6b4b0d 4
 +         if(!this.m_characterSelectMenu || !this.m_characterSelectMenu.GameObj || !this.m_keys || !this.m_hand)
 =150
 +            return;
@@ -395,6 +395,10 @@
 @@ 631 17 cb7f9631b3cfa76e 2
 =596
 =597
+## public function set Visible(_:Boolean) : void
+## why: guard against null GameObj when a CSS menu is shown before reset
+@@ 765 1 cae85e548f28f2c3 1
++         if(Boolean(this.m_chip) && (!this.m_characterSelectMenu || !this.m_characterSelectMenu.GameObj || !(ModeFeatures.hasFeature(ModeFeatures.FORCE_SINGLE_PLAYER,this.m_characterSelectMenu.GameObj.GameMode) && this.m_playerID != 1)))
 ## private function sayCharacter(_:String) : void
 ## why: expansion chars: announcer helper using the pack's announcer id
 @@ 780 0 da39a3ee5e6b4b0d 14

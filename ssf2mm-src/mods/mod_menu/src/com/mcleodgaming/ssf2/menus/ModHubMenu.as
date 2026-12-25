@@ -5,6 +5,7 @@ package com.mcleodgaming.ssf2.menus
 	import com.mcleodgaming.ssf2.controllers.MenuController;
 	import com.mcleodgaming.ssf2.util.ResourceManager;
 
+	import flash.desktop.NativeApplication;
 	import flash.display.MovieClip;
 	import flash.display.Shape;
 	import flash.display.Sprite;
@@ -14,6 +15,8 @@ package com.mcleodgaming.ssf2.menus
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 	import flash.net.FileFilter;
+	import flash.net.URLRequest;
+	import flash.net.navigateToURL;
 	import flash.text.TextField;
 	import flash.text.TextFieldAutoSize;
 	import flash.text.TextFormat;
@@ -233,9 +236,98 @@ package com.mcleodgaming.ssf2.menus
 		{
 			var labels:Array;
 			var presses:Array;
-			labels = ["Turn mods on/off", "Edit stage select screen", "Edit character select screen", "Change menu background", "Change menu music", "Manage game intros", "Announcer & SFX"];
-			presses = [onMods, onStage, onCss, onBackground, onMenuMusic, onIntros, onAudioPacks];
-			buildRows(labels, presses, onBack);
+			// Organized 2-column x 4-row grid:
+			// Left: Gameplay & Captures | Right: Look & Sound
+			labels = [
+				"Turn mods on/off",          "Change menu background",
+				"Edit character select",     "Change menu music",
+				"Edit stage select",         "Manage game intros",
+				"Match recordings",          "Announcer & SFX"
+			];
+			presses = [
+				onMods,       onBackground,
+				onCss,        onMenuMusic,
+				onStage,      onIntros,
+				onRecordings, onAudioPacks
+			];
+			buildHubGrid(labels, presses, onBack);
+		}
+
+		private function buildHubGrid(labels:Array, presses:Array, back:Function):void
+		{
+			m_aOk = false;
+			m_bOk = false;
+			m_confirmCooldownUntil = getTimer() + 180;
+			var i:int;
+			var col:int;
+			var row:int;
+			var clip:MovieClip;
+			var node:MenuMapperNode;
+			var colW:Number = 264;
+			var rowH:Number = 40;
+			var gapX:Number = 16;
+			var stepY:Number = 50;
+			var startX:Number = -(colW + gapX * 0.5);
+			var originY:Number = -102;
+			clearRows();
+			m_list = null;
+			m_nodes = [];
+			if (!m_group)
+			{
+				m_group = new MovieClip();
+				m_subMenu.addChild(m_group);
+			};
+			m_group.x = 0;
+			m_group.y = 0;
+			m_list = new MovieClip();
+			m_group.addChild(m_list);
+
+			i = 0;
+			while (i < labels.length)
+			{
+				col = i % 2;
+				row = int(i / 2);
+				clip = makeRowSized(String(labels[i]), i, startX + col * (colW + gapX), originY + row * stepY, colW, rowH, 14);
+				node = new MenuMapperNode(clip);
+				m_nodes.push(node);
+				paintRow(clip, false);
+				if (presses[i] != null)
+				{
+					HubRows.bindClick(clip, i, presses[i]);
+				};
+				m_list.addChild(clip);
+				i++;
+			};
+
+			var totalRows:int = int((labels.length + 1) / 2);
+			i = 0;
+			while (i < m_nodes.length)
+			{
+				col = i % 2;
+				row = int(i / 2);
+				var upIdx:int = (row > 0) ? (i - 2) : -1;
+				var downIdx:int = (row + 1 < totalRows && i + 2 < m_nodes.length) ? (i + 2) : -1;
+				var leftIdx:int = (col == 1) ? (i - 1) : -1;
+				var rightIdx:int = (col == 0 && i + 1 < m_nodes.length) ? (i + 1) : -1;
+				m_nodes[i].updateNodes(
+					upIdx >= 0 ? [m_nodes[upIdx]] : null,
+					downIdx >= 0 ? [m_nodes[downIdx]] : null,
+					leftIdx >= 0 ? [m_nodes[leftIdx]] : null,
+					rightIdx >= 0 ? [m_nodes[rightIdx]] : null,
+					onHover, onRowOut, presses[i], back
+				);
+				i++;
+			};
+
+			m_pad = new MenuMapper(m_nodes[0]);
+			m_pad.init();
+			m_upOk = true;
+			m_downOk = true;
+			m_leftOk = true;
+			m_rightOk = true;
+			m_aOk = true;
+			m_bOk = true;
+			followPad();
 		}
 
 		private function currentFocusIndex():int
@@ -470,7 +562,9 @@ package com.mcleodgaming.ssf2.menus
 			{
 				i++;
 			};
-			m_list.y = HubRows.listY(m_nodes.length, i, m_page == "mods" ? 6 : 7, 40);
+			m_list.y = (m_page == "hub" || m_page == "audio" || m_page == "recordings")
+				? 0
+				: HubRows.listY(m_nodes.length, i, m_page == "mods" ? 6 : 7, 40);
 			paintFocus();
 			paintThumb(i);
 		}
@@ -644,20 +738,33 @@ package com.mcleodgaming.ssf2.menus
 
 		private function makeRow(label:String, index:int, step:Number, origin:Number = -120):MovieClip
 		{
+			return makeRowSized(label, index, -199, origin + index * step, 388, 34, 15);
+		}
+
+		private function makeRowSized(label:String, index:int, rx:Number, ry:Number, rw:Number, rh:Number, fontSize:int):MovieClip
+		{
 			var clip:MovieClip;
 			var tf:TextField;
 			clip = new MovieClip();
-			clip.x = -199;
-			clip.y = origin + index * step;
+			clip.x = rx;
+			clip.y = ry;
+			clip.rowW = rw;
+			clip.rowH = rh;
 			clip.buttonMode = true;
 			clip.mouseChildren = false;
 			tf = new TextField();
-			tf.defaultTextFormat = new TextFormat("Arial", 15, 0xB0B0B0, true);
+			tf.defaultTextFormat = new TextFormat("Arial", fontSize, 0xB0B0B0, true);
 			tf.autoSize = TextFieldAutoSize.LEFT;
 			tf.mouseEnabled = false;
 			tf.text = label.toUpperCase();
-			tf.x = int((388 - tf.width) * 0.5);
-			tf.y = int((34 - tf.height) * 0.5);
+			if (tf.width > rw - 16)
+			{
+				var sc:Number = (rw - 16) / tf.width;
+				tf.scaleX = sc;
+				tf.scaleY = sc;
+			};
+			tf.x = int((rw - tf.width) * 0.5);
+			tf.y = int((rh - tf.height) * 0.5);
 			clip.addChild(tf);
 			clip.hubIndex = index;
 			clip.addEventListener(MouseEvent.MOUSE_OVER, function (e:MouseEvent):void
@@ -691,10 +798,12 @@ package com.mcleodgaming.ssf2.menus
 			{
 				return;
 			};
+			var rw:Number = ("rowW" in clip && Number(clip.rowW) > 0) ? Number(clip.rowW) : 388;
+			var rh:Number = ("rowH" in clip && Number(clip.rowH) > 0) ? Number(clip.rowH) : 34;
 			clip.graphics.clear();
 			clip.graphics.beginFill(hot ? 0xFFCC00 : 0x000000, 1);
 			clip.graphics.lineStyle(1, 0x000000, 1);
-			clip.graphics.drawRoundRect(0, 0, 388, 34, 8);
+			clip.graphics.drawRoundRect(0, 0, rw, rh, 8);
 			clip.graphics.endFill();
 			tf = clip.numChildren > 0 ? (clip.getChildAt(0) as TextField) : null;
 			if (tf)
@@ -762,11 +871,12 @@ package com.mcleodgaming.ssf2.menus
 				i++;
 				id = info ? String(info.id || "") : "";
 				var idLow:String = id.toLowerCase();
-				if (idLow != "rumble")
+				if (idLow != "rumble" && idLow != "stadium_tv" && idLow != "roa_buddies" && idLow != "dynamic_ai_recovery" && idLow != "perf_boost")
 				{
 					continue;
 				};
-				labels.push((MH.isModEnabled(info.id) ? "On  " : "Off  ") + String(info.name || info.id));
+				var isOn:Boolean = Boolean(MH.isModEnabled(info.id));
+				labels.push((isOn ? "On  " : "Off  ") + String(info.name || info.id));
 				presses.push(toggleMod(String(info.id)));
 			};
 			labels.push((isGameLogEnabled() ? "On  " : "Off  ") + "Game Log");
@@ -784,7 +894,11 @@ package com.mcleodgaming.ssf2.menus
 			{
 				var saved:int = currentFocusIndex();
 				var MH:* = EngineRefs.ModHost;
-				if (MH && MH["setModEnabled"] is Function)
+				if (String(id).toLowerCase() == "perhaps_sandbag" && MH && MH["hasPatch"] is Function && MH["hasPatch"]("perhaps_sandbag.toggle"))
+				{
+					MH["applyPatch"]("perhaps_sandbag.toggle", [], null);
+				}
+				else if (MH && MH["setModEnabled"] is Function)
 				{
 					MH["setModEnabled"](id, !MH["isModEnabled"](id));
 				};
@@ -796,6 +910,14 @@ package com.mcleodgaming.ssf2.menus
 
 		private function rowBlurb(index:int):String
 		{
+			if (m_page == "recordings")
+			{
+				if (index == 0) return "Automatically record matches to MP4 with 4K thumbnails.";
+				if (index == 1) return "Discord (<10MB 360p), High (720p), or Max (Native 6 Mbps).";
+				if (index == 2) return "How many auto-recorded matches to keep before pruning old ones.";
+				if (index == 3) return "Open Documents/SSF2 Recordings in Windows Explorer.";
+				return "";
+			};
 			if (m_page == "intros")
 			{
 				if (index == 0)
@@ -856,6 +978,12 @@ package com.mcleodgaming.ssf2.menus
 				if (index == 3)
 				{
 					return "Open expansions/sfx in Explorer to add custom SFX packs.";
+				};
+				if (index == 4)
+				{
+					return isVoicesPlusInstalled()
+						? "Alternate Voices Plus is already installed. Press Jump on Character Select to cycle voice alts."
+						: "Send Alternate Voices Plus to Mod Manager for automatic download & install (closes game).";
 				};
 				return "";
 			};
@@ -922,11 +1050,13 @@ package com.mcleodgaming.ssf2.menus
 			if (curAnn && annPacks.indexOf(curAnn) < 0) curAnn = "";
 			if (curSfx && sfxPacks.indexOf(curSfx) < 0) curSfx = "";
 
+			var vpInstalled:Boolean = isVoicesPlusInstalled();
 			var labels:Array = [
 				"Announcer: " + (curAnn || "Default"),
 				"SFX: " + (curSfx || "Default"),
 				"Open announcer folder",
-				"Open SFX folder"
+				"Open SFX folder",
+				vpInstalled ? "Voices Plus (Installed)" : "Download Voices Plus"
 			];
 			var presses:Array = [
 				function (e:MouseEvent = null):void
@@ -953,6 +1083,11 @@ package com.mcleodgaming.ssf2.menus
 				},
 				function (e:MouseEvent = null):void
 				{
+					if (vpInstalled)
+					{
+						SoundQueue.instance.playSoundEffect("menu_back");
+						return;
+					};
 					SoundQueue.instance.playSoundEffect("menu_select");
 					try
 					{
@@ -967,6 +1102,11 @@ package com.mcleodgaming.ssf2.menus
 				},
 				function (e:MouseEvent = null):void
 				{
+					if (vpInstalled)
+					{
+						SoundQueue.instance.playSoundEffect("menu_back");
+						return;
+					};
 					SoundQueue.instance.playSoundEffect("menu_select");
 					try
 					{
@@ -978,14 +1118,78 @@ package com.mcleodgaming.ssf2.menus
 					{
 						EngineRefs.gameLog("[mod_menu] open sfx folder err " + openErr);
 					};
+				},
+				function (e:MouseEvent = null):void
+				{
+					if (vpInstalled)
+					{
+						SoundQueue.instance.playSoundEffect("menu_back");
+						return;
+					};
+					SoundQueue.instance.playSoundEffect("menu_select");
+					var gdriveUrl:String = "https://drive.google.com/file/d/1hCp4cLyOXuJmwpUXWRr56gqSgGpNnLiv/view?usp=sharing";
+					var oneClickUrl:String = "ssf2mm:" + gdriveUrl + ",Mod,641874";
+					try
+					{
+						navigateToURL(new URLRequest(oneClickUrl));
+						EngineRefs.gameLog("[mod_menu] voices_plus handoff url=" + oneClickUrl);
+						setTimeout(function ():void
+						{
+							try { NativeApplication.nativeApplication.exit(0); } catch (exitErr:*) {}
+						}, 350);
+					}
+					catch (mmErr:*)
+					{
+						EngineRefs.gameLog("[mod_menu] voices_plus handoff err " + mmErr + " -> fallback browser");
+						try { navigateToURL(new URLRequest(gdriveUrl)); } catch (webErr:*) {}
+					};
 				}
 			];
 
 			m_page = "audio";
 			buildRows(labels, presses, onHub);
+			if (vpInstalled && m_nodes && m_nodes.length > 4 && m_nodes[4] && m_nodes[4].clip)
+			{
+				m_nodes[4].clip.alpha = 0.45;
+			};
 			placeGroup();
 			focusIndex(focusIdx);
-			EngineRefs.gameLog("[mod_menu] screen=audio ann=" + (curAnn || "Default") + " sfx=" + (curSfx || "Default"));
+			EngineRefs.gameLog("[mod_menu] screen=audio ann=" + (curAnn || "Default") + " sfx=" + (curSfx || "Default") + " vp=" + (vpInstalled ? 1 : 0));
+		}
+
+		private function isVoicesPlusInstalled():Boolean
+		{
+			try
+			{
+				var gbFile:File = File.applicationDirectory.resolvePath("expansions/user/gamebanana-installs.json");
+				if (gbFile && gbFile.exists)
+				{
+					var fs:FileStream = new FileStream();
+					fs.open(gbFile, FileMode.READ);
+					var raw:String = fs.readUTFBytes(fs.bytesAvailable);
+					fs.close();
+					if (raw && raw.indexOf("641874") >= 0) return true;
+				};
+				var charDir:File = File.applicationDirectory.resolvePath("expansions/character");
+				if (charDir && charDir.exists && charDir.isDirectory)
+				{
+					var dirs:Array = charDir.getDirectoryListing();
+					for (var i:int = 0; i < dirs.length; i++)
+					{
+						var d:File = dirs[i] as File;
+						if (!d || !d.isDirectory) continue;
+						var infoFile:File = d.resolvePath("info.json");
+						if (!infoFile.exists) continue;
+						var s:FileStream = new FileStream();
+						s.open(infoFile, FileMode.READ);
+						var txt:String = s.readUTFBytes(s.bytesAvailable);
+						s.close();
+						if (txt && txt.indexOf("641874") >= 0) return true;
+					};
+				};
+			}
+			catch (err:*) {}
+			return false;
 		}
 
 		private function reloadAudioPacksAndPreview(soundId:String):void
@@ -1752,9 +1956,190 @@ package com.mcleodgaming.ssf2.menus
 			};
 		}
 
+		private function onRecordings(e:MouseEvent = null):void
+		{
+			SoundQueue.instance.playSoundEffect("menu_select");
+			EngineRefs.gameLog("[mod_menu] screen=recordings via=hub-row");
+			showRecordings();
+		}
+
+		private function getRecAutoEnabled():Boolean
+		{
+			if (!m_host) return true;
+			try
+			{
+				var v:* = m_host.saveExtGet("match_recorder.autoEnabled", true);
+				return (v !== false && v !== "false" && v !== 0);
+			}
+			catch (err:*) {}
+			return true;
+		}
+
+		private function getRecQualityMode():int
+		{
+			if (!m_host) return 0;
+			try
+			{
+				var q:int = int(m_host.saveExtGet("match_recorder.qualityMode", 0));
+				if (q >= 0 && q <= 2) return q;
+			}
+			catch (err:*) {}
+			return 0;
+		}
+
+		private function getRecMaxKeep():int
+		{
+			if (!m_host) return 10;
+			try
+			{
+				var m:int = int(m_host.saveExtGet("match_recorder.maxRecordings", 10));
+				if (m == 0 || m == 5 || m == 10 || m == 20 || m == 50) return m;
+			}
+			catch (err:*) {}
+			return 10;
+		}
+
+		private function recQualityText(mode:int):String
+		{
+			if (mode == 1) return "High (720p)";
+			if (mode == 2) return "Max (Native)";
+			return "Discord (360p)";
+		}
+
+		private function recMaxText(maxKeep:int):String
+		{
+			return (maxKeep <= 0) ? "Unlimited" : String(maxKeep);
+		}
+
+		private function notifyRecorderSettings():void
+		{
+			if (!m_host) return;
+			try { m_host.emit("match_recorder.settingsChanged", {}); } catch (err:*) {}
+		}
+
+		private function showRecordings(keepFocus:int = 0):void
+		{
+			m_page = "recordings";
+			var autoOn:Boolean = getRecAutoEnabled();
+			var qMode:int = getRecQualityMode();
+			var maxKeep:int = getRecMaxKeep();
+
+			var labels:Array = [
+				"Auto-Record Matches: " + (autoOn ? "ON" : "OFF"),
+				"Recording Quality: " + recQualityText(qMode),
+				"Max Recordings Kept: " + recMaxText(maxKeep),
+				"Open Recordings Folder"
+			];
+			var presses:Array = [
+				onRecToggleAuto,
+				onRecCycleQuality,
+				onRecCycleMax,
+				onRecOpenFolder
+			];
+			buildRows(labels, presses, onHub);
+			buildRecordingsTipPanel();
+			if (keepFocus > 0 && keepFocus < labels.length)
+			{
+				focusIndex(keepFocus);
+			};
+		}
+
+		private function buildRecordingsTipPanel():void
+		{
+			clearIntroPanel();
+			m_introPanel = new Sprite();
+			m_introPanel.x = -199;
+			m_introPanel.y = 48;
+
+			var bg:Shape = new Shape();
+			bg.graphics.beginFill(0x000000, 1);
+			bg.graphics.lineStyle(1, 0x000000, 1);
+			bg.graphics.drawRoundRect(0, 0, 388, 44, 8);
+			bg.graphics.endFill();
+			m_introPanel.addChild(bg);
+
+			var tipTitle:TextField = new TextField();
+			tipTitle.width = 388;
+			tipTitle.height = 18;
+			tipTitle.x = 0;
+			tipTitle.y = 6;
+			tipTitle.selectable = false;
+			tipTitle.mouseEnabled = false;
+			var tFmt:TextFormat = new TextFormat("Arial", 11, 0xFFCC00, true);
+			tFmt.align = TextFormatAlign.CENTER;
+			tipTitle.defaultTextFormat = tFmt;
+			tipTitle.text = "CTRL + SHIFT + R  —  MANUAL START / STOP RECORDING";
+			m_introPanel.addChild(tipTitle);
+
+			var tipSub:TextField = new TextField();
+			tipSub.width = 388;
+			tipSub.height = 18;
+			tipSub.x = 0;
+			tipSub.y = 23;
+			tipSub.selectable = false;
+			tipSub.mouseEnabled = false;
+			var sFmt:TextFormat = new TextFormat("Arial", 10, 0xB0B0B0, true);
+			sFmt.align = TextFormatAlign.CENTER;
+			tipSub.defaultTextFormat = sFmt;
+			tipSub.text = "SAVED TO DOCUMENTS\\SSF2 RECORDINGS (+ 4K THUMBNAILS)";
+			m_introPanel.addChild(tipSub);
+
+			m_subMenu.addChild(m_introPanel);
+		}
+
+		private function onRecToggleAuto(e:MouseEvent = null):void
+		{
+			if (m_host)
+			{
+				try { m_host.saveExtSet("match_recorder.autoEnabled", !getRecAutoEnabled()); } catch (err:*) {}
+				notifyRecorderSettings();
+			};
+			SoundQueue.instance.playSoundEffect("menu_select");
+			showRecordings(0);
+		}
+
+		private function onRecCycleQuality(e:MouseEvent = null):void
+		{
+			if (m_host)
+			{
+				var nextQ:int = (getRecQualityMode() + 1) % 3;
+				try { m_host.saveExtSet("match_recorder.qualityMode", nextQ); } catch (err:*) {}
+				notifyRecorderSettings();
+			};
+			SoundQueue.instance.playSoundEffect("menu_select");
+			showRecordings(1);
+		}
+
+		private function onRecCycleMax(e:MouseEvent = null):void
+		{
+			if (m_host)
+			{
+				var opts:Array = [5, 10, 20, 50, 0];
+				var cur:int = getRecMaxKeep();
+				var idx:int = opts.indexOf(cur);
+				var nextVal:int = opts[(idx + 1) % opts.length];
+				try { m_host.saveExtSet("match_recorder.maxRecordings", nextVal); } catch (err:*) {}
+				notifyRecorderSettings();
+			};
+			SoundQueue.instance.playSoundEffect("menu_select");
+			showRecordings(2);
+		}
+
+		private function onRecOpenFolder(e:MouseEvent = null):void
+		{
+			SoundQueue.instance.playSoundEffect("menu_select");
+			try
+			{
+				var dir:File = File.documentsDirectory.resolvePath("SSF2 Recordings");
+				if (!dir.exists) dir.createDirectory();
+				dir.openWithDefaultApplication();
+			}
+			catch (err:*) {}
+		}
+
 		private function onBack(e:MouseEvent = null):void
 		{
-			if (m_page == "mods" || m_page == "intros")
+			if (m_page == "mods" || m_page == "intros" || m_page == "audio" || m_page == "recordings")
 			{
 				onHub(null);
 				return;

@@ -67,10 +67,16 @@ package
 				bareSprite = domain.hasDefinition("InteractiveSprite") ? 1 : 0;
 				pkg = domain.hasDefinition("com.mcleodgaming.ssf2api.core.SSF2Event") ? 1 : 0;
 				stub = domain.hasDefinition("StubMain") ? 1 : 0;
+				var pkgApi:int = domain.hasDefinition("com.mcleodgaming.ssf2api.core.SSF2API") ? 1 : 0;
 			}
 			catch (err:*)
 			{
 				log("[v09b] SSF2Event char id=" + id + " err=" + err);
+				return;
+			};
+			if (pkgApi == 1)
+			{
+				log("[v09b] SSF2Event char id=" + id + " bare=" + bareEvent + " api=" + bareApi + " sprite=" + bareSprite + " pkg=" + pkg + " stub=" + stub + " via=have-pkg");
 				return;
 			};
 			if (bareEvent == 1 && bareApi == 1 && bareSprite == 1)
@@ -182,6 +188,21 @@ package
 					&& dom.hasDefinition("InteractiveSprite"))
 				{
 					ok = 1;
+					try
+					{
+						var bareApi:* = dom.getDefinition("SSF2API");
+						if (bareApi && ("setEngineApi" in bareApi))
+						{
+							bareApi["setEngineApi"](EngineRefs.ssf2("api.SSF2API"));
+						};
+						if (bareApi && ("init" in bareApi))
+						{
+							bareApi["init"](V09bApiHost.instance());
+						};
+					}
+					catch (_bindErr:*)
+					{
+					};
 				}
 				else if (dom)
 				{

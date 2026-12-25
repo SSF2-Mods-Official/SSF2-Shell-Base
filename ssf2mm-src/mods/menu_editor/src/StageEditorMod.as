@@ -56,6 +56,7 @@ package
 		internal var m_uploadBtn:Sprite;
 		internal var m_spaceBtn:Sprite;
 		internal var m_mediaBtn:Sprite;
+		internal var m_bgModePill:Sprite;
 		internal var m_defaultBtn:Sprite;
 		internal var m_bgPicking:Boolean;
 		internal var m_sortBtn:Sprite;

@@ -77,6 +77,7 @@ package
 		internal var m_rosterLive:Boolean;
 		/** True after CSS_LOAD_BAKE built VS/Training menus during the load bar. */
 		internal var m_loadBaked:Boolean;
+		internal var m_hasCustomLayout:Boolean;
 		/** EXIT_FRAME retries left while shown CSS hash is still short of need (async select PNG). */
 		private var m_rosterRetries:int;
 		/** Skip frames between roster retries so updateIcons is not every EXIT_FRAME. */

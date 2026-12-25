@@ -18,6 +18,8 @@
     <minimizable>true</minimizable>
     <!-- true so Ctrl+Shift+W can resize; AIR locks size when false -->
     <resizable>true</resizable>
+    <width>982</width>
+    <height>596</height>
   </initialWindow>
   <architecture>64</architecture>
   <customUpdateUI>false</customUpdateUI>
@@ -28,5 +30,6 @@
     <extensionID>com.iam2bam.ane.nativejoystick</extensionID>
     <extensionID>com.jotard.ane.DiscordANE</extensionID>
     <extensionID>com.masterwex.ane.rumble</extensionID>
+    <extensionID>com.masterwex.ane.upscaler</extensionID>
   </extensions>
 </application>

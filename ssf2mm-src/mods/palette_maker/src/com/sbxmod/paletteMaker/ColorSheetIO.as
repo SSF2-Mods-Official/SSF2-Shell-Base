@@ -1,6 +1,7 @@
 package com.sbxmod.paletteMaker
 {
 	import com.adobe.images.PNGEncoder;
+	import com.mcleodgaming.ssf2.util.TextureMaskRuntime;
 	import flash.desktop.Clipboard;
 	import flash.desktop.ClipboardFormats;
 	import flash.display.Bitmap;
@@ -47,6 +48,7 @@ package com.sbxmod.paletteMaker
 		private static var s_multiQueue:Array;
 		private static var s_multiIndex:int;
 		private static var s_multiResults:Array;
+		private static var s_multiCurrentBytes:ByteArray;
 
 		/** Dedupe by RGB (first wins). Keeps full ARGB of the first occurrence. */
 		public static function dedupeRgb(colors:Array):Array
@@ -499,6 +501,18 @@ package com.sbxmod.paletteMaker
 			};
 			try
 			{
+				var upCls:* = Ssf2.cls("com.masterwex.ane.upscaler.Upscaler");
+				if (upCls && upCls.isActive()) upCls.stop();
+			}
+			catch (ignoreUp:*) {}
+			try
+			{
+				var st:* = (Ssf2.Main && Ssf2.Main.Root) ? Ssf2.Main.Root.stage : null;
+				if (st && st.displayState != "normal") st.displayState = "normal";
+			}
+			catch (ignoreFs:*) {}
+			try
+			{
 				s_browseFile.browseForOpenMultiple("Select Color Sheet PNGs", [new FileFilter("Color Sheet PNG", "*.png")]);
 			}
 			catch (err:Error)
@@ -662,6 +676,7 @@ package com.sbxmod.paletteMaker
 				failMultiImport("Empty file: " + file.name);
 				return;
 			};
+			s_multiCurrentBytes = bytes;
 			s_loader = new Loader();
 			s_loader.contentLoaderInfo.addEventListener(Event.COMPLETE, onMultiDecoded);
 			s_loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, onMultiDecodeIoError);
@@ -692,7 +707,8 @@ package com.sbxmod.paletteMaker
 					return;
 				};
 				bd = bmp.bitmapData.clone();
-				s_multiResults.push({ "name": name, "bitmapData": bd });
+				s_multiResults.push({ "name": name, "bitmapData": bd, "rawBytes": s_multiCurrentBytes });
+				s_multiCurrentBytes = null;
 			}
 			catch (err:Error)
 			{
@@ -853,40 +869,303 @@ package com.sbxmod.paletteMaker
 			return (crc ^ 0xFFFFFFFF) >>> 0;
 		}
 
-		/** Encode BitmapData as PNG with a standard uncompressed tEXt chunk (keyword\0text) right before IEND. */
-		public static function encodePngWithText(bd:BitmapData, keyword:String, text:String):ByteArray
+		private static const B64_CHARS:String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+		public static function base64Encode(data:ByteArray):String
+		{
+			if (!data || data.length == 0) return "";
+			var out:Array = [];
+			var len:int = data.length;
+			var i:int = 0;
+			while (i < len)
+			{
+				var b0:int = data[i++] & 0xFF;
+				var has1:Boolean = i < len;
+				var b1:int = has1 ? (data[i++] & 0xFF) : 0;
+				var has2:Boolean = i < len;
+				var b2:int = has2 ? (data[i++] & 0xFF) : 0;
+				var triple:int = (b0 << 16) | (b1 << 8) | b2;
+				out.push(
+					B64_CHARS.charAt((triple >> 18) & 0x3F),
+					B64_CHARS.charAt((triple >> 12) & 0x3F),
+					has1 ? B64_CHARS.charAt((triple >> 6) & 0x3F) : "=",
+					has2 ? B64_CHARS.charAt(triple & 0x3F) : "="
+				);
+			};
+			return out.join("");
+		}
+
+		public static function base64Decode(str:String):ByteArray
+		{
+			var out:ByteArray = new ByteArray();
+			if (!str || str.length == 0) return out;
+			var lut:Array = [];
+			for (var li:int = 0; li < 128; li++) lut[li] = -1;
+			for (var ci:int = 0; ci < B64_CHARS.length; ci++) lut[B64_CHARS.charCodeAt(ci)] = ci;
+			var buf:int = 0;
+			var bits:int = 0;
+			for (var i:int = 0; i < str.length; i++)
+			{
+				var code:int = str.charCodeAt(i);
+				if (code == 61) break; // '='
+				if (code >= 128) continue;
+				var val:int = int(lut[code]);
+				if (val < 0) continue;
+				buf = (buf << 6) | val;
+				bits += 6;
+				if (bits >= 8)
+				{
+					bits -= 8;
+					out.writeByte((buf >> bits) & 0xFF);
+				};
+			};
+			out.position = 0;
+			return out;
+		}
+
+		/**
+		 * Appends a visual 56px Mask Thumbnail strip right above the bottom 1px palette row
+		 * so anyone viewing the Color Sheet PNG immediately sees every mask image used.
+		 */
+		public static function appendMaskStrip(sheetBd:BitmapData, masks:Array):BitmapData
+		{
+			if (!sheetBd || !masks || masks.length == 0) return sheetBd;
+			var thumbs:Array = [];
+			var seen:Object = {};
+			for (var i:int = 0; i < masks.length; i++)
+			{
+				var m:Object = masks[i];
+				if (!m || m.enabled === false || !m.image) continue;
+				var key:String = String(m.image).toLowerCase();
+				if (seen[key]) continue;
+				var entry:Object = TextureMaskRuntime.getTextureEntry(String(m.image));
+				if (entry && entry.bd)
+				{
+					seen[key] = true;
+					thumbs.push(entry.bd as BitmapData);
+				};
+			};
+			if (thumbs.length == 0) return sheetBd;
+
+			var tileSz:int = 56;
+			var gap:int = 4;
+			var stripW:int = thumbs.length * tileSz + (thumbs.length - 1) * gap;
+			var artH:int = Math.max(1, sheetBd.height - 1);
+			var newW:int = Math.max(sheetBd.width, stripW);
+			var newH:int = artH + gap + tileSz + 1;
+			var out:BitmapData = new BitmapData(newW, newH, true, 0x00000000);
+			// Copy art above bottom palette row
+			out.copyPixels(sheetBd, new Rectangle(0, 0, sheetBd.width, artH), new Point(0, 0));
+			// Draw mask thumbnails in the strip above the bottom 1px palette row
+			var stripY:int = artH + gap;
+			for (var ti:int = 0; ti < thumbs.length; ti++)
+			{
+				var tbd:BitmapData = thumbs[ti] as BitmapData;
+				var tx:int = ti * (tileSz + gap);
+				// Subtle dark frame + 1px border
+				out.fillRect(new Rectangle(tx, stripY, tileSz, tileSz), 0xFF141820);
+				var scale:Number = Math.min(Number(tileSz - 2) / tbd.width, Number(tileSz - 2) / tbd.height);
+				var drawW:int = Math.max(1, int(Math.round(tbd.width * scale)));
+				var drawH:int = Math.max(1, int(Math.round(tbd.height * scale)));
+				var mat:Matrix = new Matrix();
+				mat.scale(Number(drawW) / tbd.width, Number(drawH) / tbd.height);
+				mat.translate(tx + Math.round((tileSz - drawW) * 0.5), stripY + Math.round((tileSz - drawH) * 0.5));
+				out.draw(tbd, mat, null, null, new Rectangle(tx + 1, stripY + 1, tileSz - 2, tileSz - 2), true);
+			};
+			// Copy original bottom 1px palette row to very last row
+			out.copyPixels(sheetBd, new Rectangle(0, sheetBd.height - 1, sheetBd.width, 1), new Point(0, newH - 1));
+			return out;
+		}
+
+		/** Encodes all mask textures (downsampled to <=160px PNG) as a compact JSON map { filename: base64 }. */
+		public static function encodeMaskTexturesJson(masks:Array, maxDim:int = 160):String
+		{
+			if (!masks || masks.length == 0) return null;
+			var map:Object = {};
+			var count:int = 0;
+			for (var i:int = 0; i < masks.length; i++)
+			{
+				var m:Object = masks[i];
+				if (!m || !m.image) continue;
+				var fname:String = String(m.image);
+				if (map.hasOwnProperty(fname)) continue;
+				var entry:Object = TextureMaskRuntime.getTextureEntry(fname);
+				if (!entry || !entry.bd) continue;
+				var src:BitmapData = entry.bd as BitmapData;
+				var scaled:BitmapData = src;
+				var disposeScaled:Boolean = false;
+				if (src.width > maxDim || src.height > maxDim)
+				{
+					var s:Number = Math.min(Number(maxDim) / src.width, Number(maxDim) / src.height);
+					var nw:int = Math.max(1, int(Math.round(src.width * s)));
+					var nh:int = Math.max(1, int(Math.round(src.height * s)));
+					scaled = new BitmapData(nw, nh, true, 0);
+					var mat:Matrix = new Matrix();
+					mat.scale(Number(nw) / src.width, Number(nh) / src.height);
+					scaled.draw(src, mat, null, null, null, true);
+					disposeScaled = true;
+				};
+				var pngBytes:ByteArray = PNGEncoder.encode(scaled);
+				if (disposeScaled) scaled.dispose();
+				if (pngBytes && pngBytes.length > 0)
+				{
+					map[fname] = base64Encode(pngBytes);
+					count++;
+				};
+			};
+			return count > 0 ? JSON.stringify(map) : null;
+		}
+
+		/** Reads all uncompressed PNG tEXt chunks from raw PNG bytes into { keyword: text }. */
+		public static function readPngTextChunks(bytes:ByteArray):Object
+		{
+			var out:Object = {};
+			if (!bytes || bytes.length < 24) return out;
+			bytes.endian = Endian.BIG_ENDIAN;
+			bytes.position = 8; // skip 8-byte PNG signature
+			while (bytes.bytesAvailable >= 12)
+			{
+				var len:uint = bytes.readUnsignedInt();
+				var type:String = bytes.readUTFBytes(4);
+				if (bytes.bytesAvailable < len + 4) break;
+				if (type == "tEXt" && len > 1)
+				{
+					var startPos:uint = bytes.position;
+					var zeroPos:int = -1;
+					for (var k:int = 0; k < len; k++)
+					{
+						if (bytes[startPos + k] == 0)
+						{
+							zeroPos = k;
+							break;
+						};
+					};
+					if (zeroPos > 0)
+					{
+						var kw:String = bytes.readUTFBytes(zeroPos);
+						bytes.position = startPos + zeroPos + 1;
+						var val:String = bytes.readUTFBytes(len - zeroPos - 1);
+						out[kw] = val;
+					};
+					bytes.position = startPos + len + 4; // skip CRC
+				}
+				else
+				{
+					bytes.position += len + 4;
+				};
+				if (type == "IEND") break;
+			};
+			bytes.position = 0;
+			return out;
+		}
+
+		/**
+		 * Extracts embedded `SSF2Costume` + `SSF2Masks` tEXt chunks from an imported Color Sheet PNG,
+		 * saves any bundled mask PNGs to `Documents/SSF2 Custom Colors/textures/`, and returns
+		 * the restored `textureMasks` array (or null if none).
+		 */
+		public static function extractEmbeddedMasksFromPng(rawBytes:ByteArray):Array
+		{
+			if (!rawBytes || rawBytes.length < 24) return null;
+			var chunks:Object = readPngTextChunks(rawBytes);
+			var masksArr:Array = null;
+			if (chunks["SSF2Costume"])
+			{
+				try
+				{
+					var parsed:Object = JSON.parse(String(chunks["SSF2Costume"]));
+					if (parsed && parsed.paletteSwap && parsed.paletteSwap.textureMasks is Array)
+					{
+						masksArr = TextureMaskRuntime.cloneMasks(parsed.paletteSwap.textureMasks as Array);
+					};
+				}
+				catch (pErr:*)
+				{
+				};
+			};
+			if (chunks["SSF2Masks"])
+			{
+				try
+				{
+					var texMap:Object = JSON.parse(String(chunks["SSF2Masks"]));
+					var texDir:File = TextureMaskRuntime.ensureTexturesFolder();
+					for (var rawName:String in texMap)
+					{
+						var safeName:String = String(rawName).replace(/[^A-Za-z0-9._-]/g, "_");
+						if (!safeName || safeName.length == 0) continue;
+						var b64:String = String(texMap[rawName] || "");
+						if (b64.length < 16) continue;
+						var imgBytes:ByteArray = base64Decode(b64);
+						if (!imgBytes || imgBytes.length < 16) continue;
+						var dstFile:File = texDir.resolvePath(safeName);
+						if (!dstFile.exists)
+						{
+							var fs:FileStream = new FileStream();
+							fs.open(dstFile, FileMode.WRITE);
+							fs.writeBytes(imgBytes, 0, imgBytes.length);
+							fs.close();
+						};
+						TextureMaskRuntime.ensureLoaded(safeName);
+					};
+				}
+				catch (mErr:*)
+				{
+				};
+			};
+			return (masksArr && masksArr.length > 0) ? masksArr : null;
+		}
+
+		/** Encode BitmapData as PNG with one or more tEXt chunks right before IEND. */
+		public static function encodePngWithChunks(bd:BitmapData, chunks:Object):ByteArray
 		{
 			var raw:ByteArray = PNGEncoder.encode(bd);
-			if (!raw || raw.length < 24 || !keyword || !text) return raw;
+			if (!raw || raw.length < 24 || !chunks) return raw;
 
-			// IEND chunk is always the final 12 bytes of a valid PNG
 			var iendPos:int = raw.length - 12;
-			var chunkData:ByteArray = new ByteArray();
-			chunkData.writeUTFBytes(keyword);
-			chunkData.writeByte(0);
-			chunkData.writeUTFBytes(text);
-
-			var typeAndData:ByteArray = new ByteArray();
-			typeAndData.writeUTFBytes("tEXt");
-			typeAndData.writeBytes(chunkData, 0, chunkData.length);
-			var crc:uint = crc32Bytes(typeAndData, 0, typeAndData.length);
-
 			var out:ByteArray = new ByteArray();
 			out.endian = Endian.BIG_ENDIAN;
 			out.writeBytes(raw, 0, iendPos);
-			out.writeUnsignedInt(uint(chunkData.length));
-			out.writeBytes(typeAndData, 0, typeAndData.length);
-			out.writeUnsignedInt(crc);
+
+			for (var kw:String in chunks)
+			{
+				var text:String = chunks[kw] ? String(chunks[kw]) : "";
+				if (!kw || text.length == 0) continue;
+				var chunkData:ByteArray = new ByteArray();
+				chunkData.writeUTFBytes(kw);
+				chunkData.writeByte(0);
+				chunkData.writeUTFBytes(text);
+
+				var typeAndData:ByteArray = new ByteArray();
+				typeAndData.writeUTFBytes("tEXt");
+				typeAndData.writeBytes(chunkData, 0, chunkData.length);
+				var crc:uint = crc32Bytes(typeAndData, 0, typeAndData.length);
+
+				out.writeUnsignedInt(uint(chunkData.length));
+				out.writeBytes(typeAndData, 0, typeAndData.length);
+				out.writeUnsignedInt(crc);
+			};
+
 			out.writeBytes(raw, iendPos, 12);
 			out.position = 0;
 			return out;
 		}
 
-		/** Save dialog for a PNG with embedded SSF2Costume tEXt chunk. */
-		public static function exportPngWithCode(bd:BitmapData, defaultName:String, jsonCode:String):void
+		/** Encode BitmapData as PNG with a standard uncompressed tEXt chunk (keyword\0text) right before IEND. */
+		public static function encodePngWithText(bd:BitmapData, keyword:String, text:String):ByteArray
+		{
+			if (!keyword || !text) return PNGEncoder.encode(bd);
+			var map:Object = {};
+			map[keyword] = text;
+			return encodePngWithChunks(bd, map);
+		}
+
+		/** Save dialog for a PNG with embedded SSF2Costume (+ optional SSF2Masks) tEXt chunks. */
+		public static function exportPngWithCode(bd:BitmapData, defaultName:String, jsonCode:String, masksJson:String = null):void
 		{
 			if (!bd) return;
-			var bytes:ByteArray = encodePngWithText(bd, "SSF2Costume", jsonCode);
+			var chunks:Object = { "SSF2Costume": jsonCode };
+			if (masksJson && masksJson.length > 0) chunks["SSF2Masks"] = masksJson;
+			var bytes:ByteArray = encodePngWithChunks(bd, chunks);
 			if (!bytes) return;
 			try
 			{
@@ -900,13 +1179,15 @@ package com.sbxmod.paletteMaker
 			};
 		}
 
-		/** Write PNG with embedded SSF2Costume tEXt chunk directly to a File. */
-		public static function writePngWithCodeToFile(bd:BitmapData, targetFile:File, jsonCode:String):Boolean
+		/** Write PNG with embedded SSF2Costume (+ optional SSF2Masks) tEXt chunks directly to a File. */
+		public static function writePngWithCodeToFile(bd:BitmapData, targetFile:File, jsonCode:String, masksJson:String = null):Boolean
 		{
 			if (!bd || !targetFile) return false;
 			try
 			{
-				var bytes:ByteArray = encodePngWithText(bd, "SSF2Costume", jsonCode);
+				var chunks:Object = { "SSF2Costume": jsonCode };
+				if (masksJson && masksJson.length > 0) chunks["SSF2Masks"] = masksJson;
+				var bytes:ByteArray = encodePngWithChunks(bd, chunks);
 				if (!bytes) return false;
 				var fs:FileStream = new FileStream();
 				fs.open(targetFile, FileMode.WRITE);
@@ -922,10 +1203,10 @@ package com.sbxmod.paletteMaker
 		}
 
 		/**
-		 * Copy PNG file (with embedded SSF2Costume tEXt chunk) to system clipboard as FILE_LIST_FORMAT
-		 * so pasting into Discord uploads the actual PNG file with the embedded code preserved!
+		 * Copy PNG file (with embedded SSF2Costume + optional SSF2Masks tEXt chunks) to system clipboard
+		 * as FILE_LIST_FORMAT so pasting into Discord uploads the actual PNG file with embedded code & masks preserved!
 		 */
-		public static function copyPngWithCodeToClipboard(bd:BitmapData, fileName:String, jsonCode:String):Boolean
+		public static function copyPngWithCodeToClipboard(bd:BitmapData, fileName:String, jsonCode:String, masksJson:String = null):Boolean
 		{
 			if (!bd) return false;
 			try
@@ -934,7 +1215,7 @@ package com.sbxmod.paletteMaker
 				var dir:File = File.documentsDirectory.resolvePath("SSF2 Custom Colors/_clipboard_export");
 				if (!dir.exists) dir.createDirectory();
 				var outFile:File = dir.resolvePath(safeName);
-				if (!writePngWithCodeToFile(bd, outFile, jsonCode)) return false;
+				if (!writePngWithCodeToFile(bd, outFile, jsonCode, masksJson)) return false;
 				Clipboard.generalClipboard.clear();
 				Clipboard.generalClipboard.setData(ClipboardFormats.FILE_LIST_FORMAT, [outFile], false);
 				return true;

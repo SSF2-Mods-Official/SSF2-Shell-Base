@@ -109,6 +109,8 @@ package com.mcleodgaming.ssf2.util
          case "queuePlayerCharacterResource":
             ExpansionCharacterPacks.queuePlayerCharacterResource(a, b);
             return null;
+         case "ensureCharacter":
+            return ExpansionRosterIndex.ensureRegistered(String(a || ""));
          case "registerLoadedResource":
             ExpansionCharacterPacks.registerLoadedResource(a);
             return null;

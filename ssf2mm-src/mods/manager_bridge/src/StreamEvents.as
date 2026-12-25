@@ -77,6 +77,21 @@ package
 					};
 					menu.show();
 				};
+				if (core.m_eventOverride && core.m_eventOverride.length > 0 && !eventChoosesCharacter(findEventIndex(eventId)))
+				{
+					m_eventMenu = menu;
+					m_eventIndex = findEventIndex(eventId);
+					core.m_eventClickPending = true;
+					RM["queuePlayerCharacterResource"]({
+						"character": core.m_eventOverride,
+						"costume": -1,
+						"expansion": -1,
+						"exist": true
+					}, 0);
+					RM["load"]({"oncomplete": onEventCharLoaded});
+					log("preloading event override " + core.m_eventOverride);
+					return (false);
+				};
 				if (menu["startEventById"] is Function)
 				{
 					if (menu["startEventById"](eventId))
@@ -156,7 +171,11 @@ package
 		private function onEventCharLoaded(e:* = null):void
 		{
 			core.m_eventClickPending = false;
-			if (clickEventButton(m_eventMenu, m_eventIndex))
+			if (m_eventMenu && m_eventMenu["startEventById"] is Function && core.m_eventId && m_eventMenu["startEventById"](core.m_eventId))
+			{
+				log("started event with override " + core.m_eventOverride);
+			}
+			else if (m_eventIndex >= 0 && clickEventButton(m_eventMenu, m_eventIndex))
 			{
 				log("started event with override " + core.m_eventOverride);
 			}

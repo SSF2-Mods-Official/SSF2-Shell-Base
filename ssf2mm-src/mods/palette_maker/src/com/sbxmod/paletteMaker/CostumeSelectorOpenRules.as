@@ -49,6 +49,14 @@ package com.sbxmod.paletteMaker
 			{
 				tagged.info = costume.info;
 			};
+			if (costume.credit != null && costume.credit !== undefined)
+			{
+				tagged.credit = String(costume.credit);
+			};
+			if (costume.perhapsNative === true)
+			{
+				tagged.perhapsNative = true;
+			};
 			if (costume.character != null && costume.character !== undefined)
 			{
 				tagged.character = costume.character;
@@ -94,6 +102,10 @@ package com.sbxmod.paletteMaker
 			if (!name || name == "undefined" || name == "null")
 			{
 				name = "";
+			};
+			if (!name && costume.perhapsNative === true && costume.name != null && costume.name !== undefined)
+			{
+				name = String(costume.name);
 			};
 			if (!name && costume.info != null && costume.info !== undefined)
 			{

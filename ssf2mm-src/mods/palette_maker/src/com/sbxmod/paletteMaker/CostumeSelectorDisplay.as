@@ -352,6 +352,25 @@ package com.sbxmod.paletteMaker
 			importPendingCostumes = null;
 			packPendingEntries = null;
 			allCostumes = CostumeNetIndex.visibleVaultCostumes(costumes);
+			if (statsName && statsName.toLowerCase() == "sandbag" && allCostumes && Ssf2.ModHost && Ssf2.ModHost["hasPatch"] is Function && Ssf2.ModHost["hasPatch"]("perhaps_sandbag.adaptCostume"))
+			{
+				var vi:int = 0;
+				while (vi < allCostumes.length)
+				{
+					try
+					{
+						var adapted:Object = Ssf2.ModHost["applyPatch"]("perhaps_sandbag.adaptCostume", [allCostumes[vi]], null);
+						if (adapted)
+						{
+							allCostumes[vi] = adapted;
+						};
+					}
+					catch (adaptErr:*)
+					{
+					};
+					vi++;
+				};
+			};
 			trace("[Palette Maker] vault hide base shown=" + allCostumes.length + " fetched=" + (costumes ? costumes.length : 0));
 			try
 			{
@@ -1305,6 +1324,10 @@ package com.sbxmod.paletteMaker
 					break;
 				};
 				i++;
+			};
+			if (rawIndex < 0 && raw)
+			{
+				rawIndex = CostumeSelectorOpenRules.indexOfCostumeIdentity(raw, catalog[catIndex]);
 			};
 			if (rawIndex < 0)
 			{

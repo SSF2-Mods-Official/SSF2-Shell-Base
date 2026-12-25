@@ -85,6 +85,12 @@ package
 			expect("bowser opens the pair list", FormPair.opensPairList("bowser") && FormPair.opensPairList("gigabowser"), String(FormPair.opensPairList("bowser")));
 			var gigaBase:Object = FormPair.baseCostume("gigabowser");
 			expect("giga base is palette 0", gigaBase != null && uint(gigaBase.paletteSwap.replacements[0]) == uint(GigaStockPalettes.costume(0).paletteSwap.replacements[0]) && uint(gigaBase.paletteSwap.replacements[0]) != uint(GigaStockPalettes.costume(1).paletteSwap.replacements[0]) && FormPair.baseCostume("zelda") == null, "");
+			expect("giga cssTeam maps to team slots 12/13/14",
+				LinkedFormPaint.gigaStockIndexForCssTeam({ cssTeam: "red" }) == 12
+				&& LinkedFormPaint.gigaStockIndexForCssTeam({ cssTeam: "green" }) == 13
+				&& LinkedFormPaint.gigaStockIndexForCssTeam({ cssTeam: "blue" }) == 14
+				&& LinkedFormPaint.gigaStockIndexForCssTeam({ base: true }) == -1
+				&& LinkedFormPaint.gigaStockIndexForCssTeam(null) == -1, "");
 			expect("wario does not open the pair list", !FormPair.opensPairList("wario") && !FormPair.opensPairList("sonic"), String(FormPair.opensPairList("wario")));
 			var identityBlock:Object = { colors: [0xFF112233], replacements: [0xFF112233] };
 			var partnerRecolor:Object = { colors: [0xFF112233], replacements: [0xFF00FF00] };

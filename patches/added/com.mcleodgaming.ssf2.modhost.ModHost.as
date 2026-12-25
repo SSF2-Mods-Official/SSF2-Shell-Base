@@ -1,5 +1,6 @@
 package com.mcleodgaming.ssf2.modhost
 {
+   import com.masterwex.ane.upscaler.Upscaler;
    import com.mcleodgaming.ssf2.*;
    import com.mcleodgaming.ssf2.engine.*;
    import com.mcleodgaming.ssf2.modapi.*;
@@ -396,6 +397,7 @@ package com.mcleodgaming.ssf2.modhost
             return;
          }
          GameLog.write("[ModHost] boot() ABI " + getAPIVersion());
+         Upscaler.initialize();
          ensureModsOption();
          hydrateSaveExtFromDisk();
          discoverMods();
@@ -476,7 +478,7 @@ package com.mcleodgaming.ssf2.modhost
          {
             return folderInfoEnabled(_loc3_.folderPath);
          }
-         if(_loc3_.essential && param1 != "rumble")
+         if(_loc3_.essential && param1 != "rumble" && param1 != "perhaps_sandbag")
          {
             return true;
          }
@@ -1782,8 +1784,13 @@ package com.mcleodgaming.ssf2.modhost
          i = 0;
          var fn:Function = null;
          var list:Array = m_hookListeners[hookId] as Array;
-         if(hookId == "MATCH_END" || hookId == "MODE_END")
+         if(hookId == "QUEUE_MATCH_RESOURCES" && ctx && ctx.game && ctx.game.PlayerSettings)
          {
+            CharacterAlts.prepareMatch(ctx.game.PlayerSettings);
+         }
+         else if(hookId == "MATCH_END" || hookId == "MODE_END")
+         {
+            CharacterAlts.clearMatchSplit();
             GameLogCtl.flush();
          }
          else if(hookId == "STATS_SYNC")

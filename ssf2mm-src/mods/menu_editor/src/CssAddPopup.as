@@ -296,6 +296,21 @@ package
 					mc.x = 21;
 					mc.y = 21;
 					hit.addChild(mc);
+				}
+				else
+				{
+					var lbl:TextField = new TextField();
+					lbl.selectable = false;
+					lbl.mouseEnabled = false;
+					lbl.wordWrap = true;
+					lbl.multiline = true;
+					lbl.width = 40;
+					lbl.height = 38;
+					lbl.x = 1;
+					lbl.y = 2;
+					lbl.defaultTextFormat = new TextFormat("_sans", 8, 0xE8E8F0, true, null, null, null, null, "center");
+					lbl.text = RosterScaleSave.displayName(id).replace(/_/g, " ");
+					hit.addChild(lbl);
 				};
 				hit.addEventListener(MouseEvent.CLICK, onAddIdClick);
 				mod.m_addTray.addChild(hit);

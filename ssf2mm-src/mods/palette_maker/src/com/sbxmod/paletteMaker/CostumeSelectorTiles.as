@@ -22,6 +22,7 @@ package com.sbxmod.paletteMaker
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 	import com.mcleodgaming.ssf2.util.PaletteDeep;
+	import com.mcleodgaming.ssf2.util.TextureMaskRuntime;
 
     /** Costume tiles: build, preview recolor, vault ownership, tile alpha. Part of the CostumeSelectorDisplay chain. */
     public class CostumeSelectorTiles extends PaletteMenuBase
@@ -228,6 +229,10 @@ package com.sbxmod.paletteMaker
 			{
 				var authorField:TextField = btn.ButtonInstance.costumeAuthor_txt as TextField;
 				var authorName:String = PaletteMakerUtils.extractAuthorFromCostume(costume);
+				if ((!authorName || authorName.length == 0) && costume && costume.credit != null && costume.credit !== undefined)
+				{
+					authorName = String(costume.credit);
+				};
 				if (authorField)
 				{
 					if (authorName && authorName.length > 0)
@@ -498,12 +503,17 @@ package com.sbxmod.paletteMaker
 			else
 			{
 				palette = costume.paletteSwap;
-				if (((!(palette)) || (!(palette.colors is Array)) || (palette.colors.length <= 0)))
+				if (((!(palette)) || (!(palette.colors is Array)) || (palette.colors.length <= 0)) && !TextureMaskRuntime.hasMasks(palette))
 				{
 					palette = costume.paletteSwapPA;
 				};
 				Ssf2.Utils.restorePaletteOriginals(mc, 2);
 				Ssf2.Utils.replacePalette(mc, palette, 2, true);
+				var maskBlock:Object = TextureMaskRuntime.hasMasks(costume.paletteSwapPA) ? costume.paletteSwapPA : palette;
+				if (TextureMaskRuntime.hasMasks(maskBlock))
+				{
+					TextureMaskRuntime.applyToTree(mc, maskBlock, 12);
+				};
 			};
 		}
 

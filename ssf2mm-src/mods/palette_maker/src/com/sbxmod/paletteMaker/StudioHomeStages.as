@@ -14,7 +14,7 @@ package com.sbxmod.paletteMaker
 		 * Sandbag is restarea. Ganondorf is palaceoftwilight. Zelda is hylianskies.
 		 */
 		private static const HOME_JSON:String =
-			'{"stages":{"mario":"kingdom1","luigi":"kingdom2","peach":"galaxytours","bowser":"finaldestination","waluigi":"emeraldcave","yoshi":"yoshisstory","wario":"warioware","donkeykong":"junglehijinx","link":"hyrulecastle64","zelda":"hylianskies","sheik":"hyruletemple","ganondorf":"palaceoftwilight","pikachu":"saffroncity","pichu":"lakeofrage","jigglypuff":"pokemoncolosseum","lucario":"snowpointtemple","kirby":"dreamland","dedede":"dededearena","metaknight":"butterbuilding","bandanadee":"rainbowroute","fox":"sectorz","falco":"meteovoyage","krystal":"krazoapalace","samus":"phase8","zamus":"crateria","captainfalcon":"sandocean","ness":"saturnvalley","marth":"castlesiege","pit":"palutenasshrine","isaac":"venuslighthouse","chibirobo":"desk","gameandwatch":"flatzoneplus","sonic":"greenhillzone","tails":"casinonightzone","megaman":"skullfortress","ryu":"suzakucastle","pacman":"pacmaze","lloyd":"towerofsalvation","simon":"draculascastle","bomberman":"bombfactory","blackmage":"chaosshrine","sora":"theworldthatneverwas","rayman":"fairyglade","goku":"planetnamek","luffy":"thousandsunny","naruto":"konohavillage","ichigo":"huecomundo","sandbag":"restarea"},'
+			'{"stages":{"mario":"kingdom1","luigi":"kingdom2","peach":"galaxytours","bowser":"finaldestination","waluigi":"emeraldcave","yoshi":"yoshisstory","wario":"warioware","donkeykong":"junglehijinx","link":"hyrulecastle64","zelda":"hylianskies","sheik":"hyruletemple","ganondorf":"palaceoftwilight","pikachu":"saffroncity","pichu":"lakeofrage","jigglypuff":"pokemoncolosseum","lucario":"snowpointtemple","kirby":"dreamland","dedede":"dededearena","metaknight":"butterbuilding","bandanadee":"rainbowroute","fox":"sectorz","falco":"meteovoyage","krystal":"krazoapalace","samus":"phase8","zamus":"crateria","captainfalcon":"sandocean","ness":"saturnvalley","marth":"castlesiege","pit":"palutenasshrine","isaac":"venuslighthouse","chibirobo":"desk","gameandwatch":"flatzoneplus","sonic":"greenhillzone","tails":"casinonightzone","megaman":"skullfortress","ryu":"suzakucastle","pacman":"pacmaze","lloyd":"towerofsalvation","simon":"draculascastle","bomberman":"bombfactory","blackmage":"chaosshrine","sora":"theworldthatneverwas","rayman":"fairyglade","goku":"planetnamek","luffy":"thousandsunny","naruto":"konohavillage","ichigo":"huecomundo","sandbag":"waitingroom"},'
 			+ '"vanilla":["mario","luigi","peach","bowser","yoshi","wario","waluigi","donkeykong","link","zelda","sheik","ganondorf","pikachu","pichu","jigglypuff","lucario","kirby","dedede","metaknight","bandanadee","fox","falco","krystal","samus","zamus","captainfalcon","ness","marth","pit","isaac","chibirobo","gameandwatch","sonic","tails","megaman","ryu","pacman","lloyd","simon","bomberman","blackmage","sora","rayman","goku","luffy","naruto","ichigo","sandbag"],'
 			+ '"leftovers":["homeruncontest","bowserscastle","battlefield","finaldestination","smashville","clocktown","skypillar","skysanctuary","finalvalley","yoshisisland","yoshisisland64","centralhighway","worldtournament","twilighttown","waitingroom","gangplankgalleon","peachscastle","fourside","devilsmachine","lunarcore","metalcavern","jungleisland","nintendo3ds"]}';
 
@@ -53,7 +53,7 @@ package com.sbxmod.paletteMaker
 			idx = vanilla.indexOf(who);
 			if (idx < 0)
 			{
-				return "";
+				return "waitingroom";
 			};
 			missing = 0;
 			i = 0;

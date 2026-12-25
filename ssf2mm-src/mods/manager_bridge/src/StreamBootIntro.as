@@ -1083,6 +1083,7 @@ package
 					{
 						try
 						{
+							try { MC["disposeAllMenus"](); } catch (dispErr:*) {}
 							ModHostCls["door"](ModPatchesCls["PALETTE_MENU_SET_CHARACTER"], [charId], undefined);
 							if (MC["paletteMakerMenu"] && MC["paletteMakerMenu"]["show"])
 							{

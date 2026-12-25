@@ -13,7 +13,7 @@ package
 		public function ManagerBridgeMod()
 		{
 			super();
-			m_parts = [new Ssf2StreamMod()];
+			m_parts = [new Ssf2StreamMod(), new EntranceZoomFix()];
 		}
 
 		public function onBoot(host:*):void

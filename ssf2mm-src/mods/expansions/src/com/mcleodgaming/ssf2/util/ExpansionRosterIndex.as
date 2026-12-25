@@ -110,24 +110,41 @@ package com.mcleodgaming.ssf2.util
 
 		public static function hasStamp(id:String):Boolean
 		{
-			var e:Object;
-			e = getEntry(id);
-			if (!e)
-			{
-				return false;
-			};
-			return Boolean(e.StampPresent) && e.SelectChipRelative && String(e.SelectChipRelative).length > 0;
+			return selectChipRel(id).length > 0;
 		}
 
 		public static function selectChipRel(id:String):String
 		{
 			var e:Object;
+			var rel:String;
+			var f:File;
 			e = getEntry(id);
-			if (!e || !e.SelectChipRelative)
+			if (!e)
 			{
 				return "";
 			};
-			return String(e.SelectChipRelative);
+			if (e.SelectChipRelative && String(e.SelectChipRelative).length > 0)
+			{
+				return String(e.SelectChipRelative);
+			};
+			if (e.FolderRelative && String(e.FolderRelative).length > 0)
+			{
+				rel = String(e.FolderRelative) + "/assets/select.png";
+				try
+				{
+					f = File.applicationDirectory.resolvePath(rel);
+					if (f && f.exists)
+					{
+						e.SelectChipRelative = rel;
+						e.StampPresent = true;
+						return rel;
+					};
+				}
+				catch (chipErr:*)
+				{
+				};
+			};
+			return "";
 		}
 
 		public static function folderNativePath(id:String):String
@@ -431,6 +448,67 @@ package com.mcleodgaming.ssf2.util
 					break;
 				};
 			};
+		}
+
+		/** Synchronously register a single character from roster-index.json if not yet pumped into ResourceManager.pool. */
+		public static function ensureRegistered(id:String):Boolean
+		{
+			var e:Object;
+			var folder:String;
+			var name:String;
+			var fighter:String;
+			var RM:Class;
+			var maps:Object;
+			if (!id)
+			{
+				return false;
+			};
+			ensureLoaded();
+			if (!s_enabled || !s_byId)
+			{
+				return false;
+			};
+			e = s_byId[id];
+			if (!e)
+			{
+				return false;
+			};
+			if (ExpansionPickReadyRules.isVanillaRosterId(id))
+			{
+				return false;
+			};
+			try
+			{
+				RM = (EngineRefs.ssf2("util.ResourceManager") as Class);
+				if (!RM)
+				{
+					return false;
+				};
+				if (RM["poolHash"] && RM["poolHash"][id])
+				{
+					return true;
+				};
+				maps = s_mappings ? s_mappings : RM["getResourceByID"]("mappings").getProp("metadata");
+				folder = entryFolderNativePath(e);
+				if (!e.StampPresent && folder && isAltOrDisabledFolder(folder))
+				{
+					return false;
+				};
+				if (folder)
+				{
+					RealExpansionsMod.notePackFolder(id, folder);
+				};
+				name = String(e.DisplayName || e.displayName || id);
+				fighter = String(e.FighterRelative || e.fighterRelative || "");
+				RealExpansionsMod.registerFromIndex(s_host, maps, id, name, fighter);
+				logLine("ensure id=" + id);
+				return true;
+			}
+			catch (err:*)
+			{
+				logLine("ensure err id=" + id + " err=" + err);
+			};
+			return false;
 		}
 
 		/** Guard against stale v1 roster-index.json that indexed alts or disabled folders. */

@@ -5,7 +5,10 @@ package com.mcleodgaming.ssf2.util
    import flash.display.DisplayObjectContainer;
    import flash.display.JointStyle;
    import flash.display.LineScaleMode;
+   import flash.display.Loader;
    import flash.display.Sprite;
+   import flash.events.Event;
+   import flash.events.IOErrorEvent;
    import flash.events.MouseEvent;
    import flash.filesystem.File;
    import flash.filesystem.FileMode;
@@ -13,9 +16,13 @@ package com.mcleodgaming.ssf2.util
    import flash.filters.GlowFilter;
    import flash.media.Sound;
    import flash.net.URLRequest;
+   import flash.system.ApplicationDomain;
+   import flash.system.LoaderContext;
    import flash.text.TextField;
    import flash.text.TextFieldAutoSize;
    import flash.text.TextFormat;
+   import flash.utils.ByteArray;
+   import flash.utils.CompressionAlgorithm;
 
    /**
     * Alternate files for a character the game already has (expansions/alts/alts.json).
@@ -34,8 +41,20 @@ package com.mcleodgaming.ssf2.util
       private static const MAX_SOUND_PRELOAD:int = 16;
       /** linkage → relative path under applicationDirectory (sound-only alts). */
       private static var m_soundFiles:Object = {};
+      /** folderRel → { linkage: relPath } for per-player sound-only alts. */
+      private static var m_soundFilesByFolder:Object = {};
       /** path → Sound cache */
       private static var m_soundCache:Object = {};
+      /** Per-player isolated SWF sound domains for clone matches with mixed alts: url → ApplicationDomain */
+      private static var m_altSwfDomains:Object = {};
+      private static var m_altSwfLoaders:Object = {};
+      /** Characters currently in per-player split mode (mixed alts in the same match). */
+      private static var m_splitChars:Object = {};
+      /** playerId (1..4) → canonical base character for current match. */
+      private static var m_matchCharByPlayer:Object = {};
+      /** Stack of active (playerId, statsName) sound contexts during Character tick / playSound. */
+      private static var m_ctxPlayers:Array = [];
+      private static var m_ctxChars:Array = [];
 
       public function CharacterAlts()
       {
@@ -798,12 +817,329 @@ package com.mcleodgaming.ssf2.util
          }
       }
 
+      /** Push the player currently triggering a sound (Character.playSound / StageData.tickObjects). */
+      public static function pushSoundContext(player:int, character:String) : void
+      {
+         m_ctxPlayers.push(player);
+         m_ctxChars.push(character);
+      }
+
+      public static function popSoundContext() : void
+      {
+         if(m_ctxPlayers.length > 0)
+         {
+            m_ctxPlayers.pop();
+            m_ctxChars.pop();
+         }
+      }
+
+      /** Active non-echo alt entry for a specific player (1..4) on a character, or null for stock. */
+      private static function activeEntryForPlayer(player:int, character:String) : Object
+      {
+         var base:String = canonicalParent(character);
+         var cm:Object = null;
+         var alt:int = 0;
+         var list:Array = null;
+         var entry:Object = null;
+         if(!base || player <= 0)
+         {
+            return null;
+         }
+         cm = costumeMatch(player,base);
+         if(cm && !Boolean(cm.isEcho))
+         {
+            return cm;
+         }
+         alt = picked(player,base);
+         if(alt <= 0)
+         {
+            return null;
+         }
+         list = cycleList(base);
+         if(list && alt <= list.length)
+         {
+            entry = list[alt - 1];
+            if(entry && !Boolean(entry.isEcho))
+            {
+               if(!isAllScope(entry))
+               {
+                  var cos:Object = m_costumes[player];
+                  if(!cos || cos.character != base || int(cos.costume) != int(entry.costume))
+                  {
+                     return null;
+                  }
+               }
+               return entry;
+            }
+         }
+         return null;
+      }
+
+      /**
+       * Called right before match resources load (QUEUE_MATCH_RESOURCES).
+       * Detects clone matches where players on the same character picked different alts
+       * (e.g. P1 Purin vs P2 Default Jigglypuff). Keeps the shared character SWF on stock
+       * and loads each picked SWF alt into an isolated ApplicationDomain for per-player sound routing.
+       */
+      public static function prepareMatch(playerSettings:*) : void
+      {
+         var i:int = 0;
+         var ps:Object = null;
+         var pid:int = 0;
+         var base:String = null;
+         var playersByChar:Object = {};
+         var ch:String = null;
+         var arr:Array = null;
+         var firstKey:String = null;
+         var mixed:Boolean = false;
+         var entry:Object = null;
+         var eKey:String = null;
+         var url:String = null;
+         if(m_data == null)
+         {
+            load();
+         }
+         m_splitChars = {};
+         m_matchCharByPlayer = {};
+         m_ctxPlayers = [];
+         m_ctxChars = [];
+         if(!playerSettings || !playerSettings.length)
+         {
+            return;
+         }
+         for(i = 0; i < playerSettings.length; i++)
+         {
+            ps = playerSettings[i];
+            if(!ps || !ps.character || String(ps.character).length == 0)
+            {
+               continue;
+            }
+            pid = i + 1;
+            base = canonicalParent(String(ps.character));
+            m_matchCharByPlayer[pid] = base;
+            if(!listFor(base))
+            {
+               continue;
+            }
+            if(!(playersByChar[base] is Array))
+            {
+               playersByChar[base] = [];
+            }
+            (playersByChar[base] as Array).push(pid);
+         }
+         for(ch in playersByChar)
+         {
+            arr = playersByChar[ch] as Array;
+            if(!arr || arr.length < 2)
+            {
+               continue;
+            }
+            firstKey = null;
+            mixed = false;
+            for(i = 0; i < arr.length; i++)
+            {
+               entry = activeEntryForPlayer(int(arr[i]),ch);
+               eKey = entry ? String(entry.folder || entry.name || "alt") : "__stock__";
+               if(i == 0)
+               {
+                  firstKey = eKey;
+               }
+               else if(eKey != firstKey)
+               {
+                  mixed = true;
+                  break;
+               }
+            }
+            if(mixed)
+            {
+               m_splitChars[ch] = true;
+               // Keep shared character SWF on stock so Default players get vanilla voices/art!
+               setOverride(ch,null);
+               GameLog.write("[alts] split-match character=" + ch + " players=" + arr.length + " -> stock SWF + per-player sound domains");
+               for(i = 0; i < arr.length; i++)
+               {
+                  entry = activeEntryForPlayer(int(arr[i]),ch);
+                  if(!entry)
+                  {
+                     continue;
+                  }
+                  if(isSoundOnly(entry))
+                  {
+                     registerSoundFolder(entry);
+                  }
+                  else if(hasFileMap(entry) && entry.files && entry.files[ch])
+                  {
+                     url = existingUrl(String(entry.files[ch]));
+                     if(url)
+                     {
+                        ensureAltSwfDomain(url);
+                     }
+                  }
+               }
+            }
+         }
+      }
+
+      public static function clearMatchSplit() : void
+      {
+         // Do NOT call apply() here: MATCH_END fires before MatchResultsMenu opens,
+         // so unloading the character Resource here would blank out Results sprites!
+         // Next match's prepareMatch() or CSS cycle()/onCostumeChange() will re-apply safely.
+         m_ctxPlayers = [];
+         m_ctxChars = [];
+      }
+
+      /** Loads an alt .ssf/.swf into an isolated ApplicationDomain so its Sound classes can be played per-player. */
+      private static function ensureAltSwfDomain(url:String) : void
+      {
+         var f:File = null;
+         var fs:FileStream = null;
+         var raw:ByteArray = null;
+         var swfBytes:ByteArray = null;
+         var swfLen:int = 0;
+         var skipCount:int = 0;
+         var k:int = 0;
+         var loader:Loader = null;
+         var dom:ApplicationDomain = null;
+         var ctx:LoaderContext = null;
+         if(!url || m_altSwfDomains[url] || m_altSwfLoaders[url])
+         {
+            return;
+         }
+         try
+         {
+            f = File.applicationDirectory.resolvePath(url);
+            if(!f || !f.exists)
+            {
+               GameLog.write("[alts] split swf missing url=" + url);
+               return;
+            }
+            raw = new ByteArray();
+            fs = new FileStream();
+            fs.open(f,FileMode.READ);
+            fs.readBytes(raw);
+            fs.close();
+            // Unwrap SSF2 zlib+garbage header if present (exact same format as Resource.as)
+            swfBytes = new ByteArray();
+            try
+            {
+               raw.position = 0;
+               raw.uncompress(CompressionAlgorithm.ZLIB);
+               swfLen = raw.readInt();
+               skipCount = raw.readInt();
+               for(k = 0; k < skipCount; k++)
+               {
+                  raw.readInt();
+               }
+               swfBytes.writeBytes(raw,raw.position,swfLen);
+            }
+            catch(uErr:*)
+            {
+               raw.position = 0;
+               swfBytes.writeBytes(raw);
+            }
+            dom = new ApplicationDomain(null);
+            ctx = new LoaderContext(false,dom);
+            ctx.allowCodeImport = true;
+            loader = new Loader();
+            m_altSwfLoaders[url] = loader;
+            loader.contentLoaderInfo.addEventListener(Event.COMPLETE,function(e:Event):void
+            {
+               m_altSwfDomains[url] = dom;
+               GameLog.write("[alts] split swf domain ready url=" + url);
+            });
+            loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR,function(e:IOErrorEvent):void
+            {
+               delete m_altSwfLoaders[url];
+               GameLog.write("[alts] split swf load error url=" + url + " " + e.text);
+            });
+            loader.loadBytes(swfBytes,ctx);
+         }
+         catch(err:*)
+         {
+            delete m_altSwfLoaders[url];
+            GameLog.write("[alts] split swf failed url=" + url + " " + err);
+         }
+      }
+
       /** Called from ResourceManager.getLibrarySound before stock library lookup. */
       public static function tryGetAltSound(soundName:String) : Sound
       {
          var path:String = null;
          var key:String = null;
-         if(!soundName || !m_soundFiles)
+         var ctxPlayer:int = 0;
+         var ctxChar:String = null;
+         var base:String = null;
+         var entry:Object = null;
+         var folderMap:Object = null;
+         var url:String = null;
+         var dom:ApplicationDomain = null;
+         var cls:Class = null;
+         if(!soundName)
+         {
+            return null;
+         }
+         if(m_ctxPlayers.length > 0)
+         {
+            ctxPlayer = int(m_ctxPlayers[m_ctxPlayers.length - 1]);
+            ctxChar = m_ctxChars[m_ctxChars.length - 1] as String;
+            base = ctxChar ? canonicalParent(ctxChar) : (m_matchCharByPlayer[ctxPlayer] as String);
+            if(ctxPlayer > 0 && base && listFor(base))
+            {
+               entry = activeEntryForPlayer(ctxPlayer,base);
+               if(!entry)
+               {
+                  // This player explicitly chose Default — never bleed another player's alt voice!
+                  return null;
+               }
+               if(isSoundOnly(entry))
+               {
+                  folderMap = m_soundFilesByFolder[String(entry.folder || "")] as Object;
+                  if(folderMap)
+                  {
+                     path = folderMap[soundName] as String;
+                     if(!path)
+                     {
+                        for(key in folderMap)
+                        {
+                           if(key && key.toLowerCase() == soundName.toLowerCase())
+                           {
+                              path = folderMap[key] as String;
+                              break;
+                           }
+                        }
+                     }
+                     if(path)
+                     {
+                        return ensureDiskSound(path);
+                     }
+                  }
+                  return null;
+               }
+               if(hasFileMap(entry) && Boolean(m_splitChars[base]) && entry.files && entry.files[base])
+               {
+                  url = existingUrl(String(entry.files[base]));
+                  dom = url ? (m_altSwfDomains[url] as ApplicationDomain) : null;
+                  if(dom && dom.hasDefinition(soundName))
+                  {
+                     try
+                     {
+                        cls = dom.getDefinition(soundName) as Class;
+                        if(cls)
+                        {
+                           return new cls() as Sound;
+                        }
+                     }
+                     catch(sErr:*)
+                     {
+                     }
+                  }
+                  return null;
+               }
+               return null;
+            }
+         }
+         if(!m_soundFiles)
          {
             return null;
          }
@@ -934,6 +1270,12 @@ package com.mcleodgaming.ssf2.util
                n++;
             }
          }
+         var fMap:Object = {};
+         for(k in m_soundFiles)
+         {
+            fMap[k] = m_soundFiles[k];
+         }
+         m_soundFilesByFolder[folderRel] = fMap;
          GameLog.write("[alts] sounds replaced=" + n + " folder=" + folderRel);
          // Start loads now so CSS / first attack do not wait on the first getLibrarySound.
          n = 0;

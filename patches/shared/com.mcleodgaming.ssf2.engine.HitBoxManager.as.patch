@@ -29,7 +29,7 @@
 +         var created:HitBoxAnimation = null;
 @@ 44 0 da39a3ee5e6b4b0d 1
 +         registered = [];
-@@ 45 0 da39a3ee5e6b4b0d 8
+@@ 45 0 da39a3ee5e6b4b0d 9
 +         if(!tmpMC)
 =38
 +            if(Boolean(MenuController.debugConsole))
@@ -38,6 +38,7 @@
 =56
 +            GameLog.write("[hitbox] getOrCreate id=" + linkageID + " mc=0");
 =40
++         Resource.suppressLoaderUncaught = true;
 @@ 48 2 8f9920b5e758b189 1
 +            try
 @@ 51 1 043cf7c837bf1056 10
@@ -75,7 +76,8 @@
 =95
 +                     if(false) GameLog.write("[hitbox] skip id=" + linkageID + " label=" + label.name + " frame=" + (i + 1) + " no-stance");
 =97
-@@ 59 0 da39a3ee5e6b4b0d 3
+@@ 59 0 da39a3ee5e6b4b0d 4
++         Resource.suppressLoaderUncaught = false;
 +         if(Boolean(tmpMC))
 =38
 =40

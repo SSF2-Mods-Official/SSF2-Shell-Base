@@ -485,6 +485,18 @@ package
 			{
 				info.previewCostume = int(data.previewCostume);
 			};
+			if (data.requiredCharacters is Array && (data.requiredCharacters as Array).length > 0)
+			{
+				info.requiredCharacters = data.requiredCharacters;
+			};
+			if (data.requiredStages is Array && (data.requiredStages as Array).length > 0)
+			{
+				info.requiredStages = data.requiredStages;
+			};
+			if (data.dependencies is Array && (data.dependencies as Array).length > 0)
+			{
+				info.dependencies = data.dependencies;
+			};
 		}
 
 		private function copyProps(src:Object, dst:Object):void

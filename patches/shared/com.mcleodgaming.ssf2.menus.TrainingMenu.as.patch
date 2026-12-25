@@ -5,6 +5,14 @@
 +   import com.mcleodgaming.ssf2.enums.*;
 +   import com.mcleodgaming.ssf2.modhost.*;
 +   import flash.events.*;
+## override public function reset() : void
+## why: keep CurrentCharacterSelectMenu synced to TrainingMenu so StageSelect Back returns here
+@@ 18 0 da39a3ee5e6b4b0d 1
++         MenuController.CurrentCharacterSelectMenu = this;
+## override public function initMatch() : void
+## why: keep CurrentCharacterSelectMenu synced to TrainingMenu even if vsMenu was lazily touched
+@@ 57 0 da39a3ee5e6b4b0d 1
++         MenuController.CurrentCharacterSelectMenu = this;
 ## override public function backMain_CLICK(_:MouseEvent) : void
 ## why: rumble: stop menu vibration when leaving the menu
 @@ 64 0 da39a3ee5e6b4b0d 1

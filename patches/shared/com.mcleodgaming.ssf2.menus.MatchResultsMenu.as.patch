@@ -110,6 +110,8 @@
 =60
 =448
 =62
+@@ 576 1 c2acd4de14080e75 1
++         this.safeGotoPose(charAnim,animationToPlay);
 @@ 588 1 750cb49f42de0471 16
 +         if(!poseMC)
 =60
@@ -127,6 +129,8 @@
 =448
 =62
 +         var charMC:MovieClip = poseMC.addChild(_loc0_) as MovieClip;
+@@ 590 1 3d0e82407c82c8a7 1
++         this.safeGotoPose(charMC,animationToPlay);
 @@ 592 1 6fc8636da6f78387 12
 +         var _loc1_:MovieClip = ResourceManager.getLibraryMC(player.LinkageName);
 +         if(!_loc1_)
@@ -140,6 +144,8 @@
 =448
 =62
 +         var charShadow:MovieClip = poseMC.addChild(_loc1_) as MovieClip;
+@@ 599 1 7164ff523deb2379 1
++         this.safeGotoPose(charShadow,animationToPlay);
 ## private function displayMatchResults() : void
 ## why: Delay P5-P8 button by 2 seconds after skipLevel >= 1 (instant on skipLevel >= 2)
 @@ 650 0 da39a3ee5e6b4b0d 22
@@ -171,7 +177,37 @@
 @@ 732 1 f87946792cea792f 0
 @@ 743 0 da39a3ee5e6b4b0d 1
 +         this.syncResultsPage();
-@@ 744 0 da39a3ee5e6b4b0d 245
+@@ 744 0 da39a3ee5e6b4b0d 275
+=53
++
++      private function safeGotoPose(mc:MovieClip, label:String) : void
+=38
++         if(!mc)
+=60
+=448
+=62
++         var labels:Array = mc.currentLabels;
++         var hasTarget:Boolean = false;
++         var hasStand:Boolean = false;
++         for(var i:int = 0; Boolean(labels) && i < labels.length; i++)
+=60
++            if(labels[i].name == label)
+=66
++               hasTarget = true;
+=368
+=70
++            if(labels[i].name == "stand")
+=66
++               hasStand = true;
+=70
+=62
++         try
+=60
++            mc.gotoAndStop(hasTarget ? label : (hasStand ? "stand" : 1));
+=62
++         catch(poseErr:*)
+=60
+=62
 =53
 +
 +      private function ensureExtraResultsCards() : void

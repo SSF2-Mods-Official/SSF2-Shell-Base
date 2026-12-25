@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding ="utf-8"?>
+<swc xmlns="http://www.adobe.com/flash/swccatalog/9">
+  <versions>
+    <swc version="1.2" />
+    <flex version="4.16.1" build="20171115" minimumSupportedVersion="3.0.0" />
+  </versions>
+  <features>
+    <feature-script-deps />
+    <feature-files />
+  </features>
+  <libraries>
+    <library path="library.swf">
+      <script name="com/masterwex/ane/upscaler/Upscaler" mod="1798122758389" signatureChecksum="2503337600" >
+        <def id="com.masterwex.ane.upscaler:Upscaler" /> 
+        <dep id="Error" type="s" /> 
+        <dep id="flash.external:ExtensionContext" type="s" /> 
+        <dep id="Error" type="e" /> 
+        <dep id="flash.external:ExtensionContext" type="e" /> 
+        <dep id="Object" type="i" /> 
+        <dep id="AS3" type="n" /> 
+      </script>
+      <script name="_7f9a70f0b756dd1a44c29462efd310656ba7afbc1ea81d536cd04017cbd28f61_flash_display_Sprite" mod="1798122803642" signatureChecksum="4264852273" >
+        <def id="_7f9a70f0b756dd1a44c29462efd310656ba7afbc1ea81d536cd04017cbd28f61_flash_display_Sprite" /> 
+        <dep id="flash.system:Security" type="e" /> 
+        <dep id="flash.display:Sprite" type="i" /> 
+        <dep id="AS3" type="n" /> 
+      </script>
+      <digests>
+        <digest type="SHA-256" signed="false" value="2e3d8e76be6ae25eacb5e6ebd53db13a4eba716590e312d83b3b6ca18c4dc0d8"   />
+      </digests>
+    </library>
+  </libraries>
+  <files>
+  </files>
+</swc>

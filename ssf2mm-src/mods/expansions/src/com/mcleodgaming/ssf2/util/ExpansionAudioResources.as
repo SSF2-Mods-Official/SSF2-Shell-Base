@@ -263,7 +263,7 @@ package com.mcleodgaming.ssf2.util
                   {
                   }
                }
-               else if(ext == "swf")
+               else if(ext == "swf" || ext == "ssf")
                {
                   try
                   {
@@ -274,6 +274,14 @@ package com.mcleodgaming.ssf2.util
                      ss.close();
                      if(sbytes.length >= 8)
                      {
+                        // Unwrap zlib-compressed .ssf container to plain SWF bytes if needed
+                        if(!(sbytes[0] == 0x46 && sbytes[1] == 0x57 && sbytes[2] == 0x53)
+                           && !(sbytes[0] == 0x43 && sbytes[1] == 0x57 && sbytes[2] == 0x53)
+                           && !(sbytes[0] == 0x5A && sbytes[1] == 0x57 && sbytes[2] == 0x53))
+                        {
+                           try { sbytes.uncompress(); } catch(uncErr:*) {}
+                        }
+                        sbytes.position = 0;
                         var loader:Loader = new Loader();
                         m_packLoaders.push(loader);
                         pending.count = pending.count + 1;

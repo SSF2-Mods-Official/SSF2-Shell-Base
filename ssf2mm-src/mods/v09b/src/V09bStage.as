@@ -239,6 +239,40 @@ package
 				{
 				};
 			};
+			// Scope 0.9b DynamicPlatform -> MovingPlatform strictly to 0.9b stages so vanilla stages
+			// with dormant leftover DynamicPlatform symbols (e.g. theworldthatneverwas) stay untouched.
+			rewriteDynamicPlatforms(clip);
+		}
+
+		private static function rewriteDynamicPlatforms(root:MovieClip):void
+		{
+			if (!root) return;
+			var mpCls:Class = EngineRefs.ssf2("platforms.MovingPlatform") as Class;
+			if (!mpCls) return;
+			var terrain:* = ("terrain" in root) ? root["terrain"] : root.getChildByName("terrain");
+			if (!terrain) return;
+			rewriteDynamicPlatformsWalk(terrain, mpCls);
+		}
+
+		private static function rewriteDynamicPlatformsWalk(obj:*, mpCls:Class):void
+		{
+			if (!obj) return;
+			try
+			{
+				if (("className" in obj) && obj.className == "DynamicPlatform")
+				{
+					obj.className = mpCls;
+				}
+			}
+			catch (e:*) {}
+			if ("numChildren" in obj)
+			{
+				var n:int = int(obj.numChildren);
+				for (var i:int = 0; i < n; i++)
+				{
+					try { rewriteDynamicPlatformsWalk(obj.getChildAt(i), mpCls); } catch (e2:*) {}
+				}
+			}
 		}
 
 		/** The current match's embedded song, or null when that stage has none. */

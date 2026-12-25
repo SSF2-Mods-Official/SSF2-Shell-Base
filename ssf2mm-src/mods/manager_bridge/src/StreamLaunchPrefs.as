@@ -69,6 +69,30 @@ package
 				data = JsonFile.read(file);
 				if (!data)
 				{
+					// Fresh Shell install with no boot.json yet: default to Random Pool (stock + bundled intros)
+					var defCustoms:Array = [];
+					try
+					{
+						var introDir:File = File.applicationDirectory.resolvePath("expansions/intros");
+						if (introDir && introDir.exists && introDir.isDirectory)
+						{
+							var listing:Array = introDir.getDirectoryListing();
+							for (var ii:int = 0; ii < listing.length; ii++)
+							{
+								var f:File = listing[ii] as File;
+								if (!f || f.isDirectory) continue;
+								var fn:String = f.name.toLowerCase();
+								if (fn.length > 4 && (fn.substr(fn.length - 4) == ".flv" || fn.substr(fn.length - 4) == ".mp4"))
+								{
+									var stem:String = f.name.substr(0, f.name.length - 4);
+									defCustoms.push({"id": stem, "path": f.nativePath, "label": stem});
+								};
+							};
+						};
+					}
+					catch (scanErr:*) {}
+					core.m_bootIntro = "random";
+					core.m_randomPool = core.attractCtl.buildRandomPoolFromBootData({"customs": defCustoms});
 					return;
 				};
 				if (data.bootIntro)
@@ -102,11 +126,35 @@ package
 				{
 					core.m_attractEnabled = Boolean(data.attract);
 				};
-				if (data.extract || softExtractJobPresent())
+				if (softExtractJobPresent())
 				{
 					core.m_bootIntro = "skip";
 					core.m_attractEnabled = false;
 					log("soft extract — intro=skip attract=0");
+				}
+				else if (data.extract)
+				{
+					// Interrupted soft-extract left extract=true/bootIntro=skip in boot.json without a live extract.json.
+					log("stale boot.json extract=true cleared");
+					delete data.extract;
+					if (core.m_bootIntro == "skip")
+					{
+						core.m_bootIntro = "default";
+						data.bootIntro = "default";
+					};
+					if (!core.m_attractEnabled)
+					{
+						core.m_attractEnabled = true;
+						data.attractMode = true;
+					};
+					try
+					{
+						var bootOut:File = new File(file.nativePath);
+						JsonFile.write(bootOut, data, true);
+					}
+					catch (bootClrErr:*)
+					{
+					};
 				};
 				log("boot.json intro=" + core.m_bootIntro + " path=" + (core.m_bootIntroPath || "(none)")
 					+ " pool=" + (core.m_randomPool ? core.m_randomPool.length : 0)
@@ -122,10 +170,29 @@ package
 		private function softExtractJobPresent():Boolean
 		{
 			var file:File;
+			var doneFile:File;
+			var ageMs:Number;
 			try
 			{
 				file = File.applicationDirectory.resolvePath("expansions/state/extract.json");
-				return Boolean(file && file.exists);
+				if (!file || !file.exists)
+				{
+					return false;
+				};
+				doneFile = File.applicationDirectory.resolvePath("expansions/state/extract.done");
+				if (doneFile && doneFile.exists)
+				{
+					return false;
+				};
+				if (file.modificationDate)
+				{
+					ageMs = new Date().time - file.modificationDate.time;
+					if (ageMs > 90000)
+					{
+						return false;
+					};
+				};
+				return true;
 			}
 			catch (e:*)
 			{

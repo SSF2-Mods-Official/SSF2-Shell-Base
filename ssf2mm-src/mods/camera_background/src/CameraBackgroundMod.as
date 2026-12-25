@@ -30,6 +30,7 @@ package
 		private var m_awaitingBgPick:Boolean;
 		/** Stage id whose library was used as an overlay last match. */
 		internal var m_lastOverlayId:String;
+		internal var m_fullStage:Boolean;
 		private var m_overlay:CameraBgOverlay;
 		private var m_songHoldId:String;
 		private var m_songHoldAt:int;
@@ -69,6 +70,7 @@ package
 			host.addEventListener("camera_background.beginPick", onBeginPickEvent);
 			host.addEventListener("camera_background.cancelPick", onCancelPickEvent);
 			host.addEventListener("camera_background.useSpace", onUseSpace);
+			host.addEventListener("camera_background.setFullStage", onSetFullStage);
 			registerMenu();
 		}
 
@@ -94,6 +96,7 @@ package
 					m_host["removeEventListener"]("camera_background.beginPick", onBeginPickEvent);
 					m_host["removeEventListener"]("camera_background.cancelPick", onCancelPickEvent);
 					m_host["removeEventListener"]("camera_background.useSpace", onUseSpace);
+					m_host["removeEventListener"]("camera_background.setFullStage", onSetFullStage);
 					m_host.emit("mod_menu.unregister", {"id": "camera_background"});
 				}
 				catch (err:*)
@@ -151,6 +154,19 @@ package
 			{
 			};
 			return (false);
+		}
+
+		private function onSetFullStage(e:*):void
+		{
+			var data:Object = (e && e.data) ? e.data : null;
+			m_fullStage = Boolean(data && data.full);
+			try
+			{
+				if (m_host && m_host.setSessionFlag is Function)
+					m_host.setSessionFlag("camera_background.fullStage", m_fullStage);
+			}
+			catch (err:*) {}
+			EngineRefs.gameLog("[camera_background] setFullStage=" + m_fullStage);
 		}
 
 		private function onBeginPickEvent(e:*):void

@@ -174,6 +174,14 @@ package com.mcleodgaming.ssf2.util
       {
          var redirected:String = null;
          var donorClip:MovieClip = null;
+         if(ModHost.hasPatch("perhaps_sandbag.overrideLibraryMC"))
+         {
+            donorClip = ModHost.applyPatch("perhaps_sandbag.overrideLibraryMC",[mcName],null) as MovieClip;
+            if(Boolean(donorClip))
+            {
+               return donorClip;
+            }
+         }
          if(!s_oldAssetResolving[mcName])
          {
             redirected = oldAssetLibraryName(mcName);

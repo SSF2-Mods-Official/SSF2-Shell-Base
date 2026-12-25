@@ -68,6 +68,8 @@ package
 			mod.m_bgBtn = makeBarButton("SET STAGE BG", onBgButtonClick, 108);
 			mod.m_spaceBtn = makeBarButton("SPACE BG", onSpaceButtonClick);
 			mod.m_mediaBtn = makeBarButton("MEDIA", onMediaButtonClick, 76);
+			mod.m_bgModePill = makeBarButton("CAM BG", onBgModePillClick, BAR_W * 2 + 6);
+			mod.m_bgModePill.name = "bgModePill";
 			try
 			{
 				sub.addChild(mod.m_pageBtn);
@@ -85,6 +87,7 @@ package
 				sub.addChild(mod.m_bgBtn);
 				sub.addChild(mod.m_spaceBtn);
 				sub.addChild(mod.m_mediaBtn);
+				sub.addChild(mod.m_bgModePill);
 			}
 			catch (addErr:*)
 			{
@@ -106,6 +109,7 @@ package
 			mod.m_layout.hookSssHandClip(mod.m_bgBtn);
 			mod.m_layout.hookSssHandClip(mod.m_spaceBtn);
 			mod.m_layout.hookSssHandClip(mod.m_mediaBtn);
+			mod.m_layout.hookSssHandClip(mod.m_bgModePill);
 		}
 
 		internal function makeBarButton(label:String, click:Function, w:int = 0):Sprite
@@ -128,7 +132,7 @@ package
 			var w:Number;
 			var h:Number;
 			var color:uint;
-			if (!btn || btn.name == "modePill")
+			if (!btn || btn.name == "modePill" || btn.name == "bgModePill")
 			{
 				return (btn);
 			};
@@ -216,6 +220,19 @@ package
 				paint(mod.m_mediaBtn, false);
 			};
 			placeMenuBgButtons(clusterY);
+			if (mod.m_bgModePill)
+			{
+				var showPill:Boolean = !mod.m_editing && (mod.m_bgPicking || mod.m_menuBg);
+				mod.m_bgModePill.visible = showPill;
+				if (showPill)
+				{
+					mod.m_bgModePill.y = clusterY;
+					mod.m_bgModePill.x = mod.m_menuBg
+						? (mod.m_defaultBtn ? mod.m_defaultBtn.x + BAR_W + 8 : leftClusterX() + 260)
+						: (mod.m_mediaBtn ? mod.m_mediaBtn.x + 76 + 8 : leftClusterX() + 260);
+					EditBar.paintPillCustom(mod.m_bgModePill, isFullStageBgMode(), BAR_W * 2 + 6, BAR_H, "CAM BG", "FULL STAGE");
+				};
+			};
 			layoutPageArrows(clusterY);
 			if (mod.m_sortBtn)
 			{
@@ -345,7 +362,7 @@ package
 			var i:int;
 			var ch:DisplayObject;
 			var tf:TextField;
-			if (!mc || mc == mod.m_editBtn || mc == mod.m_backBtn || mc == mod.m_pagePrev || mc == mod.m_pageNext || mc == mod.m_pageLabel || mc == mod.m_bgBtn || mc == mod.m_spaceBtn || mc == mod.m_mediaBtn || mc == mod.m_sortBtn || mc == mod.m_removeBtn || mc == mod.m_restoreBtn || mc == mod.m_addBtn || mc == mod.m_pageBtn || mc == mod.m_confirmBtn || mc == mod.m_removeAllBtn)
+			if (!mc || mc == mod.m_editBtn || mc == mod.m_backBtn || mc == mod.m_pagePrev || mc == mod.m_pageNext || mc == mod.m_pageLabel || mc == mod.m_bgBtn || mc == mod.m_spaceBtn || mc == mod.m_mediaBtn || mc == mod.m_bgModePill || mc == mod.m_sortBtn || mc == mod.m_removeBtn || mc == mod.m_restoreBtn || mc == mod.m_addBtn || mc == mod.m_pageBtn || mc == mod.m_confirmBtn || mc == mod.m_removeAllBtn)
 			{
 				return (false);
 			};
@@ -406,6 +423,7 @@ package
 			detachBarButton(mod.m_bgBtn, onBgButtonClick);
 			detachBarButton(mod.m_spaceBtn, onSpaceButtonClick);
 			detachBarButton(mod.m_mediaBtn, onMediaButtonClick);
+			detachBarButton(mod.m_bgModePill, onBgModePillClick);
 			detachBarButton(mod.m_sortBtn, onSortButtonClick);
 			detachBarButton(mod.m_removeBtn, onRemoveButtonClick);
 			detachBarButton(mod.m_restoreBtn, onRestoreClick);
@@ -421,6 +439,7 @@ package
 			mod.m_bgBtn = null;
 			mod.m_spaceBtn = null;
 			mod.m_mediaBtn = null;
+			mod.m_bgModePill = null;
 			mod.m_sortBtn = null;
 			mod.m_removeBtn = null;
 			mod.m_restoreBtn = null;
@@ -816,6 +835,53 @@ package
 			};
 		}
 
+		private function isFullStageBgMode():Boolean
+		{
+			try
+			{
+				if (mod.m_host && mod.m_host.getSessionFlag is Function)
+				{
+					var key:String = mod.m_menuBg ? "menu_background.fullStage" : "camera_background.fullStage";
+					return Boolean(mod.m_host.getSessionFlag(key, false));
+				};
+			}
+			catch (err:*)
+			{
+			};
+			return false;
+		}
+
+		private function onBgModePillClick(e:MouseEvent):void
+		{
+			e.stopPropagation();
+			var next:Boolean = !isFullStageBgMode();
+			try
+			{
+				if (mod.m_host)
+				{
+					if (mod.m_menuBg)
+					{
+						if (mod.m_host.setSessionFlag is Function)
+							mod.m_host.setSessionFlag("menu_background.fullStage", next);
+						mod.m_host.emit("menu_background.setFullStage", {"full": next});
+					}
+					else
+					{
+						if (mod.m_host.setSessionFlag is Function)
+							mod.m_host.setSessionFlag("camera_background.fullStage", next);
+						mod.m_host.emit("camera_background.setFullStage", {"full": next});
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			if (mod.m_bgModePill)
+			{
+				EditBar.paintPillCustom(mod.m_bgModePill, next, BAR_W * 2 + 6, BAR_H, "CAM BG", "FULL STAGE");
+			};
+		}
+
 		private function onUploadClick(e:MouseEvent):void
 		{
 			e.stopPropagation();
@@ -837,7 +903,7 @@ package
 		private function layoutPageArrows(y:Number):void
 		{
 			var show:Boolean;
-			show = !mod.m_editing;
+			show = !mod.m_editing && !mod.m_bgPicking;
 			if (mod.m_pagePrev)
 			{
 				mod.m_pagePrev.x = pageRowX();

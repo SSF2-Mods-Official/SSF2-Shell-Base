@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "source-path": ["src", ".."],
+    "output": "../../../shell/data/ssf2mm/stadium_tv.swf",
+    "target-player": "32.0",
+    "swf-version": 44,
+    "optimize": true,
+    "debug": false,
+    "warnings": true
+  },
+  "mainClass": "StadiumTvMod",
+  "config": "air"
+}

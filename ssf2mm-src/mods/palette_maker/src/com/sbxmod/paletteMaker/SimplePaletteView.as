@@ -40,6 +40,7 @@ package com.sbxmod.paletteMaker
 	import flash.utils.getTimer;
 	import flash.utils.setTimeout;
 	import __AS3__.vec.Vector;
+	import com.mcleodgaming.ssf2.util.TextureMaskRuntime;
 	import ssf2mm.shared.HsvWheel;
 
 	/**
@@ -70,13 +71,17 @@ package com.sbxmod.paletteMaker
 		private var m_multiGroupMode:Boolean = false;
 		private var m_selectedGroups:Dictionary = new Dictionary(); // groupIdx -> true
 		private var m_scrollOffset:int = 0;
-		private var m_sliderMode:String = "rgb"; // "rgb" | "hsv"
+		private static var s_lastSliderMode:String = "rgb"; // persists RGB/HSV across linked character tab switches
+		private var m_sliderMode:String = s_lastSliderMode; // "rgb" | "hsv"
 		private var m_checkerOn:Boolean = false;
 		private var m_flashIdx:int = -1;
 		private var m_flashRgbSet:Dictionary = null;
 		private var m_flashTimer:uint = 0;
 		private var m_baseTemplate:Object = null;
 		private var m_loadedFilterProps:Object = null;
+		private var m_textureMasks:Array = [];
+		private var m_imageMaskPopup:Sprite = null;
+		private var m_wheelBorderTarget:Object = null;
 
 		// Palette Mode & New Group state
 		private var m_paletteMode:Boolean = false;
@@ -178,7 +183,8 @@ package com.sbxmod.paletteMaker
 		private var m_fxPreviewCache:Object = {}; // linkage -> BitmapData or false
 		private var m_fxPreviewBitmaps:Array = []; // active Bitmap previews when an FX group is selected
 		private var m_showingFxPreviewIdx:int = -1;
-		private static var s_uniqueSpriteCache:Object = {}; // statsName -> Array of { bd:BitmapData, label:String, hidden:Boolean }
+		private static var s_uniqueSpriteCache:Object = {}; // statsName -> Array of { bd:BitmapData, label:String, hidden:Boolean, extra:Boolean, big:Boolean, wide:Boolean }
+		private static var s_paSrcCache:Object = {}; // statsName -> { paBd:BitmapData, overlayBd:BitmapData }
 
 		// Layers
 		private var m_bgLayer:Sprite;
@@ -301,7 +307,7 @@ package com.sbxmod.paletteMaker
 			super();
 			m_w = Ssf2.Main.Width;
 			m_h = Ssf2.Main.Height;
-			m_statsName = statsName ? statsName.toLowerCase() : "mario";
+			m_statsName = SimplePaletteData.canonicalStatsName(statsName);
 			SimplePaletteData.lastCharacter = m_statsName;
 			m_onExit = onExit;
 			m_theme = SimplePaletteData.getCurrentTheme(m_statsName);
@@ -573,7 +579,7 @@ package com.sbxmod.paletteMaker
 		private function loadStageBackgroundAndMusic(playMusic:Boolean):void
 		{
 			var stageId:String = SimplePaletteData.getStageForCharacter(m_statsName);
-			if (!stageId || stageId.length == 0) stageId = "restarea";
+			if (!stageId || stageId.length == 0) stageId = "waitingroom";
 			m_stageLoadGen++;
 			var gen:int = m_stageLoadGen;
 
@@ -1573,7 +1579,7 @@ package com.sbxmod.paletteMaker
 		private function loadFighterAndStageResources(playMusic:Boolean):void
 		{
 			var stageId:String = SimplePaletteData.getStageForCharacter(m_statsName);
-			if (!stageId || stageId.length == 0) stageId = "restarea";
+			if (!stageId || stageId.length == 0) stageId = "waitingroom";
 			m_stageLoadGen++;
 			var gen:int = m_stageLoadGen;
 
@@ -1581,15 +1587,19 @@ package com.sbxmod.paletteMaker
 			var swfOwner:String = PaletteMakerUtils.getUniqueSpriteScanStatsName(m_statsName);
 			if (!swfOwner || swfOwner.length == 0) swfOwner = m_statsName;
 			var charIds:Array = PaletteMakerUtils.toCharacterResourceIds([swfOwner]);
+			var hasSessionCache:Boolean = Boolean(s_paSrcCache[m_statsName] && (s_uniqueSpriteCache[m_statsName] is Array));
 			var needChar:Boolean = false;
-			try
+			if (!hasSessionCache)
 			{
-				var cRes:* = PaletteMakerUtils.getCharacterResource(swfOwner, true);
-				if (!cRes) needChar = true;
-			}
-			catch (cErr:*)
-			{
-				needChar = true;
+				try
+				{
+					var cRes:* = PaletteMakerUtils.getCharacterResource(swfOwner, true);
+					if (!cRes) needChar = true;
+				}
+				catch (cErr:*)
+				{
+					needChar = true;
+				};
 			};
 			if (needChar && charIds)
 			{
@@ -1684,7 +1694,17 @@ package com.sbxmod.paletteMaker
 			applySameDefaultForSelected();
 			ensureLiveColorsInGroups();
 
-			// 1. Grab live Portrait / PA directly from the loaded SWF (classic_trophy -> expansion portrait -> charselect)
+			// 1. Grab live Portrait / PA (from session cache first, otherwise from the loaded SWF)
+			var cachedPa:Object = s_paSrcCache[m_statsName];
+			if (cachedPa && cachedPa.paBd is BitmapData)
+			{
+				if (m_paOverlayBd) { m_paOverlayBd.dispose(); m_paOverlayBd = null; };
+				if (m_paSrcBd) { m_paSrcBd.dispose(); m_paSrcBd = null; };
+				m_paSrcBd = (cachedPa.paBd as BitmapData).clone();
+				if (cachedPa.overlayBd is BitmapData) m_paOverlayBd = (cachedPa.overlayBd as BitmapData).clone();
+			}
+			else
+			{
 			var paMc:DisplayObject = null;
 			if (m_statsName == "gigabowser")
 			{
@@ -1693,9 +1713,11 @@ package com.sbxmod.paletteMaker
 				if (!paMc) { try { paMc = Ssf2.ResourceManager.getLibraryMC("gigabowser_classic_trophy"); } catch (eg2:*) {}; };
 				if (!paMc) { try { paMc = Ssf2.ResourceManager.getLibraryMC("giga_bowser"); } catch (eg3:*) {}; };
 			};
+			var paFromExpansion:Boolean = false;
 			if (!paMc)
 			{
 				try { paMc = Ssf2.ResourceManager.getExpansionPortraitMC(m_statsName, Ssf2.ResourceManager.ALIGN_BOTTOM); } catch (e0:*) {};
+				if (paMc) paFromExpansion = true;
 			};
 			if (!paMc)
 			{
@@ -1765,18 +1787,45 @@ package com.sbxmod.paletteMaker
 				}
 				else if (!m_paSrcBd)
 				{
-					m_paSrcBd = rasterizeDisplayObjectTight(paMc);
+					// For expansion portraits (wrapped charselect.png Bitmap scaled to CSS box), extract the unscaled BitmapData directly so fractional scaling never corrupts palette RGBs!
+					if (paFromExpansion)
+					{
+						var rawExpBd:BitmapData = extractSingleBitmapData(paMc);
+						if (rawExpBd)
+						{
+							m_paSrcBd = ColorSheetIO.cropOpaque(rawExpBd);
+							if (m_paSrcBd === rawExpBd) m_paSrcBd = rawExpBd.clone();
+						};
+					};
+					if (!m_paSrcBd)
+					{
+						m_paSrcBd = rasterizeDisplayObjectTight(paMc);
+					};
 				};
+			};
+			if (m_paSrcBd)
+			{
+				s_paSrcCache[m_statsName] = {
+					paBd: m_paSrcBd.clone(),
+					overlayBd: (m_paOverlayBd ? m_paOverlayBd.clone() : null)
+				};
+			};
 			};
 
 			if (m_paSrcBd)
 			{
 				mountLivePaBitmap();
-				composeLiveSheetFromBitmaps();
-				renderRecoloredSprites();
 			};
 
-			// 2. Check curated live-SWF sprite manifest first (0ms instant, 100% live from SWF, zero scanning!)
+			// 2. Session cache first (0ms instant on every revisit for both vanilla & expansion fighters!)
+			if (s_uniqueSpriteCache[m_statsName] is Array)
+			{
+				hideScanBadge();
+				applyCachedUniqueSprites(s_uniqueSpriteCache[m_statsName] as Array);
+				return;
+			};
+
+			// 3. Curated live-SWF sprite manifest (0ms instant, 100% live from SWF, zero scanning!)
 			var curatedSpecs:Array = SimplePaletteData.getCuratedSpritesForCharacter(m_statsName);
 			if (curatedSpecs && curatedSpecs.length > 0)
 			{
@@ -1785,12 +1834,11 @@ package com.sbxmod.paletteMaker
 				return;
 			};
 
-			// 3. Fallback: session cache or direct Character-MC scan for uncurated fighters
-			if (s_uniqueSpriteCache[m_statsName] is Array)
+			// 4. Async fallback: render PA immediately while direct Character-MC scan runs
+			if (m_paSrcBd)
 			{
-				hideScanBadge();
-				applyCachedUniqueSprites(s_uniqueSpriteCache[m_statsName] as Array);
-				return;
+				composeLiveSheetFromBitmaps();
+				renderRecoloredSprites();
 			};
 			startDirectCharacterMcScan();
 		}
@@ -1836,7 +1884,16 @@ package com.sbxmod.paletteMaker
 						if (stkMc)
 						{
 							try { Ssf2.Utils.removeActionScriptDeep(stkMc, 6); stkMc.stop(); stkMc.gotoAndStop(1); } catch (stkErr:*) {};
-							bd = rasterizeDisplayObjectTight(stkMc);
+							var rawStkBd:BitmapData = extractSingleBitmapData(stkMc);
+							if (rawStkBd)
+							{
+								bd = ColorSheetIO.cropOpaque(rawStkBd);
+								if (bd === rawStkBd) bd = rawStkBd.clone();
+							}
+							else
+							{
+								bd = rasterizeDisplayObjectTight(stkMc);
+							};
 						};
 					}
 					catch (stkE:*)
@@ -1884,6 +1941,26 @@ package com.sbxmod.paletteMaker
 				});
 			};
 
+			if (m_liveUniqueRaw.length > 0)
+			{
+				var curatedCache:Array = [];
+				for (var ck:int = 0; ck < m_liveUniqueRaw.length; ck++)
+				{
+					var ce:Object = m_liveUniqueRaw[ck];
+					if (ce && ce.srcBd is BitmapData)
+					{
+						curatedCache.push({
+							bd: (ce.srcBd as BitmapData).clone(),
+							hidden: Boolean(ce.hidden),
+							extra: Boolean(ce.extra),
+							big: Boolean(ce.big),
+							wide: Boolean(ce.wide),
+							label: String(ce.label || "")
+						});
+					};
+				};
+				if (curatedCache.length > 0) s_uniqueSpriteCache[m_statsName] = curatedCache;
+			};
 			composeLiveSheetFromBitmaps();
 			rebuildUniqueDisplayBitmaps();
 			renderRecoloredSprites();
@@ -1941,6 +2018,12 @@ package com.sbxmod.paletteMaker
 					catch (mErr2:*)
 					{
 					};
+					var rawMcBd:BitmapData = extractSingleBitmapData(mc);
+					if (rawMcBd)
+					{
+						var tightMcBd:BitmapData = ColorSheetIO.cropOpaque(rawMcBd);
+						return (tightMcBd === rawMcBd) ? rawMcBd.clone() : tightMcBd;
+					};
 					return rasterizeDisplayObjectTight(mc);
 				};
 			}
@@ -1965,6 +2048,9 @@ package com.sbxmod.paletteMaker
 					m_liveUniqueRaw.push({
 						srcBd: (item.bd as BitmapData).clone(),
 						hidden: Boolean(item.hidden),
+						extra: Boolean(item.extra),
+						big: Boolean(item.big),
+						wide: Boolean(item.wide),
 						label: String(item.label || ("SPRITE " + (i + 1)))
 					});
 				};
@@ -1977,24 +2063,23 @@ package com.sbxmod.paletteMaker
 		private function startDirectCharacterMcScan():void
 		{
 			stopLiveUniqueScan();
-			if (!m_paSrcBd)
-			{
-				hideScanBadge();
-				return;
-			};
 
 			// Build target palette set (24-bit RGB) and PA color set (already visible on PA)
+			var hasPalFilter:Boolean = (m_allPaletteColors.length > 0);
 			var palSet:Dictionary = new Dictionary();
 			for (var pi:int = 0; pi < m_allPaletteColors.length; pi++)
 			{
 				palSet[uint(m_allPaletteColors[pi]) & 0x00FFFFFF] = true;
 			};
 			var paColors:Dictionary = new Dictionary();
-			var paVec:Vector.<uint> = m_paSrcBd.getVector(m_paSrcBd.rect);
-			for (var pv:int = 0; pv < paVec.length; pv++)
+			if (m_paSrcBd)
 			{
-				var px:uint = paVec[pv];
-				if ((px >>> 24) > 0) paColors[px & 0x00FFFFFF] = true;
+				var paVec:Vector.<uint> = m_paSrcBd.getVector(m_paSrcBd.rect);
+				for (var pv:int = 0; pv < paVec.length; pv++)
+				{
+					var px:uint = paVec[pv];
+					if ((px >>> 24) > 0) paColors[px & 0x00FFFFFF] = true;
+				};
 			};
 
 			// Resolve the fighter's main character MovieClip (e.g. charStats.LinkageID == "Mario") + stock icon + projectiles
@@ -2146,18 +2231,30 @@ package com.sbxmod.paletteMaker
 						var p:uint = vec[vi];
 						if ((p >>> 24) == 0) continue;
 						var rgb:uint = p & 0x00FFFFFF;
-						if (palSet[rgb] && !paColors[rgb] && !nonPaSeen[rgb])
+						if (hasPalFilter)
 						{
-							nonPaSeen[rgb] = true;
-							nonPa.push(rgb);
-							if (neededColors[rgb] && !foundInScan[rgb])
+							if (palSet[rgb] && !paColors[rgb] && !nonPaSeen[rgb])
 							{
-								foundInScan[rgb] = true;
-								foundCount++;
+								nonPaSeen[rgb] = true;
+								nonPa.push(rgb);
+								if (neededColors[rgb] && !foundInScan[rgb])
+								{
+									foundInScan[rgb] = true;
+									foundCount++;
+								};
+							};
+						}
+						else
+						{
+							if (!nonPaSeen[rgb])
+							{
+								nonPaSeen[rgb] = true;
+								nonPa.push(rgb);
+								if (nonPa.length > 96) break;
 							};
 						};
 					};
-					if (nonPa.length > 0)
+					if (nonPa.length > 0 && (hasPalFilter || nonPa.length <= 96))
 					{
 						candidates.push({
 							bd: bd,
@@ -2298,12 +2395,42 @@ package com.sbxmod.paletteMaker
 				});
 			};
 			s_uniqueSpriteCache[m_statsName] = cacheCopy;
+			if (SimplePaletteData.isExpansionCharacter(m_statsName) && selected.length > 0)
+			{
+				var persistedSpecs:Array = [];
+				var seenPersisted:Object = {};
+				for (var psi:int = 0; psi < selected.length; psi++)
+				{
+					var pLid:String = String(selected[psi].label || "");
+					if (!pLid || seenPersisted[pLid]) continue;
+					seenPersisted[pLid] = true;
+					persistedSpecs.push({ id: pLid, always: true, hidden: Boolean(selected[psi].hidden) });
+				};
+				if (persistedSpecs.length > 0)
+				{
+					SimplePaletteData.saveExpansionScannedSprites(m_statsName, persistedSpecs);
+				};
+			};
 
 			applyCachedUniqueSprites(cacheCopy);
+			ensureLiveColorsInGroups();
 			Ssf2.gameLog("[SimplePaletteView] direct mc scan stats=" + m_statsName
 				+ " cands=" + candidates.length
 				+ " selected=" + selected.length
 				+ " shown=" + m_uniqueBitmaps.length);
+		}
+
+		private function extractSingleBitmapData(node:DisplayObject, depth:int = 4):BitmapData
+		{
+			if (!node || depth < 0) return null;
+			if (node is Bitmap)
+			{
+				var bd:BitmapData = (node as Bitmap).bitmapData;
+				return (bd && bd.width > 1 && bd.height > 1) ? bd : null;
+			};
+			var doc:DisplayObjectContainer = node as DisplayObjectContainer;
+			if (!doc || doc.numChildren != 1) return null;
+			return extractSingleBitmapData(doc.getChildAt(0), depth - 1);
 		}
 
 		private function rasterizeDisplayObjectTight(obj:DisplayObject):BitmapData
@@ -2406,6 +2533,26 @@ package com.sbxmod.paletteMaker
 				};
 			};
 
+			if (m_liveUniqueRaw.length > 0)
+			{
+				var curatedCache:Array = [];
+				for (var ck:int = 0; ck < m_liveUniqueRaw.length; ck++)
+				{
+					var ce:Object = m_liveUniqueRaw[ck];
+					if (ce && ce.srcBd is BitmapData)
+					{
+						curatedCache.push({
+							bd: (ce.srcBd as BitmapData).clone(),
+							hidden: Boolean(ce.hidden),
+							extra: Boolean(ce.extra),
+							big: Boolean(ce.big),
+							wide: Boolean(ce.wide),
+							label: String(ce.label || "")
+						});
+					};
+				};
+				if (curatedCache.length > 0) s_uniqueSpriteCache[m_statsName] = curatedCache;
+			};
 			composeLiveSheetFromBitmaps();
 			rebuildUniqueDisplayBitmaps();
 			renderRecoloredSprites();
@@ -3184,13 +3331,40 @@ package com.sbxmod.paletteMaker
 		/** Ensure all live SWF base colors exist in m_groups & m_allPaletteColors (handles Marth, Giga Bowser, & SWF updates). */
 		private function ensureLiveColorsInGroups():void
 		{
-			if (!m_baseTemplate) return;
 			var liveColors:Array = [];
 			var liveSeen:Dictionary = new Dictionary();
 			var defMap:Dictionary = new Dictionary();
 			var blocks:Array = [];
-			if (m_baseTemplate.paletteSwap) blocks.push(m_baseTemplate.paletteSwap);
-			if (m_baseTemplate.paletteSwapPA) blocks.push(m_baseTemplate.paletteSwapPA);
+			if (m_baseTemplate)
+			{
+				if (m_baseTemplate.paletteSwap) blocks.push(m_baseTemplate.paletteSwap);
+				if (m_baseTemplate.paletteSwapPA) blocks.push(m_baseTemplate.paletteSwapPA);
+			};
+			// Also check any costume in ResourceManager that has paletteSwap data (e.g. expansions whose slot 0 is filter-only)
+			if (blocks.length == 0)
+			{
+				try
+				{
+					var allCostumes:Array = Ssf2.ResourceManager.getAllCostumes(m_statsName, null, true) as Array;
+					if (allCostumes)
+					{
+						for (var ac:int = 0; ac < allCostumes.length; ac++)
+						{
+							var co:Object = allCostumes[ac];
+							if (!co) continue;
+							if (co.paletteSwap && co.paletteSwap.colors is Array && (co.paletteSwap.colors as Array).length > 0)
+							{
+								blocks.push(co.paletteSwap);
+								if (co.paletteSwapPA && co.paletteSwapPA.colors is Array) blocks.push(co.paletteSwapPA);
+								break;
+							};
+						};
+					};
+				}
+				catch (acErr:*)
+				{
+				};
+			};
 			for (var b:int = 0; b < blocks.length; b++)
 			{
 				var blk:Object = blocks[b];
@@ -3209,6 +3383,51 @@ package com.sbxmod.paletteMaker
 					{
 						defMap[rgb] = uint(reps[i]) & 0x00FFFFFF;
 					};
+				};
+			};
+			// Fallback for filter-only / no-paletteSwap characters (e.g. Command Bag, Milk Bag):
+			// extract unique opaque RGB colors directly from the character's live scanned sprites (and pixel-art PA if <= 96 colors).
+			if (liveColors.length == 0)
+			{
+				var collectFromBd:Function = function(srcBd:BitmapData, maxUnique:int):void
+				{
+					if (!srcBd || srcBd.width < 2 || srcBd.height < 2) return;
+					var v:Vector.<uint> = srcBd.getVector(srcBd.rect);
+					var localColors:Array = [];
+					var localSeen:Dictionary = new Dictionary();
+					for (var vi:int = 0; vi < v.length; vi++)
+					{
+						var p:uint = v[vi];
+						if (((p >>> 24) & 0xFF) < 128) continue;
+						var c:uint = p & 0x00FFFFFF;
+						if (!localSeen[c])
+						{
+							localSeen[c] = true;
+							localColors.push(c);
+							if (localColors.length > maxUnique) return;
+						};
+					};
+					for (var li:int = 0; li < localColors.length; li++)
+					{
+						var lc:uint = uint(localColors[li]);
+						if (!liveSeen[lc])
+						{
+							liveSeen[lc] = true;
+							liveColors.push(lc);
+							defMap[lc] = lc;
+						};
+					};
+				};
+				for (var ui:int = 0; ui < m_liveUniqueRaw.length; ui++)
+				{
+					if (m_liveUniqueRaw[ui] && m_liveUniqueRaw[ui].srcBd is BitmapData)
+					{
+						collectFromBd(m_liveUniqueRaw[ui].srcBd as BitmapData, 96);
+					};
+				};
+				if (m_paSrcBd)
+				{
+					collectFromBd(m_paSrcBd, 96);
 				};
 			};
 			if (liveColors.length == 0) return;
@@ -3263,9 +3482,18 @@ package com.sbxmod.paletteMaker
 				if (!covered[uint(liveColors[i])]) missing.push(uint(liveColors[i]));
 			};
 
-			// Only auto-bucket missing live colors if the fighter has NO curated groups at all
+			// Only auto-bucket missing live colors if the fighter has NO curated color groups yet
 			// (prevents phantom "Extra ..." groups for linked-form / unused SWF palette entries like Giga Bowser colors on Bowser)
-			if (missing.length > 0 && m_groups.length == 0)
+			var hasCuratedColorGroup:Boolean = false;
+			for (var hgi:int = 0; hgi < m_groups.length; hgi++)
+			{
+				if (m_groups[hgi] && !m_groups[hgi].isFxGroup && !m_groups[hgi].isAttackFx && m_groups[hgi].members is Array && (m_groups[hgi].members as Array).length > 0)
+				{
+					hasCuratedColorGroup = true;
+					break;
+				};
+			};
+			if (missing.length > 0 && !hasCuratedColorGroup)
 			{
 				// Auto-bucket missing colors by HSV family so even fighters without prebuilt JSON (Marth, Giga Bowser) get clean groups
 				var buckets:Object = {};
@@ -3315,9 +3543,44 @@ package com.sbxmod.paletteMaker
 						editOrder: 0
 					});
 				};
+				// Keep Attack FX group(s) at the very bottom after auto-bucketed color groups
+				var colorGroups:Array = [];
+				var colorStates:Array = [];
+				var fxGroups:Array = [];
+				var fxStates:Array = [];
+				for (var fi:int = 0; fi < m_groups.length; fi++)
+				{
+					if (m_groups[fi] && m_groups[fi].isFxGroup == true)
+					{
+						fxGroups.push(m_groups[fi]);
+						fxStates.push(fi < m_states.length ? m_states[fi] : { r: 255, g: 255, b: 255, a: 100, editOrder: 0 });
+					}
+					else
+					{
+						colorGroups.push(m_groups[fi]);
+						colorStates.push(fi < m_states.length ? m_states[fi] : { r: 255, g: 255, b: 255, a: 100, editOrder: 0 });
+					};
+				};
+				if (fxGroups.length > 0 && colorGroups.length > 0)
+				{
+					m_groups = colorGroups.concat(fxGroups);
+					m_states = colorStates.concat(fxStates);
+					m_selectedIdx = 0;
+				};
 				m_allPaletteColors = SimplePaletteData.getAllPaletteColors(m_groups);
+				if (!m_swatchOverrides) m_swatchOverrides = new Dictionary();
+				for (var oi:int = 0; oi < m_allPaletteColors.length; oi++)
+				{
+					var orgb:uint = uint(m_allPaletteColors[oi]) & 0x00FFFFFF;
+					if (m_swatchOverrides[orgb] === undefined)
+					{
+						var odef:uint = (defMap[orgb] !== undefined) ? uint(defMap[orgb]) : orgb;
+						m_swatchOverrides[orgb] = 0xFF000000 | odef;
+					};
+				};
 				syncSlidersFromSelected();
 				refreshRightPanel();
+				renderRecoloredSprites();
 			};
 		}
 
@@ -3379,6 +3642,29 @@ package com.sbxmod.paletteMaker
 					var c:Object = entry.crop;
 					entry.bd.fillRect(entry.bd.rect, 0x00000000);
 					entry.bd.copyPixels(m_outSheet, new Rectangle(c.x, c.y, c.w, c.h), zero);
+				};
+			};
+			if (m_textureMasks && m_textureMasks.length > 0)
+			{
+				var tmPal:Object = { "textureMasks": m_textureMasks };
+				if (m_paBd && m_paCrop)
+				{
+					var paSrc:BitmapData = new BitmapData(m_paCrop.w, m_paCrop.h, true, 0);
+					paSrc.copyPixels(m_srcSheet, new Rectangle(m_paCrop.x, m_paCrop.y, m_paCrop.w, m_paCrop.h), zero);
+					TextureMaskRuntime.applyToBitmapData(m_paBd, tmPal, paSrc);
+					paSrc.dispose();
+				};
+				for (i = 0; i < m_uniqueBitmaps.length; i++)
+				{
+					var uEntry:Object = m_uniqueBitmaps[i];
+					if (uEntry.bd && uEntry.crop)
+					{
+						var uc:Object = uEntry.crop;
+						var uSrc:BitmapData = new BitmapData(uc.w, uc.h, true, 0);
+						uSrc.copyPixels(m_srcSheet, new Rectangle(uc.x, uc.y, uc.w, uc.h), zero);
+						TextureMaskRuntime.applyToBitmapData(uEntry.bd, tmPal, uSrc);
+						uSrc.dispose();
+					};
 				};
 			};
 			if (m_fxPreviewBitmaps.length > 0) updateFxPreviewFilters();
@@ -3504,10 +3790,408 @@ package com.sbxmod.paletteMaker
 
 		private function addIsolateButton():void
 		{
+			if (!isSelectedGroupFx())
+			{
+				var activeMask:Object = findTextureMaskForActiveColors();
+				var maskLabel:String = activeMask ? "MASK*" : "MASK";
+				var maskBtn:Sprite = makeButton(maskLabel, 48, 16, activeMask ? m_theme.boxSel : m_theme.dark, 0xFFFFFF, activeMask ? 0xFFFFFF : m_theme.border, onTextureMaskClick);
+				maskBtn.x = IsolateFilter.BUTTON_X - 54;
+				maskBtn.y = 3;
+				m_activeSwatchStrip.addChild(maskBtn);
+			};
 			var isolateBtn:Sprite = makeButton(IsolateFilter.LABEL, IsolateFilter.BUTTON_W, 16, m_isolateOn ? m_theme.boxSel : m_theme.dark, 0xFFFFFF, m_isolateOn ? 0xFFFFFF : m_theme.border, onToggleIsolate);
 			isolateBtn.x = IsolateFilter.BUTTON_X;
 			isolateBtn.y = 3;
 			m_activeSwatchStrip.addChild(isolateBtn);
+		}
+
+		private function findTextureMaskIndexForRgbs(rgbs:Array):int
+		{
+			if (!m_textureMasks || m_textureMasks.length == 0) return -1;
+			if (!rgbs || rgbs.length == 0) return -1;
+			var activeSet:Object = {};
+			for (var i:int = 0; i < rgbs.length; i++)
+			{
+				activeSet[uint(rgbs[i]) & 0xFFFFFF] = true;
+			};
+			for (var mi:int = 0; mi < m_textureMasks.length; mi++)
+			{
+				var m:Object = m_textureMasks[mi];
+				if (!m || !(m.colors is Array)) continue;
+				var cols:Array = m.colors as Array;
+				for (var ci:int = 0; ci < cols.length; ci++)
+				{
+					var c24:uint = PaletteMakerUtils.coerceColorValue(cols[ci]) & 0xFFFFFF;
+					if (activeSet[c24]) return mi;
+				};
+			};
+			return -1;
+		}
+
+		private function findTextureMaskIndexForActiveColors():int
+		{
+			return findTextureMaskIndexForRgbs(activeMemberRgbs());
+		}
+
+		private function findTextureMaskForActiveColors():Object
+		{
+			var idx:int = findTextureMaskIndexForActiveColors();
+			return (idx >= 0 && m_textureMasks) ? m_textureMasks[idx] : null;
+		}
+
+		private function onTextureMaskClick(e:MouseEvent):void
+		{
+			var rgbs:Array = activeMemberRgbs();
+			if (!rgbs || rgbs.length == 0) return;
+			openImageMaskPopup(rgbs);
+		}
+
+		private function openImageMaskPopup(rgbs:Array):void
+		{
+			closeAllPopups();
+			// Clear (non-dimming) click-catcher so the sprite preview on the left stays 100% bright & unobstructed
+			var pop:Sprite = new Sprite();
+			var bg:Sprite = new Sprite();
+			bg.graphics.beginFill(0x000000, 0.001);
+			bg.graphics.drawRect(0, 0, m_w, m_h);
+			bg.graphics.endFill();
+			bg.addEventListener(MouseEvent.MOUSE_DOWN, function(ev:MouseEvent):void { ev.stopPropagation(); });
+			bg.addEventListener(MouseEvent.CLICK, function(ev:MouseEvent):void { closeAllPopups(); });
+			pop.addChild(bg);
+
+			var box:Sprite = createModalPanel(262, 236);
+			box.x = 372;
+			box.y = 36;
+			box.addEventListener(MouseEvent.MOUSE_DOWN, function(ev:MouseEvent):void { ev.stopPropagation(); });
+			box.addEventListener(MouseEvent.CLICK, function(ev:MouseEvent):void { ev.stopPropagation(); });
+			pop.addChild(box);
+			m_imageMaskPopup = pop;
+
+			var maskIdx:int = findTextureMaskIndexForRgbs(rgbs);
+			var mask:Object = (maskIdx >= 0 && m_textureMasks) ? m_textureMasks[maskIdx] : null;
+
+			var title:TextField = makeText("IMAGE MASK (" + rgbs.length + " COLORS)", 10, 0xFFFFFF, true, true);
+			title.x = 10; title.y = 8; box.addChild(title);
+
+			if (mask)
+			{
+				var isOn:Boolean = (mask.enabled !== false);
+				var btnToggleOn:Sprite = makeButton(isOn ? "ON" : "OFF", 36, 16, isOn ? 0x1E5E36 : 0x3A3F4B, 0xFFFFFF, isOn ? 0x6EE7A0 : m_theme.border, function(e:MouseEvent):void
+				{
+					pushUndoSnapshot();
+					mask.enabled = !(mask.enabled !== false);
+					refreshRightPanel();
+					renderRecoloredSprites();
+					saveCurrentAsTempDraft();
+					openImageMaskPopup(rgbs);
+				});
+				btnToggleOn.x = 216; btnToggleOn.y = 6; box.addChild(btnToggleOn);
+			};
+
+			// Interactive draggable thumbnail frame (drag to pan image position on sprite!)
+			var thumbHit:Sprite = new Sprite();
+			thumbHit.x = 10; thumbHit.y = 28;
+			thumbHit.graphics.beginFill(0x0B0E14, 0.95);
+			thumbHit.graphics.lineStyle(1, m_theme.border, 0.9);
+			thumbHit.graphics.drawRoundRect(0, 0, 44, 44, 4, 4);
+			thumbHit.graphics.endFill();
+			box.addChild(thumbHit);
+
+			if (mask && mask.image)
+			{
+				var tEntry:Object = TextureMaskRuntime.getTextureEntry(String(mask.image));
+				if (tEntry && tEntry.bd)
+				{
+					var tBmp:Bitmap = new Bitmap(tEntry.bd as BitmapData);
+					var ts:Number = Math.min(40.0 / tBmp.width, 40.0 / tBmp.height);
+					tBmp.scaleX = ts;
+					tBmp.scaleY = ts;
+					tBmp.x = Math.round((44 - tBmp.width) * 0.5);
+					tBmp.y = Math.round((44 - tBmp.height) * 0.5);
+					thumbHit.addChild(tBmp);
+				};
+
+				// Pan crosshair dot showing current focal point
+				var panDot:Shape = new Shape();
+				var drawPanDot:Function = function():void
+				{
+					var bx:Number = (mask.hasOwnProperty("cropBiasX") && !isNaN(Number(mask.cropBiasX))) ? Number(mask.cropBiasX) : 0.5;
+					var by:Number = (mask.hasOwnProperty("cropBiasY") && !isNaN(Number(mask.cropBiasY))) ? Number(mask.cropBiasY) : 0.5;
+					var dx:Number = Math.max(4, Math.min(40, bx * 44));
+					var dy:Number = Math.max(4, Math.min(40, by * 44));
+					panDot.graphics.clear();
+					panDot.graphics.lineStyle(1, 0x000000, 0.9);
+					panDot.graphics.beginFill(0xFFDD44, 0.95);
+					panDot.graphics.drawCircle(dx, dy, 3);
+					panDot.graphics.endFill();
+				};
+				drawPanDot();
+				thumbHit.addChild(panDot);
+
+				thumbHit.buttonMode = true;
+				thumbHit.useHandCursor = true;
+				thumbHit.addEventListener(MouseEvent.MOUSE_DOWN, function(de:MouseEvent):void
+				{
+					de.stopPropagation();
+					if (!stage) return;
+					var stRef:* = stage;
+					var startX:Number = stRef.mouseX;
+					var startY:Number = stRef.mouseY;
+					var initBx:Number = (mask.hasOwnProperty("cropBiasX") && !isNaN(Number(mask.cropBiasX))) ? Number(mask.cropBiasX) : 0.5;
+					var initBy:Number = (mask.hasOwnProperty("cropBiasY") && !isNaN(Number(mask.cropBiasY))) ? Number(mask.cropBiasY) : 0.5;
+					var onMove:Function = function(me:MouseEvent):void
+					{
+						var nbx:Number = initBx - (stRef.mouseX - startX) / 44.0;
+						var nby:Number = initBy - (stRef.mouseY - startY) / 44.0;
+						mask.cropBiasX = Math.max(0.0, Math.min(1.0, Math.round(nbx * 100) / 100));
+						mask.cropBiasY = Math.max(0.0, Math.min(1.0, Math.round(nby * 100) / 100));
+						drawPanDot();
+						renderRecoloredSprites();
+					};
+					var onUp:Function = function(ue:MouseEvent):void
+					{
+						stRef.removeEventListener(MouseEvent.MOUSE_MOVE, onMove);
+						stRef.removeEventListener(MouseEvent.MOUSE_UP, onUp);
+					};
+					stRef.addEventListener(MouseEvent.MOUSE_MOVE, onMove);
+					stRef.addEventListener(MouseEvent.MOUSE_UP, onUp);
+				});
+			}
+			else
+			{
+				var noImgTf:TextField = makeText("NONE", 8, 0x8892A4, true, false);
+				noImgTf.x = 9; noImgTf.y = 15; thumbHit.addChild(noImgTf);
+			};
+
+			var imgNameStr:String = (mask && mask.image) ? String(mask.image) : "No image selected";
+			if (imgNameStr.length > 24) imgNameStr = imgNameStr.substr(0, 21) + "...";
+			var imgLabel:TextField = makeText(imgNameStr, 9, 0xCBD5E1, false, false);
+			imgLabel.x = 60; imgLabel.y = 29; box.addChild(imgLabel);
+
+			var btnChoose:Sprite = makeButton("CHOOSE IMAGE", 96, 20, m_theme.boxSel, 0xFFFFFF, m_theme.accent, function(e:MouseEvent):void
+			{
+				browseTextureMaskImage(rgbs);
+			});
+			btnChoose.x = 60; btnChoose.y = 50; box.addChild(btnChoose);
+
+			if (mask)
+			{
+				var btnRemove:Sprite = makeButton("REMOVE", 58, 20, 0x5C1F24, 0xFFFFFF, 0xE05A66, function(e:MouseEvent):void
+				{
+					pushUndoSnapshot();
+					var rIdx:int = findTextureMaskIndexForRgbs(rgbs);
+					if (rIdx >= 0) m_textureMasks.splice(rIdx, 1);
+					refreshRightPanel();
+					renderRecoloredSprites();
+					saveCurrentAsTempDraft();
+					openImageMaskPopup(rgbs);
+				});
+				btnRemove.x = 162; btnRemove.y = 50; box.addChild(btnRemove);
+			};
+
+			// Helper for 2-option toggle rows
+			var addToggleRow:Function = function(yPos:Number, label:String, optA:String, valA:String, optB:String, valB:String, curVal:String, onPick:Function):void
+			{
+				var lbl:TextField = makeText(label, 9, 0xCBD5E1, true, false);
+				lbl.x = 12; lbl.y = yPos + 3; box.addChild(lbl);
+
+				var activeA:Boolean = (curVal == valA);
+				var bA:Sprite = makeButton(optA, 74, 19, activeA ? m_theme.boxSel : m_theme.dark, 0xFFFFFF, activeA ? 0xFFFFFF : m_theme.border, function(e:MouseEvent):void
+				{
+					if (!mask) return;
+					onPick(valA);
+					renderRecoloredSprites();
+					openImageMaskPopup(rgbs);
+				});
+				bA.x = 94; bA.y = yPos;
+				bA.alpha = mask ? 1.0 : 0.4;
+				box.addChild(bA);
+
+				var bB:Sprite = makeButton(optB, 74, 19, !activeA ? m_theme.boxSel : m_theme.dark, 0xFFFFFF, !activeA ? 0xFFFFFF : m_theme.border, function(e:MouseEvent):void
+				{
+					if (!mask) return;
+					onPick(valB);
+					renderRecoloredSprites();
+					openImageMaskPopup(rgbs);
+				});
+				bB.x = 174; bB.y = yPos;
+				bB.alpha = mask ? 1.0 : 0.4;
+				box.addChild(bB);
+			};
+
+			var curMode:String = mask ? String(mask.mode || "shaded").toLowerCase() : "shaded";
+			var curMotion:String = mask ? String(mask.motion || "sprite").toLowerCase() : "sprite";
+			var curFit:String = mask ? String(mask.fit || "cover").toLowerCase() : "cover";
+			var curBorder:String = mask ? String(mask.border || "none").toLowerCase() : "none";
+			var curScale:Number = (mask && mask.hasOwnProperty("scale") && Number(mask.scale) > 0) ? Number(mask.scale) : 1.0;
+
+			addToggleRow(84,  "SHADING", "SHADED", "shaded", "FLAT",    "flat",    curMode,   function(v:String):void { mask.mode = v; });
+			addToggleRow(108, "MOTION",  "SPRITE", "sprite", "CHOWDER", "chowder", curMotion, function(v:String):void { mask.motion = v; });
+			addToggleRow(132, "FIT",     "COVER",  "cover",  "TILE",    "tile",    curFit,    function(v:String):void { mask.fit = v; });
+
+			// Border row (OFF / BLK / WHT / custom COLOR picker)
+			var bLbl:TextField = makeText("BORDER", 9, 0xCBD5E1, true, false);
+			bLbl.x = 12; bLbl.y = 159; box.addChild(bLbl);
+			var isCustomBorder:Boolean = (curBorder != "none" && curBorder != "off" && curBorder != "" && curBorder != "black" && curBorder != "white");
+			var borderOpts:Array = [
+				{ label: "OFF", val: "none",  x: 94,  w: 34 },
+				{ label: "BLK", val: "black", x: 131, w: 34 },
+				{ label: "WHT", val: "white", x: 168, w: 36 }
+			];
+			for (var bi:int = 0; bi < borderOpts.length; bi++)
+			{
+				(function(opt:Object):void
+				{
+					var isAct:Boolean = (curBorder == String(opt.val));
+					var bb:Sprite = makeButton(String(opt.label), Number(opt.w), 19, isAct ? m_theme.boxSel : m_theme.dark, 0xFFFFFF, isAct ? 0xFFFFFF : m_theme.border, function(e:MouseEvent):void
+					{
+						if (!mask) return;
+						mask.border = String(opt.val);
+						renderRecoloredSprites();
+						openImageMaskPopup(rgbs);
+					});
+					bb.x = Number(opt.x); bb.y = 156;
+					bb.alpha = mask ? 1.0 : 0.4;
+					box.addChild(bb);
+				})(borderOpts[bi]);
+			};
+			var customBorderRgb:uint = isCustomBorder ? (PaletteMakerUtils.coerceColorValue(curBorder.replace("#", "0x")) & 0xFFFFFF) : 0xFFCC00;
+			var btnBorderColor:Sprite = makeButton("COL", 40, 19, isCustomBorder ? customBorderRgb : m_theme.dark, 0xFFFFFF, isCustomBorder ? 0xFFFFFF : m_theme.border, function(e:MouseEvent):void
+			{
+				if (!mask) return;
+				openColorWheelPopup(false, { mask: mask, rgbs: rgbs });
+			});
+			btnBorderColor.x = 208; btnBorderColor.y = 156;
+			btnBorderColor.alpha = mask ? 1.0 : 0.4;
+			box.addChild(btnBorderColor);
+
+			// Zoom row
+			var zLbl:TextField = makeText("ZOOM", 9, 0xCBD5E1, true, false);
+			zLbl.x = 12; zLbl.y = 183; box.addChild(zLbl);
+
+			var btnZMinus:Sprite = makeButton("-", 24, 19, m_theme.dark, 0xFFFFFF, m_theme.border, function(e:MouseEvent):void
+			{
+				if (!mask) return;
+				var ns:Number = Math.max(0.5, Math.round((curScale - 0.25) * 100) / 100);
+				mask.scale = ns;
+				renderRecoloredSprites();
+				openImageMaskPopup(rgbs);
+			});
+			btnZMinus.x = 94; btnZMinus.y = 180; btnZMinus.alpha = mask ? 1.0 : 0.4; box.addChild(btnZMinus);
+
+			var zVal:TextField = makeText(curScale.toFixed(2) + "x", 9, 0xFFFFFF, true, false);
+			zVal.x = 126; zVal.y = 183; zVal.alpha = mask ? 1.0 : 0.4; box.addChild(zVal);
+
+			var btnZPlus:Sprite = makeButton("+", 24, 19, m_theme.dark, 0xFFFFFF, m_theme.border, function(e:MouseEvent):void
+			{
+				if (!mask) return;
+				var ns:Number = Math.min(3.0, Math.round((curScale + 0.25) * 100) / 100);
+				mask.scale = ns;
+				renderRecoloredSprites();
+				openImageMaskPopup(rgbs);
+			});
+			btnZPlus.x = 164; btnZPlus.y = 180; btnZPlus.alpha = mask ? 1.0 : 0.4; box.addChild(btnZPlus);
+
+			var btnDone:Sprite = makeButton("DONE", 68, 20, m_theme.boxSel, 0xFFFFFF, m_theme.accent, function(e:MouseEvent):void
+			{
+				closeAllPopups();
+				refreshRightPanel();
+				renderRecoloredSprites();
+				saveCurrentAsTempDraft();
+			});
+			btnDone.x = 182; btnDone.y = 206; box.addChild(btnDone);
+			m_popupLayer.addChild(pop);
+		}
+
+		private function exitFullscreenForPicker():void
+		{
+			try
+			{
+				var upCls:* = Ssf2.cls("com.masterwex.ane.upscaler.Upscaler");
+				if (upCls && upCls.isActive())
+				{
+					upCls.stop();
+				}
+			}
+			catch (eUp:*) {}
+			try
+			{
+				if (stage && stage.displayState != "normal")
+				{
+					stage.displayState = "normal";
+				}
+			}
+			catch (eFs:*) {}
+		}
+
+		private function browseTextureMaskImage(rgbs:Array):void
+		{
+			try
+			{
+				exitFullscreenForPicker();
+				var picker:File = new File();
+				picker.addEventListener(Event.SELECT, function(ev:Event):void
+				{
+					try
+					{
+						var srcFile:File = ev.target as File;
+						if (!srcFile || !srcFile.exists) return;
+						var texDir:File = TextureMaskRuntime.ensureTexturesFolder();
+						var safeName:String = String(srcFile.name || "mask.png").replace(/[^A-Za-z0-9._-]/g, "_");
+						var dstFile:File = texDir.resolvePath(safeName);
+						var copiedNew:Boolean = false;
+						if (srcFile.nativePath.toLowerCase() != dstFile.nativePath.toLowerCase())
+						{
+							srcFile.copyTo(dstFile, true);
+							copiedNew = true;
+						};
+						if (copiedNew)
+						{
+							TextureMaskRuntime.invalidateTexture(safeName);
+						};
+						var hexCols:Array = [];
+						for (var i:int = 0; i < rgbs.length; i++)
+						{
+							var c24:uint = uint(rgbs[i]) & 0xFFFFFF;
+							var hStr:String = c24.toString(16).toUpperCase();
+							while (hStr.length < 6) hStr = "0" + hStr;
+							hexCols.push("0xFF" + hStr);
+						};
+						var idxNow:int = findTextureMaskIndexForRgbs(rgbs);
+						var existing:Object = (idxNow >= 0) ? m_textureMasks[idxNow] : null;
+						var newMask:Object = {
+							"image": safeName,
+							"colors": hexCols,
+							"mode": existing ? String(existing.mode || "shaded") : "shaded",
+							"detail": existing ? String(existing.detail || "pixel") : "pixel",
+							"motion": existing ? String(existing.motion || "sprite") : "sprite",
+							"fit": existing ? String(existing.fit || "cover") : "cover",
+							"scale": (existing && existing.hasOwnProperty("scale")) ? Number(existing.scale) : 1.0
+						};
+						pushUndoSnapshot();
+						if (idxNow >= 0) m_textureMasks[idxNow] = newMask;
+						else m_textureMasks.push(newMask);
+						TextureMaskRuntime.ensureLoaded(safeName, function(ok:Boolean):void
+						{
+							refreshRightPanel();
+							renderRecoloredSprites();
+							saveCurrentAsTempDraft();
+							openImageMaskPopup(rgbs);
+							if (ok) Ssf2.MultiplayerManager.notify("Image Mask loaded: " + safeName);
+							else Ssf2.MultiplayerManager.notify("Could not decode image: " + safeName);
+						});
+					}
+					catch (selErr:*)
+					{
+						Ssf2.MultiplayerManager.notify("Mask import failed: " + selErr);
+					};
+				});
+				picker.browseForOpen("Select PNG/JPG/WebP Costume Mask", [new FileFilter("Images (*.png, *.jpg, *.webp)", "*.png;*.jpg;*.jpeg;*.webp")]);
+			}
+			catch (brErr:*)
+			{
+				Ssf2.MultiplayerManager.notify("File picker unavailable: " + brErr);
+			};
 		}
 
 		private function onToggleIsolate(e:MouseEvent):void
@@ -3800,14 +4484,23 @@ package com.sbxmod.paletteMaker
 				m_selectedIdx = int(visIndices[0]);
 			};
 
-			var maxScroll:int = Math.max(0, visIndices.length - VISIBLE_GROUP_ROWS);
+			var maskCount:int = m_textureMasks ? m_textureMasks.length : 0;
+			var totalRows:int = visIndices.length + maskCount;
+			var maxScroll:int = Math.max(0, totalRows - VISIBLE_GROUP_ROWS);
 			if (m_scrollOffset < 0) m_scrollOffset = 0;
 			if (m_scrollOffset > maxScroll) m_scrollOffset = maxScroll;
 
 			for (var vis:int = 0; vis < VISIBLE_GROUP_ROWS; vis++)
 			{
 				var vPos:int = m_scrollOffset + vis;
-				if (vPos >= visIndices.length) break;
+				if (vPos >= totalRows) break;
+				if (vPos >= visIndices.length)
+				{
+					var mIdx:int = vPos - visIndices.length;
+					var mRow:Sprite = buildMaskGroupRow(mIdx, vis * (GROUP_ROW_H + GROUP_ROW_GAP));
+					if (mRow) m_groupListLayer.addChild(mRow);
+					continue;
+				};
 				var idx:int = int(visIndices[vPos]);
 				var g:Object = m_groups[idx];
 				var st:Object = m_states[idx];
@@ -3913,7 +4606,177 @@ package com.sbxmod.paletteMaker
 				m_groupListLayer.addChild(row);
 			};
 
-			updateScrollThumb(m_scrollOffset, maxScroll, VISIBLE_GROUP_ROWS, visIndices.length);
+			updateScrollThumb(m_scrollOffset, maxScroll, VISIBLE_GROUP_ROWS, totalRows);
+		}
+
+		private function buildMaskGroupRow(maskIdx:int, rowY:Number):Sprite
+		{
+			if (!m_textureMasks || maskIdx < 0 || maskIdx >= m_textureMasks.length) return null;
+			var mask:Object = m_textureMasks[maskIdx];
+			if (!mask) return null;
+
+			var row:Sprite = new Sprite();
+			row.y = rowY;
+			row.buttonMode = true;
+			row.useHandCursor = true;
+
+			var boxBg:Shape = new Shape();
+			drawGroupBox(boxBg, m_theme.box, false);
+			row.addChild(boxBg);
+
+			var rawName:String = String(mask.image || "mask").replace(/\.[^.]+$/, "");
+			var dispName:String = "MASK: " + rawName.toUpperCase();
+			var nameTf:TextField = makeText(dispName, 9, 0xFFE680, true, true);
+			if (nameTf.width > 122)
+			{
+				nameTf = makeText(dispName, 8, 0xFFE680, true, true);
+			};
+			if (nameTf.width > 122)
+			{
+				nameTf.scaleX = 122 / nameTf.width;
+			};
+			nameTf.x = 8;
+			nameTf.y = Math.round((GROUP_ROW_H - nameTf.height) * 0.5);
+			row.addChild(nameTf);
+
+			// Mini 18x18 thumbnail in the swatch slot
+			var thumbBg:Shape = new Shape();
+			thumbBg.graphics.beginFill(0x0B0E14, 1);
+			thumbBg.graphics.lineStyle(1.5, 0x000000, 1);
+			thumbBg.graphics.drawRoundRect(134, 3, 18, 18, 2, 2);
+			thumbBg.graphics.endFill();
+			row.addChild(thumbBg);
+
+			var tEntry:Object = mask.image ? TextureMaskRuntime.getTextureEntry(String(mask.image)) : null;
+			if (tEntry && tEntry.bd)
+			{
+				var tBmp:Bitmap = new Bitmap(tEntry.bd as BitmapData);
+				var ts:Number = Math.min(16.0 / tBmp.width, 16.0 / tBmp.height);
+				tBmp.scaleX = ts;
+				tBmp.scaleY = ts;
+				tBmp.x = 135 + Math.round((16 - tBmp.width) * 0.5);
+				tBmp.y = 4 + Math.round((16 - tBmp.height) * 0.5);
+				row.addChild(tBmp);
+			};
+
+			// Status pill (mode + color count)
+			var numBox:Shape = new Shape();
+			numBox.graphics.beginFill(0x1E293B, 0.95);
+			numBox.graphics.lineStyle(1.5, 0x000000, 1);
+			numBox.graphics.drawRoundRect(156, 3, 86, 18, 3, 3);
+			numBox.graphics.endFill();
+			row.addChild(numBox);
+
+			var isEnabled:Boolean = (mask.enabled !== false);
+			var colCount:int = (mask.colors is Array) ? (mask.colors as Array).length : 0;
+			var tag:String = !isEnabled ? "OFF" : ((String(mask.motion || "sprite") == "chowder") ? "CHOWDER" : String(mask.mode || "shaded").toUpperCase());
+			var valTf:TextField = makeText(tag + " (" + colCount + ")", 8, isEnabled ? 0xFFFFFF : 0x94A3B8, true, true);
+			valTf.x = 156 + Math.round((86 - valTf.width) * 0.5);
+			valTf.y = 5;
+			row.addChild(valTf);
+			if (!isEnabled)
+			{
+				nameTf.alpha = 0.55;
+			};
+
+			// Hover actions: ON/OFF + EDIT + DEL
+			var hoverBar:Sprite = new Sprite();
+			hoverBar.visible = false;
+			var tBtn:Sprite = makeMiniActionBtn(isEnabled ? "OFF" : "ON", 30, isEnabled ? 0x3A3F4B : 0x1E5E36, maskIdx, onToggleMaskRow);
+			tBtn.x = 132; tBtn.y = 4; hoverBar.addChild(tBtn);
+			var eBtn:Sprite = makeMiniActionBtn("EDIT", 38, 0x1E3A5F, maskIdx, onEditMaskRow);
+			eBtn.x = 164; eBtn.y = 4; hoverBar.addChild(eBtn);
+			var dBtn:Sprite = makeMiniActionBtn("DEL", 36, 0x6B1C1C, maskIdx, onDeleteMaskRow);
+			dBtn.x = 204; dBtn.y = 4; hoverBar.addChild(dBtn);
+			row.addChild(hoverBar);
+
+			row.addEventListener(MouseEvent.ROLL_OVER, function(ev:MouseEvent):void
+			{
+				drawGroupBox(boxBg, m_theme.boxHover, false);
+				hoverBar.visible = true;
+			});
+			row.addEventListener(MouseEvent.ROLL_OUT, function(ev:MouseEvent):void
+			{
+				drawGroupBox(boxBg, m_theme.box, false);
+				hoverBar.visible = false;
+			});
+			row.addEventListener(MouseEvent.CLICK, function(ev:MouseEvent):void
+			{
+				onEditMaskRow(maskIdx);
+			});
+			return row;
+		}
+
+		private function onToggleMaskRow(maskIdx:int):void
+		{
+			if (!m_textureMasks || maskIdx < 0 || maskIdx >= m_textureMasks.length) return;
+			var mask:Object = m_textureMasks[maskIdx];
+			if (!mask) return;
+			pushUndoSnapshot();
+			mask.enabled = !(mask.enabled !== false);
+			refreshRightPanel();
+			renderRecoloredSprites();
+			saveCurrentAsTempDraft();
+			try { Ssf2.SoundQueue.instance.playSoundEffect("menu_hover"); } catch (err:*) {};
+		}
+
+		private function onEditMaskRow(maskIdx:int):void
+		{
+			if (!m_textureMasks || maskIdx < 0 || maskIdx >= m_textureMasks.length) return;
+			var mask:Object = m_textureMasks[maskIdx];
+			if (!mask || !(mask.colors is Array)) return;
+			var rgbs:Array = [];
+			var cols:Array = mask.colors as Array;
+			for (var i:int = 0; i < cols.length; i++)
+			{
+				rgbs.push(PaletteMakerUtils.coerceColorValue(cols[i]) & 0xFFFFFF);
+			};
+			if (rgbs.length > 0)
+			{
+				openImageMaskPopup(rgbs);
+			};
+		}
+
+		private function onDeleteMaskRow(maskIdx:int):void
+		{
+			if (!m_textureMasks || maskIdx < 0 || maskIdx >= m_textureMasks.length) return;
+			pushUndoSnapshot();
+			m_textureMasks.splice(maskIdx, 1);
+			refreshRightPanel();
+			renderRecoloredSprites();
+			saveCurrentAsTempDraft();
+			Ssf2.MultiplayerManager.notify("Image Mask removed");
+			try { Ssf2.SoundQueue.instance.playSoundEffect("menu_back"); } catch (err:*) {};
+		}
+
+		private function removeMasksForRgbs(rgbs:Array):void
+		{
+			if (!m_textureMasks || m_textureMasks.length == 0 || !rgbs || rgbs.length == 0) return;
+			var activeSet:Object = {};
+			for (var i:int = 0; i < rgbs.length; i++)
+			{
+				activeSet[uint(rgbs[i]) & 0xFFFFFF] = true;
+			};
+			var mi:int = m_textureMasks.length - 1;
+			while (mi >= 0)
+			{
+				var m:Object = m_textureMasks[mi];
+				var hit:Boolean = false;
+				if (m && m.colors is Array)
+				{
+					var cols:Array = m.colors as Array;
+					for (var ci:int = 0; ci < cols.length; ci++)
+					{
+						if (activeSet[PaletteMakerUtils.coerceColorValue(cols[ci]) & 0xFFFFFF])
+						{
+							hit = true;
+							break;
+						};
+					};
+				};
+				if (hit) m_textureMasks.splice(mi, 1);
+				mi--;
+			};
 		}
 
 		private function makeMiniActionBtn(label:String, w:Number, bg:uint, groupIdx:int, handler:Function):Sprite
@@ -3996,6 +4859,7 @@ package com.sbxmod.paletteMaker
 			SimplePaletteData.deleteCustomGroup(m_statsName, gid);
 			delete m_hiddenIds[gid];
 			m_groups.splice(idx, 1);
+			autosaveExpansionGroups();
 			m_states.splice(idx, 1);
 			if (m_selectedIdx >= m_groups.length) m_selectedIdx = Math.max(0, m_groups.length - 1);
 			m_selectedGroups = new Dictionary();
@@ -4778,6 +5642,7 @@ package com.sbxmod.paletteMaker
 				states: statesCopy,
 				groupPrimaries: prims,
 				swatchOverridesObj: ovObj,
+				textureMasks: TextureMaskRuntime.cloneMasks(m_textureMasks),
 				paletteMode: m_paletteMode,
 				selectedIdx: m_selectedIdx,
 				scrollOffset: m_scrollOffset,
@@ -4838,6 +5703,25 @@ package com.sbxmod.paletteMaker
 				};
 			};
 			if (draft.nameText) m_savedNameText = String(draft.nameText);
+			m_textureMasks = [];
+			if (draft.textureMasks is Array)
+			{
+				var restoredMasks:Array = TextureMaskRuntime.cloneMasks(draft.textureMasks as Array);
+				if (restoredMasks)
+				{
+					m_textureMasks = restoredMasks;
+					for (var rmi:int = 0; rmi < m_textureMasks.length; rmi++)
+					{
+						if (m_textureMasks[rmi] && m_textureMasks[rmi].image)
+						{
+							TextureMaskRuntime.ensureLoaded(String(m_textureMasks[rmi].image), function(ok:Boolean):void
+							{
+								if (ok) renderRecoloredSprites();
+							});
+						};
+					};
+				};
+			};
 			if (draft.hasOwnProperty("editSeq") && int(draft.editSeq) > m_editSeq) m_editSeq = int(draft.editSeq);
 			m_paletteMode = draft.paletteMode == true;
 			m_selectedIdx = Math.max(0, Math.min(m_groups.length - 1, int(draft.selectedIdx)));
@@ -5092,10 +5976,18 @@ package com.sbxmod.paletteMaker
 			{
 				SimplePaletteData.updateCustomGroup(m_statsName, String(g.id), newName, newMembers);
 			}
-			else if (SimplePaletteData.devMode)
+			else if (SimplePaletteData.devMode || SimplePaletteData.isExpansionCharacter(m_statsName))
 			{
 				SimplePaletteData.saveEditedGroup(m_statsName, String(g.id), newName, newMembers);
 			};
+			autosaveExpansionGroups();
+		}
+
+		private function autosaveExpansionGroups():void
+		{
+			if (!SimplePaletteData.isExpansionCharacter(m_statsName)) return;
+			var curSp:Array = SimplePaletteData.getCuratedSpritesForCharacter(m_statsName);
+			SimplePaletteData.saveExpansionColorGroups(m_statsName, m_groups, curSp);
 		}
 
 		private function sampleSpriteUnderMouse():Object
@@ -5520,7 +6412,8 @@ package com.sbxmod.paletteMaker
 
 		private function onStageSpriteClick(e:MouseEvent):void
 		{
-			if (m_viewPickMode && !m_eyedropperActive && !m_colorWheelPopup && !m_profilePopup && !m_sharePopup && !m_newGroupPopup && !s_testActive)
+			if (m_imageMaskPopup || m_colorWheelPopup || m_profilePopup || m_sharePopup || m_newGroupPopup || s_testActive) return;
+			if (m_viewPickMode && !m_eyedropperActive)
 			{
 				if (toggleSoloUniqueUnderMouse()) return;
 				m_viewPickMode = false;
@@ -5714,6 +6607,7 @@ package com.sbxmod.paletteMaker
 		private function onToggleSliderMode(e:MouseEvent):void
 		{
 			m_sliderMode = (m_sliderMode == "rgb") ? "hsv" : "rgb";
+			s_lastSliderMode = m_sliderMode;
 			paintSliderModePill();
 			syncSlidersFromSelected();
 			refreshRightPanel();
@@ -6488,6 +7382,7 @@ package com.sbxmod.paletteMaker
 				};
 			};
 			clearPaletteSelection();
+			m_textureMasks = [];
 			m_savedNameText = "Default " + capitalize(m_statsName);
 			if (m_nameInput) m_nameInput.text = m_savedNameText;
 			syncSlidersFromSelected();
@@ -6501,6 +7396,7 @@ package com.sbxmod.paletteMaker
 		private function onResetGroupClick(e:MouseEvent):void
 		{
 			pushUndoSnapshot();
+			removeMasksForRgbs(activeMemberRgbs());
 			if (m_paletteMode)
 			{
 				for (var k:* in m_selectedSwatches)
@@ -6553,7 +7449,7 @@ package com.sbxmod.paletteMaker
 
 		private function switchToAdjacentFighter(dir:int):void
 		{
-			var list:Array = SimplePaletteData.SUPPORTED_CHARACTERS;
+			var list:Array = SimplePaletteData.getAllCharacters();
 			var idx:int = list.indexOf(m_statsName);
 			if (idx < 0) idx = 0;
 			var nextIdx:int = (idx + dir + list.length) % list.length;
@@ -6584,7 +7480,7 @@ package com.sbxmod.paletteMaker
 		{
 			closeCharDropdown();
 			hideMagnifier();
-			var list:Array = SimplePaletteData.SUPPORTED_CHARACTERS;
+			var list:Array = SimplePaletteData.getAllCharacters();
 			var pop:Sprite = new Sprite();
 
 			var backdrop:Sprite = new Sprite();
@@ -6675,9 +7571,15 @@ package com.sbxmod.paletteMaker
 					catch (icErr:*)
 					{
 					};
-					var dName:String = PaletteMakerUtils.displayNameFor(cid);
+					var expRec:Object = SimplePaletteData.getExpansionEntry(cid);
+					var dName:String = (expRec && expRec.displayName) ? String(expRec.displayName) : PaletteMakerUtils.displayNameFor(cid);
 					if (!dName || dName.length == 0) dName = cid;
-					var nTf:TextField = makeText(dName.toUpperCase(), 9, 0xFFFFFF, true, true);
+					var labelStr:String = dName.toUpperCase();
+					if (expRec)
+					{
+						labelStr += expRec.isEcho ? " [ALT]" : " [EXP]";
+					};
+					var nTf:TextField = makeText(labelStr, 9, expRec ? 0xD8F3DC : 0xFFFFFF, true, true);
 					nTf.x = iconX;
 					nTf.y = 3;
 					rSp.addChild(nTf);
@@ -6876,6 +7778,7 @@ package com.sbxmod.paletteMaker
 					editOrder: 0
 				});
 				SimplePaletteData.saveCustomGroup(m_statsName, newG);
+				autosaveExpansionGroups();
 
 				closeAllPopups();
 				m_paletteMode = false;
@@ -6905,12 +7808,21 @@ package com.sbxmod.paletteMaker
 			openColorWheelPopup(false);
 		}
 
-		private function openColorWheelPopup(forTheme:Boolean):void
+		private function openColorWheelPopup(forTheme:Boolean, borderTarget:Object = null):void
 		{
 			closeAllPopups();
 			m_wheelForTheme = forTheme;
+			m_wheelBorderTarget = borderTarget;
 			var initRgb:uint;
-			if (forTheme)
+			if (borderTarget && borderTarget.mask)
+			{
+				var bStr:String = String(borderTarget.mask.border || "").toLowerCase();
+				if (bStr == "black") initRgb = 0x000000;
+				else if (bStr == "white") initRgb = 0xFFFFFF;
+				else if (bStr.indexOf("#") == 0 || bStr.indexOf("0x") == 0) initRgb = PaletteMakerUtils.coerceColorValue(bStr.replace("#", "0x")) & 0xFFFFFF;
+				else initRgb = 0xFFCC00;
+			}
+			else if (forTheme)
 			{
 				initRgb = SimplePaletteData.customThemeColor;
 			}
@@ -6932,7 +7844,7 @@ package com.sbxmod.paletteMaker
 			box.y = 38;
 			pop.addChild(box);
 
-			var title:TextField = makeText(forTheme ? "CUSTOM MENU COLOR" : "COLOR WHEEL", 10, 0xFFFFFF, true, true);
+			var title:TextField = makeText(borderTarget ? "BORDER COLOR" : (forTheme ? "CUSTOM MENU COLOR" : "COLOR WHEEL"), 10, 0xFFFFFF, true, true);
 			title.x = 12; title.y = 8; box.addChild(title);
 
 			var svSize:int = WHEEL_SV_SIZE;
@@ -7019,8 +7931,13 @@ package com.sbxmod.paletteMaker
 			var doneBtn:Sprite = makeButton("DONE", 70, 20, m_theme.boxSel, 0xFFFFFF, m_theme.accent, function(ev:MouseEvent):void
 			{
 				var wasTheme:Boolean = m_wheelForTheme;
+				var wasBorder:Object = m_wheelBorderTarget;
 				closeAllPopups();
-				if (wasTheme)
+				if (wasBorder && wasBorder.rgbs)
+				{
+					openImageMaskPopup(wasBorder.rgbs as Array);
+				}
+				else if (wasTheme)
 				{
 					openProfilePopup(false);
 				};
@@ -7084,6 +8001,13 @@ package com.sbxmod.paletteMaker
 		private function applyWheelToActive():void
 		{
 			var rgb:uint = HsvWheel.hsvToRgb(m_wheelHue, m_wheelSat, m_wheelVal, 0xFF) & 0x00FFFFFF;
+			if (m_wheelBorderTarget && m_wheelBorderTarget.mask)
+			{
+				m_wheelBorderTarget.mask.border = HsvWheel.formatHex(rgb);
+				renderRecoloredSprites();
+				saveCurrentAsTempDraft();
+				return;
+			};
 			if (m_wheelForTheme)
 			{
 				SimplePaletteData.customThemeColor = rgb;
@@ -7523,6 +8447,21 @@ package com.sbxmod.paletteMaker
 				try { Ssf2.SoundQueue.instance.playSoundEffect("menu_select"); } catch (err:*) {};
 			});
 			reportBtn.x = 12; reportBtn.y = 278; box.addChild(reportBtn);
+
+			if (SimplePaletteData.isExpansionCharacter(m_statsName))
+			{
+				var rescanBtn:Sprite = makeButton("RE-SCAN SPRITES", 136, 22, m_theme.box, 0xFFFFFF, m_theme.accent, function(e:MouseEvent):void
+				{
+					delete s_uniqueSpriteCache[m_statsName];
+					delete s_paSrcCache[m_statsName];
+					SimplePaletteData.clearExpansionScannedSprites(m_statsName);
+					closeAllPopups();
+					startDirectCharacterMcScan();
+					try { Ssf2.MultiplayerManager.notify("Re-scanning expansion sprites..."); } catch (nErr:*) {};
+					try { Ssf2.SoundQueue.instance.playSoundEffect("menu_select"); } catch (sErr:*) {};
+				});
+				rescanBtn.x = 154; rescanBtn.y = 278; box.addChild(rescanBtn);
+			};
 
 			// 7. Footer: CLOSE & SAVE SETTINGS
 			var saveBtn:Sprite = makeButton("SAVE SETTINGS", 108, 22, m_theme.boxSel, 0xFFFFFF, m_theme.accent, function(e:MouseEvent):void
@@ -8883,15 +9822,30 @@ package com.sbxmod.paletteMaker
 				var stkMc:MovieClip = PaletteMakerUtils.getStockIcon(statsName, false);
 				if (stkMc)
 				{
-					var b:Rectangle = stkMc.getBounds(stkMc);
-					if (b && b.width > 0 && b.height > 0)
+					var bd:BitmapData = null;
+					var rawStkBd:BitmapData = extractSingleBitmapData(stkMc);
+					if (rawStkBd)
 					{
-						var rawW:int = Math.max(1, Math.ceil(b.width));
-						var rawH:int = Math.max(1, Math.ceil(b.height));
-						var bd:BitmapData = new BitmapData(rawW, rawH, true, 0x00000000);
-						var mat:Matrix = new Matrix();
-						mat.translate(-b.x, -b.y);
-						bd.draw(stkMc, mat, null, null, null, false);
+						bd = ColorSheetIO.cropOpaque(rawStkBd);
+						if (bd === rawStkBd) bd = rawStkBd.clone();
+					}
+					else
+					{
+						var b:Rectangle = stkMc.getBounds(stkMc);
+						if (b && b.width > 0 && b.height > 0)
+						{
+							var rawW0:int = Math.max(1, Math.ceil(b.width));
+							var rawH0:int = Math.max(1, Math.ceil(b.height));
+							bd = new BitmapData(rawW0, rawH0, true, 0x00000000);
+							var mat:Matrix = new Matrix();
+							mat.translate(-b.x, -b.y);
+							bd.draw(stkMc, mat, null, null, null, false);
+						};
+					};
+					if (bd && bd.width > 0 && bd.height > 0)
+					{
+						var rawW:int = bd.width;
+						var rawH:int = bd.height;
 						// Apply exact paletteSwap pixel replacement directly on the BitmapData!
 						if (costumePayload)
 						{
@@ -9087,6 +10041,7 @@ package com.sbxmod.paletteMaker
 			{
 				var payload:Object = SimplePaletteData.buildPaletteDataFromGroups(m_statsName, m_groups, m_states, m_baseTemplate, m_swatchOverrides);
 				var formatted:String = SimplePaletteData.formatCostumeJson(payload, m_nameInput ? m_nameInput.text : m_savedNameText, SimplePaletteData.creatorName);
+				Clipboard.generalClipboard.clear();
 				Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, formatted, false);
 				Ssf2.MultiplayerManager.notify("Copied palette code to clipboard!");
 				Ssf2.SoundQueue.instance.playSoundEffect("menu_select");
@@ -9167,12 +10122,28 @@ package com.sbxmod.paletteMaker
 				baseName = baseName.replace(/[^a-zA-Z0-9_\- ]/g, "").replace(/\s+/g, "_");
 				if (!baseName || baseName.length == 0) baseName = m_statsName;
 				var payload:Object = SimplePaletteData.buildPaletteDataFromGroups(m_statsName, m_groups, m_states, m_baseTemplate, m_swatchOverrides);
+				applyLoadedFilterProps(payload);
 				var costumeTitle:String = (m_nameInput && m_nameInput.text.length > 0) ? m_nameInput.text : m_savedNameText;
 				var jsonCode:String = SimplePaletteData.formatCostumeJson(payload, costumeTitle, SimplePaletteData.creatorName);
 				var sheetBd:BitmapData = buildTemplateColorSheet(null, payload);
-				ColorSheetIO.exportPngWithCode(sheetBd ? sheetBd : m_outSheet, baseName + "_colorsheet.png", jsonCode);
+				var masksJson:String = null;
+				if (m_textureMasks && m_textureMasks.length > 0)
+				{
+					masksJson = ColorSheetIO.encodeMaskTexturesJson(m_textureMasks);
+					var baseSheet:BitmapData = sheetBd ? sheetBd : m_outSheet;
+					if (baseSheet)
+					{
+						var withStrip:BitmapData = ColorSheetIO.appendMaskStrip(baseSheet, m_textureMasks);
+						if (withStrip && withStrip !== baseSheet)
+						{
+							if (sheetBd) sheetBd.dispose();
+							sheetBd = withStrip;
+						};
+					};
+				};
+				ColorSheetIO.exportPngWithCode(sheetBd ? sheetBd : m_outSheet, baseName + "_colorsheet.png", jsonCode, masksJson);
 				if (sheetBd) sheetBd.dispose();
-				Ssf2.MultiplayerManager.notify("Saving color sheet PNG with embedded code...");
+				Ssf2.MultiplayerManager.notify(masksJson ? "Saving color sheet PNG with embedded masks..." : "Saving color sheet PNG with embedded code...");
 				try { Ssf2.SoundQueue.instance.playSoundEffect("menu_select"); } catch (sErr:*) {};
 			}
 			catch (err:*)
@@ -9199,13 +10170,29 @@ package com.sbxmod.paletteMaker
 				var baseName:String = costumeTitle.replace(/[^a-zA-Z0-9_\- ]/g, "").replace(/\s+/g, "_");
 				if (!baseName || baseName.length == 0) baseName = m_statsName;
 				var payload:Object = SimplePaletteData.buildPaletteDataFromGroups(m_statsName, m_groups, m_states, m_baseTemplate, m_swatchOverrides);
+				applyLoadedFilterProps(payload);
 				var jsonCode:String = SimplePaletteData.formatCostumeJson(payload, costumeTitle, SimplePaletteData.creatorName);
 				var sheetBd:BitmapData = buildTemplateColorSheet(null, payload);
-				var ok:Boolean = ColorSheetIO.copyPngWithCodeToClipboard(sheetBd ? sheetBd : m_outSheet, baseName + "_colorsheet.png", jsonCode);
+				var masksJson:String = null;
+				if (m_textureMasks && m_textureMasks.length > 0)
+				{
+					masksJson = ColorSheetIO.encodeMaskTexturesJson(m_textureMasks);
+					var baseSheetC:BitmapData = sheetBd ? sheetBd : m_outSheet;
+					if (baseSheetC)
+					{
+						var withStripC:BitmapData = ColorSheetIO.appendMaskStrip(baseSheetC, m_textureMasks);
+						if (withStripC && withStripC !== baseSheetC)
+						{
+							if (sheetBd) sheetBd.dispose();
+							sheetBd = withStripC;
+						};
+					};
+				};
+				var ok:Boolean = ColorSheetIO.copyPngWithCodeToClipboard(sheetBd ? sheetBd : m_outSheet, baseName + "_colorsheet.png", jsonCode, masksJson);
 				if (sheetBd) sheetBd.dispose();
 				if (ok)
 				{
-					Ssf2.MultiplayerManager.notify("Copied sheet PNG (with embedded code) to clipboard!");
+					Ssf2.MultiplayerManager.notify(masksJson ? "Copied sheet PNG (with masks & code) to clipboard!" : "Copied sheet PNG (with embedded code) to clipboard!");
 					try { Ssf2.SoundQueue.instance.playSoundEffect("menu_select"); } catch (sErr:*) {};
 				}
 				else
@@ -9495,11 +10482,22 @@ package com.sbxmod.paletteMaker
 					drawStripPair(payload.paletteSwap, 26);
 				};
 
+				var sheetMaskPal:Object = (payload && payload.paletteSwap && TextureMaskRuntime.hasMasks(payload.paletteSwap))
+					? payload.paletteSwap
+					: ((m_textureMasks && m_textureMasks.length > 0) ? { "textureMasks": m_textureMasks } : null);
+
 				// 2. PORTRAIT box (x:476, y:71, w:308, h:292) — STRICT INTEGER PIXEL-PERFECT SCALING (1x, 2x, or 3x)
 				if (workSheet && m_paCrop)
 				{
 					var paCopy:BitmapData = new BitmapData(m_paCrop.w, m_paCrop.h, true, 0x00000000);
 					paCopy.copyPixels(workSheet, new Rectangle(m_paCrop.x, m_paCrop.y, m_paCrop.w, m_paCrop.h), new Point(0, 0));
+					if (sheetMaskPal && m_srcSheet)
+					{
+						var paOrig:BitmapData = new BitmapData(m_paCrop.w, m_paCrop.h, true, 0x00000000);
+						paOrig.copyPixels(m_srcSheet, new Rectangle(m_paCrop.x, m_paCrop.y, m_paCrop.w, m_paCrop.h), new Point(0, 0));
+						TextureMaskRuntime.applyToBitmapData(paCopy, sheetMaskPal, paOrig);
+						paOrig.dispose();
+					};
 					var paBoxX:int = 480, paBoxY:int = 75, paBoxW:int = 300, paBoxH:int = 284;
 					var intSc:int = int(Math.floor(Math.min(paBoxW / paCopy.width, paBoxH / paCopy.height)));
 					if (intSc < 1) intSc = 1;
@@ -9555,34 +10553,95 @@ package com.sbxmod.paletteMaker
 					};
 				};
 
-				// Extract fresh recolored sprite bitmaps from workSheet
+				// Extract fresh recolored sprite bitmaps from ALL loaded sprites (including hidden & extra sprites!)
 				var spriteBds:Array = [];
 				var miscBds:Array = [];
 				var tempAlloc:Array = [];
-				for (var ui:int = 0; ui < m_uniqueBitmaps.length; ui++)
+				var recolorOneBd:Function = function(src:BitmapData):BitmapData
 				{
-					var uEnt:Object = m_uniqueBitmaps[ui];
-					if (!uEnt || !uEnt.crop || !workSheet) continue;
-					var uc:Object = uEnt.crop;
-					var ub:BitmapData = new BitmapData(uc.w, uc.h, true, 0x00000000);
-					ub.copyPixels(workSheet, new Rectangle(uc.x, uc.y, uc.w, uc.h), new Point(0, 0));
-					tempAlloc.push(ub);
-					var lbl:String = String(uc.label || "").toLowerCase();
-					var isIcon:Boolean = (lbl == "__stock__" || lbl.indexOf("ball") >= 0);
-					if (uc.extra == true && !isIcon)
+					var w:int = src.width;
+					var h:int = src.height;
+					var dst:BitmapData = new BitmapData(w, h, true, 0x00000000);
+					var sVec:Vector.<uint> = src.getVector(src.rect);
+					var dVec:Vector.<uint> = new Vector.<uint>(sVec.length, true);
+					for (var k:int = 0; k < sVec.length; k++)
 					{
-						spriteBds.push(ub);
-					}
-					else
+						var sp:uint = sVec[k];
+						var sa:uint = sp >>> 24;
+						if (sa == 0) { dVec[k] = 0; continue; };
+						var mp:* = lut[sp & 0x00FFFFFF];
+						if (mp !== undefined)
+						{
+							var ma:uint = uint(mp) >>> 24;
+							var oa:uint = (sa == 255) ? ma : uint((sa * ma) / 255);
+							dVec[k] = (oa << 24) | (uint(mp) & 0x00FFFFFF);
+						}
+						else
+						{
+							dVec[k] = sp;
+						};
+					};
+					dst.setVector(dst.rect, dVec);
+					if (sheetMaskPal)
 					{
-						miscBds.push(ub);
+						TextureMaskRuntime.applyToBitmapData(dst, sheetMaskPal, src);
+					};
+					return dst;
+				};
+
+				if (m_liveUniqueRaw && m_liveUniqueRaw.length > 0)
+				{
+					for (var ri:int = 0; ri < m_liveUniqueRaw.length; ri++)
+					{
+						var rawEnt:Object = m_liveUniqueRaw[ri];
+						if (!rawEnt || !rawEnt.srcBd) continue;
+						var rawBd:BitmapData = rawEnt.srcBd as BitmapData;
+						var rb:BitmapData = recolorOneBd(rawBd);
+						tempAlloc.push(rb);
+						var rLbl:String = String(rawEnt.label || "").toLowerCase();
+						var rIsIcon:Boolean = (rLbl == "__stock__" || rLbl.indexOf("ball") >= 0);
+						if (rIsIcon || rawEnt.hidden == true)
+						{
+							miscBds.push(rb);
+						}
+						else
+						{
+							spriteBds.push(rb);
+						};
+					};
+				}
+				else
+				{
+					for (var ui:int = 0; ui < m_uniqueBitmaps.length; ui++)
+					{
+						var uEnt:Object = m_uniqueBitmaps[ui];
+						if (!uEnt || !uEnt.crop || !workSheet) continue;
+						var uc:Object = uEnt.crop;
+						var ub:BitmapData = new BitmapData(uc.w, uc.h, true, 0x00000000);
+						ub.copyPixels(workSheet, new Rectangle(uc.x, uc.y, uc.w, uc.h), new Point(0, 0));
+						if (sheetMaskPal && m_srcSheet)
+						{
+							var uOrig:BitmapData = new BitmapData(uc.w, uc.h, true, 0x00000000);
+							uOrig.copyPixels(m_srcSheet, new Rectangle(uc.x, uc.y, uc.w, uc.h), new Point(0, 0));
+							TextureMaskRuntime.applyToBitmapData(ub, sheetMaskPal, uOrig);
+							uOrig.dispose();
+						};
+						tempAlloc.push(ub);
+						var lbl:String = String(uc.label || "").toLowerCase();
+						var isIcon:Boolean = (lbl == "__stock__" || lbl.indexOf("ball") >= 0);
+						if (isIcon)
+						{
+							miscBds.push(ub);
+						}
+						else
+						{
+							spriteBds.push(ub);
+						};
 					};
 				};
-				if (spriteBds.length == 0 && miscBds.length > 2)
+				if (spriteBds.length == 0 && miscBds.length > 0)
 				{
-					var half:int = int(miscBds.length / 2);
-					spriteBds = miscBds.slice(half);
-					miscBds = miscBds.slice(0, half);
+					spriteBds = miscBds.concat();
 				};
 
 				// 3. SPRITES box (x:16, y:72, w:424, h:272) — 1x pixel-perfect!
@@ -9674,11 +10733,33 @@ package com.sbxmod.paletteMaker
 					m_savedNameText = sheetName;
 					if (m_nameInput) m_nameInput.text = sheetName;
 				};
+				var embeddedMasks:Array = (item && item.rawBytes is ByteArray)
+					? ColorSheetIO.extractEmbeddedMasksFromPng(item.rawBytes as ByteArray)
+					: null;
+				m_textureMasks = embeddedMasks ? embeddedMasks : [];
+				if (embeddedMasks)
+				{
+					for (var emi:int = 0; emi < embeddedMasks.length; emi++)
+					{
+						if (embeddedMasks[emi] && embeddedMasks[emi].image)
+						{
+							TextureMaskRuntime.ensureLoaded(String(embeddedMasks[emi].image), function(ok:Boolean):void
+							{
+								if (ok)
+								{
+									refreshRightPanel();
+									renderRecoloredSprites();
+								};
+							});
+						};
+					};
+				};
 				syncSlidersFromSelected();
 				refreshRightPanel();
 				renderRecoloredSprites();
 				saveCurrentAsTempDraft();
-				Ssf2.MultiplayerManager.notify("Imported color sheet (" + n + " colors)!");
+				var maskMsg:String = (embeddedMasks && embeddedMasks.length > 0) ? (" + " + embeddedMasks.length + " mask(s)") : "";
+				Ssf2.MultiplayerManager.notify("Imported color sheet (" + n + " colors" + maskMsg + ")!");
 				try { Ssf2.SoundQueue.instance.playSoundEffect("menu_select"); } catch (sErr:*) {};
 			});
 		}
@@ -9738,6 +10819,25 @@ package com.sbxmod.paletteMaker
 		private function captureLoadedFilterProps(src:Object):void
 		{
 			m_loadedFilterProps = null;
+			m_textureMasks = [];
+			if (src && src.paletteSwap && TextureMaskRuntime.hasMasks(src.paletteSwap))
+			{
+				var loadedMasks:Array = TextureMaskRuntime.cloneMasks(src.paletteSwap.textureMasks as Array);
+				if (loadedMasks)
+				{
+					m_textureMasks = loadedMasks;
+					for (var tmi:int = 0; tmi < m_textureMasks.length; tmi++)
+					{
+						if (m_textureMasks[tmi] && m_textureMasks[tmi].image)
+						{
+							TextureMaskRuntime.ensureLoaded(String(m_textureMasks[tmi].image), function(ok:Boolean):void
+							{
+								if (ok) renderRecoloredSprites();
+							});
+						};
+					};
+				};
+			};
 			var gi:int;
 			if (m_groups && m_states)
 			{
@@ -9819,6 +10919,15 @@ package com.sbxmod.paletteMaker
 		private function applyLoadedFilterProps(dst:Object):void
 		{
 			if (!dst) return;
+			if (m_textureMasks && m_textureMasks.length > 0)
+			{
+				if (!dst.paletteSwap) dst.paletteSwap = { "colors": [], "replacements": [] };
+				dst.paletteSwap.textureMasks = TextureMaskRuntime.cloneMasks(m_textureMasks);
+				if (dst.paletteSwapPA)
+				{
+					dst.paletteSwapPA.textureMasks = TextureMaskRuntime.cloneMasks(m_textureMasks);
+				};
+			};
 			if (m_loadedFilterProps)
 			{
 				for (var k:String in m_loadedFilterProps)
@@ -9905,6 +11014,8 @@ package com.sbxmod.paletteMaker
 			m_profilePopup = null;
 			m_sharePopup = null;
 			m_newGroupPopup = null;
+			m_imageMaskPopup = null;
+			m_wheelBorderTarget = null;
 			m_wheelDragMode = "";
 		}
 

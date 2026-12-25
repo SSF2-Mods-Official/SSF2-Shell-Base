@@ -11,9 +11,56 @@ package
 	 */
 	public class SSF2API
 	{
+		private static var s_eng:* = null;
+		private static var s_host:* = null;
+
+		public static function setEngineApi(engCls:*):void
+		{
+			if (engCls)
+			{
+				s_eng = engCls;
+			};
+		}
+
 		private static function eng():*
 		{
-			return getDefinitionByName("com.mcleodgaming.ssf2.api.SSF2API");
+			if (s_eng)
+			{
+				return s_eng;
+			};
+			try
+			{
+				var cls:* = getDefinitionByName("com.mcleodgaming.ssf2.api.SSF2API");
+				if (cls)
+				{
+					s_eng = cls;
+					return cls;
+				};
+			}
+			catch (_:*)
+			{
+			};
+			return s_host;
+		}
+
+		public static function init(param1:*):Class
+		{
+			if (param1)
+			{
+				s_host = param1;
+			};
+			try
+			{
+				var pkg:* = getDefinitionByName("com.mcleodgaming.ssf2api.core.SSF2API");
+				if (pkg && ("init" in pkg))
+				{
+					pkg["init"](param1);
+				};
+			}
+			catch (_:*)
+			{
+			};
+			return SSF2API;
 		}
 
 		public static function isReady():Boolean
@@ -167,6 +214,20 @@ package
 
 		public static function getCharacter(subject:*):*
 		{
+			if (s_host && ("getCharacter" in s_host))
+			{
+				try
+				{
+					var hosted:* = s_host.getCharacter(subject);
+					if (hosted)
+					{
+						return hosted;
+					};
+				}
+				catch (hostErr:*)
+				{
+				};
+			};
 			var found:* = characterByDisplay(subject);
 			if (found)
 			{
@@ -193,6 +254,20 @@ package
 
 		public static function getProjectile(subject:*):*
 		{
+			if (s_host && ("getProjectile" in s_host))
+			{
+				try
+				{
+					var hosted:* = s_host.getProjectile(subject);
+					if (hosted)
+					{
+						return hosted;
+					};
+				}
+				catch (hostErr:*)
+				{
+				};
+			};
 			var result:* = null;
 			if (subject is MovieClip)
 			{
@@ -207,6 +282,20 @@ package
 
 		public static function getItem(subject:*):*
 		{
+			if (s_host && ("getItem" in s_host))
+			{
+				try
+				{
+					var hosted:* = s_host.getItem(subject);
+					if (hosted)
+					{
+						return hosted;
+					};
+				}
+				catch (hostErr:*)
+				{
+				};
+			};
 			return engineOf(eng()["getItem"](subject));
 		}
 

@@ -1,6 +1,7 @@
 package
 {
 	import flash.display.MovieClip;
+	import flash.display.Sprite;
 	import flash.geom.Point;
 	import flash.utils.Proxy;
 	import flash.utils.QName;
@@ -43,7 +44,10 @@ package
 		private var m_maxPower:Number = 60;
 		private var m_receiver:*;
 		private var m_receiverType:String;
+		private var m_healthBoxFallback:Sprite;
+		private var m_globals:Object = {};
 		private var m_evtWrappers:Array = [];
+		private var m_dynProps:Object = {};
 
 		public function V09bActor(wrap:*)
 		{
@@ -280,7 +284,38 @@ package
 
 		public function get HealthBox():*
 		{
-			return m_wrap ? m_wrap.getHealthBox() : null;
+			var hb:* = null;
+			try
+			{
+				if (m_wrap && ("getHealthBox" in m_wrap))
+				{
+					hb = m_wrap.getHealthBox();
+				};
+				if (!hb && m_wrap && ("owner" in m_wrap) && m_wrap.owner)
+				{
+					if ("DamageCounter" in m_wrap.owner)
+					{
+						hb = m_wrap.owner.DamageCounter;
+					}
+					else if ("getDamageCounter" in m_wrap.owner)
+					{
+						hb = m_wrap.owner.getDamageCounter();
+					};
+				};
+			}
+			catch (_:*)
+			{
+				hb = null;
+			};
+			if (!hb)
+			{
+				if (!m_healthBoxFallback)
+				{
+					m_healthBoxFallback = new Sprite();
+				};
+				hb = m_healthBoxFallback;
+			};
+			return hb;
 		}
 
 		public function shakeCamera(num:int):void
@@ -423,7 +458,11 @@ package
 
 		public function getGlobalVariable(name:String):*
 		{
-			return m_wrap && ("getGlobalVariable" in m_wrap) ? m_wrap.getGlobalVariable(name) : null;
+			if (m_wrap && ("getGlobalVariable" in m_wrap))
+			{
+				return m_wrap.getGlobalVariable(name);
+			};
+			return (m_globals && name in m_globals) ? m_globals[name] : null;
 		}
 
 		public function setGlobalVariable(name:String, value:*):void
@@ -431,7 +470,13 @@ package
 			if (m_wrap && ("setGlobalVariable" in m_wrap))
 			{
 				m_wrap.setGlobalVariable(name, value);
+				return;
 			};
+			if (!m_globals)
+			{
+				m_globals = {};
+			};
+			m_globals[name] = value;
 		}
 
 		public function updateCharacterStats(statValues:Object):void
@@ -440,6 +485,29 @@ package
 			{
 				m_wrap.updateCharacterStats(statValues);
 			};
+		}
+
+		public function replaceCharacter(statsName:String, frame:String = null, jumpFrame:String = null):void
+		{
+			var cur:String;
+			var mapped:String;
+			if (!m_wrap || !("replaceCharacter" in m_wrap))
+			{
+				return;
+			};
+			cur = "";
+			try
+			{
+				if ("getCharacterStat" in m_wrap)
+				{
+					cur = String(m_wrap.getCharacterStat("statsName") || "");
+				};
+			}
+			catch (_:*)
+			{
+			};
+			mapped = V09bLoad.resolveFormName(cur, statsName);
+			m_wrap.replaceCharacter(mapped, frame, jumpFrame);
 		}
 
 		public function getCharacterStat(statName:String):*
@@ -1057,6 +1125,10 @@ package
 		{
 			var key:String;
 			key = name is QName ? QName(name).localName : String(name);
+			if (m_dynProps.hasOwnProperty(key))
+			{
+				return m_dynProps[key];
+			};
 			if (!m_wrap || !(key in m_wrap))
 			{
 				return undefined;
@@ -1080,11 +1152,13 @@ package
 				try
 				{
 					m_wrap[key] = value;
+					return;
 				}
 				catch (err:*)
 				{
 				};
 			};
+			m_dynProps[key] = value;
 		}
 
 		override flash_proxy function hasProperty(name:*):Boolean

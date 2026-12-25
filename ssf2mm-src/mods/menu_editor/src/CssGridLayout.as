@@ -225,6 +225,26 @@ package
 			return (cell);
 		}
 
+		private function shouldAutoPack(rows:Array):Boolean
+		{
+			if (!mod.m_hasCustomLayout)
+			{
+				return (true);
+			};
+			if (rows.length > CssEditorMod.MAX_ROWS)
+			{
+				return (true);
+			};
+			for (var pri:int = 0; pri < rows.length; pri++)
+			{
+				if (portraitLen(rows[pri] as Array) > 18)
+				{
+					return (true);
+				};
+			};
+			return (false);
+		}
+
 		internal function layoutLiveCss(menu:*, mappings:Object, rows:Array):void
 		{
 			var icons:DisplayObjectContainer;
@@ -238,7 +258,7 @@ package
 			{
 				rows = mod.m_paging.dropNavId(rows, CssEditorMod.PAGE_PREV);
 			};
-			if (!mod.m_dragging)
+			if (shouldAutoPack(rows))
 			{
 				packGrown(rows);
 			};
@@ -448,8 +468,8 @@ package
 					{
 						live[child] = true;
 						placeGridIcon(icons, child, id, Number(fit.originX) + shift + p * cell, Number(fit.originY) + r * cell, scale);
+						p++;
 					};
-					p++;
 					c++;
 				};
 				r++;
@@ -704,6 +724,11 @@ package
 				c++;
 			};
 			return (n);
+		}
+
+		internal function packRowsInPlace(rows:Array):void
+		{
+			packGrown(rows);
 		}
 
 		private function packGrown(rows:Array):void
@@ -1066,7 +1091,10 @@ package
 			{
 				return (null);
 			};
-			packGrown(rows);
+			if (shouldAutoPack(rows))
+			{
+				packGrown(rows);
+			};
 			maxCols = portraitCols(rows);
 			nRows = portraitRows(rows);
 			bounds = mappings.character_select_screen.chip_bounds;

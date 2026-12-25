@@ -397,6 +397,11 @@
 +            if(false) GameLog.write("[ResourceManager] Added resource: " + resource.ID);
 ## public static function queueResources(_:Array) : void
 ## why: game.log queue events, promote already-loaded res, RESOURCE_QUEUED hook; expansion player/loaded-resource doors
+@@ 187 0 da39a3ee5e6b4b0d 4
++            if(!ResourceManager.poolHash[resourceList[i]])
++            {
++               ModHost.door(ModPatches.EXPANSION_RM,["ensureCharacter",resourceList[i]],null);
++            }
 @@ 189 1 48aba739009de545 1
 +               GameLog.write("[ResourceManager] Resource could not be found: " + resourceList[i]);
 @@ 203 1 10e9490341c0f104 9

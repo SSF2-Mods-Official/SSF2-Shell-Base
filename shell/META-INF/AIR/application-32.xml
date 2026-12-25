@@ -17,6 +17,8 @@
     <maximizable>true</maximizable>
     <minimizable>true</minimizable>
     <resizable>true</resizable>
+    <width>982</width>
+    <height>596</height>
   </initialWindow>
   <architecture>32</architecture>
   <customUpdateUI>false</customUpdateUI>
@@ -26,5 +28,6 @@
     <extensionID>com.iam2bam.ane.nativejoystick</extensionID>
     <extensionID>com.jotard.ane.DiscordANE</extensionID>
     <extensionID>com.masterwex.ane.rumble</extensionID>
+    <extensionID>com.masterwex.ane.upscaler</extensionID>
   </extensions>
 </application>

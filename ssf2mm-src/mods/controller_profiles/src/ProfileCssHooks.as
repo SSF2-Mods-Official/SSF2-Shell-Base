@@ -435,7 +435,7 @@ package
 						usedNames[name] = true;
 					};
 					mod.m_cssMenu = menu;
-					mod.m_tags.selectName(pid, name);
+					mod.m_tags.selectName(pid, name, mod.m_tags.showNicknamesEnabled());
 				};
 				pid++;
 			};

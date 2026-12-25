@@ -44,7 +44,7 @@ package
 			out = {"keyboard":null, "pads":{}};
 			if (src)
 			{
-				out["keyboard"] = src["keyboard"] ? deepCopyObject(src["keyboard"]) : stockKeyboardBlob(pid);
+				out["keyboard"] = (pid == 1 && src["keyboard"]) ? deepCopyObject(src["keyboard"]) : stockKeyboardBlob(pid);
 				if (src["pads"])
 				{
 					for (key in src["pads"])

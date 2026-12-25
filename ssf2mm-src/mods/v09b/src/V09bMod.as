@@ -1,7 +1,6 @@
 package
 {
 	import flash.display.Sprite;
-	import flash.net.registerClassAlias;
 
 	import ssf2mm.shared.EngineRefs;
 
@@ -29,18 +28,6 @@ package
 				};
 			}
 			catch (_:*)
-			{
-			};
-			try
-			{
-				var mpCls:Class = EngineRefs.ssf2("platforms.MovingPlatform") as Class;
-				if (mpCls)
-				{
-					registerClassAlias("DynamicPlatform", mpCls);
-					EngineRefs.gameLog("[v09b] alias DynamicPlatform->MovingPlatform");
-				};
-			}
-			catch (aliasErr:*)
 			{
 			};
 			V09bSsf2EventInject.install(host);

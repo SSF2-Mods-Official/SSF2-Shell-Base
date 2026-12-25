@@ -728,6 +728,8 @@ package
 								"lastDmg": 0,
 								"lastLives": -1,
 								"lastOppLives": -1,
+								"lastOwnerDead": false,
+								"lastOppDeadCount": 0,
 								"lastOwnerX": NaN,
 								"lastOwnerY": NaN,
 								"idleTicks": 0,
@@ -1079,7 +1081,24 @@ package
 
 			var curDmg:Number = ("getDamage" in owner) ? Number(owner.getDamage()) : 0;
 			var curLives:int = ("getLives" in owner) ? int(owner.getLives()) : 1;
-			if (b.lastLives >= 0 && curLives < b.lastLives)
+			var ownerDead:Boolean = false;
+			var ownerRevival:Boolean = false;
+			try
+			{
+				if ("Dead" in owner)
+				{
+					ownerDead = Boolean(owner["Dead"]);
+				};
+				if ("Revival" in owner)
+				{
+					ownerRevival = Boolean(owner["Revival"]);
+				};
+			}
+			catch (revErr:*)
+			{
+			};
+			var ownerJustDied:Boolean = (b.lastLives >= 0 && curLives < b.lastLives) || (ownerDead && !b.lastOwnerDead);
+			if (ownerJustDied)
 			{
 				b.waitingRevival = true;
 				b.revivalTicks = 0;
@@ -1094,22 +1113,35 @@ package
 				b.revivalPlatX = NaN;
 				b.revivalPlatY = NaN;
 				b.state = "sad";
-				b.stateTimer = 45;
+				b.stateTimer = 50;
 				playSoundRoleFor(b, "sad");
 			}
-			else if (b.lastLives >= 0 && curDmg - b.lastDmg >= 15)
+			else if (ownerRevival && !b.waitingRevival)
+			{
+				// Catch instant-respawn / Training mode revival platform immediately.
+				b.waitingRevival = true;
+				b.revivalTicks = 0;
+				b.chasing = false;
+				b.followDelay = 0;
+				b.warpPhase = 0;
+				b.warpTicks = 0;
+				b.deathStayX = b.posInit ? b.posX : b.safeX;
+				b.deathStayY = b.posInit ? b.posY : b.safeY;
+			}
+			else if (b.lastLives >= 0 && !ownerDead && !ownerRevival && curDmg - b.lastDmg >= 10)
 			{
 				b.state = "sad";
-				b.stateTimer = 40;
+				b.stateTimer = 45;
 				playSoundRoleFor(b, "sad");
 			};
 			b.lastDmg = curDmg;
 			b.lastLives = curLives;
+			b.lastOwnerDead = ownerDead;
 
 			if (b.waitingRevival)
 			{
 				b.revivalTicks++;
-				if (b.revivalTicks >= 10)
+				if (ownerRevival)
 				{
 					if (isNaN(b.revivalPlatX))
 					{
@@ -1121,18 +1153,16 @@ package
 						b.revivalPlatY = Math.max(b.revivalPlatY, ownerMc.y);
 					};
 				};
-				if (b.revivalTicks > 25 && !isNaN(b.revivalPlatX))
+				// Stay put on stage for the entire time the owner is dead or on the revival platform.
+				if (!ownerDead && !ownerRevival && b.revivalTicks > 8)
 				{
-					var ownerActing:Boolean = (label.indexOf("jump") >= 0 || label.indexOf("walk") >= 0 ||
-						label.indexOf("run") >= 0 || label.indexOf("dash") >= 0 ||
-						label.indexOf("attack") >= 0 || label.indexOf("special") >= 0);
-					var movedHoriz:Boolean = Math.abs(ownerMc.x - b.revivalPlatX) > 20;
-					var nearFloor:Boolean = (!isNaN(b.stageFloorY) && ownerMc.y >= b.stageFloorY - 25);
-					if (movedHoriz || nearFloor || ownerActing || b.revivalTicks > 150)
-					{
-						b.waitingRevival = false;
-						b.followDelay = 4;
-					};
+					b.waitingRevival = false;
+					b.followDelay = 4;
+				}
+				else if (b.revivalTicks > 300)
+				{
+					b.waitingRevival = false;
+					b.followDelay = 4;
 				};
 			};
 
@@ -1199,6 +1229,7 @@ package
 			};
 
 			var oppLives:int = 0;
+			var oppDeadCount:int = 0;
 			var chars:Array = sd.Characters as Array;
 			if (chars)
 			{
@@ -1207,18 +1238,34 @@ package
 				{
 					var ch:* = chars[ci];
 					ci++;
-					if (ch && ch != owner && ("getLives" in ch))
+					if (ch && ch != owner)
 					{
-						oppLives += Math.max(0, int(ch.getLives()));
+						if ("getLives" in ch)
+						{
+							oppLives += Math.max(0, int(ch.getLives()));
+						};
+						try
+						{
+							if (("Dead" in ch) && Boolean(ch["Dead"]))
+							{
+								oppDeadCount++;
+							};
+						}
+						catch (odErr:*)
+						{
+						};
 					};
 				};
-				if (b.lastOppLives >= 0 && oppLives < b.lastOppLives)
+				var oppJustDied:Boolean = (b.lastOppLives >= 0 && oppLives < b.lastOppLives)
+					|| (b.lastOppLives >= 0 && oppDeadCount > b.lastOppDeadCount);
+				if (oppJustDied)
 				{
 					b.state = "happy";
 					b.stateTimer = 60;
 					playSoundRoleFor(b, "happy");
 				};
 				b.lastOppLives = oppLives;
+				b.lastOppDeadCount = oppDeadCount;
 			};
 
 			if (isNaN(b.lastOwnerX) || Math.abs(ownerMc.x - b.lastOwnerX) > 1 || Math.abs(ownerMc.y - b.lastOwnerY) > 1)
@@ -1686,8 +1733,32 @@ package
 				var tile:Sprite = new Sprite();
 				tile.x = startX + col * (m_pickerTileW + gap);
 				tile.y = padTop + row * (m_pickerTileH + gap);
-				tile.mouseEnabled = false;
+				tile.mouseEnabled = true;
 				tile.mouseChildren = false;
+				tile.buttonMode = true;
+				tile.useHandCursor = true;
+				(function(slotIndex:int):void
+				{
+					tile.addEventListener(MouseEvent.MOUSE_OVER, function(ev:MouseEvent):void
+					{
+						var idx:int = m_pickerPage * GRID_PER_PAGE + slotIndex;
+						if (m_pickerItems && idx >= 0 && idx < m_pickerItems.length && m_pickerSel != idx)
+						{
+							m_pickerSel = idx;
+							renderPickerGrid();
+						};
+					});
+					tile.addEventListener(MouseEvent.CLICK, function(ev:MouseEvent):void
+					{
+						ev.stopImmediatePropagation();
+						var idx:int = m_pickerPage * GRID_PER_PAGE + slotIndex;
+						if (m_pickerItems && idx >= 0 && idx < m_pickerItems.length)
+						{
+							m_pickerSel = idx;
+							selectPickerIndex(idx);
+						};
+					});
+				})(ti);
 
 				var iconBmp:Bitmap = new Bitmap(null, PixelSnapping.AUTO, false);
 				tile.addChild(iconBmp);
@@ -1755,6 +1826,19 @@ package
 			backBtn.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { closePicker(); });
 			m_pickerOverlay.addChild(backBtn);
 
+			m_pickerOverlay.addEventListener(MouseEvent.MOUSE_WHEEL, function(ev:MouseEvent):void
+			{
+				if (!m_pickerItems || m_pickerItems.length <= GRID_PER_PAGE)
+				{
+					return;
+				};
+				var totalPages:int = Math.ceil(m_pickerItems.length / GRID_PER_PAGE);
+				var nextPage:int = m_pickerPage + (ev.delta < 0 ? 1 : -1);
+				if (nextPage < 0) nextPage = totalPages - 1;
+				if (nextPage >= totalPages) nextPage = 0;
+				m_pickerSel = Math.min(nextPage * GRID_PER_PAGE, m_pickerItems.length - 1);
+				renderPickerGrid();
+			});
 			hostParent.addChild(m_pickerOverlay);
 			renderPickerGrid();
 		}

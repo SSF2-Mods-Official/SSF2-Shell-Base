@@ -14,7 +14,7 @@ package
 		public function ExpansionsMod()
 		{
 			super();
-			m_parts = [new EventExpansionsMod(), new ExpansionLoaderMod(), new RealExpansionsMod()];
+			m_parts = [new EventExpansionsMod(), new ExpansionLoaderMod(), new RealExpansionsMod(), new StageItemGenFallback()];
 		}
 
 		public function onBoot(host:*):void

@@ -1,6 +1,7 @@
 package
 {
 	import flash.display.DisplayObject;
+	import flash.display.Shape;
 	import flash.display.Sprite;
 	import flash.events.MouseEvent;
 	import flash.geom.Point;
@@ -18,6 +19,7 @@ package
 
 		private var mod:CssEditorMod;
 		private var m_dragStart:Point;
+		private var m_dropMarker:Shape;
 		private var m_gamepadLetGo:Boolean;
 		private var m_specialUp:Boolean;
 
@@ -270,12 +272,134 @@ package
 			catch (err:*)
 			{
 			};
+			updateDropMarker(stageX, stageY);
+		}
+
+		private function updateDropMarker(stageX:Number, stageY:Number):void
+		{
+			var cell:Object;
+			var mappings:Object;
+			var rows:Array;
+			var r:int;
+			var vis:Array;
+			var n:int;
+			var shift:Number;
+			var rowLeft:Number;
+			var topY:Number;
+			var edgeX:Number;
+			var rowY:Number;
+			var colVis:int;
+			var ci:int;
+			var cid:String;
+			if (!mod.m_icons || mod.m_cell <= 0)
+			{
+				clearDropMarker();
+				return;
+			};
+			cell = cellAt(stageX, stageY);
+			if (!cell)
+			{
+				clearDropMarker();
+				return;
+			};
+			mappings = EditorEngine.mappings();
+			rows = mappings && mappings.character_select_screen ? (mappings.character_select_screen.rows as Array) : null;
+			if (!rows)
+			{
+				clearDropMarker();
+				return;
+			};
+			if (!m_dropMarker)
+			{
+				m_dropMarker = new Shape();
+			};
+			if (m_dropMarker.parent != mod.m_icons)
+			{
+				mod.m_icons.addChild(m_dropMarker);
+			};
+			try
+			{
+				var topIdx:int = mod.m_icons.numChildren - 1;
+				if (topIdx > 0)
+				{
+					mod.m_icons.setChildIndex(m_dropMarker, topIdx);
+				};
+			}
+			catch (zErr:*)
+			{
+			};
+			m_dropMarker.graphics.clear();
+			topY = mod.m_originY - mod.m_cell * 0.5;
+			if (String(cell.mode) == "newrow")
+			{
+				var newY:Number = topY + rows.length * mod.m_cell + 2;
+				var barW:Number = Math.max(mod.m_cell * 2.5, 64);
+				var cx:Number = mod.m_originX + (mod.m_maxCols - 1) * mod.m_cell * 0.5;
+				m_dropMarker.graphics.beginFill(0x00E5FF, 0.95);
+				m_dropMarker.graphics.drawRoundRect(cx - barW * 0.5, newY - 2, barW, 5, 3, 3);
+				m_dropMarker.graphics.endFill();
+				m_dropMarker.graphics.beginFill(0xFFFFFF, 0.9);
+				m_dropMarker.graphics.drawRect(cx - barW * 0.5 + 2, newY - 1, barW - 4, 2);
+				m_dropMarker.graphics.endFill();
+			}
+			else
+			{
+				r = int(cell.row);
+				if (r < 0 || r >= rows.length)
+				{
+					clearDropMarker();
+					return;
+				};
+				vis = (rows[r] as Array) || [];
+				n = mod.m_layout.portraitLen(vis);
+				shift = (mod.m_maxCols - n) * mod.m_cell * 0.5;
+				rowLeft = mod.m_originX + shift - mod.m_cell * 0.5;
+				// Map array col to visual col (skipping hidden placeholders)
+				colVis = 0;
+				ci = 0;
+				while (ci < int(cell.col) && ci < vis.length)
+				{
+					cid = String(vis[ci]);
+					if (cid != "cxp" && cid != "xp")
+					{
+						colVis++;
+					};
+					ci++;
+				};
+				edgeX = rowLeft + colVis * mod.m_cell;
+				rowY = topY + r * mod.m_cell;
+				// Bright cyan drop-side bar with white core + subtle end caps
+				m_dropMarker.graphics.beginFill(0x001B29, 0.85);
+				m_dropMarker.graphics.drawRoundRect(edgeX - 4, rowY - 2, 8, mod.m_cell + 4, 4, 4);
+				m_dropMarker.graphics.endFill();
+				m_dropMarker.graphics.beginFill(0x00E5FF, 1.0);
+				m_dropMarker.graphics.drawRoundRect(edgeX - 2.5, rowY - 1, 5, mod.m_cell + 2, 3, 3);
+				m_dropMarker.graphics.endFill();
+				m_dropMarker.graphics.beginFill(0xFFFFFF, 0.95);
+				m_dropMarker.graphics.drawRect(edgeX - 1, rowY + 1, 2, mod.m_cell - 2);
+				m_dropMarker.graphics.endFill();
+			};
+			m_dropMarker.visible = true;
+		}
+
+		internal function clearDropMarker():void
+		{
+			if (m_dropMarker)
+			{
+				m_dropMarker.graphics.clear();
+				m_dropMarker.visible = false;
+				if (m_dropMarker.parent)
+				{
+					try { m_dropMarker.parent.removeChild(m_dropMarker); } catch (e:*) {}
+				};
+			};
 		}
 
 		private function finishDrag(stageX:Number, stageY:Number):void
 		{
 			var id:String;
 			var cell:Object;
+			clearDropMarker();
 			if (!mod.m_editing || mod.m_dragId == "")
 			{
 				mod.m_dragId = "";
@@ -324,6 +448,11 @@ package
 				return;
 			};
 			rows = GridRows.cloneRows(mappings.character_select_screen.rows as Array);
+			if (!mod.m_hasCustomLayout)
+			{
+				mod.m_layout.packRowsInPlace(rows);
+			};
+			mod.m_roster.markCustomLayout();
 			srcRow = -1;
 			srcCol = -1;
 			sole = false;
@@ -403,6 +532,7 @@ package
 			var r:int;
 			var c:int;
 			var vis:Array;
+			var topY:Number;
 			var gridBottom:Number;
 			var rowRight:Number;
 			var shift:Number;
@@ -426,16 +556,19 @@ package
 			{
 				return (null);
 			};
-			gridBottom = mod.m_originY + rows.length * mod.m_cell;
-			if (pt.y >= gridBottom && pt.y < gridBottom + mod.m_cell && pt.x >= mod.m_originX - 8 && pt.x <= mod.m_originX + mod.m_maxCols * mod.m_cell + 8)
+			// Icons are centered at (originX + shift + col * cell, originY + row * cell),
+			// so the top edge of row 0 is originY - cell * 0.5 and the left edge of col 0 is originX + shift - cell * 0.5!
+			topY = mod.m_originY - mod.m_cell * 0.5;
+			gridBottom = topY + rows.length * mod.m_cell;
+			if (pt.y >= gridBottom && pt.y < gridBottom + mod.m_cell && pt.x >= mod.m_originX - mod.m_cell * 0.5 - 8 && pt.x <= mod.m_originX + mod.m_maxCols * mod.m_cell + 8)
 			{
 				return ({"mode": "newrow", "row": rows.length, "col": 0});
 			};
-			if (pt.y < mod.m_originY || pt.y >= gridBottom)
+			if (pt.y < topY || pt.y >= gridBottom)
 			{
 				return (null);
 			};
-			r = int(Math.floor((pt.y - mod.m_originY) / mod.m_cell));
+			r = int(Math.floor((pt.y - topY) / mod.m_cell));
 			if (r < 0 || r >= rows.length)
 			{
 				return (null);
@@ -443,7 +576,7 @@ package
 			vis = (rows[r] as Array) || [];
 			n = mod.m_layout.portraitLen(vis);
 			shift = (mod.m_maxCols - n) * mod.m_cell * 0.5;
-			rowLeft = mod.m_originX + shift;
+			rowLeft = mod.m_originX + shift - mod.m_cell * 0.5;
 			rowRight = rowLeft + n * mod.m_cell;
 			if (pt.x < rowLeft - mod.m_cell * 0.25 || pt.x > rowRight + mod.m_cell * 0.5)
 			{
@@ -498,32 +631,79 @@ package
 			var mappings:Object;
 			var rows:Array;
 			var line:Array;
-			var cell:Object;
-			var col:int;
 			var pageId:String;
+			var pt:Point;
+			var topY:Number;
+			var r:int;
+			var n:int;
+			var shift:Number;
+			var rowLeft:Number;
+			var visCol:int;
+			var ci:int;
+			var p:int;
+			var cid:String;
 			pageId = pageTileAt(stageX, stageY);
 			if (pageId)
 			{
 				return (pageId);
 			};
-			cell = cellAt(stageX, stageY);
-			if (!cell || String(cell.mode) == "newrow")
+			if (!mod.m_icons || mod.m_cell <= 0 || !mod.m_icons.stage)
 			{
 				return ("");
 			};
 			mappings = EditorEngine.mappings();
 			rows = mappings ? (mappings.character_select_screen.rows as Array) : null;
-			if (!rows || int(cell.row) < 0 || int(cell.row) >= rows.length)
+			if (!rows)
 			{
 				return ("");
 			};
-			line = rows[int(cell.row)] as Array;
-			col = int(cell.col);
-			if (!line || col < 0 || col >= line.length)
+			try
+			{
+				pt = mod.m_icons.globalToLocal(new Point(stageX, stageY));
+			}
+			catch (err:*)
 			{
 				return ("");
 			};
-			return (String(line[col]));
+			// Use Math.floor on icon bounds [center - cell/2, center + cell/2) so every pixel inside an icon picks THAT exact icon!
+			topY = mod.m_originY - mod.m_cell * 0.5;
+			r = int(Math.floor((pt.y - topY) / mod.m_cell));
+			if (r < 0 || r >= rows.length)
+			{
+				return ("");
+			};
+			line = rows[r] as Array;
+			if (!line)
+			{
+				return ("");
+			};
+			n = mod.m_layout.portraitLen(line);
+			shift = (mod.m_maxCols - n) * mod.m_cell * 0.5;
+			rowLeft = mod.m_originX + shift - mod.m_cell * 0.5;
+			visCol = int(Math.floor((pt.x - rowLeft) / mod.m_cell));
+			if (visCol < 0 || visCol >= n)
+			{
+				return ("");
+			};
+			// Map visual column index to real array index (skipping hidden cxp/xp placeholders)
+			p = 0;
+			ci = 0;
+			while (ci < line.length)
+			{
+				cid = String(line[ci]);
+				if (cid == "cxp" || cid == "xp")
+				{
+					ci++;
+					continue;
+				};
+				if (p == visCol)
+				{
+					return (cid);
+				};
+				p++;
+				ci++;
+			};
+			return ("");
 		}
 
 		internal function iconClip(id:String):DisplayObject

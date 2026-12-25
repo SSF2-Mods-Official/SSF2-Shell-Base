@@ -36,6 +36,10 @@ package
 				};
 				return (false);
 			};
+			if (!allRequestedPlayersRegistered() && core.m_matchArmTries < 90)
+			{
+				return (false);
+			};
 			try
 			{
 				core.rosterCtl.applyRosterFromMatch(menu);

@@ -50,17 +50,17 @@
 =1330
 @@ 550 0 da39a3ee5e6b4b0d 1
 +         this.m_skipCountdownAfterEntrance = false;
-@@ 632 1 a7a5c9dfcd83cff5 32
+@@ 632 0 da39a3ee5e6b4b0d 9
 +         for(var _rs:int = 0; _rs < this.GAME.PlayerSettings.length; _rs++)
-+         {
+=366
 +            var _rps:PlayerSetting = this.GAME.PlayerSettings[_rs];
 +            if(Boolean(_rps) && Boolean(_rps.exist) && Boolean(_rps.character))
-+            {
+=422
 +               _rps.x_start = NaN;
 +               _rps.x_respawn = NaN;
-+            }
-+         }
-+         this.findObjects(this.STAGE);
+=424
+=369
+@@ 633 0 da39a3ee5e6b4b0d 22
 +         for(var _fb:int = 0; _fb < this.GAME.PlayerSettings.length; _fb++)
 =366
 +            var _fps:PlayerSetting = this.GAME.PlayerSettings[_fb];
@@ -794,23 +794,21 @@
 =369
 ## private function makePlayer(_:int) : void
 ## why: expansion chars: resolve 'xp' slot stats; BEFORE/AFTER_CHARACTER_SPAWN hooks; mod-resolvable Character
-@@ 1319 3 951b15313743c602 15
-+         {
+@@ 1320 1 0956ba1b1909e52b 28
 +            var _rc:CharacterData = Boolean(Main.RandCharList) && num - 1 >= 0 && num - 1 < Main.RandCharList.length ? Main.RandCharList[num - 1] : null;
 +            if(!_rc || !_rc.StatsName)
-+            {
+=422
 +               _rc = Stats.getRandomCharacter();
-+            }
+=424
 +            if(Boolean(_rc))
-+            {
+=422
 +               characterStats = Stats.getStats(_rc.StatsName);
-+            }
+=424
 +            if(!characterStats)
-+            {
+=422
 +               characterStats = Stats.getStats("mario");
-+            }
-+         }
-@@ 1322 0 da39a3ee5e6b4b0d 15
+=424
+=369
 +         else if(playerSettings.character == "xp")
 =366
 +            if(Boolean(isNaN(playerSettings.expansion)) || playerSettings.expansion < 0)
@@ -825,7 +823,6 @@
 +            if(Boolean(characterStats))
 =422
 =424
-=369
 @@ 1336 1 53d2b2e4fdd6d1b9 14
 +         var _loc0_:Object = {
 +            "cancel":false,
@@ -1146,6 +1143,25 @@
 ## why: timestop: freeze stage frames during a character time stop
 @@ 2756 1 dc5d6233ceb755fd 1
 +         if(Boolean(this.m_fsCutscene) || Boolean(this.m_fsCutins > 0) || Boolean(this.m_timestop))
+## private function tickObjects(_:*) : void
+## why: TODO
+@@ 2849 1 4293dfe017970cc5 16
++               var _altCh:Character = objects[i] as Character;
++               if(_altCh)
+=431
++                  CharacterAlts.pushSoundContext(_altCh.ID,_altCh.StatsName);
+=436
+=769
+=431
++                  objects[i].PERFORMALL();
+=436
++               finally
+=431
++                  if(_altCh)
+=434
++                     CharacterAlts.popSoundContext();
+=435
+=436
 ## private function PERFORMALL() : void
 ## why: timestop gating, null-safe HUD; stage script errors don't kill the match
 @@ 2895 2 626b9022964cb484 0
@@ -1712,7 +1728,7 @@
 +            _loc1_ = 0;
 +            while(_loc1_ < this.m_effectList.length)
 @@ 5224 1 ea48f363cb226b4d 1
-+               if(Boolean(this.m_effectList[_loc1_]) && (Boolean(!this.m_effectList[_loc1_].uid) || Boolean(this.getCharacterByUID(this.m_effectList[_loc1_].uid) && !this.getCharacterByUID(this.m_effectList[_loc1_].uid).IsFrozenInTime)))
++               if(Boolean(this.m_effectList[_loc1_]) && (Boolean(!this.m_effectList[_loc1_].uid) || !this.getCharacterByUID(this.m_effectList[_loc1_].uid) || !this.getCharacterByUID(this.m_effectList[_loc1_].uid).IsFrozenInTime))
 @@ 5226 3 18ae1e9c10fafbc9 9
 +                  if(ModHost.hasPatch("advanceEffectFrame"))
 +                   {
@@ -1736,7 +1752,7 @@
 +            _loc1_ = 0;
 +            while(_loc1_ < this.m_effectBGList.length)
 @@ 5236 1 27b0341d75734f29 1
-+               if(Boolean(this.m_effectBGList[_loc1_]) && (Boolean(!this.m_effectBGList[_loc1_].uid) || Boolean(this.getCharacterByUID(this.m_effectBGList[_loc1_].uid) && !this.getCharacterByUID(this.m_effectBGList[_loc1_].uid).IsFrozenInTime)))
++               if(Boolean(this.m_effectBGList[_loc1_]) && (Boolean(!this.m_effectBGList[_loc1_].uid) || !this.getCharacterByUID(this.m_effectBGList[_loc1_].uid) || !this.getCharacterByUID(this.m_effectBGList[_loc1_].uid).IsFrozenInTime))
 @@ 5238 3 0c8eddb9f6c0eb65 9
 +                  if(ModHost.hasPatch("advanceEffectFrame"))
 +                   {

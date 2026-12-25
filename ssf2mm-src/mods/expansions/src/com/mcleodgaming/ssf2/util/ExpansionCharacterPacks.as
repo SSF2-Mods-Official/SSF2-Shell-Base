@@ -1838,6 +1838,7 @@ package com.mcleodgaming.ssf2.util
             }
             return;
          }
+         ExpansionRosterIndex.ensureRegistered(String(setting.character));
          resId = getResourceIdForCharacter(String(setting.character));
          ResourceManager.queueResources([Boolean(resId) ? resId : setting.character]);
       }

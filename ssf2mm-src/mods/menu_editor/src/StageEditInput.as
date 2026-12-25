@@ -3,6 +3,7 @@ package
 	import ssf2mm.shared.EngineRefs;
 	import flash.display.DisplayObject;
 	import flash.display.DisplayObjectContainer;
+	import flash.display.Shape;
 	import flash.events.MouseEvent;
 	import flash.geom.Point;
 	import flash.geom.Rectangle;
@@ -20,6 +21,7 @@ package
 		private var m_gamepadSelectLetGo:Boolean;
 		private var m_dragStart:Point;
 		private var m_dragOrig:Point;
+		private var m_dropMarker:Shape;
 		private var m_lastClickId:String;
 		private var m_specialUp:Boolean;
 
@@ -358,6 +360,134 @@ package
 			pt = mod.m_dragClip.parent ? mod.m_dragClip.parent.globalToLocal(new Point(stageX, stageY)) : new Point(stageX, stageY);
 			mod.m_dragClip.x = pt.x;
 			mod.m_dragClip.y = pt.y;
+			updateDropMarker(stageX, stageY);
+		}
+
+		private function updateDropMarker(stageX:Number, stageY:Number):void
+		{
+			var icons:DisplayObjectContainer;
+			var mappings:Object;
+			var block:Object;
+			var rows:Array;
+			var pos:Object;
+			var size:Object;
+			var cell:Object;
+			var maxCols:int;
+			var r:int;
+			var vis:Array;
+			var shift:Number;
+			var cellW:Number;
+			var cellH:Number;
+			var edgeX:Number;
+			var rowTop:Number;
+			icons = mod.m_layout.liveIcons();
+			mappings = EditorEngine.mappings();
+			if (!icons || !mappings)
+			{
+				clearDropMarker();
+				return;
+			};
+			cell = liveCellAt(stageX, stageY);
+			if (!cell)
+			{
+				clearDropMarker();
+				return;
+			};
+			block = mod.m_book.pageBlock(mappings);
+			rows = block ? (block._rows as Array) : null;
+			pos = block ? block._pos : null;
+			size = block ? block._size : null;
+			if (!rows || !pos || !size)
+			{
+				clearDropMarker();
+				return;
+			};
+			cellW = Number(size.width);
+			cellH = Number(size.height);
+			if (cellW <= 0 || cellH <= 0)
+			{
+				clearDropMarker();
+				return;
+			};
+			maxCols = 1;
+			r = 0;
+			while (r < rows.length)
+			{
+				maxCols = Math.max(maxCols, (rows[r] as Array) ? (rows[r] as Array).length : 0);
+				r++;
+			};
+			if (maxCols > StageEditorMod.MAX_COLS)
+			{
+				maxCols = StageEditorMod.MAX_COLS;
+			};
+			if (!m_dropMarker)
+			{
+				m_dropMarker = new Shape();
+			};
+			if (m_dropMarker.parent != icons)
+			{
+				icons.addChild(m_dropMarker);
+			};
+			try
+			{
+				var topIdx:int = icons.numChildren - 1;
+				if (topIdx > 0)
+				{
+					icons.setChildIndex(m_dropMarker, topIdx);
+				};
+			}
+			catch (zErr:*)
+			{
+			};
+			m_dropMarker.graphics.clear();
+			if (String(cell.mode) == "newrow")
+			{
+				var newY:Number = Number(pos.y) + cellH * rows.length - cellH * 0.5 + 2;
+				var barW:Number = Math.max(cellW * 2.0, 72);
+				var cx:Number = Number(pos.x) + (maxCols - 1) * cellW * 0.5;
+				m_dropMarker.graphics.beginFill(0x00E5FF, 0.95);
+				m_dropMarker.graphics.drawRoundRect(cx - barW * 0.5, newY - 2, barW, 5, 3, 3);
+				m_dropMarker.graphics.endFill();
+				m_dropMarker.graphics.beginFill(0xFFFFFF, 0.9);
+				m_dropMarker.graphics.drawRect(cx - barW * 0.5 + 2, newY - 1, barW - 4, 2);
+				m_dropMarker.graphics.endFill();
+			}
+			else
+			{
+				r = int(cell.row);
+				if (r < 0 || r >= rows.length)
+				{
+					clearDropMarker();
+					return;
+				};
+				vis = (rows[r] as Array) || [];
+				shift = (maxCols - vis.length) * cellW * 0.5;
+				edgeX = Number(pos.x) + shift - cellW * 0.5 + int(cell.col) * cellW;
+				rowTop = Number(pos.y) - cellH * 0.5 + r * cellH;
+				m_dropMarker.graphics.beginFill(0x001B29, 0.85);
+				m_dropMarker.graphics.drawRoundRect(edgeX - 4, rowTop - 2, 8, cellH + 4, 4, 4);
+				m_dropMarker.graphics.endFill();
+				m_dropMarker.graphics.beginFill(0x00E5FF, 1.0);
+				m_dropMarker.graphics.drawRoundRect(edgeX - 2.5, rowTop - 1, 5, cellH + 2, 3, 3);
+				m_dropMarker.graphics.endFill();
+				m_dropMarker.graphics.beginFill(0xFFFFFF, 0.95);
+				m_dropMarker.graphics.drawRect(edgeX - 1, rowTop + 1, 2, cellH - 2);
+				m_dropMarker.graphics.endFill();
+			};
+			m_dropMarker.visible = true;
+		}
+
+		internal function clearDropMarker():void
+		{
+			if (m_dropMarker)
+			{
+				m_dropMarker.graphics.clear();
+				m_dropMarker.visible = false;
+				if (m_dropMarker.parent)
+				{
+					try { m_dropMarker.parent.removeChild(m_dropMarker); } catch (e:*) {}
+				};
+			};
 		}
 
 		internal function onEditMouseMove(e:MouseEvent):void
@@ -503,6 +633,7 @@ package
 
 		internal function endDrag(resetPos:Boolean):void
 		{
+			clearDropMarker();
 			if (resetPos && mod.m_dragClip && m_dragOrig)
 			{
 				mod.m_dragClip.x = m_dragOrig.x;

@@ -493,6 +493,23 @@ package com.sbxmod.paletteMaker
 					continue;
 				};
 				tagged = Ssf2.Utils.cloneObject(costume);
+				if (m_statsName == "sandbag")
+				{
+					try
+					{
+						if (Ssf2.ModHost && Ssf2.ModHost["hasPatch"] is Function && Ssf2.ModHost["hasPatch"]("perhaps_sandbag.adaptCostume"))
+						{
+							var adaptedFav:Object = Ssf2.ModHost["applyPatch"]("perhaps_sandbag.adaptCostume", [tagged], null);
+							if (adaptedFav)
+							{
+								tagged = adaptedFav;
+							};
+						};
+					}
+					catch (psFavErr:*)
+					{
+					};
+				};
 				tagged._catalogIndex = catIndex;
 				/*
 				 * Never use raw[i]==costume — getCostume clones ≠ getAllCostumes refs,

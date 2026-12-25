@@ -448,6 +448,7 @@ package com.mcleodgaming.ssf2.util
 				else
 				{
 					ExpansionFolderUi.ensureBd(rosterId, "charselect");
+					ExpansionFolderUi.ensureBd(rosterId, "stock");
 					paReady = Boolean(ExpansionFolderUi.getBdPublic(rosterId, "charselect"));
 				};
 				if (ExpansionPickReadyRules.shouldArmPaWaiter(Boolean(s_paArmed[rosterId]), paReady))

@@ -41,6 +41,7 @@ package com.sbxmod.paletteMaker
 	import flash.net.SharedObject;
 	import flash.filters.ColorMatrixFilter;
 	import com.mcleodgaming.ssf2.util.PaletteDeep;
+	import com.mcleodgaming.ssf2.util.TextureMaskRuntime;
 
     public class PaletteMakerUtils
     {
@@ -1971,7 +1972,8 @@ package com.sbxmod.paletteMaker
 			};
 			try
 			{
-				var packPath:String = (Ssf2.ModHost && Ssf2.ModHost["door"] != null)
+				var isExpChar:Boolean = Boolean(Ssf2.ResourceManager && Ssf2.ResourceManager.isExpansionStatsName && Ssf2.ResourceManager.isExpansionStatsName(statsName));
+				var packPath:String = (isExpChar && Ssf2.ModHost && Ssf2.ModHost["door"] != null)
 					? String(Ssf2.ModHost["door"]("expansion.packFolderPath", [statsName], "") || "")
 					: "";
 				if (packPath)
@@ -2237,6 +2239,53 @@ package com.sbxmod.paletteMaker
 				outRepl.push(uint(map[key]));
 			};
 			built = { "colors": outColors, "replacements": outRepl };
+			var srcMasks:Array = null;
+			if (costume.paletteSwap && (costume.paletteSwap.textureMasks is Array) && (costume.paletteSwap.textureMasks as Array).length > 0)
+			{
+				srcMasks = costume.paletteSwap.textureMasks as Array;
+			}
+			else if (costume.paletteSwapPA && (costume.paletteSwapPA.textureMasks is Array) && (costume.paletteSwapPA.textureMasks as Array).length > 0)
+			{
+				srcMasks = costume.paletteSwapPA.textureMasks as Array;
+			}
+			if (srcMasks)
+			{
+				var clonedMasks:Array = [];
+				for (var mi:int = 0; mi < srcMasks.length; mi++)
+				{
+					var om:Object = srcMasks[mi];
+					if (!om) continue;
+					var nm:Object = {};
+					for (var mk:String in om)
+					{
+						nm[mk] = (mk == "colors" && om.colors is Array) ? (om.colors as Array).slice() : om[mk];
+					}
+					// Also include any form template source keys whose defaultLook is in this mask
+					if (nm.colors is Array && templateBlock && (templateBlock.colors is Array) && (templateBlock.replacements is Array))
+					{
+						var mSet:Object = {};
+						for (var ci:int = 0; ci < (nm.colors as Array).length; ci++)
+						{
+							mSet[String(uint(nm.colors[ci]) & 0xFFFFFF)] = true;
+						}
+						for (var ti:int = 0; ti < templateBlock.colors.length && ti < templateBlock.replacements.length; ti++)
+						{
+							var tSrcRgb:uint = uint(templateBlock.colors[ti]) & 0xFFFFFF;
+							var tDefRgb:uint = uint(templateBlock.replacements[ti]) & 0xFFFFFF;
+							if (mSet[String(tDefRgb)] && !mSet[String(tSrcRgb)])
+							{
+								(nm.colors as Array).push(uint(templateBlock.colors[ti]));
+								mSet[String(tSrcRgb)] = true;
+							}
+						}
+					}
+					clonedMasks.push(nm);
+				}
+				if (clonedMasks.length > 0)
+				{
+					built.textureMasks = clonedMasks;
+				}
+			}
 			return {
 				paletteSwap: built,
 				paletteSwapPA: built
@@ -2254,7 +2303,8 @@ package com.sbxmod.paletteMaker
 			{
 				return false;
 			};
-			if (data.profile || data.author || data.info || data.both)
+			if (data.profile || data.author || data.info || data.both || data.character
+				|| data.hasOwnProperty("profile") || data.hasOwnProperty("paletteSwapFX"))
 			{
 				return true;
 			};
@@ -3402,7 +3452,12 @@ package com.sbxmod.paletteMaker
 				};
 				i++;
 			};
-			return { colors: colors, replacements: replacements };
+			var out:Object = { colors: colors, replacements: replacements };
+			if (block.textureMasks is Array && (block.textureMasks as Array).length > 0)
+			{
+				out.textureMasks = TextureMaskRuntime.cloneMasks(block.textureMasks as Array);
+			};
+			return out;
 		}
 
 		public static function coerceColorValue(value:*):uint
@@ -3544,6 +3599,10 @@ package com.sbxmod.paletteMaker
 			if (costume.hasOwnProperty("creator") && costume.creator)
 			{
 				return trimString(String(costume.creator));
+			};
+			if (costume.hasOwnProperty("credit") && costume.credit)
+			{
+				return trimString(String(costume.credit));
 			};
 			infoName = null;
 			if (costume.hasOwnProperty("info") && costume.info)
