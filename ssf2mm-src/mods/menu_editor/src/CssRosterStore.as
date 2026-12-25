@@ -4,8 +4,8 @@ package
 	import flash.filesystem.FileMode;
 	import flash.filesystem.FileStream;
 	import flash.utils.ByteArray;
-	import flash.utils.getDefinitionByName;
 	import flash.utils.getTimer;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * Character Select roster persistence and sync: saved rows and page book (css_editor_rows,
@@ -206,7 +206,7 @@ package
 
 		private function pruneRemovedCharacters(saved:Array, mappings:Object, fromBook:Boolean):Boolean
 		{
-			var charsObj:Object = mappings ? mappings.characters : null;
+			var charsObj:Object = mappings ? (mappings.character || mappings.characters) : null;
 			if (!charsObj || !saved)
 			{
 				return (false);
@@ -947,7 +947,7 @@ package
 			};
 			try
 			{
-				var CA:Class = getDefinitionByName("com.mcleodgaming.ssf2.util.CharacterAlts") as Class;
+				var CA:Class = EngineRefs.ssf2("util.CharacterAlts") as Class;
 				if (CA && CA["isEchoCharacter"] is Function && Boolean(CA["isEchoCharacter"](id)))
 				{
 					return (true);
