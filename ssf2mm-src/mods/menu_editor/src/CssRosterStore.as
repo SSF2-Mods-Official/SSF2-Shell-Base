@@ -190,9 +190,10 @@ package
 					return;
 				};
 				saved = GridRows.cloneRows(mappings.character_select_screen.rows as Array);
+				var prunedNoSave:Boolean = pruneRemovedCharacters(saved, mappings, false);
 				applyPendingQueue(saved, false);
 				placed = placeUnseenExpansions(saved, mappings);
-				if (placed > 0)
+				if (prunedNoSave || placed > 0)
 				{
 					applyRows(saved, true);
 				};

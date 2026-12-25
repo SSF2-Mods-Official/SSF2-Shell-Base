@@ -1,5 +1,9 @@
 # SSF2 Shell Base
 
+> **Looking to download and play?**
+> Grab the ready-to-play Windows build from **[SSF2-Mod-Manager-Build Releases](https://github.com/SSF2-Mods-Official/SSF2-Mod-Manager-Build/releases/latest)** — just unzip and run `SSF2ModManager.exe`.
+> For guides and developer setup, see the **[SSF2 Mod Manager Wiki](https://ssf2-mods-official.github.io/SSF2ModManager/)**.
+
 This repo does not ship an SSF2 build. It stores patches that `build` applies to an official **Super Smash Flash 2 Beta 1.4.0.1** install. The output folder is local and is not the product.
 
 `engine_for` picks a build from the official `SSF2.swf` hash. Patch files are flat names, `com.mcleodgaming.ssf2.util.Resource.as.patch`. `patches/shared` holds the 64 files that match in every build. `patches/overrides` has one folder per build. The loader checks that folder, then shared.
