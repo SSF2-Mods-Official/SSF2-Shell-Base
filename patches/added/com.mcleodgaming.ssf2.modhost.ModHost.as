@@ -478,7 +478,7 @@ package com.mcleodgaming.ssf2.modhost
          {
             return folderInfoEnabled(_loc3_.folderPath);
          }
-         if(_loc3_.essential && param1 != "rumble" && param1 != "perhaps_sandbag")
+         if(param1 == "mod_menu")
          {
             return true;
          }
