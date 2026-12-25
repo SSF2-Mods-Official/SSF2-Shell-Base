@@ -791,9 +791,11 @@ package
 							{
 								rel = (("expansions/character/" + folder.name) + "/" + fighter.name);
 								ensureCharacterEntry(mappings, id, rel);
+								var isEchoPack:Boolean = Boolean(altInfo && altInfo.altKind && String(altInfo.altKind).toLowerCase() == "echo");
 								// Folder casing alias so CSS saves that used Shadow still resolve while SWF id is shadow.
-								// Never alias onto vanilla tails/mario/… (stock mappings stay stock).
-								if (folderId && folderId != id
+								// Never alias onto vanilla tails/mario/… (stock mappings stay stock), and never alias echoes
+								// (echoes are stacked under their parent via CharacterAlts, never separate CSS slots).
+								if (!isEchoPack && folderId && folderId != id
 									&& !ExpansionPickReadyRules.isVanillaRosterId(folderId))
 								{
 									ensureCharacterEntry(mappings, folderId, rel);
