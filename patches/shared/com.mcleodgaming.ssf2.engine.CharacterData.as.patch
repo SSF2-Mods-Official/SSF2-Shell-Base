@@ -40,7 +40,3 @@
 ## why: export v9b
 @@ 1087 0 da39a3ee5e6b4b0d 1
 +         character.v9b = this.m_v9b;
-## override public function getVar(_:String) : *
-## why: TODO
-@@ 1092 1 4247f616a0f9c2d8 1
-+         if(("m_" + varName) in this)

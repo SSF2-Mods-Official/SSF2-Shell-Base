@@ -1,9 +1,0 @@
-# com/mcleodgaming/ssf2/engine/AttackState.as
-## public function importAttackStateData(_:Object) : void
-## why: TODO
-@@ 1317 1 7df2c7494663c27c 1
-+            if(("m_" + obj) in this)
-## public function getVar(_:String) : *
-## why: TODO
-@@ 1330 1 4247f616a0f9c2d8 1
-+         if(("m_" + varName) in this)
