@@ -181,7 +181,8 @@ package com.mcleodgaming.ssf2.util
 				{
 					continue;
 				};
-				if (section == "stage" && isDisabledStageExpansionEntry(src[id]))
+				if ((section == "stage" || section == "character" || section == "character_9b")
+					&& isMissingOrDisabledExpansionEntry(section, src[id]))
 				{
 					if (dst[id])
 					{
@@ -199,11 +200,13 @@ package com.mcleodgaming.ssf2.util
 			return n;
 		}
 
-		private static function isDisabledStageExpansionEntry(entry:Object):Boolean
+		private static function isMissingOrDisabledExpansionEntry(section:String, entry:Object):Boolean
 		{
 			var filePath:String;
+			var lower:String;
 			var parts:Array;
-			var folder:String;
+			var folderRel:String;
+			var folderDir:File;
 			var infoFile:File;
 			var text:String;
 			var parsed:Object;
@@ -213,19 +216,55 @@ package com.mcleodgaming.ssf2.util
 				return false;
 			};
 			filePath = String(entry["file"]).replace(/\\/g, "/");
-			if (filePath.toLowerCase().indexOf("expansions/stages/") != 0)
+			lower = filePath.toLowerCase();
+			folderRel = null;
+			if (section == "stage")
 			{
-				return false;
-			};
-			parts = filePath.split("/");
-			if (parts.length < 3 || !parts[2])
+				if (lower.indexOf("expansions/stages/") != 0)
+				{
+					return false;
+				};
+				parts = filePath.split("/");
+				if (parts.length < 3 || !parts[2])
+				{
+					return false;
+				};
+				folderRel = "expansions/stages/" + String(parts[2]);
+			}
+			else
 			{
-				return false;
+				if (lower.indexOf("expansions/character/") == 0)
+				{
+					parts = filePath.split("/");
+					if (parts.length < 3 || !parts[2])
+					{
+						return false;
+					};
+					folderRel = "expansions/character/" + String(parts[2]);
+				}
+				else if (lower.indexOf("expansions/") == 0)
+				{
+					// Legacy shorthand: "expansions/<folder>/<file>.swf" resolves under expansions/character/
+					parts = filePath.split("/");
+					if (parts.length < 3 || !parts[1])
+					{
+						return false;
+					};
+					folderRel = "expansions/character/" + String(parts[1]);
+				}
+				else
+				{
+					return false;
+				};
 			};
-			folder = String(parts[2]);
 			try
 			{
-				infoFile = File.applicationDirectory.resolvePath("expansions/stages/" + folder + "/info.json");
+				folderDir = File.applicationDirectory.resolvePath(folderRel);
+				if (!folderDir.exists || !folderDir.isDirectory)
+				{
+					return true;
+				};
+				infoFile = folderDir.resolvePath("info.json");
 				if (!infoFile.exists)
 				{
 					return false;

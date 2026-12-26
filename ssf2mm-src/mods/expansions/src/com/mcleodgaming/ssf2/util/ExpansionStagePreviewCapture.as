@@ -54,6 +54,8 @@ package com.mcleodgaming.ssf2.util
 		private static var s_sandbagHot:Boolean;
 		/** Global mixer muted for the whole preview queue (restored on disarm). */
 		private static var s_audioMuted:Boolean;
+		/** Blank-frame retry counter for slow-initializing stages. */
+		private static var s_blankRetries:int;
 
 		public static function start(host:*):void
 		{
@@ -357,6 +359,7 @@ package com.mcleodgaming.ssf2.util
 			{
 				return;
 			};
+			s_blankRetries = 0;
 			folder = stageFolder(id);
 			if (!folder)
 			{
@@ -831,6 +834,19 @@ package com.mcleodgaming.ssf2.util
 				catch (reattachErr:*)
 				{
 				};
+			};
+			if (bd && isBlankFrame(bd))
+			{
+				try { bd.dispose(); } catch (dBlank:*) {}
+				if (s_blankRetries < 2)
+				{
+					s_blankRetries++;
+					s_settleLeft = SETTLE_FRAMES;
+					capLog("blank-retry id=" + id + " try=" + s_blankRetries);
+					return;
+				};
+				capLog("blank-skip id=" + id + " retries=" + s_blankRetries);
+				bd = null;
 			};
 			ok = bd ? writePng(out, bd) : false;
 			if (bd)
@@ -1781,6 +1797,55 @@ package com.mcleodgaming.ssf2.util
 			{
 			};
 			s_cover = null;
+		}
+
+		private static function isBlankFrame(bd:BitmapData):Boolean
+		{
+			var w:int;
+			var h:int;
+			var minR:int = 255;
+			var maxR:int = 0;
+			var minG:int = 255;
+			var maxG:int = 0;
+			var minB:int = 255;
+			var maxB:int = 0;
+			var gx:int;
+			var gy:int;
+			var px:int;
+			var py:int;
+			var c:uint;
+			var r:int;
+			var g:int;
+			var b:int;
+			if (!bd || bd.width < 4 || bd.height < 4)
+			{
+				return true;
+			};
+			w = bd.width;
+			h = bd.height;
+			gy = 1;
+			while (gy <= 5)
+			{
+				py = int((h * gy) / 6);
+				gx = 1;
+				while (gx <= 7)
+				{
+					px = int((w * gx) / 8);
+					c = bd.getPixel(px, py);
+					r = (c >> 16) & 0xFF;
+					g = (c >> 8) & 0xFF;
+					b = c & 0xFF;
+					if (r < minR) minR = r;
+					if (r > maxR) maxR = r;
+					if (g < minG) minG = g;
+					if (g > maxG) maxG = g;
+					if (b < minB) minB = b;
+					if (b > maxB) maxB = b;
+					gx++;
+				};
+				gy++;
+			};
+			return (maxR - minR) < 8 && (maxG - minG) < 8 && (maxB - minB) < 8;
 		}
 
 		private static function writePng(file:File, bd:BitmapData):Boolean

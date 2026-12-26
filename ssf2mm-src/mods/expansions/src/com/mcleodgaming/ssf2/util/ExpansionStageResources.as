@@ -769,9 +769,43 @@ package com.mcleodgaming.ssf2.util
          }
          else
          {
+            paintFallbackStageTile(icon,entry && entry.name ? String(entry.name) : id,w,h);
             ensurePreviewBorder(icon,w,h);
          }
          return icon;
+      }
+
+      /** Clean titled fallback tile when stagepreview.png is missing or could not be captured. */
+      private static function paintFallbackStageTile(icon:MovieClip, label:String, w:Number, h:Number) : void
+      {
+         var tf:TextField = null;
+         var fmt:TextFormat = null;
+         if(!icon)
+         {
+            return;
+         }
+         icon.graphics.clear();
+         icon.graphics.beginFill(0x232B3A);
+         icon.graphics.drawRoundRect(-w * 0.5,-h * 0.5,w,h,4,4);
+         icon.graphics.endFill();
+         icon.graphics.beginFill(0x36445E,0.55);
+         icon.graphics.drawRoundRect(-w * 0.5 + 2,-h * 0.5 + 2,Math.max(4,w - 4),Math.max(4,h * 0.35),3,3);
+         icon.graphics.endFill();
+         tf = new TextField();
+         tf.name = "fallbackLabel";
+         tf.mouseEnabled = false;
+         tf.selectable = false;
+         tf.wordWrap = true;
+         tf.multiline = true;
+         tf.width = Math.max(24,w - 6);
+         tf.height = Math.max(16,h - 6);
+         fmt = new TextFormat("_sans",Math.max(8,Math.min(11,Math.floor(h * 0.25))),0xFFFFFF,true);
+         fmt.align = "center";
+         tf.defaultTextFormat = fmt;
+         tf.text = label ? label : "Stage";
+         tf.x = -tf.width * 0.5;
+         tf.y = Math.max(-h * 0.5 + 2,-tf.textHeight * 0.5 - 2);
+         icon.addChild(tf);
       }
 
       /** Black frame on top of the PNG (children sit above parent graphics). */

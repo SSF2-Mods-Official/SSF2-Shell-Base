@@ -304,6 +304,23 @@ package
 			{
 				GC = null;
 			};
+			// Hydrate catalog + stage-embedded songs before picking so imported stages
+			// play their music even when the player has not opened the Jukebox yet.
+			if (mod.m_catalog)
+			{
+				try
+				{
+					mod.m_catalog.rebuildIfNeeded();
+					var preStageId:String = resolvePlaylistStageId(game);
+					if (preStageId && preStageId != "random")
+					{
+						mod.m_catalog.adoptStageFileSongs(preStageId);
+					};
+				}
+				catch (catErr:*)
+				{
+				};
+			};
 			id = chooseMatchTrackId(game);
 			id = resolvePlayableMatchTrack(id, game);
 			EngineRefs.gameLog("[music_player] match track id=" + (id ? id : "-"));
@@ -398,7 +415,9 @@ package
 			};
 			if (trackId.indexOf("bgm_upload_") == 0)
 			{
-				return (true);
+				// Never return true blindly for bgm_upload_* without an existing local file,
+				// otherwise LevelData.musicOverride mutes StageData and the match plays silence.
+				return Boolean(mod.m_local.localFileFor(trackId));
 			};
 			meta = mod.m_catalog && mod.m_catalog.songMeta ? mod.m_catalog.songMeta[trackId] : null;
 			if (meta && meta.v09bSound && meta.v09bClass)
