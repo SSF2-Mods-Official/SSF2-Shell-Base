@@ -1,0 +1,9 @@
+# com/mcleodgaming/ssf2/engine/AttackObject.as
+## public function importAttackData(_:Object) : void
+## why: TODO
+@@ 817 1 2a971247d75ae3fa 1
++            else if(("m_" + obj) in this)
+## public function setVar(_:String, _:*) : void
+## why: TODO
+@@ 830 1 bef6a1e3f1ae6c03 1
++         if(("m_" + vName) in this)

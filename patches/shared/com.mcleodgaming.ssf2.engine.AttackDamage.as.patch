@@ -1,4 +1,8 @@
 # com/mcleodgaming/ssf2/engine/AttackDamage.as
+## public function getVar(_:String) : *
+## why: TODO
+@@ 1159 1 4247f616a0f9c2d8 1
++         if(("m_" + varName) in this)
 ## public function importAttackDamageData(_:Object) : void
 ## why: mod attack data: skip unknown keys safely (property lookup threw on bad mod data)
 @@ 1201 0 da39a3ee5e6b4b0d 3
