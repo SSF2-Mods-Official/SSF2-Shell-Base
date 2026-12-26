@@ -29,7 +29,7 @@ package com.mcleodgaming.ssf2.util
 		/** After sandbag is hot, stage swaps need less settle time. */
 		private static const SETTLE_FRAMES_REUSE:int = 10;
 		/** Wall-clock ms to wait for RM.load oncomplete (frame counts stall when Flash is blocked). */
-		private static const LOAD_TIMEOUT_MS:int = 20000;
+		private static const LOAD_TIMEOUT_MS:int = 8000;
 		/** Whole capture (load + settle + stuck match) — abort and continue. */
 		private static const CAPTURE_TIMEOUT_MS:int = 40000;
 		/** Queue waiting on GameController.isStarted with no active capture. */
@@ -602,7 +602,8 @@ package com.mcleodgaming.ssf2.util
 			{
 			};
 			// Soft extract: mark so manager incomplete retry / next boot do not re-hang.
-			if (reason == "capture-timeout" && ExpansionSoftExtract.active && id && id != "?")
+			if ((reason == "capture-timeout" || reason == "load-timeout" || reason == "soft-fail")
+				&& ExpansionSoftExtract.active && id && id != "?")
 			{
 				writeStageSkip(id);
 			};
