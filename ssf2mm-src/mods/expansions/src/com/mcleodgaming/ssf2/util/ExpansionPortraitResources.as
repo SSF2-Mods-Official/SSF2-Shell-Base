@@ -224,7 +224,7 @@ package com.mcleodgaming.ssf2.util
                ch = players[i];
                if(Boolean(ch) && ch.getCharacterStat is Function)
                {
-                  name = String(ch.getCharacterStat("statsName") || "");
+                  name = ch.CharacterStats && ("StatsName" in ch.CharacterStats) ? String(ch.CharacterStats.StatsName || "") : String(ch.getCharacterStat("statsName") || "");
                   if(name == statsName && ch.updateCharacterStats is Function)
                   {
                      icon = ch.getCharacterStat("seriesIcon");

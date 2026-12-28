@@ -11,6 +11,34 @@ package
 	public class V09bLoad
 	{
 		private static var s_formMaps:Object = {};
+		private static var s_origNames:Object = {};
+
+		/**
+		 * Returns the original unmapped 0.9b statsName (e.g. "vegitovgtkk") for a
+		 * remapped Beta statsName (e.g. "Vegito__vegitovgtkk"), or "" if none was recorded.
+		 */
+		public static function origStatsName(mappedName:String):String
+		{
+			if (!mappedName)
+			{
+				return "";
+			};
+			return s_origNames[mappedName] ? String(s_origNames[mappedName]) : "";
+		}
+
+		/**
+		 * Transforms a 5-arg 0.9b Stats.writeStats(name, cData, aData, pData, iData)
+		 * record so dynamic form swaps (e.g. Goku BD3 Kaioken/SSJ) get v9b=true,
+		 * classAPI=V09bActor, and scrubbed attack/item/projectile stats.
+		 */
+		public static function transformRecord(raw:Object):Object
+		{
+			if (!raw || !raw.cData)
+			{
+				return raw;
+			};
+			return V09bStats.transform(raw, V09bActor);
+		}
 
 		/**
 		 * Resolves an unmapped 0.9b secondary form name (e.g. "seriousgojo") to its
@@ -22,6 +50,7 @@ package
 			var baseId:String;
 			var sep:int;
 			var map:Object;
+			var k:String;
 			if (!targetStatsName)
 			{
 				return targetStatsName;
@@ -34,6 +63,14 @@ package
 				if (map && map[targetStatsName])
 				{
 					return String(map[targetStatsName]);
+				};
+				for (k in s_formMaps)
+				{
+					map = s_formMaps[k];
+					if (map && map[currentStatsName] && map[targetStatsName])
+					{
+						return String(map[targetStatsName]);
+					};
 				};
 			};
 			return targetStatsName;
@@ -239,6 +276,20 @@ package
 			if (id)
 			{
 				s_formMaps[id] = formMap;
+				if (baseOrig)
+				{
+					s_origNames[id] = baseOrig;
+				};
+				for (k = 1; k < rawRows.length; k++)
+				{
+					row = rawRows[k];
+					cData = row ? row.cData : null;
+					origForm = cData && cData.statsName ? String(cData.statsName) : "";
+					if (origForm && formMap[origForm])
+					{
+						s_origNames[String(formMap[origForm])] = origForm;
+					};
+				};
 			};
 			for (k = 0; k < rawRows.length; k++)
 			{

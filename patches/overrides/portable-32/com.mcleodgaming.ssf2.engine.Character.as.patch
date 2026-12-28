@@ -1093,7 +1093,15 @@
 ## why: public function getCharacterStat(_:String) : *
 @@ 2991 1 6fc778a9299f40f9 1
 +      public function getCharacterStat(param1:String) : *
-@@ 2993 1 3a8fa112443946c4 1
+@@ 2993 1 3a8fa112443946c4 9
++         if(param1 == "statsName" && Boolean(this.m_characterStats) && Boolean(this.m_characterStats.V9B))
+=610
++            var v9bOrig:String = String(ModHost.door("v09b.origStatsName",[this.m_characterStats.StatsName],"") || "");
++            if(v9bOrig.length > 0)
+=987
++               return v9bOrig;
+=989
+=612
 +         return this.m_characterStats.getVar(param1);
 ## public function getPlayerSetting(_:String) : *
 ## why: public function getPlayerSetting(_:String) : *
@@ -4066,7 +4074,7 @@
 +            Utils.setColorFilter(this.m_starKOMC,param1);
 ## private function resolveReplaceCharacterAssets(_:String) : Object
 ## why: expansion transforms: resolve target stats + MC via expansion id, linkage and NormalStatsID fallbacks
-@@ 9361 1 e02137956ece4859 128
+@@ 9361 1 e02137956ece4859 137
 +      private function resolveReplaceCharacterAssets(param1:String) : Object
 =607
 +         var _loc2_:CharacterData = null;
@@ -4094,13 +4102,22 @@
 =610
 =1200
 =612
-+         if(this.m_expansion_id >= 0 || Boolean(this.m_characterStats && this.m_characterStats.V9B))
++         var v9bTarget:String = param1;
++         if(Boolean(this.m_characterStats && this.m_characterStats.V9B))
 =610
-+            _loc2_ = Stats.findExpansionForm(param1,Boolean(this.m_characterStats) ? (this.m_characterStats.NormalStatsID || this.m_characterStats.StatsName) : null,Boolean(this.m_characterStats) ? this.m_characterStats.LinkageID2 : null);
++            _loc2_ = Stats.getV09bWriteOverride(param1);
++            if(!_loc2_)
+=987
++               v9bTarget = String(ModHost.door("v09b.resolveFormName",[this.m_characterStats.StatsName,param1],param1) || param1);
+=989
+=612
++         if(!_loc2_ && (this.m_expansion_id >= 0 || Boolean(this.m_characterStats && this.m_characterStats.V9B)))
+=610
++            _loc2_ = Stats.findExpansionForm(v9bTarget,Boolean(this.m_characterStats) ? (this.m_characterStats.NormalStatsID || this.m_characterStats.StatsName) : null,Boolean(this.m_characterStats) ? this.m_characterStats.LinkageID2 : null);
 =612
 +         if(!_loc2_)
 =610
-+            _loc2_ = Stats.getStats(param1,this.m_expansion_id);
++            _loc2_ = Stats.getStats(v9bTarget,this.m_expansion_id);
 +            if(Boolean(_loc2_) && !_loc2_.StatsName)
 =987
 +               _loc2_ = null;
@@ -8022,7 +8039,7 @@
 +         this.m_pidHolderMC.x = _loc2_.x;
 +         this.m_pidHolderMC.y = _loc2_.y;
 ## private function m_checkBounds() : void
-## why: private function m_checkBounds() : void
+## why: FFA: remove player tag immediately when DEAD/REVIVAL/STAR_KO/SCREEN_KO
 @@ 14576 20 736647469c177d02 27
 +         var _loc1_:Point = null;
 +         var _loc2_:Point = null;
@@ -8059,8 +8076,6 @@
 +               _loc1_ = STAGE.localToGlobal(new Point(this.m_pidHolderMC.x,this.m_pidHolderMC.y));
 +               _loc2_ = STAGE.localToGlobal(new Point(m_sprite.x,m_sprite.y - m_height));
 +               this.m_pidHolderMC.arrow.rotation = 270 - Utils.getAngleBetween(_loc1_,_loc2_);
-## private function m_checkBounds() : void
-## why: FFA: remove player tag immediately when DEAD/REVIVAL/STAR_KO/SCREEN_KO
 @@ 14617 1 8f5d78e5a1809e55 1
 +            if(inState(CState.DEAD) || inState(CState.REVIVAL) || inState(CState.STAR_KO) || inState(CState.SCREEN_KO) || (!this.m_outsideCameraBounds && (STAGEDATA.StageEvent || !this.m_showPlayerID && !this.m_playerSettings.name)))
 @@ 14621 1 400c0790f7dc607f 1
@@ -8078,6 +8093,7 @@
 @@ 14658 1 15a5bd369bcc28f9 1
 +            if(!_loc3_ || Boolean(this.m_standby) || inState(CState.STAR_KO) || inState(CState.SCREEN_KO) || inState(CState.DEAD))
 ## private function setVar(_:String, _:*) : void
+## why: TODO
 @@ 14672 1 fa57c1a64e55e8ed 1
 +      private function setVar(param1:String, param2:*) : void
 @@ 14674 1 0f8bb1d3dcb15d8a 1

@@ -39,6 +39,9 @@ package
 			host.patch("v09b.fsHud", V09bLoad.fsHud);
 			host.patch("v09b.stageMusic", V09bStage.currentMusic);
 			host.patch("v09b.backgroundClips", V09bStage.backgroundClips);
+			host.patch("v09b.resolveFormName", V09bLoad.resolveFormName);
+			host.patch("v09b.origStatsName", V09bLoad.origStatsName);
+			host.patch("v09b.transformRecord", V09bLoad.transformRecord);
 			host.addHook("RESOURCE_LOADED", V09bHooks.onResourceLoaded);
 			host.addHook("AFTER_CHARACTER_SPAWN", V09bHooks.onCharacterSpawn);
 			host.addHook("BEFORE_HEALTHBOX_PAINT", V09bHooks.onHealthBoxPaint);
@@ -58,6 +61,9 @@ package
 			m_host["unpatch"]("v09b.fsHud");
 			m_host["unpatch"]("v09b.stageMusic");
 			m_host["unpatch"]("v09b.backgroundClips");
+			m_host["unpatch"]("v09b.resolveFormName");
+			m_host["unpatch"]("v09b.origStatsName");
+			m_host["unpatch"]("v09b.transformRecord");
 			m_host["removeHook"]("RESOURCE_LOADED", V09bHooks.onResourceLoaded);
 			m_host["removeHook"]("AFTER_CHARACTER_SPAWN", V09bHooks.onCharacterSpawn);
 			m_host["removeHook"]("BEFORE_HEALTHBOX_PAINT", V09bHooks.onHealthBoxPaint);

@@ -567,6 +567,14 @@ package com.mcleodgaming.ssf2.util
 					continue;
 				};
 				info = readInfo(folder);
+				if (info && info["enabled"] != null)
+				{
+					var enRaw:* = info["enabled"];
+					if (enRaw === false || String(enRaw).toLowerCase() == "false" || String(enRaw) == "0" || String(enRaw).toLowerCase() == "off")
+					{
+						continue;
+					};
+				};
 				if (info && info["alts"] != null && String(info["alts"]).length > 0 && String(info["altKind"] || "").toLowerCase() != "echo")
 				{
 					continue;

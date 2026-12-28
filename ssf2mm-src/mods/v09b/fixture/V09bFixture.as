@@ -104,6 +104,31 @@ package
 			var sonicForms:Array = V09bLoad.remapForms([sonicBase, sonicSuper], "allstarsonic");
 			expect("form remap base", sonicForms[0].cData.statsName === "allstarsonic" && sonicForms[0].cData.normalStats_id === "allstarsonic" && sonicForms[0].cData.specialStats_id === "allstarsonic__supersonic");
 			expect("form remap super", sonicForms[1].cData.statsName === "allstarsonic__supersonic" && sonicForms[1].cData.normalStats_id === "allstarsonic" && sonicForms[1].cData.specialStats_id === "allstarsonic__supersonic");
+			var gojoForms:Array = V09bLoad.remapForms([
+				{cData: {statsName: "gojo", normalStats_id: "gojo"}},
+				{cData: {statsName: "seriousgojo", normalStats_id: "gojo"}},
+				{cData: {statsName: "shinjukugojo", normalStats_id: "gojo"}}
+			], "gojo");
+			expect("gojo resolve shinjuku", V09bLoad.resolveFormName("gojo__seriousgojo", "shinjukugojo") === "gojo__shinjukugojo");
+			expect("gojo orig shinjuku", V09bLoad.origStatsName("gojo__shinjukugojo") === "shinjukugojo");
+			var vegitoForms:Array = V09bLoad.remapForms([
+				{cData: {statsName: "vegitovgt", normalStats_id: "vegitovgt"}},
+				{cData: {statsName: "vegitovgtkk", normalStats_id: "vegitovgt"}},
+				{cData: {statsName: "vegitovgtfull", normalStats_id: "vegitovgt"}},
+				{cData: {statsName: "vegitovgtss", normalStats_id: "vegitovgt"}}
+			], "Vegito");
+			expect("vegito orig base", V09bLoad.origStatsName("Vegito") === "vegitovgt");
+			expect("vegito orig kk", V09bLoad.origStatsName("Vegito__vegitovgtkk") === "vegitovgtkk");
+			expect("vegito resolve kk", V09bLoad.resolveFormName("Vegito", "vegitovgtkk") === "Vegito__vegitovgtkk");
+			expect("vegito resolve base", V09bLoad.resolveFormName("Vegito__vegitovgtkk", "vegitovgt") === "Vegito");
+			expect("vegito resolve from orig", V09bLoad.resolveFormName("vegitovgtkk", "vegitovgtfull") === "Vegito__vegitovgtfull");
+			var gokuDyn:Object = V09bLoad.transformRecord({
+				cData: {statsName: "fullgoku_kk", linkage_id: "fullgoku_kk"},
+				aData: {b_down: {allowControl: true, chargeableSpeed: 5}},
+				pData: {},
+				iData: {}
+			});
+			expect("goku dyn transform", gokuDyn.cData.v9b === true && gokuDyn.cData.classAPI === V09bActor && gokuDyn.cData.statsName === "fullgoku_kk" && gokuDyn.aData.b_down.chargeableSpeed === undefined);
 			var cam:Object = V09bStage.camera({
 				x_start: 590,
 				y_start: 350,

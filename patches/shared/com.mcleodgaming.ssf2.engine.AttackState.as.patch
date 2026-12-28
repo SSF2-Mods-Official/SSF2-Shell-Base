@@ -1,0 +1,28 @@
+# com/mcleodgaming/ssf2/engine/AttackState.as
+## public function importAttackStateData(_:Object) : void
+## why: guard unknown 0.9b attack stat keys (e.g. damage, camShake) against sealed-class ReferenceError #1069
+@@ 1317 1 7df2c7494663c27c 1
++            try
+@@ 1319 1 0bd6e6643ec31188 8
++               if(this["m_" + obj] !== undefined)
++               {
++                  this["m_" + obj] = data[obj];
++               }
++               else
++               {
++                  trace("You tried to set \"m_" + obj + "\" but it doesn\'t exist in the AttackState class.");
++               }
+@@ 1321 1 b6c037d7f2deb29f 1
++            catch(err:ReferenceError)
+## public function getVar(_:String) : *
+## why: guard unknown attack stat keys against sealed-class ReferenceError #1069
+@@ 1330 1 4247f616a0f9c2d8 1
++         try
+@@ 1332 1 0d583a103144d996 7
++            if(this["m_" + varName] !== undefined)
+=1318
++               return this["m_" + varName];
+=1320
+=1044
++         catch(err:ReferenceError)
+=1042

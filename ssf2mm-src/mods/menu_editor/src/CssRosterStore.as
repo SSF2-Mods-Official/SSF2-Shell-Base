@@ -578,7 +578,7 @@ package
 			{
 				return (false);
 			};
-			if (isJunkId(id))
+			if (isJunkId(id, mappings))
 			{
 				return (false);
 			};
@@ -858,7 +858,7 @@ package
 				while (idxIds && i < idxIds.length)
 				{
 					id = String(idxIds[i]);
-					if (id && !isJunkId(id) && ids.indexOf(id) < 0)
+					if (id && !isJunkId(id, mappings) && ids.indexOf(id) < 0)
 					{
 						ids.push(id);
 					};
@@ -960,7 +960,7 @@ package
 			return (false);
 		}
 
-		private function isJunkId(id:String):Boolean
+		private function isJunkId(id:String, mappings:Object = null):Boolean
 		{
 			if (!id)
 			{
@@ -972,6 +972,10 @@ package
 			};
 			if (id == "obama" || id == "masterhand" || id == "masterhan")
 			{
+				if ((mappings && isExpansionChar(id, mappings)) || (RosterScaleSave.enabled() && RosterScaleSave.hasId(id)))
+				{
+					return (false);
+				};
 				return (true);
 			};
 			if (id.length >= 6 && id.substr(0, 5) == "empty")
