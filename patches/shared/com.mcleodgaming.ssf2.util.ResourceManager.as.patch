@@ -397,12 +397,11 @@
 +            if(false) GameLog.write("[ResourceManager] Added resource: " + resource.ID);
 ## public static function queueResources(_:Array) : void
 ## why: game.log queue events, promote already-loaded res, RESOURCE_QUEUED hook; expansion player/loaded-resource doors
-@@ 187 0 da39a3ee5e6b4b0d 4
-+            if(!ResourceManager.poolHash[resourceList[i]])
-+            {
+@@ 189 1 48aba739009de545 5
 +               ModHost.door(ModPatches.EXPANSION_RM,["ensureCharacter",resourceList[i]],null);
-+            }
-@@ 189 1 48aba739009de545 1
+=135
+=187
+=130
 +               GameLog.write("[ResourceManager] Resource could not be found: " + resourceList[i]);
 @@ 203 1 10e9490341c0f104 9
 +               if(Boolean(ResourceManager.resourcesHash[resourceList[i]]))
@@ -1070,7 +1069,7 @@
 =66
 +            return _loc0_;
 =69
-@@ 751 1 6412b76fb401e2a4 48
+@@ 751 1 6412b76fb401e2a4 53
 +            try
 =130
 +               _loc2_ = new myClass() as MovieClip;
@@ -1079,6 +1078,11 @@
 =130
 +               _loc2_ = null;
 =135
++            if(Boolean(_loc2_))
+=130
++               return _loc2_;
+=135
++            _loc2_ = tryInstantiateMovieClipFromLoadedResources(mcName,myClass);
 +            if(Boolean(_loc2_))
 =130
 +               return _loc2_;
@@ -1119,7 +1123,87 @@
 +         if(shouldTraceUiLink(mcName))
 =66
 +            GameLog.write("[ResourceManager] getLibraryMC MISS " + mcName);
-@@ 754 0 da39a3ee5e6b4b0d 20
+@@ 754 0 da39a3ee5e6b4b0d 100
+=55
+=15
++      private static function tryInstantiateMovieClipFromLoadedResources(mcName:String, skipClass:Class = null) : MovieClip
+=53
++         var res:Resource = null;
+=539
++         var mc:MovieClip = null;
++         var idx:int = 0;
++         if(!mcName)
+=66
++            return null;
+=69
++         res = ResourceManager.getResourceByID(mcName);
++         if(Boolean(res) && Boolean(res.Loaded) && Boolean(res.MC) && Boolean(res.MC.loaderInfo) && Boolean(res.MC.loaderInfo.applicationDomain) && Boolean(res.MC.loaderInfo.applicationDomain.hasDefinition(mcName)))
+=66
++            try
+=130
++               cls = res.MC.loaderInfo.applicationDomain.getDefinition(mcName) as Class;
++               if(Boolean(cls) && cls != skipClass)
+=132
++                  mc = new cls() as MovieClip;
++                  if(Boolean(mc))
+=196
++                     return mc;
+=198
+=134
+=135
++            catch(_resErr:*)
+=130
+=135
+=69
++         idx = 0;
++         while(idx < ResourceManager.resources.length)
+=66
++            res = ResourceManager.resources[idx];
++            if(Boolean(res) && Boolean(res.Loaded) && Boolean(res.MC) && Boolean(res.MC.loaderInfo) && Boolean(res.MC.loaderInfo.applicationDomain) && Boolean(res.MC.loaderInfo.applicationDomain.hasDefinition(mcName)))
+=130
++               try
+=132
++                  cls = res.MC.loaderInfo.applicationDomain.getDefinition(mcName) as Class;
++                  if(Boolean(cls) && cls != skipClass)
+=196
++                     mc = new cls() as MovieClip;
++                     if(Boolean(mc))
+=377
++                        return mc;
+=379
+=198
+=134
++               catch(_rErr:*)
+=132
+=134
+=135
++            idx++;
+=69
++         idx = 0;
++         while(idx < ResourceManager.pool.length)
+=66
++            res = ResourceManager.pool[idx];
++            if(Boolean(res) && Boolean(res.Loaded) && Boolean(res.MC) && Boolean(res.MC.loaderInfo) && Boolean(res.MC.loaderInfo.applicationDomain) && Boolean(res.MC.loaderInfo.applicationDomain.hasDefinition(mcName)))
+=130
++               try
+=132
++                  cls = res.MC.loaderInfo.applicationDomain.getDefinition(mcName) as Class;
++                  if(Boolean(cls) && cls != skipClass)
+=196
++                     mc = new cls() as MovieClip;
++                     if(Boolean(mc))
+=377
++                        return mc;
+=379
+=198
+=134
++               catch(_pErr:*)
+=132
+=134
+=135
++            idx++;
+=69
+=673
 =55
 =15
 +      public static function tryGetLibraryMCPatch(param1:String) : MovieClip

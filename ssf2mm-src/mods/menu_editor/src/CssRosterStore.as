@@ -493,6 +493,7 @@ package
 					{
 						mod.m_pages[mod.m_page] = GridRows.cloneRows(cleaned);
 					};
+					pruneStaleSeen(mappings);
 					mod.cssLog("prune saved=" + rawCount + " live=" + cleanCount);
 					persist = true;
 				};
@@ -760,6 +761,35 @@ package
 				r++;
 			};
 			return (hit);
+		}
+
+		private function pruneStaleSeen(mappings:Object):void
+		{
+			var seen:Object;
+			var key:String;
+			var changed:Boolean;
+			if (!mappings || !mod.m_host)
+			{
+				return;
+			};
+			seen = EditorSave.loadIdSet(mod.m_host, SAVE_SEEN);
+			changed = false;
+			for (key in seen)
+			{
+				if (key == "*" || !key)
+				{
+					continue;
+				};
+				if (!isAllowedCssId(key, mappings))
+				{
+					delete seen[key];
+					changed = true;
+				};
+			};
+			if (changed)
+			{
+				EditorSave.writeIdSet(mod.m_host, SAVE_SEEN, seen);
+			};
 		}
 
 		private function markInstalledExpansionsSeen(mappings:Object):void
