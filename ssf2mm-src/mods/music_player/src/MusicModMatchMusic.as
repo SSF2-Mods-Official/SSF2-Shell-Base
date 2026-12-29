@@ -541,6 +541,14 @@ package
 						id = pick;
 					};
 				};
+				if ((!id || id == "null") && stageId)
+				{
+					pick = resolveStageLocalTrack(stageId);
+					if (pick)
+					{
+						id = pick;
+					};
+				};
 			};
 			if (!id || id == "null")
 			{
@@ -548,6 +556,100 @@ package
 				return (null);
 			};
 			return (id);
+		}
+
+		/**
+		 * Ported/bundled expansion stages (3D, MUGEN, etc.) can reference Uploaded Songs
+		 * MP3s directly in their SWF music list (e.g. bgm_final_destination_3d_1) without
+		 * requiring a pre-existing user playlists.json entry. Vanilla StageData only knows
+		 * ResourceManager SWF sounds, so resolve local MP3 stage defaults here.
+		 */
+		private function resolveStageLocalTrack(stageId:String):String
+		{
+			var RM:*;
+			var res:*;
+			var music:*;
+			var localTracks:Array;
+			var i:int;
+			var entry:*;
+			var tid:String;
+			var hasVanilla:Boolean;
+			var defList:Array;
+			var guessId:String;
+			if (!stageId || stageId == "random" || !mod.m_local)
+			{
+				return (null);
+			};
+			localTracks = [];
+			hasVanilla = false;
+			try
+			{
+				RM = EngineRefs.ssf2("util.ResourceManager");
+				res = RM ? RM.getResourceByID(stageId) : null;
+				music = res ? res.getProp("music") : null;
+				if (music is String)
+				{
+					music = [music];
+				};
+				if (music is Array)
+				{
+					i = 0;
+					while (i < music.length)
+					{
+						entry = music[i];
+						i++;
+						tid = (entry is String) ? String(entry) : ((entry && entry.id) ? String(entry.id) : "");
+						if (!tid)
+						{
+							continue;
+						};
+						if (RM && RM.getResourceByID(tid, false))
+						{
+							hasVanilla = true;
+							continue;
+						};
+						if (mod.m_local.localFileFor(tid))
+						{
+							localTracks.push(tid);
+						};
+					};
+				};
+			}
+			catch (err:*)
+			{
+			};
+			if (localTracks.length > 0)
+			{
+				return (String(localTracks[int(Math.floor(Math.random() * localTracks.length))]));
+			};
+			if (hasVanilla)
+			{
+				return (null);
+			};
+			if (mod.m_catalog && mod.m_catalog.defaultStageSongs && mod.m_catalog.defaultStageSongs[stageId] is Array)
+			{
+				defList = mod.m_catalog.defaultStageSongs[stageId] as Array;
+				i = 0;
+				while (i < defList.length)
+				{
+					tid = String(defList[i] || "");
+					i++;
+					if (tid && mod.m_local.localFileFor(tid))
+					{
+						localTracks.push(tid);
+					};
+				};
+				if (localTracks.length > 0)
+				{
+					return (String(localTracks[int(Math.floor(Math.random() * localTracks.length))]));
+				};
+			};
+			guessId = "bgm_" + stageId.toLowerCase() + "_1";
+			if (mod.m_local.localFileFor(guessId))
+			{
+				return (guessId);
+			};
+			return (null);
 		}
 
 		/** Upload / folder track: arm the playMusic patch and start the local Sound now. */

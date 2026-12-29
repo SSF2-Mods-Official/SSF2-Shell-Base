@@ -10,6 +10,7 @@ package
 	import flash.events.MouseEvent;
 	import flash.filesystem.File;
 	import flash.geom.Matrix;
+	import flash.geom.Point;
 	import flash.net.FileFilter;
 	import flash.net.URLRequest;
 	import flash.system.System;
@@ -120,6 +121,9 @@ package
 		private var m_layerIdx:int = 1; // 0=bg, 1=play, 2=fg
 		private var m_matIdx:int = 0;
 		private var m_colorIdx:int = 0;
+		private var m_activeColor:uint = 0x0D47E8;
+		private var m_colorWheelBtn:Sprite;
+		private var m_colorWheelChip:Shape;
 		private var m_outlineOn:Boolean = true;
 		private var m_customTexFile:String = "";
 		private var m_customTexMode:String = "faces3d";
@@ -658,6 +662,9 @@ package
 				m_dockPaneShape.addChild(cs);
 				m_colSwatches.push(cs);
 			}
+
+			m_colorWheelBtn = makeColorWheelTrigger(214, 29, 64, 19, openShapeColorWheel);
+			m_dockPaneShape.addChild(m_colorWheelBtn);
 
 			m_kindPill = makeDockPill("Solid", 282, 29, 64, 19, true, onPropToggleKind);
 			m_kindPillTf = m_kindPill.getChildAt(0) as TextField;
@@ -1290,7 +1297,7 @@ package
 
 			var layer:String = LAYERS[m_layerIdx];
 			var mat:String = MATS[m_matIdx];
-			var col:uint = uint(SWATCHES[m_colorIdx]);
+			var col:uint = m_activeColor;
 
 			if (m_tool == T_FREE)
 			{
@@ -1354,7 +1361,7 @@ package
 				pushUndo();
 				(m_doc.shapes as Array).push({
 					layer: LAYERS[m_layerIdx], kind: "solid",
-					mat: MATS[m_matIdx], color: uint(SWATCHES[m_colorIdx]),
+					mat: MATS[m_matIdx], color: m_activeColor,
 					outline: m_outlineOn,
 					texFile: m_customTexFile, texMode: m_customTexMode, texFaces: m_customTexFaces,
 					texFit: m_customTexFit, texTint: m_customTexTint,
@@ -1518,13 +1525,34 @@ package
 		private function onColorPick(idx:int) : void
 		{
 			m_colorIdx = idx;
+			m_activeColor = uint(SWATCHES[idx]);
 			var sh:Object = selectedShape();
 			if (sh)
 			{
 				pushUndo();
-				sh.color = uint(SWATCHES[idx]);
+				sh.color = m_activeColor;
 			}
 			refreshAll();
+		}
+
+		private function openShapeColorWheel() : void
+		{
+			var sh:Object = selectedShape();
+			var startCol:uint = sh ? uint(sh.color) : m_activeColor;
+			openColorWheelModal(startCol, "SHAPE COLOR WHEEL", function(picked:uint):void
+			{
+				m_activeColor = picked;
+				var idx:int = SWATCHES.indexOf(picked);
+				if (idx >= 0) m_colorIdx = idx;
+				var cur:Object = selectedShape();
+				if (cur)
+				{
+					pushUndo();
+					cur.color = picked;
+				}
+				showToast("Color -> #" + hex6(picked));
+				refreshAll();
+			});
 		}
 
 		private function setStageMode(m:String) : void
@@ -2004,29 +2032,36 @@ package
 				refreshAll(); openSettingsModal();
 			});
 
-			// Row 3: Sky Color Swatches + Custom BG Img/MP4 + 2D Layer Uploads
+			// Row 3: Sky Color Swatches + Custom Color Wheel + BG Img/MP4 + 2D Layer Uploads
 			var bHdr:TextField = makeTf("SKY COLOR & CUSTOM MEDIA", 7.5, COL_MUTED, 180, 14, true, "left");
 			bHdr.x = 12; bHdr.y = 132; card.addChild(bHdr);
 			for (var bi:int = 0; bi < BG_SWATCHES.length; bi++)
 			{
 				var bsw:Sprite = new Sprite();
-				bsw.x = 12 + bi * 22; bsw.y = 147; bsw.buttonMode = true;
+				bsw.x = 12 + bi * 20; bsw.y = 147; bsw.buttonMode = true;
 				var actB:Boolean = (uint(BG_SWATCHES[bi]) == uint(m_doc.bgColor));
 				bsw.graphics.lineStyle(actB ? 1.8 : 1, actB ? COL_GOLD_HI : COL_INK, 1);
 				bsw.graphics.beginFill(uint(BG_SWATCHES[bi]), 1);
-				bsw.graphics.drawRoundRect(0, 0, 18, 18, 3, 3);
+				bsw.graphics.drawRoundRect(0, 0, 16, 17, 3, 3);
 				bsw.graphics.endFill();
 				bsw.addEventListener(MouseEvent.CLICK, (function(cHex:uint):Function {
 					return function(e:MouseEvent):void { m_doc.bgColor = cHex; refreshAll(); openSettingsModal(); };
 				})(uint(BG_SWATCHES[bi])));
 				card.addChild(bsw);
 			}
-			card.addChild(makeDockPill("+ BG Img/MP4", 196, 146, 82, 19, true, onUploadBg));
-			card.addChild(makeDockPill("Clear BG", 282, 146, 56, 19, false, function():void {
+			card.addChild(makeDockPill("Wheel", 174, 146, 44, 19, BG_SWATCHES.indexOf(uint(m_doc.bgColor)) < 0, function():void {
+				openColorWheelModal(uint(m_doc.bgColor), "SKY COLOR WHEEL", function(picked:uint):void {
+					m_doc.bgColor = picked;
+					refreshAll();
+					openSettingsModal();
+				});
+			}));
+			card.addChild(makeDockPill("+ BG Img/MP4", 222, 146, 78, 19, true, onUploadBg));
+			card.addChild(makeDockPill("Clear BG", 304, 146, 50, 19, false, function():void {
 				m_doc.stockBg = "None"; m_doc.bgImg = ""; m_doc.bgVideoFile = "";
 				refreshAll(); openSettingsModal();
 			}));
-			card.addChild(makeDockPill("+2D Art", 342, 146, 66, 19, false, function():void { upload2dLayer("terrainImg", "terrain"); }));
+			card.addChild(makeDockPill("+2D Art", 358, 146, 50, 19, false, function():void { upload2dLayer("terrainImg", "terrain"); }));
 
 			// Row 4: Bounds Tuner + Auto-Gen AI Beacons
 			var zHdr:TextField = makeTf("BOUND ZONES & AI RECOVERY BEACONS", 7.5, COL_MUTED, 240, 14, true, "left");
@@ -2363,7 +2398,7 @@ package
 			// Bottom dock Shape pane sync
 			var sh:Object = selectedShape();
 			var activeMat:String = sh ? String(sh.mat || "squiggle") : MATS[m_matIdx];
-			var activeCol:uint = sh ? uint(sh.color) : uint(SWATCHES[m_colorIdx]);
+			var activeCol:uint = sh ? uint(sh.color) : m_activeColor;
 			for (var mi:int = 0; mi < m_matSwatches.length; mi++)
 			{
 				paintMatSwatchBorder(m_matSwatches[mi] as Sprite, MATS[mi] == activeMat);
@@ -2372,6 +2407,7 @@ package
 			{
 				paintColorSwatch(m_colSwatches[ci] as Sprite, uint(SWATCHES[ci]), uint(SWATCHES[ci]) == activeCol);
 			}
+			paintColorWheelTrigger(activeCol, SWATCHES.indexOf(activeCol) < 0);
 			var activeTex:String = sh ? String(sh.texFile || "") : m_customTexFile;
 			m_texStudioBtnTf.text = activeTex ? ("TEX: " + activeTex.substr(0, 10)) : "+ CUSTOM TEX";
 
@@ -2934,6 +2970,367 @@ package
 			sp.graphics.beginFill(col, 1);
 			sp.graphics.drawRoundRect(0, 0, 17, 17, 3, 3);
 			sp.graphics.endFill();
+		}
+
+		private function hex6(col:uint) : String
+		{
+			var s:String = (col & 0xFFFFFF).toString(16).toUpperCase();
+			while (s.length < 6) s = "0" + s;
+			return s;
+		}
+
+		private function hsvToRgb(hDeg:Number, s:Number, v:Number) : uint
+		{
+			var h:Number = ((hDeg % 360) + 360) % 360;
+			var c:Number = v * s;
+			var x:Number = c * (1 - Math.abs(((h / 60) % 2) - 1));
+			var m:Number = v - c;
+			var r1:Number = 0, g1:Number = 0, b1:Number = 0;
+			if (h < 60) { r1 = c; g1 = x; }
+			else if (h < 120) { r1 = x; g1 = c; }
+			else if (h < 180) { g1 = c; b1 = x; }
+			else if (h < 240) { g1 = x; b1 = c; }
+			else if (h < 300) { r1 = x; b1 = c; }
+			else { r1 = c; b1 = x; }
+			var r:int = Math.max(0, Math.min(255, Math.round((r1 + m) * 255)));
+			var g:int = Math.max(0, Math.min(255, Math.round((g1 + m) * 255)));
+			var b:int = Math.max(0, Math.min(255, Math.round((b1 + m) * 255)));
+			return uint((r << 16) | (g << 8) | b);
+		}
+
+		private function rgbToHsv(col:uint) : Object
+		{
+			var r:Number = ((col >> 16) & 0xFF) / 255.0;
+			var g:Number = ((col >> 8) & 0xFF) / 255.0;
+			var b:Number = (col & 0xFF) / 255.0;
+			var maxC:Number = Math.max(r, Math.max(g, b));
+			var minC:Number = Math.min(r, Math.min(g, b));
+			var d:Number = maxC - minC;
+			var h:Number = 0;
+			if (d > 0.0001)
+			{
+				if (maxC == r) h = 60 * (((g - b) / d) % 6);
+				else if (maxC == g) h = 60 * (((b - r) / d) + 2);
+				else h = 60 * (((r - g) / d) + 4);
+				if (h < 0) h += 360;
+			}
+			var s:Number = (maxC > 0.0001) ? (d / maxC) : 0;
+			return { h: h, s: s, v: maxC };
+		}
+
+		private function renderColorWheelBitmap(size:int, val:Number) : BitmapData
+		{
+			var bmd:BitmapData = new BitmapData(size, size, true, 0x00000000);
+			var rMax:Number = (size - 2) * 0.5;
+			var cx:Number = (size - 1) * 0.5;
+			var cy:Number = (size - 1) * 0.5;
+			bmd.lock();
+			for (var py:int = 0; py < size; py++)
+			{
+				var dy:Number = py - cy;
+				for (var px:int = 0; px < size; px++)
+				{
+					var dx:Number = px - cx;
+					var dist:Number = Math.sqrt(dx * dx + dy * dy);
+					if (dist <= rMax)
+					{
+						var ang:Number = Math.atan2(dy, dx) * 180 / Math.PI;
+						if (ang < 0) ang += 360;
+						var sat:Number = Math.min(1, dist / rMax);
+						var rgb:uint = hsvToRgb(ang, sat, val);
+						var alpha:uint = (dist > rMax - 1.0) ? uint(Math.max(0, Math.min(255, Math.round((rMax - dist) * 255)))) : 0xFF;
+						bmd.setPixel32(px, py, (alpha << 24) | rgb);
+					}
+				}
+			}
+			bmd.unlock();
+			return bmd;
+		}
+
+		private function makeColorWheelTrigger(bx:Number, by:Number, bw:Number, bh:Number, cb:Function) : Sprite
+		{
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+
+			// Tiny live rainbow wheel icon (13x13)
+			var iconBmp:Bitmap = new Bitmap(renderColorWheelBitmap(13, 1.0), "auto", true);
+			iconBmp.x = 3; iconBmp.y = 3;
+			sp.addChild(iconBmp);
+
+			// Live active custom color chip
+			m_colorWheelChip = new Shape();
+			m_colorWheelChip.x = 18; m_colorWheelChip.y = 4;
+			sp.addChild(m_colorWheelChip);
+
+			var tf:TextField = makeTf("WHEEL", 6.8, 0xF8FAFC, bw - 31, 14, true, "center");
+			tf.x = 29; tf.y = 3;
+			sp.addChild(tf);
+
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); cb(); });
+			paintColorWheelTrigger(m_activeColor, false);
+			return sp;
+		}
+
+		private function paintColorWheelTrigger(col:uint, isCustom:Boolean) : void
+		{
+			if (!m_colorWheelBtn) return;
+			m_colorWheelBtn.graphics.clear();
+			m_colorWheelBtn.graphics.beginFill(isCustom ? 0x1E3D75 : 0x142850, 1);
+			m_colorWheelBtn.graphics.lineStyle(isCustom ? 1.6 : 1, isCustom ? COL_GOLD_HI : 0x4870AD, 1);
+			m_colorWheelBtn.graphics.drawRoundRect(0, 0, 64, 19, 4, 4);
+			m_colorWheelBtn.graphics.endFill();
+			if (m_colorWheelChip)
+			{
+				m_colorWheelChip.graphics.clear();
+				m_colorWheelChip.graphics.lineStyle(1, COL_INK, 1);
+				m_colorWheelChip.graphics.beginFill(col, 1);
+				m_colorWheelChip.graphics.drawRoundRect(0, 0, 10, 11, 2, 2);
+				m_colorWheelChip.graphics.endFill();
+			}
+		}
+
+		private function openColorWheelModal(initialHex:uint, title:String, onApply:Function) : void
+		{
+			var card:Sprite = beginModal("colorwheel", title, 344, 224);
+			var hsv:Object = rgbToHsv(initialHex);
+			var curH:Number = Number(hsv.h);
+			var curS:Number = Number(hsv.s);
+			var curV:Number = Number(hsv.v);
+			if (curV < 0.05) curV = 1.0;
+			var pickedHex:uint = initialHex;
+
+			var wheelSize:int = 132;
+			var wheelWrap:Sprite = new Sprite();
+			wheelWrap.x = 16; wheelWrap.y = 38; wheelWrap.buttonMode = true;
+			card.addChild(wheelWrap);
+
+			var wheelBmd:BitmapData = renderColorWheelBitmap(wheelSize, curV);
+			var wheelBmp:Bitmap = new Bitmap(wheelBmd, "auto", true);
+			wheelWrap.addChild(wheelBmp);
+
+			var wheelRim:Shape = new Shape();
+			wheelRim.graphics.lineStyle(1.5, COL_METAL_HI, 1);
+			wheelRim.graphics.drawCircle(wheelSize * 0.5, wheelSize * 0.5, (wheelSize - 2) * 0.5);
+			wheelWrap.addChild(wheelRim);
+
+			var wheelDot:Shape = new Shape();
+			wheelWrap.addChild(wheelDot);
+
+			// Vertical Brightness (Value) slider bar
+			var valBar:Sprite = new Sprite();
+			valBar.x = 162; valBar.y = 38; valBar.buttonMode = true;
+			card.addChild(valBar);
+			var valGrad:Shape = new Shape();
+			valBar.addChild(valGrad);
+			var valKnob:Shape = new Shape();
+			valBar.addChild(valKnob);
+
+			var vLbl:TextField = makeTf("BRIGHT", 6.5, COL_MUTED, 36, 12, true, "center");
+			vLbl.x = 153; vLbl.y = 173; card.addChild(vLbl);
+
+			// Right side: Live preview swatch + Hex input + RGB info + Quick vivid chips
+			var prevBox:Shape = new Shape();
+			prevBox.x = 198; prevBox.y = 38;
+			card.addChild(prevBox);
+
+			var hexLbl:TextField = makeTf("HEX COLOR", 7, COL_MUTED, 120, 12, true, "left");
+			hexLbl.x = 198; hexLbl.y = 88; card.addChild(hexLbl);
+
+			var hexBg:Shape = new Shape();
+			hexBg.x = 198; hexBg.y = 101;
+			hexBg.graphics.beginFill(0x060D1E, 1);
+			hexBg.graphics.lineStyle(1, 0x4870AD, 1);
+			hexBg.graphics.drawRoundRect(0, 0, 128, 22, 4, 4);
+			hexBg.graphics.endFill();
+			card.addChild(hexBg);
+
+			var hexTf:TextField = makeTf("#" + hex6(pickedHex), 10, 0xFFFFFF, 120, 18, true, "left");
+			hexTf.type = TextFieldType.INPUT;
+			hexTf.selectable = true;
+			hexTf.mouseEnabled = true;
+			hexTf.x = 202; hexTf.y = 103; hexTf.maxChars = 7;
+			card.addChild(hexTf);
+
+			var rgbTf:TextField = makeTf("", 8, 0xBFDBFE, 130, 16, true, "left");
+			rgbTf.x = 198; rgbTf.y = 128; card.addChild(rgbTf);
+
+			var updatePickerUi:Function = function(redrawWheel:Boolean):void
+			{
+				pickedHex = hsvToRgb(curH, curS, curV);
+				if (redrawWheel)
+				{
+					var oldBmd:BitmapData = wheelBmd;
+					wheelBmd = renderColorWheelBitmap(wheelSize, curV);
+					wheelBmp.bitmapData = wheelBmd;
+					if (oldBmd) oldBmd.dispose();
+				}
+				var rMax:Number = (wheelSize - 2) * 0.5;
+				var rad:Number = curH * Math.PI / 180;
+				var dx:Number = (wheelSize - 1) * 0.5 + Math.cos(rad) * curS * rMax;
+				var dy:Number = (wheelSize - 1) * 0.5 + Math.sin(rad) * curS * rMax;
+				wheelDot.graphics.clear();
+				wheelDot.graphics.lineStyle(2, 0x000000, 0.9);
+				wheelDot.graphics.drawCircle(dx, dy, 5.2);
+				wheelDot.graphics.lineStyle(1.6, 0xFFFFFF, 1);
+				wheelDot.graphics.drawCircle(dx, dy, 4.0);
+
+				var topRgb:uint = hsvToRgb(curH, curS, 1.0);
+				valGrad.graphics.clear();
+				drawGradRect(valGrad.graphics, 0, 0, 18, 132, [topRgb, 0x000000], [0, 255]);
+				valGrad.graphics.lineStyle(1.2, COL_METAL_HI, 1);
+				valGrad.graphics.drawRoundRect(0, 0, 18, 132, 3, 3);
+
+				var ky:Number = Math.max(0, Math.min(132, (1.0 - curV) * 132));
+				valKnob.graphics.clear();
+				valKnob.graphics.lineStyle(1.5, 0x000000, 1);
+				valKnob.graphics.beginFill(0xFFFFFF, 1);
+				valKnob.graphics.drawRoundRect(-2, ky - 3, 22, 6, 2, 2);
+				valKnob.graphics.endFill();
+
+				prevBox.graphics.clear();
+				prevBox.graphics.lineStyle(1.6, COL_GOLD_HI, 1);
+				prevBox.graphics.beginFill(pickedHex, 1);
+				prevBox.graphics.drawRoundRect(0, 0, 128, 42, 5, 5);
+				prevBox.graphics.endFill();
+
+				if (stage && stage.focus != hexTf) hexTf.text = "#" + hex6(pickedHex);
+				var rr:int = (pickedHex >> 16) & 0xFF;
+				var gg:int = (pickedHex >> 8) & 0xFF;
+				var bb:int = pickedHex & 0xFF;
+				rgbTf.text = "R: " + rr + "   G: " + gg + "   B: " + bb;
+			};
+
+			var sampleWheelAt:Function = function(lx:Number, ly:Number):void
+			{
+				var cx:Number = (wheelSize - 1) * 0.5;
+				var cy:Number = (wheelSize - 1) * 0.5;
+				var rMax:Number = (wheelSize - 2) * 0.5;
+				var dx:Number = lx - cx;
+				var dy:Number = ly - cy;
+				var dist:Number = Math.sqrt(dx * dx + dy * dy);
+				var ang:Number = Math.atan2(dy, dx) * 180 / Math.PI;
+				if (ang < 0) ang += 360;
+				curH = ang;
+				curS = Math.max(0, Math.min(1, dist / rMax));
+				updatePickerUi(false);
+			};
+
+			var sampleValAt:Function = function(ly:Number):void
+			{
+				curV = Math.max(0.02, Math.min(1.0, 1.0 - (ly / 132.0)));
+				updatePickerUi(true);
+			};
+
+			var dragWheel:Boolean = false;
+			var dragVal:Boolean = false;
+			var onModalMove:Function = function(e:MouseEvent):void
+			{
+				if (dragWheel)
+				{
+					var ptW:Point = wheelWrap.globalToLocal(new Point(e.stageX, e.stageY));
+					sampleWheelAt(ptW.x, ptW.y);
+				}
+				else if (dragVal)
+				{
+					var ptV:Point = valBar.globalToLocal(new Point(e.stageX, e.stageY));
+					sampleValAt(ptV.y);
+				}
+			};
+			var onModalUp:Function = function(e:MouseEvent):void
+			{
+				dragWheel = false;
+				dragVal = false;
+				if (stage)
+				{
+					stage.removeEventListener(MouseEvent.MOUSE_MOVE, onModalMove);
+					stage.removeEventListener(MouseEvent.MOUSE_UP, onModalUp);
+				}
+			};
+
+			wheelWrap.addEventListener(MouseEvent.MOUSE_DOWN, function(e:MouseEvent):void
+			{
+				e.stopPropagation();
+				dragWheel = true;
+				var ptW:Point = wheelWrap.globalToLocal(new Point(e.stageX, e.stageY));
+				sampleWheelAt(ptW.x, ptW.y);
+				if (stage)
+				{
+					stage.addEventListener(MouseEvent.MOUSE_MOVE, onModalMove);
+					stage.addEventListener(MouseEvent.MOUSE_UP, onModalUp);
+				}
+			});
+			valBar.addEventListener(MouseEvent.MOUSE_DOWN, function(e:MouseEvent):void
+			{
+				e.stopPropagation();
+				dragVal = true;
+				var ptV:Point = valBar.globalToLocal(new Point(e.stageX, e.stageY));
+				sampleValAt(ptV.y);
+				if (stage)
+				{
+					stage.addEventListener(MouseEvent.MOUSE_MOVE, onModalMove);
+					stage.addEventListener(MouseEvent.MOUSE_UP, onModalUp);
+				}
+			});
+			hexTf.addEventListener(Event.CHANGE, function(e:Event):void
+			{
+				var raw:String = String(hexTf.text || "").replace(/[^0-9A-Fa-f]/g, "");
+				if (raw.length == 6)
+				{
+					var parsed:uint = uint(parseInt(raw, 16));
+					var nh:Object = rgbToHsv(parsed);
+					curH = Number(nh.h);
+					curS = Number(nh.s);
+					curV = Number(nh.v);
+					updatePickerUi(true);
+				}
+			});
+
+			// Quick extra vivid swatches (pink, coral, lime, teal, sky, indigo, gold, white)
+			var quickCols:Array = [0xFF4D9D, 0xFB7185, 0xF97316, 0x84CC16, 0x14B8A6, 0x38BDF8, 0x818CF8, 0xFDE047];
+			for (var qi:int = 0; qi < quickCols.length; qi++)
+			{
+				var qsp:Sprite = new Sprite();
+				qsp.x = 198 + qi * 16; qsp.y = 152; qsp.buttonMode = true;
+				qsp.graphics.lineStyle(1, COL_INK, 1);
+				qsp.graphics.beginFill(uint(quickCols[qi]), 1);
+				qsp.graphics.drawRoundRect(0, 0, 14, 14, 2, 2);
+				qsp.graphics.endFill();
+				qsp.addEventListener(MouseEvent.CLICK, (function(qc:uint):Function {
+					return function(e:MouseEvent):void
+					{
+						e.stopPropagation();
+						var qh:Object = rgbToHsv(qc);
+						curH = Number(qh.h); curS = Number(qh.s); curV = Number(qh.v);
+						updatePickerUi(true);
+					};
+				})(uint(quickCols[qi])));
+				card.addChild(qsp);
+			}
+
+			var cleanupWheel:Function = function():void
+			{
+				if (stage)
+				{
+					stage.removeEventListener(MouseEvent.MOUSE_MOVE, onModalMove);
+					stage.removeEventListener(MouseEvent.MOUSE_UP, onModalUp);
+				}
+				if (wheelBmd) { wheelBmd.dispose(); wheelBmd = null; }
+			};
+
+			card.addChild(makeCcBtn("APPLY COLOR", 198, 184, 78, 26, 2, function():void
+			{
+				var finalCol:uint = pickedHex;
+				cleanupWheel();
+				closeModals();
+				if (onApply != null) onApply(finalCol);
+			}));
+			card.addChild(makeCcBtn("CANCEL", 280, 184, 48, 26, 0, function():void
+			{
+				cleanupWheel();
+				closeModals();
+			}));
+
+			updatePickerUi(false);
 		}
 
 		private function makeDockPill(label:String, bx:Number, by:Number, bw:Number, bh:Number, on:Boolean, cb:Function, isDanger:Boolean = false) : Sprite

@@ -805,6 +805,51 @@ package
 				EngineRefs.gameLog("[music_player] stage sounds id=" + stageId + " n=1 via=upload");
 				return;
 			};
+			// Ported / bundled expansion stages referencing Uploaded Songs MP3s in pack.music.
+			var swfMusic:Array = readStageMusic(stageId);
+			if (swfMusic && swfMusic.length > 0)
+			{
+				var localIds:Array = [];
+				var upDir:File = null;
+				try { upDir = MusicSongLibrary.uploadedDir(); } catch (upErr:*) { upDir = null; };
+				if (upDir && upDir.exists)
+				{
+					i = 0;
+					while (i < swfMusic.length)
+					{
+						trackId = musicEntryId(swfMusic[i]);
+						i++;
+						if (!trackId) continue;
+						var mp3File:File = upDir.resolvePath(trackId + ".mp3");
+						if (mp3File.exists)
+						{
+							if (!songMeta[trackId])
+							{
+								songMeta[trackId] = {
+									"title": nice,
+									"artist": "",
+									"hydrated": true,
+									"stage": stageId,
+									"file": mp3File.nativePath,
+									"linkage": trackId
+								};
+							}
+							else
+							{
+								songMeta[trackId].file = mp3File.nativePath;
+								songMeta[trackId].hydrated = true;
+							};
+							localIds.push(trackId);
+						};
+					};
+				};
+				if (localIds.length > 0)
+				{
+					defaultStageSongs[stageId] = localIds;
+					EngineRefs.gameLog("[music_player] stage sounds id=" + stageId + " n=" + localIds.length + " via=stage-mp3");
+					return;
+				};
+			};
 			if (existing && existing.length > 0)
 			{
 				return;
