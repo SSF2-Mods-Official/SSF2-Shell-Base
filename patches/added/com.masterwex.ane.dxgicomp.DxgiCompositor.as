@@ -54,9 +54,16 @@ package com.masterwex.ane.dxgicomp
          return Boolean(_ctx.call("isFullscreen"));
       }
 
+      public static function isGpuCaptureActive() : Boolean
+      {
+         if (!_ctx) return false;
+         return Boolean(_ctx.call("isGpuCaptureActive"));
+      }
+
       public static function presentFrame(bmd:BitmapData, lights:ByteArray = null, shadows:ByteArray = null, matchLightingOn:Boolean = false) : Boolean
       {
-         if (!_ctx || !bmd) return false;
+         if (!_ctx) return false;
+         if (!bmd && !lights && !shadows && !matchLightingOn) return Boolean(_ctx.call("presentFrame"));
          return Boolean(_ctx.call("presentFrame", bmd, lights, shadows, matchLightingOn));
       }
 
@@ -64,6 +71,7 @@ package com.masterwex.ane.dxgicomp
       public static function submitSprites(sprites:ByteArray) : int
       {
          if (!_ctx) return 0;
+         if (!sprites) return int(_ctx.call("submitSprites"));
          return int(_ctx.call("submitSprites", sprites));
       }
 
@@ -78,6 +86,7 @@ package com.masterwex.ane.dxgicomp
       public static function submitTexturedSprites(quads:ByteArray) : int
       {
          if (!_ctx) return 0;
+         if (!quads) return int(_ctx.call("submitTexturedSprites"));
          return int(_ctx.call("submitTexturedSprites", quads));
       }
 

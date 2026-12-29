@@ -28,6 +28,7 @@ package
 		private var m_prevBgFlag:String = "";
 		private var m_autoStockBgApplied:Boolean = false;
 		private var m_savedBgBeforeMatch:String = "";
+		private var m_targetAssetPreloaded:Boolean = false;
 
 		public function StageBuilderMod()
 		{
@@ -69,13 +70,14 @@ package
 				{
 					var item:Object = saved[i];
 					var doc:Object = item ? item.doc : null;
-					if (!doc || !doc.targetTest) continue;
+					if (!doc) continue;
 					var sid:String = String(item.id);
 					var relSwf:String = "expansions/stages/" + sid + "/" + sid + ".swf";
 					if (ResCls && !RM["getResourceByID"](sid))
 					{
 						var res:* = new ResCls(sid, relSwf, relSwf, "", ResCls["STAGE_EXPANSION"]);
 						res["SoftFail"] = true;
+						res["UrlOverride"] = relSwf;
 						RM["addResource"](res);
 						if (RM["manifestJSONData"])
 						{
@@ -83,6 +85,7 @@ package
 							RM["manifestJSONData"]["stage"][sid] = { "id": sid, "name": String(doc.name || sid), "file": relSwf, "file_pub": relSwf };
 						}
 					}
+					if (!doc.targetTest) continue;
 					if (list)
 					{
 						var ttId:String = "sbtt_" + sid;
@@ -94,6 +97,7 @@ package
 								list[li].name = String(doc.name || sid);
 								list[li].bgm = String(doc.bgm || "bgm_breakthetargets");
 								list[li].stockBg = String(doc.stockBg || "");
+								list[li].targetStyle = String(doc.targetStyle || "targettest");
 								found = true;
 								break;
 							}
@@ -106,6 +110,7 @@ package
 								stageBuilderId: sid,
 								bgm: String(doc.bgm || "bgm_breakthetargets"),
 								stockBg: String(doc.stockBg || ""),
+								targetStyle: String(doc.targetStyle || "targettest"),
 								isStageBuilderTargetTest: true
 							});
 						}
@@ -129,6 +134,12 @@ package
 					if (String(saved[i].id) == stId && saved[i].doc)
 					{
 						var sbg:String = String(saved[i].doc.stockBg || "");
+						if (Boolean(saved[i].doc.targetTest) && ctx["queue"] is Function)
+						{
+							ctx["queue"]("targettest");
+							var qStyle:String = String(saved[i].doc.targetStyle || "targettest");
+							if (qStyle && qStyle != "targettest") ctx["queue"](qStyle);
+						}
 						if (sbg && sbg != "None")
 						{
 							var curBg:String = String(m_host.getSessionFlag("backgroundStage", "") || "");
@@ -157,6 +168,21 @@ package
 		{
 			var menu:* = ctx ? ctx["menu"] : null;
 			var MC:* = EngineRefs.MenuController;
+			if (!m_targetAssetPreloaded)
+			{
+				m_targetAssetPreloaded = true;
+				try
+				{
+					var RM0:* = EngineRefs.ResourceManager;
+					var ttr:* = RM0 ? RM0["getResourceByID"]("targettest") : null;
+					if (ttr && !Boolean(ttr["Loaded"]) && !Boolean(RM0["isLoading"]))
+					{
+						RM0["queueResources"](["targettest"]);
+						RM0["load"]({});
+					}
+				}
+				catch (ePre:*) {}
+			}
 			if (MC && menu == MC["optionsMenu"])
 			{
 				attachOptionsButton(menu);
@@ -598,6 +624,7 @@ package
 				{
 					var res:* = new ResCls(stageId, relSwf, relSwf, "", ResCls["STAGE_EXPANSION"]);
 					res["SoftFail"] = true;
+					res["UrlOverride"] = relSwf;
 					RM["addResource"](res);
 					if (RM["manifestJSONData"])
 					{
@@ -622,12 +649,52 @@ package
 					m_host["applyPatch"]("applyStudioSong", [bgmId], null);
 				}
 
-				// Match Custom Colors' Training Mode (or 1P Target Test mode when testing a Target Test stage!)
+				// If testing a Target Test stage, launch through real Mode.TARGET_TEST (READY? GO!, vanilla HUD, COMPLETE!/FAILURE!, Retry/Back!)
 				var isTtTest:Boolean = Boolean(doc && doc.targetTest);
-				var game:* = new GameCls(isTtTest ? 1 : 2, isTtTest ? ModeCls["TARGET_TEST"] : ModeCls["TRAINING"]);
+				if (isTtTest && m_host && m_host["startStageBuilderTargetTest"] is Function)
+				{
+					var ttGame:* = new GameCls(1, ModeCls["TARGET_TEST"]);
+					if (UtilsCls)
+					{
+						ttGame["LevelData"]["randSeed"] = UtilsCls["randomInteger"](1, 1000);
+						UtilsCls["setRandSeed"](ttGame["LevelData"]["randSeed"]);
+						UtilsCls["shuffleRandom"]();
+					}
+					if (ttGame["PlayerSettings"] && ttGame["PlayerSettings"]["length"] >= 1)
+					{
+						ttGame["PlayerSettings"][0]["exist"] = true;
+						ttGame["PlayerSettings"][0]["character"] = "mario";
+						ttGame["PlayerSettings"][0]["costume"] = -1;
+						ttGame["PlayerSettings"][0]["human"] = true;
+						ttGame["PlayerSettings"][0]["lives"] = 1;
+						ttGame["PlayerSettings"][0]["team"] = 1;
+					}
+					var ttEntry:Object = {
+						id: "sbtt_" + stageId,
+						name: String((doc && doc.name) ? doc.name : stageId),
+						stageBuilderId: stageId,
+						bgm: bgmId ? bgmId : "bgm_breakthetargets",
+						stockBg: stockBg,
+						targetStyle: String((doc && doc.targetStyle) ? doc.targetStyle : "targettest"),
+						isStageBuilderTargetTest: true
+					};
+					m_inTestMatch = false;
+					EngineRefs.gameLog("[StageBuilder] launching real TargetTest test stage=" + stageId);
+					m_host["startStageBuilderTargetTest"](ttGame, ttEntry, null, function():void {
+						try
+						{
+							if (MC && MC["disposeAllMenus"] is Function) MC["disposeAllMenus"]();
+							openUi();
+							if (m_ui && m_lastStageId) m_ui.loadStageById(m_lastStageId);
+						}
+						catch (eRetTt:*) {}
+					});
+					return;
+				}
+				var game:* = new GameCls(isTtTest ? 1 : 2, ModeCls["TRAINING"]);
 				game["LevelData"]["stage"] = stageId;
 				game["LevelData"]["musicOverride"] = (bgmId && RM["getResourceByID"](bgmId)) ? bgmId : "";
-				game["UsingLives"] = isTtTest;
+				game["UsingLives"] = false;
 				game["UsingTime"] = isTtTest;
 				game["CountDown"] = false;
 				game["UsingStamina"] = false;
@@ -671,6 +738,7 @@ package
 				}
 
 				var toLoad:Array = [stageId];
+				if (isTtTest && RM["getResourceByID"]("targettest")) toLoad.push("targettest");
 				if (bgmId && RM["getResourceByID"](bgmId)) toLoad.push(bgmId);
 				if (stockBg && RM["getResourceByID"](stockBg)) toLoad.push(stockBg);
 				RM["queueResources"](toLoad);
@@ -709,6 +777,7 @@ package
 							stopTestWatcher();
 							EngineRefs.gameLog("[StageBuilder] test startMatch err: " + eStart);
 							openUi();
+							if (m_ui && m_lastStageId) m_ui.loadStageById(m_lastStageId);
 						}
 					}
 				});

@@ -7,11 +7,17 @@ package
 	 */
 	public class StageSelectRules
 	{
+		public static var customSpecialIds:Object = {};
+
 		public static function isSpecialStage(id:String):Boolean
 		{
 			if (!id)
 			{
 				return (false);
+			};
+			if (customSpecialIds && customSpecialIds[id])
+			{
+				return (true);
 			};
 			if (id.indexOf("targettest") == 0)
 			{

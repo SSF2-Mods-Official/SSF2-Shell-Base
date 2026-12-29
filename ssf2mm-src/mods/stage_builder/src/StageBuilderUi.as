@@ -2,11 +2,16 @@ package
 {
 	import flash.display.Bitmap;
 	import flash.display.BitmapData;
+	import flash.display.GradientType;
+	import flash.display.Loader;
+	import flash.display.Shape;
 	import flash.display.Sprite;
 	import flash.events.Event;
 	import flash.events.MouseEvent;
 	import flash.filesystem.File;
+	import flash.geom.Matrix;
 	import flash.net.FileFilter;
+	import flash.net.URLRequest;
 	import flash.system.System;
 	import flash.text.TextField;
 	import flash.text.TextFieldType;
@@ -14,43 +19,94 @@ package
 	import flash.utils.getDefinitionByName;
 
 	/**
-	 * Custom-Colors-styled full-screen 2D & 3D Stage Builder Studio UI (640x360).
-	 * Supports: Select/Move/Copy/Delete, Box/Poly/Circle/Plat/Ledge L/R/Spawn/Beacon,
-	 *           Object Properties (Fallthrough, Moving Platform), Stage Size & Bounds Editor,
-	 *           My Jukebox BGM picker, Stage Select BG picker, and Live 3D Orbit Preview.
+	 * SSF2 Stage Builder v2 — Custom Colors metallic studio chrome x Smash Ultimate full-bleed canvas (640x360).
+	 * Features:
+	 *  - Full-bleed live scenic backdrop + 1x Fighter scale ghost + real-time 2D/3D texture preview
+	 *  - Slim floating left icon rail with horizontal yellow-accented flyouts (Draw, Place, Move)
+	 *  - Lightweight right floating layer stack (FG, Play, BG, Targets) with gold visibility checkmarks
+	 *  - Grounded bottom Studio Dock (Shape / Targets tabs) with painted material swatches & 26 vanilla SSF2 target styles
+	 *  - Custom Texture Studio modal (2D Flat, Replace Shape, 3D Faces + Stretch/Tile + Tint)
+	 *  - Real Undo/Redo history, Settings/Bounds/BG/BGM modal, Presets, Saved Stages, and Share Codes
 	 */
 	public class StageBuilderUi extends Sprite
 	{
-		private static const COL_BG:uint = 0x0A0E18;
-		private static const COL_CARD:uint = 0x121929;
-		private static const COL_CARD_HI:uint = 0x192338;
-		private static const COL_BORDER:uint = 0x293B5E;
-		private static const COL_ACCENT:uint = 0x3B82F6;
-		private static const COL_ACCENT_HI:uint = 0x60A5FA;
+		// Custom Colors x Smash Ultimate palette
+		private static const COL_INK:uint = 0x040811;
+		private static const COL_NAVY_DEEP:uint = 0x070D1B;
+		private static const COL_NAVY_BAR:uint = 0x0F2042;
+		private static const COL_NAVY_CARD:uint = 0x13254B;
+		private static const COL_NAVY_HI:uint = 0x1D3970;
+		private static const COL_METAL:uint = 0x4D78BA;
+		private static const COL_METAL_HI:uint = 0x89BEFF;
+		private static const COL_BLUE:uint = 0x2563EB;
+		private static const COL_GOLD:uint = 0xEAB308;
+		private static const COL_GOLD_HI:uint = 0xFDE047;
 		private static const COL_GREEN:uint = 0x16A34A;
 		private static const COL_RED:uint = 0xB91C1C;
-		private static const COL_TEXT:uint = 0xF1F5F9;
-		private static const COL_MUTED:uint = 0x94A3B8;
+		private static const COL_TEXT:uint = 0xF8FAFC;
+		private static const COL_MUTED:uint = 0x9AB5DE;
 
-		private static const TOOLS:Array = ["Select", "Box", "Poly", "Circle", "Plat", "Ledge L", "Ledge R", "Spawn", "Beacon", "Target"];
+		private static const CANV_X:Number = 0;
+		private static const CANV_Y:Number = 32;
+		private static const CANV_W:Number = 640;
+		private static const CANV_H:Number = 270;
+
 		private static const LAYERS:Array = ["bg", "play", "fg"];
-		private static const LAYER_LABELS:Array = ["BG", "Play", "FG"];
 		private static const MATS:Array = ["squiggle", "grass", "wood", "stone", "metal", "ice", "lava", "glass"];
 		private static const MAT_LABELS:Array = ["Squig", "Grass", "Wood", "Stone", "Metal", "Ice", "Lava", "Glass"];
-		private static const SWATCHES:Array = [0x0D1CE0, 0xD91E36, 0x16A34A, 0xEAB308, 0x7C3AED, 0x06B6D4, 0xF1F5F9, 0x27272A];
+		private static const SWATCHES:Array = [0x0D47E8, 0xDC2626, 0x16A34A, 0xEAB308, 0x7C3AED, 0x06B6D4, 0xF1F5F9, 0x27272A];
 		private static const BG_SWATCHES:Array = [0x55A8DC, 0x0F172A, 0xF97316, 0x5EEAD4, 0x334155, 0x050509, 0xC4B5FD, 0xFEF3C7];
 		private static const HUE_NAMES:Array = ["Off", "Stage", "BG", "Both"];
 		private static const FX_NAMES:Array = ["Shadow", "Glass", "Both", "Off"];
 		private static const MOVE_MODES:Array = ["off", "horiz", "vert", "circle"];
-		private static const MOVE_LABELS:Array = ["Static", "Horiz", "Vert", "Circle"];
+		private static const MOVE_LABELS:Array = ["Static", "Side", "Lift", "Orbit"];
 		private static const SIZE_NAMES:Array = ["Small", "Normal", "Large", "Small Town", "Big City", "Metropolis"];
 		private static const BOUND_KEYS:Array = ["camBounds", "deathBounds", "smashBallBounds", "itemBounds"];
 		private static const BOUND_LABELS:Array = ["Camera", "Death", "SmashBall", "Items"];
 
-		private static const CANV_X:Number = 76;
-		private static const CANV_Y:Number = 36;
-		private static const CANV_W:Number = 408;
-		private static const CANV_H:Number = 294;
+		// 26 real vanilla SSF2 target styles (first 7 shown directly as quick orbs + pager for all 26!)
+		private static const TARGET_STYLES:Array = [
+			{ id: "targettest", name: "Teal", col: 0x06B6D4 },
+			{ id: "targettest2", name: "Night", col: 0x3B82F6 },
+			{ id: "targettest3", name: "Pinball", col: 0xEF4444 },
+			{ id: "targettest_mario", name: "Mario", col: 0xDC2626 },
+			{ id: "targettest_link", name: "Link", col: 0x16A34A },
+			{ id: "targettest_megaman", name: "MegaMan", col: 0x2563EB },
+			{ id: "targettest_pikachu", name: "Pikachu", col: 0xEAB308 },
+			{ id: "targettest_sora", name: "Sora", col: 0xEC4899 },
+			{ id: "targettest_sonic", name: "Sonic", col: 0x1D4ED8 },
+			{ id: "targettest_kirby", name: "Kirby", col: 0xF472B6 },
+			{ id: "targettest_goku", name: "Goku", col: 0xF97316 },
+			{ id: "targettest_naruto", name: "Naruto", col: 0xFB923C },
+			{ id: "targettest_ichigo", name: "Ichigo", col: 0x94A3B8 },
+			{ id: "targettest_samus", name: "Samus", col: 0xEA580C },
+			{ id: "targettest_fox", name: "Fox", col: 0x38BDF8 },
+			{ id: "targettest_marth", name: "Marth", col: 0x6366F1 },
+			{ id: "targettest_ness", name: "Ness", col: 0xEF4444 },
+			{ id: "targettest_peach", name: "Peach", col: 0xF9A8D4 },
+			{ id: "targettest_zelda", name: "Zelda", col: 0xA855F7 },
+			{ id: "targettest_dk", name: "DK", col: 0x92400E },
+			{ id: "targettest_bomberman", name: "Bomber", col: 0xE2E8F0 },
+			{ id: "targettest_blackmage", name: "BlkMage", col: 0x1E3A8A },
+			{ id: "targettest_captainfalcon", name: "Falcon", col: 0xDC2626 },
+			{ id: "targettest_lloyd", name: "Lloyd", col: 0xB91C1C },
+			{ id: "targettest_metaknight", name: "MetaK", col: 0x4338CA },
+			{ id: "targettest_tails", name: "Tails", col: 0xF59E0B }
+		];
+
+		// Tool IDs
+		private static const T_SELECT:String = "select";
+		private static const T_ERASE:String = "erase";
+		private static const T_BOX:String = "box";
+		private static const T_POLY:String = "poly";
+		private static const T_CIRCLE:String = "circle";
+		private static const T_PLAT:String = "plat";
+		private static const T_FREE:String = "free";
+		private static const T_LEDGE_L:String = "ledge_l";
+		private static const T_LEDGE_R:String = "ledge_r";
+		private static const T_SPAWN:String = "spawn";
+		private static const T_BEACON:String = "beacon";
+		private static const T_TARGET:String = "target";
 
 		private var m_onClose:Function;
 		private var m_onTest:Function;
@@ -58,38 +114,52 @@ package
 		private var m_onPickStageBg:Function;
 		private var m_onSaved:Function;
 
-		// Project state
+		// Project + editor state
 		private var m_doc:Object;
-		private var m_tool:int = 0; // 0=Select
-		private var m_layerIdx:int = 1;
+		private var m_tool:String = T_SELECT;
+		private var m_layerIdx:int = 1; // 0=bg, 1=play, 2=fg
 		private var m_matIdx:int = 0;
 		private var m_colorIdx:int = 0;
 		private var m_outlineOn:Boolean = true;
 		private var m_customTexFile:String = "";
+		private var m_customTexMode:String = "faces3d";
+		private var m_customTexFaces:String = "all";
+		private var m_customTexFit:String = "stretch";
+		private var m_customTexTint:Boolean = false;
 		private var m_preview3D:Boolean = false;
-		private var m_stagesOpen:Boolean = false;
-		private var m_presetsOpen:Boolean = false;
-		private var m_codeOpen:Boolean = false;
-		private var m_rightTab:int = 0; // 0=Style, 1=Props, 2=Bounds
-		private var m_showBounds:Boolean = true;
-		private var m_activeBoundIdx:int = 0;
+		private var m_dockTab:String = "shape"; // "shape" | "target"
+		private var m_targetPage:int = 0;
 
-		// Selection state
-		private var m_selKind:String = ""; // "shape" | "ledge" | "spawn" | "beacon"
+		private var m_showGrid:Boolean = true;
+		private var m_showBounds:Boolean = true;
+		private var m_showScaleGhost:Boolean = true;
+		private var m_layerVis:Object = { bg: true, play: true, fg: true, targets: true };
+		private var m_activeBoundIdx:int = 0;
+		private var m_openFlyout:String = ""; // "" | "draw" | "place" | "move"
+
+		// Undo / Redo stacks
+		private var m_undoStack:Array = [];
+		private var m_redoStack:Array = [];
+
+		// Selection & drawing state
+		private var m_selKind:String = "";
 		private var m_selIdx:int = -1;
 		private var m_moveDrag:Boolean = false;
 		private var m_moveLastSx:Number = 0;
 		private var m_moveLastSy:Number = 0;
-
-		// Drawing interaction
 		private var m_dragging:Boolean = false;
 		private var m_dragX0:Number = 0;
 		private var m_dragY0:Number = 0;
 		private var m_dragX1:Number = 0;
 		private var m_dragY1:Number = 0;
 		private var m_polyPts:Array = [];
+		private var m_freePts:Array = [];
 
-		// Live 3D preview via Mesh3DRenderer
+		// Texture preview BitmapData cache (key = stageId + "/" + relFile)
+		private var m_texCache:Object = {};
+		private var m_texPending:Object = {};
+
+		// Live 3D Mesh3D preview
 		private var m_m3dCls:* = null;
 		private var m_m3dHandle:int = -1;
 		private var m_m3dBmd:BitmapData = null;
@@ -101,52 +171,59 @@ package
 		private var m_orbLastY:Number = 0;
 		private var m_animTime:Number = 0;
 
-		// UI refs
+		// Toast timer
+		private var m_toastFrames:int = 0;
+
+		// Display containers & refs
 		private var m_nameInput:TextField;
 		private var m_canvas:Sprite;
 		private var m_badgeLayer:Sprite;
-		private var m_statusTf:TextField;
-		private var m_modeBtnTf:TextField;
-		private var m_prevBtnTf:TextField;
-		private var m_toolBtns:Array = [];
-		private var m_tabBtns:Array = [];
-		private var m_tabStyleBox:Sprite;
-		private var m_tabPropsBox:Sprite;
-		private var m_tabBoundsBox:Sprite;
-		private var m_layerBtns:Array = [];
-		private var m_matBtns:Array = [];
-		private var m_swatchBtns:Array = [];
-		private var m_bgSwatchBtns:Array = [];
-		private var m_outlineBtnTf:TextField;
-		private var m_hueBtnTf:TextField;
-		private var m_fxBtnTf:TextField;
-		private var m_bgmBtnTf:TextField;
-		private var m_stockBgBtnTf:TextField;
 		private var m_closePolyBtn:Sprite;
-		private var m_2dUploadsBox:Sprite;
-		private var m_stagesDrawer:Sprite;
-		private var m_presetsDrawer:Sprite;
-		private var m_codeModal:Sprite;
+		private var m_toastWrap:Sprite;
+		private var m_toastTf:TextField;
+
+		// Floating top pill refs
+		private var m_btn2D:Sprite;
+		private var m_btn3D:Sprite;
+		private var m_btnOrbit:Sprite;
+		private var m_btnSizePill:Sprite;
+		private var m_sizePillTf:TextField;
+
+		// Left rail + flyout refs
+		private var m_railBtns:Object = {};
+		private var m_flyoutLayer:Sprite;
+
+		// Right floating layer stack refs
+		private var m_layerCards:Object = {};
+		private var m_layerChks:Object = {};
+		private var m_tgCountSubTf:TextField;
+		private var m_btnGridTog:Sprite;
+		private var m_btnBoundsTog:Sprite;
+
+		// Bottom Studio Dock refs
+		private var m_dockTabShape:Sprite;
+		private var m_dockTabTarget:Sprite;
+		private var m_dockPaneShape:Sprite;
+		private var m_dockPaneTarget:Sprite;
+		private var m_matSwatches:Array = [];
+		private var m_colSwatches:Array = [];
+		private var m_texStudioBtn:Sprite;
+		private var m_texStudioBtnTf:TextField;
+		private var m_kindPill:Sprite;
+		private var m_kindPillTf:TextField;
+		private var m_outPill:Sprite;
+		private var m_outPillTf:TextField;
+		private var m_motPill:Sprite;
+		private var m_motPillTf:TextField;
+		private var m_targetOrbRow:Sprite;
+		private var m_ttOnPill:Sprite;
+		private var m_ttOnPillTf:TextField;
+		private var m_tgMotPillTf:TextField;
+
+		// Modal overlay
+		private var m_modalOverlay:Sprite;
+		private var m_activeModal:String = "";
 		private var m_codeInput:TextField;
-		private var m_worldInfoTf:TextField;
-
-		// Props tab refs
-		private var m_propTitleTf:TextField;
-		private var m_propKindTf:TextField;
-		private var m_propLayerTf:TextField;
-		private var m_propMatTf:TextField;
-		private var m_propOutTf:TextField;
-		private var m_propMoveTf:TextField;
-		private var m_propAmpTf:TextField;
-		private var m_propSpdTf:TextField;
-
-		// Bounds tab refs
-		private var m_sizeBtnTf:TextField;
-		private var m_boundSelTf:TextField;
-		private var m_boundInfoTf:TextField;
-		private var m_showBoundsTf:TextField;
-		private var m_beaconCntTf:TextField;
-		private var m_targetModeTf:TextField;
 
 		public function StageBuilderUi(onClose:Function, onTest:Function, onPickBgm:Function = null, onPickStageBg:Function = null, onSaved:Function = null)
 		{
@@ -169,22 +246,32 @@ package
 		{
 			removeEventListener(Event.ENTER_FRAME, onFrame);
 			destroyPreview3D();
+			for (var k:String in m_texCache)
+			{
+				try { if (m_texCache[k] is BitmapData) (m_texCache[k] as BitmapData).dispose(); } catch (eD:*) {}
+			}
+			m_texCache = {};
+			m_texPending = {};
 		}
 
 		public function setPickedBgm(trackId:String) : void
 		{
 			if (!trackId) return;
+			pushUndo();
 			m_doc.bgm = trackId;
-			setStatus("Picked BGM from My Jukebox: " + trackId);
+			showToast("BGM -> " + trackId.replace("bgm_", ""));
 			refreshAll();
+			if (m_activeModal == "settings") openSettingsModal();
 		}
 
 		public function setPickedStageBg(stageId:String) : void
 		{
+			pushUndo();
 			m_doc.stockBg = (stageId && stageId.length > 0) ? stageId : "None";
 			if (m_doc.stockBg != "None") { m_doc.bgImg = ""; m_doc.bgVideoFile = ""; }
-			setStatus("Picked Stage BG: " + m_doc.stockBg);
+			showToast("Stage BG -> " + m_doc.stockBg);
 			refreshAll();
+			if (m_activeModal == "settings") openSettingsModal();
 		}
 
 		public function getCurrentDoc() : Object
@@ -203,11 +290,13 @@ package
 				if (String(list[i].id) == stageId && list[i].doc)
 				{
 					m_doc = ensureDocDefaults(list[i].doc);
-					m_nameInput.text = String(m_doc.name || m_doc.id || "Custom Stage");
+					if (m_nameInput) m_nameInput.text = String(m_doc.name || m_doc.id || "Custom Stage");
+					m_undoStack = [];
+					m_redoStack = [];
 					clearSelection();
 					if (m_preview3D) uploadPreviewScene();
 					refreshAll();
-					setStatus("Editing " + m_doc.name);
+					showToast("Loaded " + m_doc.name);
 					return;
 				}
 			}
@@ -226,6 +315,7 @@ package
 			if (!(d.spawns is Array)) d.spawns = [];
 			if (!(d.targets is Array)) d.targets = [];
 			if (d.targetTest === undefined) d.targetTest = (d.targets.length > 0);
+			if (!d.targetStyle) d.targetStyle = "targettest";
 			return d;
 		}
 
@@ -246,11 +336,13 @@ package
 				bgm: "bgm_battlefield",
 				hueMode: 0,
 				fxMode: 0,
+				targetTest: false,
+				targetStyle: "targettest",
 				shapes: [
-					makeRectShape(-232, 62, 232, 146, "play", "solid", "squiggle", 0x0D1CE0, true, ""),
-					makeRectShape(-186, -14, -68, 2, "play", "plat", "squiggle", 0x0D1CE0, true, ""),
-					makeRectShape(68, -14, 186, 2, "play", "plat", "squiggle", 0x0D1CE0, true, ""),
-					makeRectShape(-58, -104, 58, -88, "play", "plat", "squiggle", 0x0D1CE0, true, "")
+					makeRectShape(-232, 62, 232, 146, "play", "solid", "squiggle", 0x0D47E8, true),
+					makeRectShape(-186, -14, -68, 2, "play", "plat", "squiggle", 0x0D47E8, true),
+					makeRectShape(68, -14, 186, 2, "play", "plat", "squiggle", 0x0D47E8, true),
+					makeRectShape(-58, -104, 58, -88, "play", "plat", "squiggle", 0x0D47E8, true)
 				],
 				ledges: [
 					{ x: -232, y: 62, right: false },
@@ -264,16 +356,25 @@ package
 				]
 			});
 			m_polyPts = [];
+			m_freePts = [];
+			m_undoStack = [];
+			m_redoStack = [];
 			clearSelection();
 		}
 
-		private function makeRectShape(x0:Number, y0:Number, x1:Number, y1:Number, layer:String, kind:String, mat:String, col:uint, outline:Boolean, texFile:String) : Object
+		private function makeRectShape(x0:Number, y0:Number, x1:Number, y1:Number, layer:String, kind:String, mat:String, col:uint, outline:Boolean) : Object
 		{
-			return {
-				layer: layer, kind: kind, mat: mat, color: col, outline: outline, texFile: texFile || "",
+			var sh:Object = {
+				layer: layer, kind: kind, mat: mat, color: col, outline: outline,
+				texFile: m_customTexFile || "",
+				texMode: m_customTexMode,
+				texFaces: m_customTexFaces,
+				texFit: m_customTexFit,
+				texTint: m_customTexTint,
 				moveMode: "off", moveAmp: 90, moveSpeed: 0.9,
 				pts: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }]
 			};
+			return sh;
 		}
 
 		private function clearSelection() : void
@@ -282,73 +383,65 @@ package
 			m_selIdx = -1;
 		}
 
+		private function pushUndo() : void
+		{
+			try
+			{
+				m_undoStack.push(JSON.stringify(m_doc));
+				if (m_undoStack.length > 30) m_undoStack.shift();
+				m_redoStack = [];
+			}
+			catch (e:*) {}
+		}
+
+		private function doUndo() : void
+		{
+			if (m_polyPts.length > 0)
+			{
+				m_polyPts.pop();
+				m_closePolyBtn.visible = m_polyPts.length >= 3;
+				redrawCanvas();
+				return;
+			}
+			if (m_undoStack.length == 0) { showToast("Nothing to undo"); return; }
+			try
+			{
+				m_redoStack.push(JSON.stringify(m_doc));
+				m_doc = ensureDocDefaults(JSON.parse(String(m_undoStack.pop())));
+				if (m_nameInput) m_nameInput.text = String(m_doc.name || "Custom Stage");
+				clearSelection();
+				showToast("Undo");
+				refreshAll();
+			}
+			catch (e:*) {}
+		}
+
+		private function doRedo() : void
+		{
+			if (m_redoStack.length == 0) { showToast("Nothing to redo"); return; }
+			try
+			{
+				m_undoStack.push(JSON.stringify(m_doc));
+				m_doc = ensureDocDefaults(JSON.parse(String(m_redoStack.pop())));
+				if (m_nameInput) m_nameInput.text = String(m_doc.name || "Custom Stage");
+				clearSelection();
+				showToast("Redo");
+				refreshAll();
+			}
+			catch (e:*) {}
+		}
+
 		// =========================================================================
-		// Custom-Colors-Style Studio Chrome
+		// 1. BUILD STUDIO CHROME (EXACT 640x360 NATIVE COORDINATES)
 		// =========================================================================
 		private function buildChrome() : void
 		{
-			graphics.beginFill(COL_BG, 0.98);
+			// Full dark base
+			graphics.beginFill(COL_NAVY_DEEP, 1);
 			graphics.drawRect(0, 0, 640, 360);
 			graphics.endFill();
 
-			// Top Header Bar
-			graphics.beginFill(COL_CARD, 1);
-			graphics.drawRect(0, 0, 640, 32);
-			graphics.endFill();
-			graphics.lineStyle(1, COL_BORDER, 1);
-			graphics.moveTo(0, 32); graphics.lineTo(640, 32);
-
-			addChild(makePill("< Back", 4, 5, 44, 22, COL_CARD_HI, function():void { if (m_onClose != null) m_onClose(); }));
-			var titleTf:TextField = makeTf("STAGE BUILDER", 10, COL_ACCENT_HI, 86, 18, true);
-			titleTf.x = 52; titleTf.y = 8; addChild(titleTf);
-
-			var nameBg:Sprite = new Sprite();
-			nameBg.x = 138; nameBg.y = 5;
-			nameBg.graphics.beginFill(0x090D16, 1);
-			nameBg.graphics.lineStyle(1, COL_BORDER, 1);
-			nameBg.graphics.drawRoundRect(0, 0, 114, 22, 5, 5);
-			nameBg.graphics.endFill();
-			addChild(nameBg);
-
-			m_nameInput = new TextField();
-			m_nameInput.type = TextFieldType.INPUT;
-			m_nameInput.defaultTextFormat = new TextFormat("_sans", 10, COL_TEXT, true);
-			m_nameInput.x = 142; m_nameInput.y = 8; m_nameInput.width = 106; m_nameInput.height = 17;
-			m_nameInput.maxChars = 28;
-			m_nameInput.text = String(m_doc.name);
-			addChild(m_nameInput);
-
-			var modeBtn:Sprite = makePill("Mode: 3D", 256, 5, 56, 22, COL_ACCENT, onToggleMode);
-			m_modeBtnTf = modeBtn.getChildAt(0) as TextField;
-			addChild(modeBtn);
-
-			var prevBtn:Sprite = makePill("3D View", 315, 5, 52, 22, COL_CARD_HI, onTogglePreview3D);
-			m_prevBtnTf = prevBtn.getChildAt(0) as TextField;
-			addChild(prevBtn);
-
-			addChild(makePill("Presets", 370, 5, 52, 22, 0x6D28D9, onTogglePresetsDrawer));
-			addChild(makePill("Stages", 425, 5, 48, 22, COL_CARD_HI, onToggleStagesDrawer));
-			addChild(makePill("Save", 476, 5, 56, 22, COL_GREEN, onSaveClicked));
-			addChild(makePill("Test >", 535, 5, 99, 22, 0x2563EB, onTestClicked));
-
-			// Left Tool Rail Card
-			drawCard(6, 36, 66, 294);
-			for (var ti:int = 0; ti < TOOLS.length; ti++)
-			{
-				var tb:Sprite = makeIndexedBtn(TOOLS[ti], 10, 40 + ti * 20, 58, 18, ti, onToolPick);
-				addChild(tb);
-				m_toolBtns.push(tb);
-			}
-			m_closePolyBtn = makePill("Close Poly", 10, 242, 58, 18, COL_GREEN, onClosePoly);
-			m_closePolyBtn.visible = false;
-			addChild(m_closePolyBtn);
-
-			addChild(makePill("Copy", 10, 263, 58, 18, 0x0F766E, onCopySelected));
-			addChild(makePill("Delete", 10, 284, 58, 18, COL_RED, onDeleteSelected));
-			addChild(makePill("Undo", 10, 305, 28, 18, COL_CARD_HI, onUndo));
-			addChild(makePill("Clr", 40, 305, 28, 18, COL_CARD_HI, onClear));
-
-			// Center Blueprint / 3D Canvas + Text Badge overlay (L / R / P1-P4 / B)
+			// --- FULL-BLEED CANVAS (0, 32, 640x270) ---
 			m_canvas = new Sprite();
 			m_canvas.x = CANV_X; m_canvas.y = CANV_Y;
 			m_canvas.addEventListener(MouseEvent.MOUSE_DOWN, onCanvasDown);
@@ -362,229 +455,630 @@ package
 			m_badgeLayer.mouseChildren = false;
 			addChild(m_badgeLayer);
 
-			m_worldInfoTf = makeTf("", 8, 0x93C5FD, 280, 15, true);
-			m_worldInfoTf.x = CANV_X + 6; m_worldInfoTf.y = CANV_Y + 4;
-			addChild(m_worldInfoTf);
+			// --- 1. TOP BAR (32px — Exact Custom Colors Metallic Chrome) ---
+			var topBar:Sprite = new Sprite();
+			drawGradRect(topBar.graphics, 0, 0, 640, 32, [0x1B3261, 0x0F2042, 0x0A152C], [0, 140, 255]);
+			topBar.graphics.lineStyle(1, 0xBBD8FF, 0.35);
+			topBar.graphics.moveTo(0, 0.5); topBar.graphics.lineTo(640, 0.5);
+			topBar.graphics.lineStyle(1.5, COL_METAL, 1);
+			topBar.graphics.moveTo(0, 31.5); topBar.graphics.lineTo(640, 31.5);
+			addChild(topBar);
 
-			// Right Inspector Panel with 3 Tabs: Style | Props | Bounds
-			drawCard(488, 36, 146, 294);
-			var tabNames:Array = ["Style", "Props", "Bounds"];
-			for (var tabI:int = 0; tabI < 3; tabI++)
-			{
-				var tabB:Sprite = makeIndexedBtn(tabNames[tabI], 493 + tabI * 46, 40, 44, 19, tabI, onRightTabPick);
-				addChild(tabB);
-				m_tabBtns.push(tabB);
-			}
+			// Angled sky-blue "STAGE BUILDER" badge
+			var badge:Sprite = new Sprite();
+			badge.x = 6; badge.y = 5;
+			var bm:Matrix = new Matrix(); bm.createGradientBox(96, 22, Math.PI * 0.5);
+			badge.graphics.lineStyle(1.5, COL_INK, 1);
+			badge.graphics.beginGradientFill(GradientType.LINEAR, [0xA6D1FF, 0x61A2F7, 0x3A7AE0], [1, 1, 1], [0, 130, 255], bm);
+			badge.graphics.moveTo(5, 0); badge.graphics.lineTo(96, 0);
+			badge.graphics.lineTo(91, 22); badge.graphics.lineTo(0, 22); badge.graphics.lineTo(5, 0);
+			badge.graphics.endFill();
+			var bTf:TextField = makeTf("STAGE BUILDER", 9, 0xFFFFFF, 94, 16, true, "center");
+			bTf.x = 1; bTf.y = 3;
+			badge.addChild(bTf);
+			topBar.addChild(badge);
 
-			buildStyleTab();
-			buildPropsTab();
-			buildBoundsTab();
+			var nLbl:TextField = makeTf("NAME:", 8, 0xDBEAFE, 34, 15, true, "left");
+			nLbl.x = 106; nLbl.y = 9; topBar.addChild(nLbl);
 
-			// Bottom Status Bar
-			graphics.beginFill(COL_CARD, 1);
-			graphics.drawRect(0, 334, 640, 26);
-			graphics.endFill();
-			graphics.lineStyle(1, COL_BORDER, 1);
-			graphics.moveTo(0, 334); graphics.lineTo(640, 334);
+			var nameBox:Sprite = new Sprite();
+			nameBox.x = 140; nameBox.y = 6;
+			nameBox.graphics.beginFill(0x060B17, 1);
+			nameBox.graphics.lineStyle(1.5, 0x4C75B3, 1);
+			nameBox.graphics.drawRoundRect(0, 0, 154, 20, 4, 4);
+			nameBox.graphics.endFill();
+			topBar.addChild(nameBox);
 
-			m_statusTf = makeTf("Select & drag objects | Presets & Share Codes | Target tool -> Target Test mode!", 9, COL_MUTED, 452, 18, false);
-			m_statusTf.x = 8; m_statusTf.y = 339;
-			addChild(m_statusTf);
+			m_nameInput = new TextField();
+			m_nameInput.type = TextFieldType.INPUT;
+			m_nameInput.defaultTextFormat = new TextFormat("_sans", 9.5, 0xFFFFFF, true);
+			m_nameInput.x = 145; m_nameInput.y = 8; m_nameInput.width = 144; m_nameInput.height = 17;
+			m_nameInput.maxChars = 28;
+			m_nameInput.text = String(m_doc.name);
+			topBar.addChild(m_nameInput);
 
-			addChild(makePill("Copy Code", 468, 338, 78, 19, 0x0369A1, onCopyShareCode));
-			addChild(makePill("Paste Code", 552, 338, 82, 19, 0x7C3AED, onOpenPasteModal));
+			// Right Custom Colors buttons (fit cleanly inside 640px!)
+			topBar.addChild(makeCcBtn("PRESETS", 342, 5, 56, 22, 0, openPresetsModal));
+			topBar.addChild(makeCcBtn("STAGES", 401, 5, 52, 22, 0, openStagesModal));
+			topBar.addChild(makeCcBtn("SHARE", 456, 5, 48, 22, 0, openShareChoiceModal));
+			topBar.addChild(makeCcBtn("SETTINGS", 507, 5, 60, 22, 1, openSettingsModal));
+			topBar.addChild(makeCcBtn("?", 570, 5, 22, 22, 0, function():void {
+				showToast("Drag shapes • Select Layer on right • 3D Orbit previews your stage live!");
+			}));
+			topBar.addChild(makeCcBtn("BACK", 595, 5, 40, 22, 0, function():void {
+				if (m_onClose != null) m_onClose();
+			}));
 
-			m_stagesDrawer = new Sprite();
-			m_stagesDrawer.x = 120; m_stagesDrawer.y = 44;
-			m_stagesDrawer.visible = false;
-			addChild(m_stagesDrawer);
+			// --- 2. FLOATING TOP-LEFT PILL (Undo / Redo | 2D / 3D | 3D Orbit | Stage Size) ---
+			var topFloat:Sprite = new Sprite();
+			topFloat.x = 46; topFloat.y = 37;
+			addChild(topFloat);
 
-			m_presetsDrawer = new Sprite();
-			m_presetsDrawer.x = 80; m_presetsDrawer.y = 40;
-			m_presetsDrawer.visible = false;
-			addChild(m_presetsDrawer);
+			topFloat.addChild(makeFloatPill("Undo", 0, 0, 38, 19, false, doUndo));
+			topFloat.addChild(makeFloatPill("Redo", 41, 0, 38, 19, false, doRedo));
 
-			m_codeModal = new Sprite();
-			m_codeModal.x = 90; m_codeModal.y = 66;
-			m_codeModal.visible = false;
-			addChild(m_codeModal);
+			// 2D / 3D Segmented Toggle
+			var segBg:Sprite = new Sprite();
+			segBg.x = 83; segBg.y = 0;
+			segBg.graphics.beginFill(0x060C1A, 0.92);
+			segBg.graphics.lineStyle(1.2, 0x5985C9, 1);
+			segBg.graphics.drawRoundRect(0, 0, 52, 19, 3, 3);
+			segBg.graphics.endFill();
+			topFloat.addChild(segBg);
+
+			m_btn2D = makeFloatPill("2D", 85, 2, 23, 15, false, function():void { setStageMode("2d"); });
+			m_btn3D = makeFloatPill("3D", 110, 2, 23, 15, true, function():void { setStageMode("3d"); });
+			topFloat.addChild(m_btn2D);
+			topFloat.addChild(m_btn3D);
+
+			m_btnOrbit = makeFloatPill("3D Orbit", 139, 0, 56, 19, false, onTogglePreview3D);
+			topFloat.addChild(m_btnOrbit);
+
+			m_btnSizePill = makeFloatPill("Normal 900x510", 199, 0, 96, 19, false, onCycleStageSize);
+			m_sizePillTf = m_btnSizePill.getChildAt(0) as TextField;
+			topFloat.addChild(m_btnSizePill);
+
+			m_closePolyBtn = makeCcBtn("FINISH POLY", 300, 0, 74, 19, 2, onClosePoly);
+			m_closePolyBtn.visible = false;
+			topFloat.addChild(m_closePolyBtn);
+
+			// --- 3. SLIM FLOATING LEFT ICON RAIL (x=5, y=37, w=34, h=260) ---
+			var leftRail:Sprite = new Sprite();
+			leftRail.x = 5; leftRail.y = 37;
+			leftRail.graphics.beginFill(0x0B162E, 0.92);
+			leftRail.graphics.lineStyle(1.4, 0x5985C9, 1);
+			leftRail.graphics.drawRoundRect(0, 0, 34, 238, 5, 5);
+			leftRail.graphics.endFill();
+			addChild(leftRail);
+
+			addRailTool(leftRail, "select", "SEL", 4, false, function():void { pickTool(T_SELECT); });
+			addRailTool(leftRail, "draw", "DRAW", 36, true, function():void { toggleFlyout("draw"); });
+			addRailTool(leftRail, "erase", "ERAS", 68, false, function():void { pickTool(T_ERASE); });
+			addRailTool(leftRail, "place", "PLAC", 100, true, function():void { toggleFlyout("place"); });
+			addRailTool(leftRail, "move", "MOVE", 132, true, function():void { toggleFlyout("move"); });
+
+			leftRail.graphics.lineStyle(1, 0x36568A, 1);
+			leftRail.graphics.moveTo(6, 166); leftRail.graphics.lineTo(28, 166);
+
+			addRailTool(leftRail, "copy", "COPY", 170, false, onCopySelected);
+			addRailTool(leftRail, "scale", "1X", 202, false, onToggleScaleGhost);
+
+			m_flyoutLayer = new Sprite();
+			addChild(m_flyoutLayer);
+
+			// --- 4. LIGHTWEIGHT RIGHT FLOATING LAYER STACK (x=547, y=37, w=88, h=260) ---
+			var rightCol:Sprite = new Sprite();
+			rightCol.x = 547; rightCol.y = 37;
+			addChild(rightCol);
+
+			buildLayerCard(rightCol, "fg", "FG", "Front Prop", 0xA855F7, 0);
+			buildLayerCard(rightCol, "play", "PLAY", "Walkable", 0x22D3EE, 29);
+			buildLayerCard(rightCol, "bg", "BG", "Scenery", 0x475569, 58);
+			buildLayerCard(rightCol, "targets", "TARGETS", "0 • Teal", 0x06B6D4, 87);
+
+			m_btnGridTog = makeTinyTog("GRID", 0, 117, 42, 18, true, function():void {
+				m_showGrid = !m_showGrid; refreshAll();
+			});
+			m_btnBoundsTog = makeTinyTog("BOUNDS", 46, 117, 42, 18, true, function():void {
+				m_showBounds = !m_showBounds; refreshAll();
+			});
+			var btnSky:Sprite = makeTinyTog("SKY BG", 0, 138, 42, 18, false, onCycleQuickBgColor);
+			var btnBgmFx:Sprite = makeTinyTog("BGM/FX", 46, 138, 42, 18, false, openSettingsModal);
+			rightCol.addChild(m_btnGridTog);
+			rightCol.addChild(m_btnBoundsTog);
+			rightCol.addChild(btnSky);
+			rightCol.addChild(btnBgmFx);
+
+			// Bottom-Right Smash TEST / SAVE Buttons!
+			var btnTest:Sprite = makeSmashActionBtn("   TEST", 0, 206, 88, 24, 0x39DB70, 0x16A34A, 0x86EFAC, onTestClicked, true);
+			var btnSave:Sprite = makeSmashActionBtn("✓ SAVE", 0, 234, 88, 24, 0xFDE047, 0xCA8A04, 0xFEF08A, onSaveClicked, false);
+			rightCol.addChild(btnTest);
+			rightCol.addChild(btnSave);
+
+			// --- 5. GROUNDED BOTTOM STUDIO DOCK (y=302, h=58, w=640) ---
+			var dock:Sprite = new Sprite();
+			dock.x = 0; dock.y = 302;
+			drawGradRect(dock.graphics, 0, 0, 640, 58, [0x13254B, 0x0B162E, 0x081022], [0, 150, 255]);
+			dock.graphics.lineStyle(1.5, COL_METAL, 1);
+			dock.graphics.moveTo(0, 0.5); dock.graphics.lineTo(640, 0.5);
+			addChild(dock);
+
+			m_dockTabShape = makeDockTab("SHAPE", 6, 5, 50, 22, true, function():void { switchDock("shape"); });
+			m_dockTabTarget = makeDockTab("TARGETS", 6, 31, 50, 22, false, function():void { switchDock("target"); });
+			dock.addChild(m_dockTabShape);
+			dock.addChild(m_dockTabTarget);
+
+			buildShapeDockPane(dock);
+			buildTargetDockPane(dock);
+
+			// --- 6. FLOATING TOAST NOTIFICATION ---
+			m_toastWrap = new Sprite();
+			m_toastWrap.y = 281;
+			m_toastWrap.visible = false;
+			m_toastWrap.mouseEnabled = false;
+			m_toastWrap.mouseChildren = false;
+			m_toastTf = makeTf("", 8.5, 0xF8FAFC, 360, 16, true, "center");
+			m_toastWrap.addChild(m_toastTf);
+			addChild(m_toastWrap);
+
+			// --- 7. MODAL OVERLAY ---
+			m_modalOverlay = new Sprite();
+			m_modalOverlay.visible = false;
+			addChild(m_modalOverlay);
 		}
 
-		private function buildStyleTab() : void
+		private function buildShapeDockPane(dock:Sprite) : void
 		{
-			m_tabStyleBox = new Sprite();
-			m_tabStyleBox.x = 494; m_tabStyleBox.y = 63;
-			addChild(m_tabStyleBox);
+			m_dockPaneShape = new Sprite();
+			m_dockPaneShape.x = 62; m_dockPaneShape.y = 4;
+			dock.addChild(m_dockPaneShape);
 
-			var lHdr:TextField = makeTf("LAYER", 8, COL_MUTED, 134, 13, true);
-			m_tabStyleBox.addChild(lHdr);
-			for (var li:int = 0; li < 3; li++)
-			{
-				var lb:Sprite = makeIndexedBtn(LAYER_LABELS[li], li * 45, 13, 42, 18, li, onLayerPick);
-				m_tabStyleBox.addChild(lb); m_layerBtns.push(lb);
-			}
+			var mLbl:TextField = makeTf("MAT", 7.5, COL_MUTED, 30, 14, true, "left");
+			mLbl.x = 0; mLbl.y = 5; m_dockPaneShape.addChild(mLbl);
 
-			var mHdr:TextField = makeTf("MATERIAL / TEXTURE", 8, COL_MUTED, 134, 13, true);
-			mHdr.y = 35; m_tabStyleBox.addChild(mHdr);
+			m_matSwatches = [];
 			for (var mi:int = 0; mi < MATS.length; mi++)
 			{
-				var mb:Sprite = makeIndexedBtn(MAT_LABELS[mi], (mi % 4) * 34, 48 + int(mi / 4) * 19, 32, 17, mi, onMatPick);
-				m_tabStyleBox.addChild(mb); m_matBtns.push(mb);
+				var ms:Sprite = makeMaterialSwatch(MATS[mi], MAT_LABELS[mi], 32 + mi * 40, 1, mi);
+				m_dockPaneShape.addChild(ms);
+				m_matSwatches.push(ms);
 			}
-			m_tabStyleBox.addChild(makePill("+ Upload Tex", 0, 88, 74, 17, COL_CARD_HI, onUploadTexture));
-			var outBtn:Sprite = makePill("Outline: On", 76, 88, 58, 17, COL_CARD_HI, onToggleOutline);
-			m_outlineBtnTf = outBtn.getChildAt(0) as TextField;
-			m_tabStyleBox.addChild(outBtn);
 
-			var cHdr:TextField = makeTf("SHAPE COLOR", 8, COL_MUTED, 134, 13, true);
-			cHdr.y = 109; m_tabStyleBox.addChild(cHdr);
+			m_texStudioBtn = makeCcBtn("+ CUSTOM TEX", 458, 1, 114, 22, 1, openTexModal);
+			m_texStudioBtnTf = m_texStudioBtn.getChildAt(0) as TextField;
+			m_dockPaneShape.addChild(m_texStudioBtn);
+
+			var cLbl:TextField = makeTf("COLOR", 7.5, COL_MUTED, 34, 14, true, "left");
+			cLbl.x = 0; cLbl.y = 32; m_dockPaneShape.addChild(cLbl);
+
+			m_colSwatches = [];
 			for (var ci:int = 0; ci < SWATCHES.length; ci++)
 			{
-				var sw:Sprite = makeSwatch(SWATCHES[ci], ci * 16.8, 122, 14, ci, onColorPick);
-				m_tabStyleBox.addChild(sw); m_swatchBtns.push(sw);
+				var cs:Sprite = makeColorSwatch(uint(SWATCHES[ci]), 36 + ci * 22, 30, ci);
+				m_dockPaneShape.addChild(cs);
+				m_colSwatches.push(cs);
 			}
 
-			var bHdr:TextField = makeTf("BACKGROUND & FX", 8, COL_MUTED, 134, 13, true);
-			bHdr.y = 140; m_tabStyleBox.addChild(bHdr);
-			for (var bi:int = 0; bi < BG_SWATCHES.length; bi++)
+			m_kindPill = makeDockPill("Solid", 282, 29, 64, 19, true, onPropToggleKind);
+			m_kindPillTf = m_kindPill.getChildAt(0) as TextField;
+			m_dockPaneShape.addChild(m_kindPill);
+
+			m_outPill = makeDockPill("Outline: On", 350, 29, 68, 19, true, onToggleOutlineOrSel);
+			m_outPillTf = m_outPill.getChildAt(0) as TextField;
+			m_dockPaneShape.addChild(m_outPill);
+
+			m_motPill = makeDockPill("Move: Static", 422, 29, 78, 19, false, onPropCycleMove);
+			m_motPillTf = m_motPill.getChildAt(0) as TextField;
+			m_dockPaneShape.addChild(m_motPill);
+
+			var delBtn:Sprite = makeDockPill("DEL", 504, 29, 34, 19, false, onDeleteSelected, true);
+			m_dockPaneShape.addChild(delBtn);
+
+			var clrBtn:Sprite = makeDockPill("CLR", 542, 29, 30, 19, false, onClear);
+			m_dockPaneShape.addChild(clrBtn);
+		}
+
+		private function buildTargetDockPane(dock:Sprite) : void
+		{
+			m_dockPaneTarget = new Sprite();
+			m_dockPaneTarget.x = 62; m_dockPaneTarget.y = 4;
+			m_dockPaneTarget.visible = false;
+			dock.addChild(m_dockPaneTarget);
+
+			var sLbl:TextField = makeTf("STYLE", 7.5, COL_MUTED, 34, 14, true, "left");
+			sLbl.x = 0; sLbl.y = 5; m_dockPaneTarget.addChild(sLbl);
+
+			m_targetOrbRow = new Sprite();
+			m_targetOrbRow.x = 34; m_targetOrbRow.y = 0;
+			m_dockPaneTarget.addChild(m_targetOrbRow);
+			rebuildTargetOrbRow();
+
+			var mLbl:TextField = makeTf("MODE", 7.5, COL_MUTED, 34, 14, true, "left");
+			mLbl.x = 0; mLbl.y = 32; m_dockPaneTarget.addChild(mLbl);
+
+			m_ttOnPill = makeDockPill("Target Test: OFF", 36, 29, 178, 19, false, onToggleTargetTestMode);
+			m_ttOnPillTf = m_ttOnPill.getChildAt(0) as TextField;
+			m_dockPaneTarget.addChild(m_ttOnPill);
+
+			var tgMot:Sprite = makeDockPill("Move: Static", 322, 29, 82, 19, false, onPropCycleMove);
+			m_tgMotPillTf = tgMot.getChildAt(0) as TextField;
+			m_dockPaneTarget.addChild(tgMot);
+
+			m_dockPaneTarget.addChild(makeDockPill("+ Add Target", 408, 29, 80, 19, true, onQuickAddTarget));
+			m_dockPaneTarget.addChild(makeDockPill("Del", 492, 29, 36, 19, false, onDeleteOrLastTarget, true));
+			m_dockPaneTarget.addChild(makeDockPill("Place", 532, 29, 40, 19, false, function():void { pickTool(T_TARGET); }));
+		}
+
+		private function rebuildTargetOrbRow() : void
+		{
+			while (m_targetOrbRow.numChildren > 0) m_targetOrbRow.removeChildAt(0);
+			var perPage:int = 7;
+			var totalPages:int = int(Math.ceil(TARGET_STYLES.length / Number(perPage)));
+			if (m_targetPage < 0) m_targetPage = totalPages - 1;
+			if (m_targetPage >= totalPages) m_targetPage = 0;
+
+			var startIdx:int = m_targetPage * perPage;
+			var curStyle:String = String(m_doc ? (m_doc.targetStyle || "targettest") : "targettest");
+			for (var i:int = 0; i < perPage; i++)
 			{
-				var bsw:Sprite = makeSwatch(BG_SWATCHES[bi], bi * 16.8, 153, 14, bi, onBgColorPick);
-				m_tabStyleBox.addChild(bsw); m_bgSwatchBtns.push(bsw);
+				var idx:int = startIdx + i;
+				if (idx >= TARGET_STYLES.length) break;
+				var ts:Object = TARGET_STYLES[idx];
+				var active:Boolean = (String(ts.id) == curStyle);
+				var ob:Sprite = makeTargetOrbBtn(ts, i * 68, 1, 65, 22, active);
+				m_targetOrbRow.addChild(ob);
 			}
-			m_tabStyleBox.addChild(makePill("+ BG Img/Vid", 0, 171, 68, 17, COL_CARD_HI, onUploadBg));
-			var sbgBtn:Sprite = makePill("BG: None", 70, 171, 64, 17, COL_CARD_HI, onCycleStockBg);
-			m_stockBgBtnTf = sbgBtn.getChildAt(0) as TextField;
-			m_tabStyleBox.addChild(sbgBtn);
-
-			var fxBtn:Sprite = makePill("FX: Shadow", 0, 192, 66, 17, COL_CARD_HI, onCycleFx);
-			m_fxBtnTf = fxBtn.getChildAt(0) as TextField;
-			m_tabStyleBox.addChild(fxBtn);
-
-			var hueBtn:Sprite = makePill("Hue: Off", 68, 192, 66, 17, COL_CARD_HI, onCycleHue);
-			m_hueBtnTf = hueBtn.getChildAt(0) as TextField;
-			m_tabStyleBox.addChild(hueBtn);
-
-			var bgmBtn:Sprite = makePill("BGM: Battlefield", 0, 213, 134, 18, COL_CARD_HI, onCycleBgm);
-			m_bgmBtnTf = bgmBtn.getChildAt(0) as TextField;
-			m_tabStyleBox.addChild(bgmBtn);
-
-			m_2dUploadsBox = new Sprite();
-			m_2dUploadsBox.y = 236;
-			m_2dUploadsBox.addChild(makePill("+Terrain", 0, 0, 44, 17, COL_CARD_HI, function():void { upload2dLayer("terrainImg", "terrain"); }));
-			m_2dUploadsBox.addChild(makePill("+Mid", 46, 0, 42, 17, COL_CARD_HI, function():void { upload2dLayer("mgImg", "mg"); }));
-			m_2dUploadsBox.addChild(makePill("+FG", 90, 0, 44, 17, COL_CARD_HI, function():void { upload2dLayer("fgImg", "fg"); }));
-			m_tabStyleBox.addChild(m_2dUploadsBox);
+			m_targetOrbRow.addChild(makeDockPill("<", 478, 2, 22, 20, false, function():void { m_targetPage--; rebuildTargetOrbRow(); }));
+			m_targetOrbRow.addChild(makeDockPill(">", 502, 2, 22, 20, false, function():void { m_targetPage++; rebuildTargetOrbRow(); }));
 		}
 
-		private function buildPropsTab() : void
+		private function makeTargetOrbBtn(ts:Object, bx:Number, by:Number, bw:Number, bh:Number, active:Boolean) : Sprite
 		{
-			m_tabPropsBox = new Sprite();
-			m_tabPropsBox.x = 494; m_tabPropsBox.y = 63;
-			m_tabPropsBox.visible = false;
-			addChild(m_tabPropsBox);
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+			sp.graphics.beginFill(active ? 0x1E3D75 : 0x102040, 1);
+			sp.graphics.lineStyle(active ? 1.5 : 1, active ? COL_GOLD_HI : 0x3C629C, 1);
+			sp.graphics.drawRoundRect(0, 0, bw, bh, 3, 3);
+			sp.graphics.endFill();
 
-			m_propTitleTf = makeTf("No object selected", 10, COL_ACCENT_HI, 134, 18, true);
-			m_tabPropsBox.addChild(m_propTitleTf);
+			// Colored bullseye icon
+			sp.graphics.lineStyle(1, COL_INK, 1);
+			sp.graphics.beginFill(uint(ts.col), 1);
+			sp.graphics.drawCircle(10, bh * 0.5, 5.5);
+			sp.graphics.endFill();
+			sp.graphics.lineStyle();
+			sp.graphics.beginFill(0xFFFFFF, 1);
+			sp.graphics.drawCircle(10, bh * 0.5, 3);
+			sp.graphics.endFill();
+			sp.graphics.beginFill(uint(ts.col), 1);
+			sp.graphics.drawCircle(10, bh * 0.5, 1.4);
+			sp.graphics.endFill();
 
-			var b1:Sprite = makePill("Type: Solid", 0, 22, 134, 20, COL_CARD_HI, onPropToggleKind);
-			m_propKindTf = b1.getChildAt(0) as TextField; m_tabPropsBox.addChild(b1);
-
-			var b2:Sprite = makePill("Layer: Play", 0, 46, 134, 20, COL_CARD_HI, onPropCycleLayer);
-			m_propLayerTf = b2.getChildAt(0) as TextField; m_tabPropsBox.addChild(b2);
-
-			var b3:Sprite = makePill("Mat: Squig", 0, 70, 66, 20, COL_CARD_HI, onPropCycleMat);
-			m_propMatTf = b3.getChildAt(0) as TextField; m_tabPropsBox.addChild(b3);
-
-			var b4:Sprite = makePill("Outline: On", 68, 70, 66, 20, COL_CARD_HI, onPropToggleOutline);
-			m_propOutTf = b4.getChildAt(0) as TextField; m_tabPropsBox.addChild(b4);
-
-			var mHdr:TextField = makeTf("MOVING PLATFORM", 8, COL_MUTED, 134, 13, true);
-			mHdr.y = 98; m_tabPropsBox.addChild(mHdr);
-
-			var b5:Sprite = makePill("Move: Static", 0, 112, 134, 20, COL_CARD_HI, onPropCycleMove);
-			m_propMoveTf = b5.getChildAt(0) as TextField; m_tabPropsBox.addChild(b5);
-
-			m_propAmpTf = makeTf("Dist: 90 px", 9, COL_TEXT, 74, 18, true);
-			m_propAmpTf.x = 2; m_propAmpTf.y = 138; m_tabPropsBox.addChild(m_propAmpTf);
-			m_tabPropsBox.addChild(makePill("-", 80, 136, 25, 18, COL_CARD_HI, function():void { adjustPropAmp(-20); }));
-			m_tabPropsBox.addChild(makePill("+", 108, 136, 25, 18, COL_CARD_HI, function():void { adjustPropAmp(20); }));
-
-			m_propSpdTf = makeTf("Speed: 0.9", 9, COL_TEXT, 74, 18, true);
-			m_propSpdTf.x = 2; m_propSpdTf.y = 160; m_tabPropsBox.addChild(m_propSpdTf);
-			m_tabPropsBox.addChild(makePill("-", 80, 158, 25, 18, COL_CARD_HI, function():void { adjustPropSpd(-0.2); }));
-			m_tabPropsBox.addChild(makePill("+", 108, 158, 25, 18, COL_CARD_HI, function():void { adjustPropSpd(0.2); }));
-
-			m_tabPropsBox.addChild(makePill("Copy Selected", 0, 192, 134, 22, 0x0F766E, onCopySelected));
-			m_tabPropsBox.addChild(makePill("Delete Selected", 0, 218, 134, 22, COL_RED, onDeleteSelected));
+			var tf:TextField = makeTf(String(ts.name), 7.5, 0xF8FAFC, bw - 18, 15, true, "left");
+			tf.x = 18; tf.y = 4;
+			sp.addChild(tf);
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				e.stopPropagation();
+				pushUndo();
+				m_doc.targetStyle = String(ts.id);
+				showToast("Target Style -> " + ts.name + " (" + ts.id + ".ssf)");
+				refreshAll();
+			});
+			return sp;
 		}
 
-		private function buildBoundsTab() : void
+		private function buildLayerCard(parent:Sprite, key:String, title:String, sub:String, thumbCol:uint, by:Number) : void
 		{
-			m_tabBoundsBox = new Sprite();
-			m_tabBoundsBox.x = 494; m_tabBoundsBox.y = 63;
-			m_tabBoundsBox.visible = false;
-			addChild(m_tabBoundsBox);
+			var card:Sprite = new Sprite();
+			card.x = 0; card.y = by; card.buttonMode = true;
+			parent.addChild(card);
+			m_layerCards[key] = card;
 
-			var sHdr:TextField = makeTf("STAGE SIZE PRESET", 8, COL_MUTED, 134, 13, true);
-			m_tabBoundsBox.addChild(sHdr);
-			var szBtn:Sprite = makePill("Size: Normal", 0, 14, 134, 20, COL_ACCENT, onCycleStageSize);
-			m_sizeBtnTf = szBtn.getChildAt(0) as TextField; m_tabBoundsBox.addChild(szBtn);
+			var thumb:Shape = new Shape();
+			thumb.x = 4; thumb.y = 5;
+			thumb.graphics.lineStyle(1, COL_INK, 1);
+			thumb.graphics.beginFill(thumbCol, 1);
+			if (key == "targets")
+			{
+				thumb.graphics.drawCircle(8, 7.5, 6.5);
+				thumb.graphics.endFill();
+				thumb.graphics.lineStyle();
+				thumb.graphics.beginFill(0xFFFFFF, 1);
+				thumb.graphics.drawCircle(8, 7.5, 3.2);
+				thumb.graphics.endFill();
+			}
+			else
+			{
+				thumb.graphics.drawRoundRect(0, 0, 16, 15, 2, 2);
+				thumb.graphics.endFill();
+			}
+			card.addChild(thumb);
 
-			var zHdr:TextField = makeTf("EDIT BOUND ZONE", 8, COL_MUTED, 134, 13, true);
-			zHdr.y = 40; m_tabBoundsBox.addChild(zHdr);
-			var zbBtn:Sprite = makePill("Zone: Camera", 0, 54, 134, 20, COL_CARD_HI, onCycleBoundZone);
-			m_boundSelTf = zbBtn.getChildAt(0) as TextField; m_tabBoundsBox.addChild(zbBtn);
+			var tTf:TextField = makeTf(title, 7.5, 0xFFFFFF, 46, 12, true, "left");
+			tTf.x = 23; tTf.y = 2; card.addChild(tTf);
+			var sTf:TextField = makeTf(sub, 6.5, 0xA7C4EB, 48, 12, false, "left");
+			sTf.x = 23; sTf.y = 13; card.addChild(sTf);
+			if (key == "targets") m_tgCountSubTf = sTf;
 
-			m_boundInfoTf = makeTf("", 8, COL_TEXT, 134, 26, false);
-			m_boundInfoTf.y = 78; m_tabBoundsBox.addChild(m_boundInfoTf);
+			// Gold visibility checkmark box
+			var chk:Sprite = new Sprite();
+			chk.x = 70; chk.y = 6; chk.buttonMode = true;
+			var cTf:TextField = makeTf("✓", 9, COL_INK, 14, 15, true, "center");
+			cTf.x = 0; cTf.y = -1;
+			chk.addChild(cTf);
+			chk.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				e.stopPropagation();
+				m_layerVis[key] = !Boolean(m_layerVis[key]);
+				refreshAll();
+			});
+			card.addChild(chk);
+			m_layerChks[key] = chk;
 
-			m_tabBoundsBox.addChild(makePill("W -", 0, 106, 65, 18, COL_CARD_HI, function():void { adjustActiveBound(-40, 0, 0); }));
-			m_tabBoundsBox.addChild(makePill("W +", 69, 106, 65, 18, COL_CARD_HI, function():void { adjustActiveBound(40, 0, 0); }));
-			m_tabBoundsBox.addChild(makePill("H -", 0, 128, 65, 18, COL_CARD_HI, function():void { adjustActiveBound(0, -30, 0); }));
-			m_tabBoundsBox.addChild(makePill("H +", 69, 128, 65, 18, COL_CARD_HI, function():void { adjustActiveBound(0, 30, 0); }));
-			m_tabBoundsBox.addChild(makePill("Y Up", 0, 150, 65, 18, COL_CARD_HI, function():void { adjustActiveBound(0, 0, -20); }));
-			m_tabBoundsBox.addChild(makePill("Y Dn", 69, 150, 65, 18, COL_CARD_HI, function():void { adjustActiveBound(0, 0, 20); }));
-
-			var visB:Sprite = makePill("Show Bounds: On", 0, 174, 134, 18, COL_CARD_HI, onToggleShowBounds);
-			m_showBoundsTf = visB.getChildAt(0) as TextField; m_tabBoundsBox.addChild(visB);
-
-			var rHdr:TextField = makeTf("TARGET TEST & BEACONS", 8, COL_MUTED, 134, 13, true);
-			rHdr.y = 196; m_tabBoundsBox.addChild(rHdr);
-			var ttBtn:Sprite = makePill("Target Test: Off", 0, 210, 134, 18, COL_RED, onToggleTargetTestMode);
-			m_targetModeTf = ttBtn.getChildAt(0) as TextField; m_tabBoundsBox.addChild(ttBtn);
-			m_beaconCntTf = makeTf("Beacons: 3 | Targets: 0", 8, COL_TEXT, 134, 14, true);
-			m_beaconCntTf.y = 231; m_tabBoundsBox.addChild(m_beaconCntTf);
-			m_tabBoundsBox.addChild(makePill("Auto-Gen Beacons", 0, 246, 134, 18, COL_GREEN, onAutoGenBeacons));
+			card.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void
+			{
+				e.stopPropagation();
+				closeFlyouts();
+				if (key == "targets")
+				{
+					switchDock("target");
+				}
+				else
+				{
+					m_layerIdx = LAYERS.indexOf(key);
+					if (m_layerIdx < 0) m_layerIdx = 1;
+					switchDock("shape");
+					showToast("Active Layer -> " + key.toUpperCase());
+					refreshAll();
+				}
+			});
 		}
 
 		// =========================================================================
-		// Coordinate Mapping (Dynamic Zoom scales visually with Stage Size!)
+		// 2. LEFT RAIL TOOLS + HORIZONTAL YELLOW FLYOUTS
 		// =========================================================================
-		private function viewWorldW() : Number
+		private function addRailTool(rail:Sprite, key:String, lbl:String, by:Number, hasArrow:Boolean, cb:Function) : void
+		{
+			var sp:Sprite = new Sprite();
+			sp.x = 3; sp.y = by; sp.buttonMode = true;
+			var icon:Shape = new Shape();
+			icon.name = "icon";
+			sp.addChild(icon);
+			var tf:TextField = makeTf(lbl, 6.2, 0xDBEAFE, 28, 11, true, "center");
+			tf.name = "lbl";
+			tf.x = 0; tf.y = 17;
+			sp.addChild(tf);
+			if (hasArrow)
+			{
+				var arr:Shape = new Shape();
+				arr.name = "arr";
+				sp.addChild(arr);
+			}
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); cb(); });
+			rail.addChild(sp);
+			m_railBtns[key] = sp;
+		}
+
+		private function paintRailTool(key:String, active:Boolean) : void
+		{
+			var sp:Sprite = m_railBtns[key] as Sprite;
+			if (!sp) return;
+			sp.graphics.clear();
+			var bm:Matrix = new Matrix(); bm.createGradientBox(28, 29, Math.PI * 0.5);
+			sp.graphics.lineStyle(1, active ? COL_GOLD_HI : 0x3C629E, 1);
+			sp.graphics.beginGradientFill(GradientType.LINEAR, active ? [COL_GOLD_HI, COL_GOLD] : [0x1B3463, 0x112245], [1, 1], [0, 255], bm);
+			sp.graphics.drawRoundRect(0, 0, 28, 29, 4, 4);
+			sp.graphics.endFill();
+
+			var fg:uint = active ? COL_INK : 0xE2EEFF;
+			var lbl:TextField = sp.getChildByName("lbl") as TextField;
+			if (lbl) lbl.textColor = fg;
+			var arr:Shape = sp.getChildByName("arr") as Shape;
+			if (arr)
+			{
+				arr.graphics.clear();
+				arr.graphics.beginFill(active ? COL_INK : 0x89BEFF, 1);
+				arr.graphics.moveTo(23, 11);
+				arr.graphics.lineTo(26.5, 14);
+				arr.graphics.lineTo(23, 17);
+				arr.graphics.lineTo(23, 11);
+				arr.graphics.endFill();
+			}
+
+			var ic:Shape = sp.getChildByName("icon") as Shape;
+			if (!ic) return;
+			var g:* = ic.graphics;
+			g.clear();
+			g.lineStyle(1.5, fg, 1);
+			if (key == "select")
+			{
+				g.moveTo(10, 4); g.lineTo(18, 10); g.lineTo(14, 11); g.lineTo(12, 15); g.lineTo(10, 4);
+			}
+			else if (key == "draw")
+			{
+				g.moveTo(9, 14); g.lineTo(17, 6); g.lineTo(19, 8); g.lineTo(11, 16); g.lineTo(9, 14);
+			}
+			else if (key == "erase")
+			{
+				g.moveTo(9, 12); g.lineTo(14, 6); g.lineTo(19, 10); g.lineTo(14, 15); g.lineTo(9, 12);
+			}
+			else if (key == "place")
+			{
+				g.drawCircle(14, 10, 5);
+				g.drawCircle(14, 10, 2);
+			}
+			else if (key == "move")
+			{
+				g.moveTo(7, 10); g.lineTo(21, 10);
+				g.moveTo(17, 7); g.lineTo(21, 10); g.lineTo(17, 13);
+				g.moveTo(11, 7); g.lineTo(7, 10); g.lineTo(11, 13);
+			}
+			else if (key == "copy")
+			{
+				g.drawRect(9, 5, 7, 7);
+				g.drawRect(13, 8, 7, 7);
+			}
+			else if (key == "scale")
+			{
+				g.drawCircle(14, 6, 2.5);
+				g.moveTo(14, 9); g.lineTo(14, 14);
+				g.moveTo(10, 11); g.lineTo(18, 11);
+			}
+		}
+
+		private function closeFlyouts() : void
+		{
+			m_openFlyout = "";
+			while (m_flyoutLayer.numChildren > 0) m_flyoutLayer.removeChildAt(0);
+		}
+
+		private function toggleFlyout(name:String) : void
+		{
+			var was:Boolean = (m_openFlyout == name);
+			closeFlyouts();
+			if (was) { refreshAll(); return; }
+			m_openFlyout = name;
+			var panel:Sprite = new Sprite();
+			panel.x = 43;
+			panel.y = (name == "draw") ? 72 : ((name == "place") ? 136 : 168);
+
+			var items:Array = [];
+			if (name == "draw")
+			{
+				items = [
+					{ lbl: "BOX", active: (m_tool == T_BOX), cb: function():void { pickTool(T_BOX); } },
+					{ lbl: "POLY", active: (m_tool == T_POLY), cb: function():void { pickTool(T_POLY); } },
+					{ lbl: "CIRCLE", active: (m_tool == T_CIRCLE), cb: function():void { pickTool(T_CIRCLE); } },
+					{ lbl: "PLAT", active: (m_tool == T_PLAT), cb: function():void { pickTool(T_PLAT); } },
+					{ lbl: "FREE", active: (m_tool == T_FREE), cb: function():void { pickTool(T_FREE); } }
+				];
+			}
+			else if (name == "place")
+			{
+				items = [
+					{ lbl: "LEDGE L", active: (m_tool == T_LEDGE_L), cb: function():void { pickTool(T_LEDGE_L); } },
+					{ lbl: "LEDGE R", active: (m_tool == T_LEDGE_R), cb: function():void { pickTool(T_LEDGE_R); } },
+					{ lbl: "SPAWN", active: (m_tool == T_SPAWN), cb: function():void { pickTool(T_SPAWN); } },
+					{ lbl: "BEACON", active: (m_tool == T_BEACON), cb: function():void { pickTool(T_BEACON); } },
+					{ lbl: "TARGET", active: (m_tool == T_TARGET), cb: function():void { switchDock("target"); pickTool(T_TARGET); } }
+				];
+			}
+			else if (name == "move")
+			{
+				var selObj:Object = selectedShape() || selectedTarget();
+				var curM:String = selObj ? String(selObj.moveMode || "off") : "off";
+				var curAmp:int = selObj ? Math.round(Number(selObj.moveAmp || 90)) : 90;
+				var curSpd:Number = selObj ? Number(selObj.moveSpeed || 0.9) : 0.9;
+				items = [
+					{ lbl: "STATIC", active: (curM == "off"), cb: function():void { setSelMotion("off"); } },
+					{ lbl: "<> SIDE", active: (curM == "horiz"), cb: function():void { setSelMotion("horiz"); } },
+					{ lbl: "^v LIFT", active: (curM == "vert"), cb: function():void { setSelMotion("vert"); } },
+					{ lbl: "O ORBIT", active: (curM == "circle"), cb: function():void { setSelMotion("circle"); } },
+					{ lbl: "D:" + curAmp + "+", active: false, cb: function():void { adjustPropAmp(25); toggleFlyout("move"); toggleFlyout("move"); } },
+					{ lbl: "S:" + curSpd.toFixed(1) + "+", active: false, cb: function():void { adjustPropSpd(0.2); toggleFlyout("move"); toggleFlyout("move"); } }
+				];
+			}
+
+			var pw:Number = 8 + items.length * 48;
+			panel.graphics.beginFill(0x0B162E, 0.97);
+			panel.graphics.lineStyle(1.5, COL_METAL_HI, 1);
+			panel.graphics.drawRoundRect(0, 0, pw, 36, 5, 5);
+			panel.graphics.endFill();
+
+			for (var i:int = 0; i < items.length; i++)
+			{
+				var it:Object = items[i];
+				var fb:Sprite = new Sprite();
+				fb.x = 5 + i * 48; fb.y = 4; fb.buttonMode = true;
+				var bm:Matrix = new Matrix(); bm.createGradientBox(44, 28, Math.PI * 0.5);
+				fb.graphics.lineStyle(1, it.active ? COL_GOLD_HI : 0x3F66A1, 1);
+				fb.graphics.beginGradientFill(GradientType.LINEAR, it.active ? [COL_GOLD_HI, COL_GOLD] : [0x1A3363, 0x112348], [1, 1], [0, 255], bm);
+				fb.graphics.drawRoundRect(0, 0, 44, 28, 4, 4);
+				fb.graphics.endFill();
+				var ft:TextField = makeTf(String(it.lbl), 7, it.active ? COL_INK : 0xE2EEFF, 44, 15, true, "center");
+				ft.y = 7;
+				fb.addChild(ft);
+				fb.addEventListener(MouseEvent.CLICK, (function(fn:Function):Function {
+					return function(e:MouseEvent):void { e.stopPropagation(); fn(); };
+				})(it.cb));
+				panel.addChild(fb);
+			}
+			m_flyoutLayer.addChild(panel);
+			refreshAll();
+		}
+
+		private function pickTool(t:String) : void
+		{
+			m_tool = t;
+			m_polyPts = [];
+			m_freePts = [];
+			m_closePolyBtn.visible = false;
+			closeFlyouts();
+			showToast("Tool -> " + t.toUpperCase() + " (Layer: " + LAYERS[m_layerIdx].toUpperCase() + ")");
+			refreshAll();
+		}
+
+		private function setSelMotion(mode:String) : void
+		{
+			var o:Object = selectedShape() || selectedTarget();
+			if (!o) { showToast("Select a shape or target first!"); closeFlyouts(); return; }
+			pushUndo();
+			o.moveMode = mode;
+			if (!o.moveAmp) o.moveAmp = 85;
+			if (!o.moveSpeed) o.moveSpeed = 0.9;
+			closeFlyouts();
+			showToast("Motion -> " + mode.toUpperCase() + " (carries fighters!)");
+			refreshAll();
+		}
+
+		private function onToggleScaleGhost() : void
+		{
+			m_showScaleGhost = !m_showScaleGhost;
+			showToast("1x Fighter Scale Reference: " + (m_showScaleGhost ? "ON" : "OFF"));
+			refreshAll();
+		}
+
+		// =========================================================================
+		// 3. COORDINATE MAPPING (FULL-BLEED 640x270 SCALES WITH STAGE SIZE!)
+		// =========================================================================
+		private function viewScale() : Number
 		{
 			var cb:Object = m_doc ? m_doc.camBounds : null;
 			var cw:Number = (cb && Number(cb.w) > 200) ? Number(cb.w) : 900;
-			return Math.max(580, cw * 0.98);
-		}
-		private function viewWorldH() : Number
-		{
-			var cb:Object = m_doc ? m_doc.camBounds : null;
 			var ch:Number = (cb && Number(cb.h) > 150) ? Number(cb.h) : 510;
-			return Math.max(360, ch * 0.98);
+			// Leave breathing room around left rail (44px) & right stack (94px)
+			var sx:Number = (CANV_W - 140) / (cw * 1.06);
+			var sy:Number = (CANV_H - 28) / (ch * 1.08);
+			return Math.min(sx, sy);
 		}
-		private function c2sx(cx:Number) : Number { return Math.round(((cx - CANV_W * 0.5) * (viewWorldW() / CANV_W)) / 4) * 4; }
-		private function c2sy(cy:Number) : Number { return Math.round(((cy - CANV_H * 0.56) * (viewWorldH() / CANV_H)) / 4) * 4; }
-		private function s2cx(sx:Number) : Number { return CANV_W * 0.5 + sx * (CANV_W / viewWorldW()); }
-		private function s2cy(sy:Number) : Number { return CANV_H * 0.56 + sy * (CANV_H / viewWorldH()); }
+		private function c2sx(cx:Number) : Number
+		{
+			var sc:Number = viewScale();
+			return Math.round(((cx - CANV_W * 0.465) / sc) / 4) * 4;
+		}
+		private function c2sy(cy:Number) : Number
+		{
+			var sc:Number = viewScale();
+			return Math.round(((cy - CANV_H * 0.56) / sc) / 4) * 4;
+		}
+		private function s2cx(sx:Number) : Number { return CANV_W * 0.465 + sx * viewScale(); }
+		private function s2cy(sy:Number) : Number { return CANV_H * 0.56 + sy * viewScale(); }
 
 		private function pickObjectAt(sx:Number, sy:Number) : Boolean
 		{
 			var i:int;
-			var hitTol:Number = Math.max(16, viewWorldW() * 0.025);
-			var tgs:Array = m_doc.targets as Array;
-			for (i = (tgs ? tgs.length - 1 : -1); i >= 0; i--)
+			var hitTol:Number = Math.max(16, 16 / Math.max(0.2, viewScale()));
+			if (m_layerVis.targets)
 			{
-				if (Math.abs(tgs[i].x - sx) < hitTol + 6 && Math.abs(tgs[i].y - sy) < hitTol + 6) { m_selKind = "target"; m_selIdx = i; return true; }
+				var tgs:Array = m_doc.targets as Array;
+				for (i = (tgs ? tgs.length - 1 : -1); i >= 0; i--)
+				{
+					if (Math.abs(tgs[i].x - sx) < hitTol + 6 && Math.abs(tgs[i].y - sy) < hitTol + 6)
+					{
+						m_selKind = "target"; m_selIdx = i; return true;
+					}
+				}
 			}
 			var ls:Array = m_doc.ledges as Array;
 			for (i = ls.length - 1; i >= 0; i--)
@@ -604,6 +1098,8 @@ package
 			var shs:Array = m_doc.shapes as Array;
 			for (i = shs.length - 1; i >= 0; i--)
 			{
+				var lay:String = String(shs[i].layer || "play");
+				if (!m_layerVis[lay]) continue;
 				var pts:Array = shs[i].pts as Array;
 				if (!pts || pts.length < 3) continue;
 				var minX:Number = 1e9, maxX:Number = -1e9, minY:Number = 1e9, maxY:Number = -1e9;
@@ -612,7 +1108,7 @@ package
 					if (pts[j].x < minX) minX = pts[j].x; if (pts[j].x > maxX) maxX = pts[j].x;
 					if (pts[j].y < minY) minY = pts[j].y; if (pts[j].y > maxY) maxY = pts[j].y;
 				}
-				if (sx >= minX - 6 && sx <= maxX + 6 && sy >= minY - 6 && sy <= maxY + 6)
+				if (sx >= minX - 8 && sx <= maxX + 8 && sy >= minY - 8 && sy <= maxY + 8)
 				{
 					m_selKind = "shape"; m_selIdx = i; return true;
 				}
@@ -621,8 +1117,12 @@ package
 			return false;
 		}
 
+		// =========================================================================
+		// 4. CANVAS INTERACTION (SELECT, DRAW, FREEHAND, ERASE, PLACE, 3D ORBIT)
+		// =========================================================================
 		private function onCanvasDown(e:MouseEvent) : void
 		{
+			closeFlyouts();
 			if (m_preview3D)
 			{
 				m_orbDrag = true;
@@ -632,69 +1132,85 @@ package
 			var sx:Number = c2sx(m_canvas.mouseX);
 			var sy:Number = c2sy(m_canvas.mouseY);
 
-			if (m_tool == 0) // Select & Move!
+			if (m_tool == T_SELECT)
 			{
 				if (pickObjectAt(sx, sy))
 				{
+					pushUndo();
 					m_moveDrag = true;
 					m_moveLastSx = sx; m_moveLastSy = sy;
-					if (m_selKind == "shape" || m_selKind == "target") m_rightTab = 1; // Auto-focus Props tab!
-					setStatus("Selected " + m_selKind + " #" + (m_selIdx + 1) + " — drag to move, or edit in Props!");
-				}
-				else
-				{
-					setStatus("Clicked empty space (deselected)");
+					if (m_selKind == "target") switchDock("target");
+					else if (m_selKind == "shape") switchDock("shape");
+					showToast("Selected " + m_selKind + " #" + (m_selIdx + 1) + " — drag to move");
 				}
 				refreshAll();
 			}
-			else if (m_tool == 1 || m_tool == 3 || m_tool == 4) // Box, Circle, Plat
+			else if (m_tool == T_ERASE)
+			{
+				if (pickObjectAt(sx, sy))
+				{
+					onDeleteSelected();
+				}
+			}
+			else if (m_tool == T_BOX || m_tool == T_CIRCLE || m_tool == T_PLAT)
 			{
 				m_dragging = true;
 				m_dragX0 = m_dragX1 = sx; m_dragY0 = m_dragY1 = sy;
 			}
-			else if (m_tool == 2) // Poly
+			else if (m_tool == T_FREE)
+			{
+				m_freePts = [{ x: sx, y: sy }];
+				m_dragging = true;
+			}
+			else if (m_tool == T_POLY)
 			{
 				if (m_polyPts.length >= 3)
 				{
 					var dx:Number = sx - Number(m_polyPts[0].x);
 					var dy:Number = sy - Number(m_polyPts[0].y);
-					if (dx * dx + dy * dy <= 144) { onClosePoly(); return; }
+					if (dx * dx + dy * dy <= 225) { onClosePoly(); return; }
 				}
 				m_polyPts.push({ x: sx, y: sy });
 				m_closePolyBtn.visible = m_polyPts.length >= 3;
-				setStatus("Poly: " + m_polyPts.length + " pts (click green start dot or 'Close Poly')");
+				showToast("Poly: " + m_polyPts.length + " pts (click green dot or FINISH POLY)");
 				redrawCanvas();
 			}
-			else if (m_tool == 5 || m_tool == 6) // Ledge L / R
+			else if (m_tool == T_LEDGE_L || m_tool == T_LEDGE_R)
 			{
-				(m_doc.ledges as Array).push({ x: sx, y: sy, right: (m_tool == 6) });
+				pushUndo();
+				(m_doc.ledges as Array).push({ x: sx, y: sy, right: (m_tool == T_LEDGE_R) });
 				m_selKind = "ledge"; m_selIdx = (m_doc.ledges as Array).length - 1;
-				setStatus("Placed Ledge " + (m_tool == 6 ? "R" : "L") + " at (" + sx + ", " + sy + ")");
+				showToast("Placed Ledge " + (m_tool == T_LEDGE_R ? "R" : "L"));
 				refreshAll();
 			}
-			else if (m_tool == 7) // Spawn
+			else if (m_tool == T_SPAWN)
 			{
+				pushUndo();
 				var sp:Array = m_doc.spawns as Array;
 				if (sp.length >= 4) sp.shift();
 				sp.push({ x: sx, y: sy });
 				m_selKind = "spawn"; m_selIdx = sp.length - 1;
-				setStatus("Placed Spawn P" + sp.length + " at (" + sx + ", " + sy + ")");
+				showToast("Placed Spawn P" + sp.length);
 				refreshAll();
 			}
-			else if (m_tool == 8) // CPU Recovery Beacon
+			else if (m_tool == T_BEACON)
 			{
+				pushUndo();
 				(m_doc.beacons as Array).push({ x: sx, y: sy });
 				m_selKind = "beacon"; m_selIdx = (m_doc.beacons as Array).length - 1;
-				setStatus("Placed CPU Recovery Beacon at (" + sx + ", " + sy + ")");
+				showToast("Placed CPU Recovery Beacon");
 				refreshAll();
 			}
-			else if (m_tool == 9) // Break-the-Targets Bullseye!
+			else if (m_tool == T_TARGET)
 			{
+				pushUndo();
 				if (!(m_doc.targets is Array)) m_doc.targets = [];
 				m_doc.targetTest = true;
+				m_layerVis.targets = true;
 				(m_doc.targets as Array).push({ x: sx, y: sy, r: 18, moveMode: "off", moveAmp: 65, moveSpeed: 1.2 });
 				m_selKind = "target"; m_selIdx = (m_doc.targets as Array).length - 1;
-				setStatus("Placed Target #" + (m_selIdx + 1) + " (Target Test Mode ON — shows up in Target Test!)");
+				switchDock("target");
+				showToast("Placed Target #" + (m_selIdx + 1) + " (Target Test ON!)");
 				refreshAll();
 			}
 		}
@@ -749,6 +1265,18 @@ package
 				return;
 			}
 			if (!m_dragging) return;
+			if (m_tool == T_FREE && m_freePts.length > 0)
+			{
+				var last:Object = m_freePts[m_freePts.length - 1];
+				var ddx:Number = sx - Number(last.x);
+				var ddy:Number = sy - Number(last.y);
+				if (ddx * ddx + ddy * ddy >= 400 && m_freePts.length < 32)
+				{
+					m_freePts.push({ x: sx, y: sy });
+					redrawCanvas();
+				}
+				return;
+			}
 			m_dragX1 = sx; m_dragY1 = sy;
 			redrawCanvas();
 		}
@@ -759,25 +1287,46 @@ package
 			if (m_moveDrag) { m_moveDrag = false; return; }
 			if (!m_dragging) return;
 			m_dragging = false;
+
+			var layer:String = LAYERS[m_layerIdx];
+			var mat:String = MATS[m_matIdx];
+			var col:uint = uint(SWATCHES[m_colorIdx]);
+
+			if (m_tool == T_FREE)
+			{
+				if (m_freePts.length >= 3)
+				{
+					pushUndo();
+					(m_doc.shapes as Array).push({
+						layer: layer, kind: "solid", mat: mat, color: col, outline: m_outlineOn,
+						texFile: m_customTexFile, texMode: m_customTexMode, texFaces: m_customTexFaces,
+						texFit: m_customTexFit, texTint: m_customTexTint,
+						moveMode: "off", moveAmp: 90, moveSpeed: 0.9,
+						pts: m_freePts.slice()
+					});
+					m_selKind = "shape"; m_selIdx = (m_doc.shapes as Array).length - 1;
+				}
+				m_freePts = [];
+				refreshAll();
+				return;
+			}
+
 			var x0:Number = Math.min(m_dragX0, m_dragX1);
 			var x1:Number = Math.max(m_dragX0, m_dragX1);
 			var y0:Number = Math.min(m_dragY0, m_dragY1);
 			var y1:Number = Math.max(m_dragY0, m_dragY1);
 			if (x1 - x0 < 12) return;
 
-			var layer:String = LAYERS[m_layerIdx];
-			var mat:String = MATS[m_matIdx];
-			var col:uint = uint(SWATCHES[m_colorIdx]);
-
-			if (m_tool == 1)
+			pushUndo();
+			if (m_tool == T_BOX)
 			{
-				(m_doc.shapes as Array).push(makeRectShape(x0, y0, x1, Math.max(y0 + 16, y1), layer, "solid", mat, col, m_outlineOn, m_customTexFile));
+				(m_doc.shapes as Array).push(makeRectShape(x0, y0, x1, Math.max(y0 + 16, y1), layer, "solid", mat, col, m_outlineOn));
 			}
-			else if (m_tool == 4)
+			else if (m_tool == T_PLAT)
 			{
-				(m_doc.shapes as Array).push(makeRectShape(x0, y0, x1, Math.max(y0 + 14, y1), layer, "plat", mat, col, m_outlineOn, m_customTexFile));
+				(m_doc.shapes as Array).push(makeRectShape(x0, y0, x1, Math.max(y0 + 14, y1), layer, "plat", mat, col, m_outlineOn));
 			}
-			else if (m_tool == 3) // Circle
+			else if (m_tool == T_CIRCLE)
 			{
 				var cx:Number = (x0 + x1) * 0.5, cy:Number = (y0 + y1) * 0.5;
 				var rx:Number = Math.max(12, (x1 - x0) * 0.5), ry:Number = Math.max(12, (y1 - y0) * 0.5);
@@ -788,7 +1337,9 @@ package
 					cpts.push({ x: Math.round(cx + Math.cos(rad) * rx), y: Math.round(cy + Math.sin(rad) * ry) });
 				}
 				(m_doc.shapes as Array).push({
-					layer: layer, kind: "solid", mat: mat, color: col, outline: m_outlineOn, texFile: m_customTexFile,
+					layer: layer, kind: "solid", mat: mat, color: col, outline: m_outlineOn,
+					texFile: m_customTexFile, texMode: m_customTexMode, texFaces: m_customTexFaces,
+					texFit: m_customTexFit, texTint: m_customTexTint,
 					moveMode: "off", moveAmp: 90, moveSpeed: 0.9, pts: cpts
 				});
 			}
@@ -800,10 +1351,13 @@ package
 		{
 			if (m_polyPts.length >= 3)
 			{
+				pushUndo();
 				(m_doc.shapes as Array).push({
 					layer: LAYERS[m_layerIdx], kind: "solid",
 					mat: MATS[m_matIdx], color: uint(SWATCHES[m_colorIdx]),
-					outline: m_outlineOn, texFile: m_customTexFile,
+					outline: m_outlineOn,
+					texFile: m_customTexFile, texMode: m_customTexMode, texFaces: m_customTexFaces,
+					texFit: m_customTexFit, texTint: m_customTexTint,
 					moveMode: "off", moveAmp: 90, moveSpeed: 0.9,
 					pts: m_polyPts.slice()
 				});
@@ -814,133 +1368,209 @@ package
 			refreshAll();
 		}
 
-		private function onCopySelected() : void
-		{
-			if (m_selKind == "shape" && m_selIdx >= 0 && m_selIdx < (m_doc.shapes as Array).length)
-			{
-				var src:Object = m_doc.shapes[m_selIdx];
-				var copy:Object = JSON.parse(JSON.stringify(src));
-				var pts:Array = copy.pts as Array;
-				for (var i:int = 0; i < pts.length; i++) { pts[i].x += 20; pts[i].y -= 20; }
-				(m_doc.shapes as Array).push(copy);
-				m_selIdx = (m_doc.shapes as Array).length - 1;
-				setStatus("Copied shape #" + (m_selIdx + 1) + "!");
-				refreshAll();
-			}
-			else if (m_selKind == "ledge" && m_selIdx >= 0 && m_selIdx < (m_doc.ledges as Array).length)
-			{
-				var lg:Object = m_doc.ledges[m_selIdx];
-				(m_doc.ledges as Array).push({ x: lg.x + 20, y: lg.y, right: lg.right });
-				m_selIdx = (m_doc.ledges as Array).length - 1;
-				setStatus("Copied ledge!");
-				refreshAll();
-			}
-			else if (m_selKind == "target" && m_doc.targets && m_selIdx >= 0 && m_selIdx < (m_doc.targets as Array).length)
-			{
-				var tgC:Object = JSON.parse(JSON.stringify(m_doc.targets[m_selIdx]));
-				tgC.x = Number(tgC.x) + 32; tgC.y = Number(tgC.y) - 24;
-				(m_doc.targets as Array).push(tgC);
-				m_selIdx = (m_doc.targets as Array).length - 1;
-				setStatus("Copied target #" + (m_selIdx + 1) + "!");
-				refreshAll();
-			}
-			else
-			{
-				setStatus("Select a shape or ledge first to Copy!");
-			}
-		}
-
-		private function onDeleteSelected() : void
-		{
-			if (m_selIdx < 0) { setStatus("Select an object first to Delete!"); return; }
-			if (m_selKind == "shape" && m_selIdx < (m_doc.shapes as Array).length) (m_doc.shapes as Array).splice(m_selIdx, 1);
-			else if (m_selKind == "ledge" && m_selIdx < (m_doc.ledges as Array).length) (m_doc.ledges as Array).splice(m_selIdx, 1);
-			else if (m_selKind == "spawn" && m_selIdx < (m_doc.spawns as Array).length) (m_doc.spawns as Array).splice(m_selIdx, 1);
-			else if (m_selKind == "beacon" && m_selIdx < (m_doc.beacons as Array).length) (m_doc.beacons as Array).splice(m_selIdx, 1);
-			else if (m_selKind == "target" && m_doc.targets && m_selIdx < (m_doc.targets as Array).length) (m_doc.targets as Array).splice(m_selIdx, 1);
-			clearSelection();
-			setStatus("Deleted selected object.");
-			refreshAll();
-		}
-
 		// =========================================================================
-		// Object Properties Tab Actions
+		// 5. SHAPE / TARGET / STAGE ACTIONS
 		// =========================================================================
 		private function selectedShape() : Object
 		{
 			if (m_selKind == "shape" && m_selIdx >= 0 && m_selIdx < (m_doc.shapes as Array).length) return m_doc.shapes[m_selIdx];
 			return null;
 		}
-		private function onPropToggleKind() : void
-		{
-			var sh:Object = selectedShape(); if (!sh) return;
-			sh.kind = (sh.kind == "plat") ? "solid" : "plat";
-			refreshAll();
-		}
-		private function onPropCycleLayer() : void
-		{
-			var sh:Object = selectedShape(); if (!sh) return;
-			var i:int = LAYERS.indexOf(String(sh.layer || "play"));
-			sh.layer = LAYERS[(i + 1) % LAYERS.length];
-			refreshAll();
-		}
-		private function onPropCycleMat() : void
-		{
-			var sh:Object = selectedShape(); if (!sh) return;
-			var i:int = MATS.indexOf(String(sh.mat || "squiggle"));
-			sh.mat = MATS[(i + 1) % MATS.length];
-			refreshAll();
-		}
-		private function onPropToggleOutline() : void
-		{
-			var sh:Object = selectedShape(); if (!sh) return;
-			sh.outline = (sh.outline === false);
-			refreshAll();
-		}
 		private function selectedTarget() : Object
 		{
 			if (m_selKind == "target" && m_doc.targets && m_selIdx >= 0 && m_selIdx < (m_doc.targets as Array).length) return m_doc.targets[m_selIdx];
 			return null;
 		}
-		private function onPropCycleMove() : void
+
+		private function onCopySelected() : void
 		{
-			var sh:Object = selectedShape() || selectedTarget(); if (!sh) return;
-			var i:int = MOVE_MODES.indexOf(String(sh.moveMode || "off"));
-			sh.moveMode = MOVE_MODES[(i + 1) % MOVE_MODES.length];
-			if (!sh.moveAmp) sh.moveAmp = 75;
-			if (!sh.moveSpeed) sh.moveSpeed = 1.0;
+			closeFlyouts();
+			if (m_selKind == "shape" && m_selIdx >= 0 && m_selIdx < (m_doc.shapes as Array).length)
+			{
+				pushUndo();
+				var copy:Object = JSON.parse(JSON.stringify(m_doc.shapes[m_selIdx]));
+				var pts:Array = copy.pts as Array;
+				for (var i:int = 0; i < pts.length; i++) { pts[i].x += 20; pts[i].y -= 20; }
+				(m_doc.shapes as Array).push(copy);
+				m_selIdx = (m_doc.shapes as Array).length - 1;
+				showToast("Duplicated shape #" + (m_selIdx + 1));
+				refreshAll();
+			}
+			else if (m_selKind == "ledge" && m_selIdx >= 0 && m_selIdx < (m_doc.ledges as Array).length)
+			{
+				pushUndo();
+				var lg:Object = m_doc.ledges[m_selIdx];
+				(m_doc.ledges as Array).push({ x: lg.x + 20, y: lg.y, right: lg.right });
+				m_selIdx = (m_doc.ledges as Array).length - 1;
+				showToast("Duplicated ledge");
+				refreshAll();
+			}
+			else if (m_selKind == "target" && m_doc.targets && m_selIdx >= 0 && m_selIdx < (m_doc.targets as Array).length)
+			{
+				pushUndo();
+				var tgC:Object = JSON.parse(JSON.stringify(m_doc.targets[m_selIdx]));
+				tgC.x = Number(tgC.x) + 32; tgC.y = Number(tgC.y) - 24;
+				(m_doc.targets as Array).push(tgC);
+				m_selIdx = (m_doc.targets as Array).length - 1;
+				showToast("Duplicated target #" + (m_selIdx + 1));
+				refreshAll();
+			}
+			else
+			{
+				showToast("Select a shape, ledge, or target to Copy");
+			}
+		}
+
+		private function onDeleteSelected() : void
+		{
+			if (m_selIdx < 0) { showToast("Select an object first to Delete"); return; }
+			pushUndo();
+			if (m_selKind == "shape" && m_selIdx < (m_doc.shapes as Array).length) (m_doc.shapes as Array).splice(m_selIdx, 1);
+			else if (m_selKind == "ledge" && m_selIdx < (m_doc.ledges as Array).length) (m_doc.ledges as Array).splice(m_selIdx, 1);
+			else if (m_selKind == "spawn" && m_selIdx < (m_doc.spawns as Array).length) (m_doc.spawns as Array).splice(m_selIdx, 1);
+			else if (m_selKind == "beacon" && m_selIdx < (m_doc.beacons as Array).length) (m_doc.beacons as Array).splice(m_selIdx, 1);
+			else if (m_selKind == "target" && m_doc.targets && m_selIdx < (m_doc.targets as Array).length) (m_doc.targets as Array).splice(m_selIdx, 1);
+			clearSelection();
+			showToast("Deleted selected object");
 			refreshAll();
 		}
+
+		private function onClear() : void
+		{
+			pushUndo();
+			m_doc.shapes = []; m_doc.ledges = []; m_doc.spawns = []; m_doc.beacons = []; m_doc.targets = []; m_polyPts = [];
+			clearSelection();
+			showToast("Cleared stage canvas");
+			refreshAll();
+		}
+
+		private function onPropToggleKind() : void
+		{
+			var sh:Object = selectedShape();
+			if (!sh) { showToast("Select a shape to toggle Solid / Pass-Thru"); return; }
+			pushUndo();
+			sh.kind = (sh.kind == "plat") ? "solid" : "plat";
+			showToast("Collision -> " + (sh.kind == "plat" ? "Pass-Thru Platform" : "Solid Terrain"));
+			refreshAll();
+		}
+
+		private function onToggleOutlineOrSel() : void
+		{
+			var sh:Object = selectedShape();
+			if (sh)
+			{
+				pushUndo();
+				sh.outline = (sh.outline === false);
+				m_outlineOn = Boolean(sh.outline);
+			}
+			else
+			{
+				m_outlineOn = !m_outlineOn;
+			}
+			refreshAll();
+		}
+
+		private function onPropCycleMove() : void
+		{
+			var o:Object = selectedShape() || selectedTarget();
+			if (!o) { showToast("Select a shape or target first!"); return; }
+			pushUndo();
+			var i:int = MOVE_MODES.indexOf(String(o.moveMode || "off"));
+			o.moveMode = MOVE_MODES[(i + 1) % MOVE_MODES.length];
+			if (!o.moveAmp) o.moveAmp = 80;
+			if (!o.moveSpeed) o.moveSpeed = 1.0;
+			showToast("Move -> " + MOVE_LABELS[(i + 1) % MOVE_MODES.length]);
+			refreshAll();
+		}
+
 		private function adjustPropAmp(delta:Number) : void
 		{
 			var sh:Object = selectedShape() || selectedTarget(); if (!sh) return;
 			sh.moveAmp = Math.max(20, Math.min(340, Number(sh.moveAmp || 90) + delta));
+			if (sh.moveAmp >= 340) sh.moveAmp = 40;
+			showToast("Move Dist -> " + sh.moveAmp + "px");
 			refreshAll();
 		}
+
 		private function adjustPropSpd(delta:Number) : void
 		{
 			var sh:Object = selectedShape() || selectedTarget(); if (!sh) return;
 			sh.moveSpeed = Math.round(Math.max(0.2, Math.min(3.0, Number(sh.moveSpeed || 0.9) + delta)) * 10) / 10;
+			if (sh.moveSpeed >= 3.0) sh.moveSpeed = 0.4;
+			showToast("Move Speed -> " + Number(sh.moveSpeed).toFixed(1));
 			refreshAll();
 		}
 
-		// =========================================================================
-		// Stage Size & Bounds Tab Actions (6 Sizes incl. Small Town / Big City / Metropolis!)
-		// =========================================================================
+		private function onMatPick(idx:int) : void
+		{
+			m_matIdx = idx;
+			var sh:Object = selectedShape();
+			if (sh)
+			{
+				pushUndo();
+				sh.mat = MATS[idx];
+				// Keep custom texture if user is using faces3d on Front/Top only!
+			}
+			showToast("Material -> " + MAT_LABELS[idx]);
+			refreshAll();
+		}
+
+		private function onColorPick(idx:int) : void
+		{
+			m_colorIdx = idx;
+			var sh:Object = selectedShape();
+			if (sh)
+			{
+				pushUndo();
+				sh.color = uint(SWATCHES[idx]);
+			}
+			refreshAll();
+		}
+
+		private function setStageMode(m:String) : void
+		{
+			m_doc.mode = m;
+			if (m == "2d" && m_preview3D) { m_preview3D = false; m_badgeLayer.visible = true; destroyPreview3D(); }
+			showToast("Stage Mode -> " + m.toUpperCase());
+			refreshAll();
+		}
+
+		private function switchDock(tab:String) : void
+		{
+			m_dockTab = tab;
+			m_dockPaneShape.visible = (tab == "shape");
+			m_dockPaneTarget.visible = (tab == "target");
+			paintDockTab(m_dockTabShape, tab == "shape");
+			paintDockTab(m_dockTabTarget, tab == "target");
+			if (tab == "target") rebuildTargetOrbRow();
+		}
+
 		private function onCycleStageSize() : void
 		{
+			pushUndo();
 			m_doc.size = (int(m_doc.size) + 1) % SIZE_NAMES.length;
 			var b:Object = StageBuilderPresets.sizeBounds(int(m_doc.size));
 			m_doc.camBounds = b.camBounds;
 			m_doc.deathBounds = b.deathBounds;
 			m_doc.smashBallBounds = b.smashBallBounds;
 			m_doc.itemBounds = b.itemBounds;
-			setStatus("Stage Size -> " + b.name + " (" + b.camBounds.w + "x" + b.camBounds.h + ") — canvas zoomed to fit!");
+			showToast("Stage Size -> " + b.name + " (" + b.camBounds.w + "x" + b.camBounds.h + ")");
+			refreshAll();
+			if (m_activeModal == "settings") openSettingsModal();
+		}
+
+		private function onCycleQuickBgColor() : void
+		{
+			pushUndo();
+			var idx:int = BG_SWATCHES.indexOf(uint(m_doc.bgColor));
+			m_doc.bgColor = uint(BG_SWATCHES[(idx + 1) % BG_SWATCHES.length]);
+			showToast("Sky Backdrop changed");
 			refreshAll();
 		}
 
 		private function onToggleTargetTestMode() : void
 		{
+			pushUndo();
 			m_doc.targetTest = !Boolean(m_doc.targetTest);
 			if (m_doc.targetTest && (!m_doc.targets || (m_doc.targets as Array).length == 0))
 			{
@@ -950,36 +1580,40 @@ package
 					{ x: 160, y: -40, r: 18, moveMode: "off", moveAmp: 60, moveSpeed: 1.0 }
 				];
 			}
-			setStatus(m_doc.targetTest ? "Target Test ON — Save to show up in Single Player -> Target Test!" : "Target Test OFF (standard VS stage)");
+			showToast(m_doc.targetTest ? "Target Test ON (appears in Target Test Menu only!)" : "Target Test OFF (standard VS Stage)");
 			refreshAll();
 		}
 
-		private function onCycleBoundZone() : void
+		private function onQuickAddTarget() : void
 		{
-			m_activeBoundIdx = (m_activeBoundIdx + 1) % BOUND_KEYS.length;
+			pushUndo();
+			if (!(m_doc.targets is Array)) m_doc.targets = [];
+			m_doc.targetTest = true;
+			m_layerVis.targets = true;
+			var tx:Number = Math.round(((Math.random() - 0.5) * 340) / 4) * 4;
+			var ty:Number = Math.round((-20 - Math.random() * 140) / 4) * 4;
+			(m_doc.targets as Array).push({ x: tx, y: ty, r: 18, moveMode: "off", moveAmp: 65, moveSpeed: 1.2 });
+			m_selKind = "target"; m_selIdx = (m_doc.targets as Array).length - 1;
+			showToast("Added Target #" + (m_selIdx + 1));
 			refreshAll();
 		}
 
-		private function adjustActiveBound(dw:Number, dh:Number, dy:Number) : void
+		private function onDeleteOrLastTarget() : void
 		{
-			var r:Object = m_doc[BOUND_KEYS[m_activeBoundIdx]];
-			if (!r) return;
-			var nw:Number = Math.max(80, Number(r.w) + dw);
-			var nh:Number = Math.max(16, Number(r.h) + dh);
-			r.x = Number(r.x) - (nw - Number(r.w)) * 0.5;
-			r.y = Number(r.y) - (nh - Number(r.h)) * 0.5 + dy;
-			r.w = nw; r.h = nh;
-			refreshAll();
-		}
-
-		private function onToggleShowBounds() : void
-		{
-			m_showBounds = !m_showBounds;
-			refreshAll();
+			if (m_selKind == "target" && m_selIdx >= 0) { onDeleteSelected(); return; }
+			var tgs:Array = m_doc.targets as Array;
+			if (tgs && tgs.length > 0)
+			{
+				pushUndo();
+				tgs.pop();
+				showToast("Removed last target");
+				refreshAll();
+			}
 		}
 
 		private function onAutoGenBeacons() : void
 		{
+			pushUndo();
 			var bcs:Array = [];
 			var shs:Array = m_doc.shapes as Array;
 			for (var i:int = 0; i < shs.length; i++)
@@ -1002,26 +1636,75 @@ package
 				}
 			}
 			m_doc.beacons = bcs;
-			setStatus("Auto-generated " + bcs.length + " CPU recovery beacons!");
+			showToast("Generated " + bcs.length + " CPU recovery beacons!");
 			refreshAll();
 		}
 
+		private function adjustActiveBound(dw:Number, dh:Number, dy:Number) : void
+		{
+			var r:Object = m_doc[BOUND_KEYS[m_activeBoundIdx]];
+			if (!r) return;
+			pushUndo();
+			var nw:Number = Math.max(80, Number(r.w) + dw);
+			var nh:Number = Math.max(16, Number(r.h) + dh);
+			r.x = Number(r.x) - (nw - Number(r.w)) * 0.5;
+			r.y = Number(r.y) - (nh - Number(r.h)) * 0.5 + dy;
+			r.w = nw; r.h = nh;
+			refreshAll();
+			if (m_activeModal == "settings") openSettingsModal();
+		}
+
 		// =========================================================================
-		// Live 3D Mesh3D Preview right inside the Editor Canvas!
+		// 6. TEXTURE PREVIEW LOADER + LIVE 3D ORBIT PREVIEW
 		// =========================================================================
+		private function getTexBitmapData(relFile:String) : BitmapData
+		{
+			if (!relFile) return null;
+			var stageId:String = StageBuilderExporter.sanitizeId(m_nameInput ? m_nameInput.text : String(m_doc.id || "Custom_Stage"));
+			var key:String = stageId + "/" + relFile;
+			if (m_texCache[key] is BitmapData) return m_texCache[key] as BitmapData;
+			if (m_texPending[key]) return null;
+			m_texPending[key] = true;
+			try
+			{
+				var f:File = StageBuilderExporter.appDir().resolvePath("expansions/stages/" + stageId + "/assets/" + relFile);
+				if (!f.exists) return null;
+				var ldr:Loader = new Loader();
+				ldr.contentLoaderInfo.addEventListener(Event.COMPLETE, function(ev:Event):void
+				{
+					try
+					{
+						var bmp:Bitmap = ldr.content as Bitmap;
+						if (bmp && bmp.bitmapData)
+						{
+							m_texCache[key] = bmp.bitmapData.clone();
+							redrawCanvas();
+							if (m_activeModal == "tex") openTexModal();
+						}
+					}
+					catch (eL:*) {}
+				});
+				ldr.load(new URLRequest(f.url));
+			}
+			catch (e:*) {}
+			return null;
+		}
+
 		private function onTogglePreview3D() : void
 		{
+			closeFlyouts();
+			if (m_doc.mode == "2d") { showToast("Switch mode to 3D to use 3D Orbit Preview"); return; }
 			m_preview3D = !m_preview3D;
 			m_badgeLayer.visible = !m_preview3D;
 			if (m_preview3D)
 			{
 				initPreview3D();
-				setStatus("3D Preview — Drag inside canvas to orbit your real 3D stage!");
+				showToast("3D Orbit Preview — Drag canvas to inspect your real 3D stage!");
 			}
 			else
 			{
 				destroyPreview3D();
-				setStatus("2D Blueprint mode.");
+				showToast("Returned to Blueprint Edit");
 			}
 			refreshAll();
 		}
@@ -1032,9 +1715,9 @@ package
 			if (!m_m3dCls || !("createBlankScene" in m_m3dCls)) return;
 			try
 			{
-				m_m3dHandle = int(m_m3dCls.createBlankScene(640, 460));
+				m_m3dHandle = int(m_m3dCls.createBlankScene(640, 270));
 				if (m_m3dHandle <= 0) return;
-				m_m3dBmd = new BitmapData(640, 460, true, 0);
+				m_m3dBmd = new BitmapData(640, 270, true, 0);
 				m_m3dBmp = new Bitmap(m_m3dBmd, "auto", false);
 				m_m3dBmp.width = CANV_W; m_m3dBmp.height = CANV_H;
 				m_canvas.addChild(m_m3dBmp);
@@ -1048,7 +1731,7 @@ package
 			if (!m_m3dCls || m_m3dHandle <= 0) return;
 			var lines:Array = [];
 			var shs:Array = m_doc.shapes as Array;
-			var stageId:String = StageBuilderExporter.sanitizeId(m_nameInput.text);
+			var stageId:String = StageBuilderExporter.sanitizeId(m_nameInput ? m_nameInput.text : String(m_doc.id || "Custom_Stage"));
 			var baseDir:String = "expansions/stages/" + stageId + "/";
 			for (var i:int = 0; i < shs.length; i++)
 			{
@@ -1056,25 +1739,43 @@ package
 				var pts:Array = sh.pts as Array;
 				if (!pts || pts.length < 3) continue;
 				var layer:String = String(sh.layer || "play");
+				if (!m_layerVis[layer]) continue;
+				var hasTex:Boolean = Boolean(sh.texFile && String(sh.texFile).length > 0);
+				var texMode:String = hasTex ? String(sh.texMode || "faces3d") : "";
+				if (hasTex && texMode == "replace") continue;
 				var kind:String = String(sh.kind || "solid");
 				var mat:String = String(sh.mat || "squiggle");
 				var col:uint = uint(sh.color);
-				var outline:int = (sh.outline === false) ? 0 : 1;
-				var z0:Number = (layer == "bg") ? -240 : ((layer == "fg") ? 90 : (kind == "plat" ? -42 : -70));
-				var z1:Number = (layer == "bg") ? -130 : ((layer == "fg") ? 170 : (kind == "plat" ? 42 : 70));
+				var outline:int = (layer == "bg" || layer == "fg") ? 0 : ((sh.outline === false) ? 0 : 1);
+				var z0:Number = (layer == "bg") ? -300 : ((layer == "fg") ? 90 : (kind == "plat" ? -42 : -70));
+				var z1:Number = (layer == "bg") ? -185 : ((layer == "fg") ? 170 : (kind == "plat" ? 42 : 70));
 				var matSpec:String = mat;
-				if (sh.texFile && ("resolveNativePath" in m_m3dCls))
+				var resolvedTex:Boolean = false;
+				if (hasTex && ("resolveNativePath" in m_m3dCls))
 				{
 					var np:String = String(m_m3dCls.resolveNativePath(baseDir + "assets/" + String(sh.texFile)) || "");
-					if (np) matSpec = "file:" + np;
+					if (np) { matSpec = "file:" + np; resolvedTex = true; }
 				}
 				var cr:Number = ((col >> 16) & 0xFF) / 255.0;
 				var cg:Number = ((col >> 8) & 0xFF) / 255.0;
 				var cb:Number = (col & 0xFF) / 255.0;
-				if (mat != "squiggle" && mat != "solid" && mat != "glass" && mat != "ice") { cr = 1; cg = 1; cb = 1; }
+				if (resolvedTex)
+				{
+					if (sh.texTint !== true) { cr = 1; cg = 1; cb = 1; }
+				}
+				else if (mat != "squiggle" && mat != "solid" && mat != "glass" && mat != "ice") { cr = 1; cg = 1; cb = 1; }
+				if (layer == "bg")
+				{
+					var bgLum:Number = cr * 0.299 + cg * 0.587 + cb * 0.114;
+					cr = (cr * 0.65 + bgLum * 0.35) * 0.64;
+					cg = (cg * 0.65 + bgLum * 0.35) * 0.68;
+					cb = (cb * 0.65 + bgLum * 0.35) * 0.78;
+				}
+				var texFaces:String = resolvedTex ? ((texMode == "flat2d") ? "front" : String(sh.texFaces || "all")) : "all";
+				var texFit:String = resolvedTex ? String(sh.texFit || "stretch") : "tile";
 				var tok:Array = [];
 				for (var pi:int = 0; pi < pts.length; pi++) tok.push(Number(pts[pi].x).toFixed(1) + "," + Number(pts[pi].y).toFixed(1));
-				lines.push(matSpec + "|" + z0 + "|" + z1 + "|" + outline + "|" + cr.toFixed(3) + "," + cg.toFixed(3) + "," + cb.toFixed(3) + "|" + tok.join(";"));
+				lines.push(matSpec + "|" + z0 + "|" + z1 + "|" + outline + "|" + cr.toFixed(3) + "," + cg.toFixed(3) + "," + cb.toFixed(3) + "|" + tok.join(";") + "|" + texFaces + "|" + texFit + "|" + mat);
 			}
 			m_m3dCls.setCustomScene(m_m3dHandle, lines.join("\n"), 0, 62, 469);
 		}
@@ -1089,36 +1790,460 @@ package
 
 		private function onFrame(e:Event) : void
 		{
+			if (m_toastFrames > 0)
+			{
+				m_toastFrames--;
+				if (m_toastFrames == 0) m_toastWrap.visible = false;
+			}
 			if (!m_preview3D || !m_m3dCls || m_m3dHandle <= 0 || !m_m3dBmd) return;
 			m_animTime += 1.0 / 30.0;
 			try
 			{
 				m_m3dCls.setAnimTime(m_m3dHandle, m_animTime);
 				m_m3dCls.setOrbit(m_m3dHandle, m_orbYaw, m_orbPitch);
-				var vw3:Number = Math.max(540, viewWorldW() * 0.86);
-				var vh3:Number = vw3 * (388.0 / 540.0);
-				m_m3dCls.render(m_m3dHandle, m_m3dBmd, 0, -56, -469, vw3, vh3, 0.42, 28.0, 0.001, 0.001, 0.001, 1, 1, 1);
+				var cb:Object = m_doc.camBounds;
+				var vw3:Number = Math.max(580, (cb ? Number(cb.w) : 900) * 0.92);
+				var vh3:Number = vw3 * (CANV_H / CANV_W);
+				m_m3dCls.render(m_m3dHandle, m_m3dBmd, 0, -48, -469, vw3, vh3, 0.42, 28.0, 0.001, 0.001, 0.001, 1, 1, 1);
 			}
 			catch (err:*) {}
 		}
 
 		// =========================================================================
-		// File Uploads, Save, Test, Stages Drawer
+		// 7. MODALS: CUSTOM TEXTURE STUDIO, SETTINGS, PRESETS, STAGES, SHARE CODE
 		// =========================================================================
-		private function onToggleMode() : void
+		private function closeModals() : void
 		{
-			m_doc.mode = (m_doc.mode == "3d") ? "2d" : "3d";
-			if (m_doc.mode == "2d" && m_preview3D) { m_preview3D = false; m_badgeLayer.visible = true; destroyPreview3D(); }
-			refreshAll();
+			m_activeModal = "";
+			m_modalOverlay.visible = false;
+			while (m_modalOverlay.numChildren > 0) m_modalOverlay.removeChildAt(0);
 		}
 
+		private function beginModal(id:String, title:String, mw:Number, mh:Number) : Sprite
+		{
+			closeFlyouts();
+			closeModals();
+			m_activeModal = id;
+			m_modalOverlay.visible = true;
+
+			var bg:Sprite = new Sprite();
+			bg.graphics.beginFill(COL_INK, 0.68);
+			bg.graphics.drawRect(0, 0, 640, 360);
+			bg.graphics.endFill();
+			bg.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { closeModals(); });
+			m_modalOverlay.addChild(bg);
+
+			var card:Sprite = new Sprite();
+			card.x = Math.round((640 - mw) * 0.5);
+			card.y = Math.round((360 - mh) * 0.5);
+			drawGradRect(card.graphics, 0, 0, mw, mh, [0x142852, 0x0B162E], [0, 255], 6);
+			card.graphics.lineStyle(1.5, COL_METAL_HI, 1);
+			card.graphics.drawRoundRect(0, 0, mw, mh, 6, 6);
+			card.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); });
+			m_modalOverlay.addChild(card);
+
+			drawGradRect(card.graphics, 1, 1, mw - 2, 24, [0x21417D, 0x13274F], [0, 255], 5);
+			var hTf:TextField = makeTf(title, 9.5, 0xFFFFFF, mw - 36, 16, true, "left");
+			hTf.x = 10; hTf.y = 5; card.addChild(hTf);
+
+			var xBtn:Sprite = makeDockPill("X", mw - 24, 4, 18, 17, false, closeModals);
+			card.addChild(xBtn);
+			return card;
+		}
+
+		// --- CUSTOM TEXTURE STUDIO MODAL (2D Flat / Replace Shape / 3D Faces!) ---
+		private function openTexModal() : void
+		{
+			var sh:Object = selectedShape();
+			var curFile:String = sh ? String(sh.texFile || "") : m_customTexFile;
+			var curMode:String = sh ? String(sh.texMode || (m_doc.mode == "3d" ? "faces3d" : "flat2d")) : m_customTexMode;
+			var curFaces:String = sh ? String(sh.texFaces || "all") : m_customTexFaces;
+			var curFit:String = sh ? String(sh.texFit || "stretch") : m_customTexFit;
+			var curTint:Boolean = sh ? Boolean(sh.texTint === true) : m_customTexTint;
+
+			var card:Sprite = beginModal("tex", "CUSTOM TEXTURE STUDIO" + (sh ? (" — SHAPE #" + (m_selIdx + 1)) : " — NEW SHAPES"), 350, 232);
+
+			// Live thumbnail preview box
+			var prevBox:Sprite = new Sprite();
+			prevBox.x = 12; prevBox.y = 34;
+			prevBox.graphics.beginFill(0x0A1326, 1);
+			prevBox.graphics.lineStyle(1, COL_METAL_HI, 1);
+			prevBox.graphics.drawRoundRect(0, 0, 42, 42, 4, 4);
+			prevBox.graphics.endFill();
+			var tbmd:BitmapData = curFile ? getTexBitmapData(curFile) : null;
+			if (tbmd)
+			{
+				var tbmp:Bitmap = new Bitmap(tbmd, "auto", true);
+				tbmp.x = 2; tbmp.y = 2; tbmp.width = 38; tbmp.height = 38;
+				prevBox.addChild(tbmp);
+			}
+			else
+			{
+				var pTf:TextField = makeTf("PNG", 8.5, COL_METAL_HI, 42, 16, true, "center");
+				pTf.y = 13; prevBox.addChild(pTf);
+			}
+			card.addChild(prevBox);
+
+			var statusTxt:String = curFile ? ("assets/" + curFile + (sh ? " (Applied to Shape #" + (m_selIdx + 1) + "!)" : " (Next shapes)")) : "No custom image yet — click Browse to upload & apply!";
+			var stTf:TextField = makeTf(statusTxt, 8.5, 0xF8FAFC, 276, 16, true, "left");
+			stTf.x = 62; stTf.y = 35; card.addChild(stTf);
+
+			card.addChild(makeDockPill("+ Browse PNG / JPG...", 62, 54, 134, 21, true, onUploadTexture));
+			card.addChild(makeDockPill("Clear Texture", 202, 54, 88, 21, false, function():void {
+				m_customTexFile = "";
+				if (sh) { pushUndo(); sh.texFile = ""; }
+				showToast("Cleared custom texture");
+				refreshAll();
+				openTexModal();
+			}));
+
+			// 3 Texture Mode Cards: 2D Flat | Replace Shape | 3D Faces
+			var mHdr:TextField = makeTf("TEXTURE MODE", 7.5, COL_MUTED, 140, 14, true, "left");
+			mHdr.x = 12; mHdr.y = 83; card.addChild(mHdr);
+
+			var modes:Array = [
+				{ id: "flat2d", title: "2D FLAT", sub: "Clipped fill inside\nshape / front face" },
+				{ id: "replace", title: "REPLACE SHAPE", sub: "PNG cutout sprite +\nshape hitbox" },
+				{ id: "faces3d", title: "3D FACES", sub: "Wrap onto chosen\n3D block faces" }
+			];
+			for (var mi:int = 0; mi < 3; mi++)
+			{
+				var md:Object = modes[mi];
+				var isAct:Boolean = (curMode == md.id);
+				var mc:Sprite = new Sprite();
+				mc.x = 12 + mi * 110; mc.y = 97; mc.buttonMode = true;
+				mc.graphics.beginFill(isAct ? 0x1E468F : 0x0B162E, 1);
+				mc.graphics.lineStyle(1.3, isAct ? COL_GOLD_HI : 0x3C629C, 1);
+				mc.graphics.drawRoundRect(0, 0, 104, 42, 4, 4);
+				mc.graphics.endFill();
+				var mt1:TextField = makeTf(md.title, 8, 0xFFFFFF, 104, 14, true, "center");
+				mt1.y = 4; mc.addChild(mt1);
+				var mt2:TextField = makeTf(md.sub, 6.8, 0xA7C4EB, 100, 24, false, "center");
+				mt2.x = 2; mt2.y = 17; mt2.multiline = true; mt2.wordWrap = true; mc.addChild(mt2);
+				mc.addEventListener(MouseEvent.CLICK, (function(mid:String):Function {
+					return function(e:MouseEvent):void
+					{
+						m_customTexMode = mid;
+						if (sh) { pushUndo(); sh.texMode = mid; }
+						refreshAll();
+						openTexModal();
+					};
+				})(md.id));
+				card.addChild(mc);
+			}
+
+			// 3D Face Selector (or Fit/Tint options)
+			var fHdr:TextField = makeTf(curMode == "faces3d" ? "3D FACE TARGETING & UV" : "TEXTURE FIT & TINT", 7.5, COL_MUTED, 220, 14, true, "left");
+			fHdr.x = 12; fHdr.y = 145; card.addChild(fHdr);
+
+			if (curMode == "faces3d")
+			{
+				var faces:Array = [
+					{ id: "all", lbl: "All Faces" },
+					{ id: "front", lbl: "Front Only" },
+					{ id: "top", lbl: "Top Deck" },
+					{ id: "top_front", lbl: "Top + Front" }
+				];
+				for (var fi:int = 0; fi < 4; fi++)
+				{
+					var fc:Object = faces[fi];
+					card.addChild(makeDockPill(fc.lbl, 12 + fi * 82, 160, 78, 19, curFaces == fc.id, (function(fid:String):Function {
+						return function():void
+						{
+							m_customTexFaces = fid;
+							if (sh) { pushUndo(); sh.texFaces = fid; }
+							refreshAll();
+							openTexModal();
+						};
+					})(fc.id)));
+				}
+			}
+
+			var rowY:Number = (curMode == "faces3d") ? 185 : 162;
+			card.addChild(makeDockPill("UV Fit: " + (curFit == "tile" ? "Tile Repeat" : "Stretch Fit"), 12, rowY, 126, 19, true, function():void {
+				var nf:String = (curFit == "tile") ? "stretch" : "tile";
+				m_customTexFit = nf;
+				if (sh) { pushUndo(); sh.texFit = nf; }
+				refreshAll();
+				openTexModal();
+			}));
+			card.addChild(makeDockPill("Color Tint: " + (curTint ? "ON" : "OFF"), 144, rowY, 102, 19, curTint, function():void {
+				var nt:Boolean = !curTint;
+				m_customTexTint = nt;
+				if (sh) { pushUndo(); sh.texTint = nt; }
+				refreshAll();
+				openTexModal();
+			}));
+			card.addChild(makeCcBtn("APPLY & CLOSE", 252, 204, 86, 21, 1, closeModals));
+		}
+
+		// --- STAGE SETTINGS, BG, BGM, FX & BOUNDS MODAL ---
+		private function openSettingsModal() : void
+		{
+			var card:Sprite = beginModal("settings", "STAGE SETTINGS, BACKGROUNDS, BGM & BOUNDS", 420, 276);
+			var szIdx:int = int(m_doc.size) % SIZE_NAMES.length;
+			var cb:Object = m_doc.camBounds;
+
+			// Row 1: Size + Stock Stage BG
+			addSettingCell(card, 12, 32, 194, 44, "STAGE SIZE", SIZE_NAMES[szIdx] + " (" + Math.round(cb.w) + "x" + Math.round(cb.h) + ")", "Cycle Size >", onCycleStageSize);
+			addSettingCell(card, 214, 32, 194, 44, "VANILLA STAGE BG", String(m_doc.stockBg || "None"), "Pick Stage BG...", function():void {
+				closeModals();
+				if (m_onPickStageBg != null) m_onPickStageBg();
+			});
+
+			// Row 2: BGM + FX / Hue
+			addSettingCell(card, 12, 82, 194, 44, "STAGE MUSIC (BGM)", String(m_doc.bgm || "bgm_battlefield").replace("bgm_", ""), "Pick Jukebox...", function():void {
+				closeModals();
+				if (m_onPickBgm != null) m_onPickBgm();
+			});
+			addSettingCell(card, 214, 82, 194, 44, "FLOOR FX & HUE", FX_NAMES[int(m_doc.fxMode) % 4] + " • Hue: " + HUE_NAMES[int(m_doc.hueMode) % 4], "FX", function():void {
+				m_doc.fxMode = (int(m_doc.fxMode) + 1) % 4;
+				refreshAll(); openSettingsModal();
+			}, "Hue", function():void {
+				m_doc.hueMode = (int(m_doc.hueMode) + 1) % 4;
+				refreshAll(); openSettingsModal();
+			});
+
+			// Row 3: Sky Color Swatches + Custom BG Img/MP4 + 2D Layer Uploads
+			var bHdr:TextField = makeTf("SKY COLOR & CUSTOM MEDIA", 7.5, COL_MUTED, 180, 14, true, "left");
+			bHdr.x = 12; bHdr.y = 132; card.addChild(bHdr);
+			for (var bi:int = 0; bi < BG_SWATCHES.length; bi++)
+			{
+				var bsw:Sprite = new Sprite();
+				bsw.x = 12 + bi * 22; bsw.y = 147; bsw.buttonMode = true;
+				var actB:Boolean = (uint(BG_SWATCHES[bi]) == uint(m_doc.bgColor));
+				bsw.graphics.lineStyle(actB ? 1.8 : 1, actB ? COL_GOLD_HI : COL_INK, 1);
+				bsw.graphics.beginFill(uint(BG_SWATCHES[bi]), 1);
+				bsw.graphics.drawRoundRect(0, 0, 18, 18, 3, 3);
+				bsw.graphics.endFill();
+				bsw.addEventListener(MouseEvent.CLICK, (function(cHex:uint):Function {
+					return function(e:MouseEvent):void { m_doc.bgColor = cHex; refreshAll(); openSettingsModal(); };
+				})(uint(BG_SWATCHES[bi])));
+				card.addChild(bsw);
+			}
+			card.addChild(makeDockPill("+ BG Img/MP4", 196, 146, 82, 19, true, onUploadBg));
+			card.addChild(makeDockPill("Clear BG", 282, 146, 56, 19, false, function():void {
+				m_doc.stockBg = "None"; m_doc.bgImg = ""; m_doc.bgVideoFile = "";
+				refreshAll(); openSettingsModal();
+			}));
+			card.addChild(makeDockPill("+2D Art", 342, 146, 66, 19, false, function():void { upload2dLayer("terrainImg", "terrain"); }));
+
+			// Row 4: Bounds Tuner + Auto-Gen AI Beacons
+			var zHdr:TextField = makeTf("BOUND ZONES & AI RECOVERY BEACONS", 7.5, COL_MUTED, 240, 14, true, "left");
+			zHdr.x = 12; zHdr.y = 174; card.addChild(zHdr);
+
+			var br:Object = m_doc[BOUND_KEYS[m_activeBoundIdx]];
+			var brStr:String = BOUND_LABELS[m_activeBoundIdx] + ": " + (br ? (Math.round(br.w) + "x" + Math.round(br.h)) : "");
+			card.addChild(makeDockPill("Zone: " + brStr, 12, 190, 152, 20, true, function():void {
+				m_activeBoundIdx = (m_activeBoundIdx + 1) % BOUND_KEYS.length;
+				refreshAll(); openSettingsModal();
+			}));
+			card.addChild(makeDockPill("W-", 168, 190, 34, 20, false, function():void { adjustActiveBound(-40, 0, 0); }));
+			card.addChild(makeDockPill("W+", 205, 190, 34, 20, false, function():void { adjustActiveBound(40, 0, 0); }));
+			card.addChild(makeDockPill("H-", 242, 190, 34, 20, false, function():void { adjustActiveBound(0, -30, 0); }));
+			card.addChild(makeDockPill("H+", 279, 190, 34, 20, false, function():void { adjustActiveBound(0, 30, 0); }));
+			card.addChild(makeDockPill("Y-", 316, 190, 32, 20, false, function():void { adjustActiveBound(0, 0, -20); }));
+			card.addChild(makeDockPill("Y+", 351, 190, 32, 20, false, function():void { adjustActiveBound(0, 0, 20); }));
+
+			var bCnt:int = m_doc.beacons ? (m_doc.beacons as Array).length : 0;
+			card.addChild(makeDockPill("Auto-Gen AI Beacons (" + bCnt + ")", 12, 218, 168, 21, true, function():void {
+				onAutoGenBeacons(); openSettingsModal();
+			}));
+			card.addChild(makeCcBtn("DONE", 336, 246, 72, 22, 1, closeModals));
+		}
+
+		private function addSettingCell(card:Sprite, cx:Number, cy:Number, cw:Number, ch:Number, k:String, val:String, b1Lbl:String, b1Cb:Function, b2Lbl:String = "", b2Cb:Function = null) : void
+		{
+			var box:Sprite = new Sprite();
+			box.x = cx; box.y = cy;
+			box.graphics.beginFill(0x081122, 1);
+			box.graphics.lineStyle(1, 0x3C629C, 1);
+			box.graphics.drawRoundRect(0, 0, cw, ch, 4, 4);
+			box.graphics.endFill();
+			var kTf:TextField = makeTf(k, 6.8, COL_MUTED, cw - 10, 12, true, "left");
+			kTf.x = 6; kTf.y = 3; box.addChild(kTf);
+			var vTf:TextField = makeTf(val, 8.2, 0xFFFFFF, cw - 82, 15, true, "left");
+			vTf.x = 6; vTf.y = 17; box.addChild(vTf);
+			if (b2Lbl && b2Cb != null)
+			{
+				box.addChild(makeDockPill(b1Lbl, cw - 76, 17, 34, 19, true, b1Cb));
+				box.addChild(makeDockPill(b2Lbl, cw - 39, 17, 34, 19, false, b2Cb));
+			}
+			else
+			{
+				box.addChild(makeDockPill(b1Lbl, cw - 78, 17, 72, 19, true, b1Cb));
+			}
+			card.addChild(box);
+		}
+
+		// --- PRESETS MODAL ---
+		private function openPresetsModal() : void
+		{
+			var card:Sprite = beginModal("presets", "STAGE PRESETS (STARTERS + 10 SHOWCASE 3D + XL + TARGET TEST)", 492, 286);
+			var presets:Array = StageBuilderPresets.getPresetList();
+			for (var i:int = 0; i < presets.length; i++)
+			{
+				var pr:Object = presets[i];
+				var col:int = i % 2;
+				var row:int = int(i / 2);
+				var px:Number = 12 + col * 236;
+				var py:Number = 32 + row * 34;
+				var isRed:Boolean = (pr.tag == "Target Test");
+				var isBlue:Boolean = (pr.tag == "Small Town" || pr.tag == "Big City" || pr.tag == "Metropolis");
+				var btn:Sprite = makeDockPill(pr.name + "  [" + pr.tag + "]", px, py, 230, 27, isBlue, makePresetCb(pr), isRed);
+				card.addChild(btn);
+			}
+		}
+
+		private function makePresetCb(pr:Object) : Function
+		{
+			return function():void
+			{
+				pushUndo();
+				m_doc = ensureDocDefaults(pr.build());
+				m_nameInput.text = String(m_doc.name || "Custom Stage");
+				clearSelection();
+				closeModals();
+				if (m_preview3D) uploadPreviewScene();
+				showToast("Loaded Preset -> " + m_doc.name);
+				refreshAll();
+			};
+		}
+
+		// --- SAVED STAGES MODAL ---
+		private function openStagesModal() : void
+		{
+			var card:Sprite = beginModal("stages", "SAVED STAGE BUILDER STAGES", 420, 266);
+			card.addChild(makeCcBtn("+ NEW STAGE", 292, 3, 92, 19, 2, function():void {
+				resetNewProject();
+				m_nameInput.text = m_doc.name;
+				closeModals();
+				showToast("Started new blank 3D stage");
+				refreshAll();
+			}));
+
+			var list:Array = StageBuilderExporter.listSavedStages();
+			if (list.length == 0)
+			{
+				var emptyTf:TextField = makeTf("No saved stages yet. Build one and click SAVE!", 9.5, COL_MUTED, 390, 20, false, "center");
+				emptyTf.x = 15; emptyTf.y = 60; card.addChild(emptyTf);
+				return;
+			}
+			for (var i:int = 0; i < Math.min(8, list.length); i++)
+			{
+				var item:Object = list[i];
+				var ry:Number = 32 + i * 28;
+				var tagStr:String = (item.doc && item.doc.targetTest) ? " [TARGET TEST]" : (" [" + String(item.mode).toUpperCase() + "]");
+				card.addChild(makeDockPill(item.name + tagStr, 12, ry, 336, 23, false, makeLoadCb(item.doc)));
+				card.addChild(makeDockPill("Del", 354, ry, 54, 23, false, makeDelCb(item.id), true));
+			}
+		}
+
+		private function makeLoadCb(d:Object) : Function
+		{
+			return function():void
+			{
+				m_doc = ensureDocDefaults(d);
+				m_nameInput.text = String(m_doc.name || m_doc.id || "Custom Stage");
+				m_undoStack = []; m_redoStack = [];
+				clearSelection();
+				closeModals();
+				if (m_preview3D) uploadPreviewScene();
+				showToast("Loaded " + m_doc.name);
+				refreshAll();
+			};
+		}
+
+		private function makeDelCb(id:String) : Function
+		{
+			return function():void
+			{
+				StageBuilderExporter.deleteStage(id);
+				showToast("Deleted " + id);
+				openStagesModal();
+			};
+		}
+
+		// --- SHARE CODE MODAL (Copy & Paste in One Clean Dialog) ---
+		private function openShareChoiceModal() : void
+		{
+			var code:String = StageBuilderPresets.encodeStageCode(getCurrentDoc());
+			try { if (code) System.setClipboard(code); } catch (eC:*) {}
+			var card:Sprite = beginModal("code", "STAGE SHARE CODE (COPIED TO CLIPBOARD — OR PASTE BELOW)", 460, 218);
+
+			var box:Sprite = new Sprite();
+			box.x = 12; box.y = 32;
+			box.graphics.beginFill(0x060B17, 1);
+			box.graphics.lineStyle(1, 0x4C75B3, 1);
+			box.graphics.drawRoundRect(0, 0, 436, 138, 4, 4);
+			box.graphics.endFill();
+			card.addChild(box);
+
+			m_codeInput = new TextField();
+			m_codeInput.type = TextFieldType.INPUT;
+			m_codeInput.multiline = true;
+			m_codeInput.wordWrap = true;
+			m_codeInput.defaultTextFormat = new TextFormat("_typewriter", 8.5, 0xF8FAFC, false);
+			m_codeInput.x = 16; m_codeInput.y = 36; m_codeInput.width = 428; m_codeInput.height = 130;
+			m_codeInput.text = code;
+			card.addChild(m_codeInput);
+
+			card.addChild(makeCcBtn("COPY CODE", 12, 180, 118, 24, 1, function():void {
+				try { System.setClipboard(m_codeInput.text); } catch (e2:*) {}
+				showToast("Copied Share Code to clipboard!");
+			}));
+			card.addChild(makeDockPill("Clear Box to Paste", 138, 181, 128, 22, false, function():void {
+				m_codeInput.text = "";
+				if (stage) stage.focus = m_codeInput;
+			}));
+			card.addChild(makeCcBtn("IMPORT PASTED CODE", 274, 180, 174, 24, 2, function():void {
+				var decoded:Object = StageBuilderPresets.decodeStageCode(m_codeInput.text);
+				if (!decoded) { showToast("Invalid code! Paste full SSF2STAGE1:... string."); return; }
+				pushUndo();
+				m_doc = ensureDocDefaults(decoded);
+				m_nameInput.text = String(m_doc.name || "Imported Stage");
+				clearSelection();
+				closeModals();
+				if (m_preview3D) uploadPreviewScene();
+				showToast("Imported '" + m_doc.name + "'!");
+				refreshAll();
+			}));
+		}
+
+		// =========================================================================
+		// 8. FILE BROWSERS, SAVE & TEST
+		// =========================================================================
 		private function onUploadTexture() : void
 		{
 			browseFile("Select Texture (PNG/JPG)", "*.png;*.jpg;*.jpeg", function(f:File):void
 			{
 				var id:String = StageBuilderExporter.sanitizeId(m_nameInput.text);
 				var copied:String = StageBuilderExporter.copyAssetIntoStage(id, f, "tex");
-				if (copied) { m_customTexFile = copied; setStatus("Uploaded texture: assets/" + copied); }
+				if (copied)
+				{
+					m_customTexFile = copied;
+					var sh:Object = selectedShape();
+					if (!sh && m_doc.shapes && (m_doc.shapes as Array).length > 0)
+					{
+						// Auto-apply to first play shape if none selected so user sees immediate feedback!
+						m_selKind = "shape";
+						m_selIdx = 0;
+						sh = m_doc.shapes[0];
+					}
+					if (sh)
+					{
+						pushUndo();
+						sh.texFile = copied;
+						if (!sh.texMode) sh.texMode = (m_doc.mode == "3d") ? m_customTexMode : "flat2d";
+						if (!sh.texFaces) sh.texFaces = m_customTexFaces;
+						if (!sh.texFit) sh.texFit = m_customTexFit;
+						if (sh.texTint === undefined) sh.texTint = m_customTexTint;
+					}
+					getTexBitmapData(copied);
+					showToast("Applied texture: " + copied + " (" + m_customTexMode + ")");
+					refreshAll();
+					if (m_activeModal == "tex") openTexModal();
+				}
 			});
 		}
 
@@ -1130,11 +2255,13 @@ package
 				var copied:String = StageBuilderExporter.copyAssetIntoStage(id, f, "bg");
 				if (copied)
 				{
+					pushUndo();
 					if (copied.indexOf(".mp4") >= 0) { m_doc.bgVideoFile = copied; m_doc.bgImg = ""; }
 					else { m_doc.bgImg = copied; m_doc.bgVideoFile = ""; }
 					m_doc.stockBg = "None";
-					setStatus("Uploaded background: assets/" + copied);
+					showToast("Uploaded BG -> assets/" + copied);
 					refreshAll();
+					if (m_activeModal == "settings") openSettingsModal();
 				}
 			});
 		}
@@ -1145,7 +2272,12 @@ package
 			{
 				var id:String = StageBuilderExporter.sanitizeId(m_nameInput.text);
 				var copied:String = StageBuilderExporter.copyAssetIntoStage(id, f, prefix);
-				if (copied) { m_doc[field] = copied; setStatus("Uploaded 2D " + prefix + ": assets/" + copied); }
+				if (copied)
+				{
+					pushUndo();
+					m_doc[field] = copied;
+					showToast("Uploaded 2D " + prefix + " -> " + copied);
+				}
 			});
 		}
 
@@ -1157,7 +2289,7 @@ package
 				f.addEventListener(Event.SELECT, function(ev:Event):void { onPick(f); });
 				f.browseForOpen(desc, [new FileFilter(desc, exts)]);
 			}
-			catch (e:*) { setStatus("File picker error: " + e); }
+			catch (e:*) { showToast("File picker error: " + e); }
 		}
 
 		private function onSaveClicked() : void
@@ -1166,137 +2298,9 @@ package
 			m_doc.id = StageBuilderExporter.sanitizeId(m_doc.name);
 			var res:Object = StageBuilderExporter.exportStage(m_doc);
 			if (m_onSaved != null) m_onSaved();
-			setStatus((res && res.ok)
-				? ("SAVED -> expansions/stages/" + res.id + "/" + (m_doc.targetTest ? " [Added to Target Test!]" : " [Ready on SSS!]"))
-				: "Saved stage.json (template SWF missing)");
-		}
-
-		private function closeAllModals() : void
-		{
-			m_stagesOpen = false; if (m_stagesDrawer) m_stagesDrawer.visible = false;
-			m_presetsOpen = false; if (m_presetsDrawer) m_presetsDrawer.visible = false;
-			m_codeOpen = false; if (m_codeModal) m_codeModal.visible = false;
-		}
-
-		private function onTogglePresetsDrawer() : void
-		{
-			var next:Boolean = !m_presetsOpen;
-			closeAllModals();
-			m_presetsOpen = next;
-			m_presetsDrawer.visible = m_presetsOpen;
-			if (!m_presetsOpen) return;
-			while (m_presetsDrawer.numChildren > 0) m_presetsDrawer.removeChildAt(0);
-			m_presetsDrawer.graphics.clear();
-			m_presetsDrawer.graphics.beginFill(COL_CARD, 0.97);
-			m_presetsDrawer.graphics.lineStyle(2, 0x8B5CF6, 0.95);
-			m_presetsDrawer.graphics.drawRoundRect(0, 0, 480, 276, 10, 10);
-			m_presetsDrawer.graphics.endFill();
-
-			var hdr:TextField = makeTf("STAGE PRESETS (STARTERS + 10 SHOWCASE 3D + EXTRA LARGE)", 10, 0xC4B5FD, 390, 18, true);
-			hdr.x = 12; hdr.y = 8; m_presetsDrawer.addChild(hdr);
-			m_presetsDrawer.addChild(makePill("Close", 418, 6, 52, 20, COL_CARD_HI, closeAllModals));
-
-			var presets:Array = StageBuilderPresets.getPresetList();
-			for (var i:int = 0; i < presets.length; i++)
-			{
-				var pr:Object = presets[i];
-				var col:int = i % 2;
-				var row:int = int(i / 2);
-				var px:Number = 12 + col * 232;
-				var py:Number = 34 + row * 33;
-				var pCol:uint = (pr.tag == "Target Test") ? 0x991B1B : ((pr.tag == "Small Town" || pr.tag == "Big City" || pr.tag == "Metropolis") ? 0x1E40AF : COL_CARD_HI);
-				m_presetsDrawer.addChild(makePill(pr.name + "  [" + pr.tag + "]", px, py, 224, 26, pCol, makePresetCb(pr)));
-			}
-		}
-
-		private function makePresetCb(pr:Object) : Function
-		{
-			return function():void
-			{
-				m_doc = ensureDocDefaults(pr.build());
-				m_nameInput.text = String(m_doc.name || "Custom Stage");
-				clearSelection();
-				closeAllModals();
-				if (m_preview3D) uploadPreviewScene();
-				setStatus("Loaded Preset: " + m_doc.name + " (" + SIZE_NAMES[int(m_doc.size) % SIZE_NAMES.length] + ")");
-				refreshAll();
-			};
-		}
-
-		private function onCopyShareCode() : void
-		{
-			var code:String = StageBuilderPresets.encodeStageCode(getCurrentDoc());
-			if (!code) { setStatus("Could not encode stage share code!"); return; }
-			try { System.setClipboard(code); } catch (eC:*) {}
-			openCodeModal("STAGE SHARE CODE COPIED TO CLIPBOARD!", code, false);
-			setStatus("Copied Stage Share Code (" + code.length + " chars) to clipboard!");
-		}
-
-		private function onOpenPasteModal() : void
-		{
-			openCodeModal("PASTE STAGE SHARE CODE (Ctrl+V) & IMPORT", "", true);
-		}
-
-		private function openCodeModal(title:String, initialText:String, allowImport:Boolean) : void
-		{
-			closeAllModals();
-			m_codeOpen = true;
-			m_codeModal.visible = true;
-			while (m_codeModal.numChildren > 0) m_codeModal.removeChildAt(0);
-			m_codeModal.graphics.clear();
-			m_codeModal.graphics.beginFill(COL_CARD, 0.98);
-			m_codeModal.graphics.lineStyle(2, COL_ACCENT, 0.95);
-			m_codeModal.graphics.drawRoundRect(0, 0, 460, 210, 10, 10);
-			m_codeModal.graphics.endFill();
-
-			var hdr:TextField = makeTf(title, 10, COL_ACCENT_HI, 385, 18, true);
-			hdr.x = 12; hdr.y = 10; m_codeModal.addChild(hdr);
-			m_codeModal.addChild(makePill("Close", 398, 7, 50, 20, COL_CARD_HI, closeAllModals));
-
-			var box:Sprite = new Sprite();
-			box.x = 12; box.y = 34;
-			box.graphics.beginFill(0x070B14, 1);
-			box.graphics.lineStyle(1, COL_BORDER, 1);
-			box.graphics.drawRoundRect(0, 0, 436, 132, 6, 6);
-			box.graphics.endFill();
-			m_codeModal.addChild(box);
-
-			m_codeInput = new TextField();
-			m_codeInput.type = TextFieldType.INPUT;
-			m_codeInput.multiline = true;
-			m_codeInput.wordWrap = true;
-			m_codeInput.defaultTextFormat = new TextFormat("_typewriter", 9, COL_TEXT, false);
-			m_codeInput.x = 16; m_codeInput.y = 38; m_codeInput.width = 428; m_codeInput.height = 124;
-			m_codeInput.text = initialText;
-			m_codeModal.addChild(m_codeInput);
-
-			if (allowImport)
-			{
-				m_codeModal.addChild(makePill("Import Stage Code", 140, 174, 180, 26, COL_GREEN, function():void
-				{
-					var decoded:Object = StageBuilderPresets.decodeStageCode(m_codeInput.text);
-					if (!decoded)
-					{
-						setStatus("Invalid stage code! Make sure you pasted the full SSF2STAGE1:... string.");
-						return;
-					}
-					m_doc = ensureDocDefaults(decoded);
-					m_nameInput.text = String(m_doc.name || "Imported Stage");
-					clearSelection();
-					closeAllModals();
-					if (m_preview3D) uploadPreviewScene();
-					setStatus("Imported stage '" + m_doc.name + "' from share code!");
-					refreshAll();
-				}));
-			}
-			else
-			{
-				m_codeModal.addChild(makePill("Copy Again to Clipboard", 140, 174, 180, 26, COL_ACCENT, function():void
-				{
-					try { System.setClipboard(m_codeInput.text); } catch (eC2:*) {}
-					setStatus("Copied Stage Share Code to clipboard!");
-				}));
-			}
+			showToast((res && res.ok)
+				? ("SAVED " + res.id + (m_doc.targetTest ? " -> Target Test!" : " -> Stage Select!"))
+				: "Saved stage.json");
 		}
 
 		private function onTestClicked() : void
@@ -1305,173 +2309,101 @@ package
 			if (m_onTest != null) m_onTest(String(m_doc.id), m_doc);
 		}
 
-		private function onToggleStagesDrawer() : void
-		{
-			var next:Boolean = !m_stagesOpen;
-			closeAllModals();
-			m_stagesOpen = next;
-			m_stagesDrawer.visible = m_stagesOpen;
-			if (!m_stagesOpen) return;
-			while (m_stagesDrawer.numChildren > 0) m_stagesDrawer.removeChildAt(0);
-			m_stagesDrawer.graphics.clear();
-			m_stagesDrawer.graphics.beginFill(COL_CARD, 0.96);
-			m_stagesDrawer.graphics.lineStyle(2, COL_ACCENT, 0.95);
-			m_stagesDrawer.graphics.drawRoundRect(0, 0, 400, 240, 10, 10);
-			m_stagesDrawer.graphics.endFill();
-
-			var hdr:TextField = makeTf("SAVED STAGE BUILDER STAGES", 11, COL_ACCENT_HI, 260, 18, true);
-			hdr.x = 12; hdr.y = 8; m_stagesDrawer.addChild(hdr);
-			m_stagesDrawer.addChild(makePill("+ New", 272, 6, 56, 20, COL_GREEN, function():void { resetNewProject(); m_nameInput.text = m_doc.name; m_stagesOpen = false; m_stagesDrawer.visible = false; refreshAll(); }));
-			m_stagesDrawer.addChild(makePill("Close", 334, 6, 56, 20, COL_CARD_HI, function():void { m_stagesOpen = false; m_stagesDrawer.visible = false; }));
-
-			var list:Array = StageBuilderExporter.listSavedStages();
-			if (list.length == 0)
-			{
-				var emptyTf:TextField = makeTf("No saved stages yet. Build one and click Save!", 10, COL_MUTED, 370, 20, false);
-				emptyTf.x = 14; emptyTf.y = 44; m_stagesDrawer.addChild(emptyTf);
-				return;
-			}
-			for (var i:int = 0; i < Math.min(7, list.length); i++)
-			{
-				var item:Object = list[i];
-				var ry:Number = 36 + i * 28;
-				var tagStr:String = (item.doc && item.doc.targetTest) ? " [TARGET]" : (" [" + String(item.mode).toUpperCase() + "]");
-				m_stagesDrawer.addChild(makePill(item.name + tagStr, 12, ry, 310, 22, COL_CARD_HI, makeLoadCb(item.doc)));
-				m_stagesDrawer.addChild(makePill("Del", 328, ry, 60, 22, COL_RED, makeDelCb(item.id)));
-			}
-		}
-
-		private function makeLoadCb(d:Object) : Function
-		{
-			return function():void
-			{
-				m_doc = ensureDocDefaults(d);
-				m_nameInput.text = String(m_doc.name || m_doc.id || "Custom Stage");
-				clearSelection();
-				m_stagesOpen = false; m_stagesDrawer.visible = false;
-				if (m_preview3D) uploadPreviewScene();
-				setStatus("Loaded " + m_doc.name);
-				refreshAll();
-			};
-		}
-
-		private function makeDelCb(id:String) : Function
-		{
-			return function():void { StageBuilderExporter.deleteStage(id); onToggleStagesDrawer(); onToggleStagesDrawer(); };
-		}
-
-		private function onUndo() : void
-		{
-			if (m_polyPts.length > 0) { m_polyPts.pop(); m_closePolyBtn.visible = m_polyPts.length >= 3; }
-			else if ((m_doc.shapes as Array).length > 0) (m_doc.shapes as Array).pop();
-			clearSelection();
-			refreshAll();
-		}
-
-		private function onClear() : void
-		{
-			m_doc.shapes = []; m_doc.ledges = []; m_doc.spawns = []; m_doc.beacons = []; m_doc.targets = []; m_polyPts = [];
-			clearSelection();
-			refreshAll();
-		}
-
-		private function onToolPick(idx:int) : void { m_tool = idx; refreshAll(); }
-		private function onRightTabPick(idx:int) : void { m_rightTab = idx; refreshAll(); }
-		private function onLayerPick(idx:int) : void { m_layerIdx = idx; refreshAll(); }
-		private function onMatPick(idx:int) : void { m_matIdx = idx; m_customTexFile = ""; refreshAll(); }
-		private function onColorPick(idx:int) : void
-		{
-			m_colorIdx = idx;
-			var sh:Object = selectedShape();
-			if (sh) sh.color = uint(SWATCHES[idx]);
-			refreshAll();
-		}
-		private function onBgColorPick(idx:int) : void { m_doc.bgColor = uint(BG_SWATCHES[idx]); refreshAll(); }
-		private function onToggleOutline() : void { m_outlineOn = !m_outlineOn; refreshAll(); }
-		private function onCycleFx() : void { m_doc.fxMode = (int(m_doc.fxMode) + 1) % FX_NAMES.length; refreshAll(); }
-		private function onCycleHue() : void { m_doc.hueMode = (int(m_doc.hueMode) + 1) % HUE_NAMES.length; refreshAll(); }
-		private function onCycleBgm() : void { if (m_onPickBgm != null) m_onPickBgm(); }
-		private function onCycleStockBg() : void { if (m_onPickStageBg != null) m_onPickStageBg(); }
-
 		// =========================================================================
-		// Refresh & Render Blueprint + L/R/P1-P4/B Badges
+		// 9. REFRESH UI & FULL-BLEED SCENIC CANVAS RENDERER
 		// =========================================================================
+		private function getTargetStyleObj() : Object
+		{
+			var cur:String = String(m_doc.targetStyle || "targettest");
+			for (var i:int = 0; i < TARGET_STYLES.length; i++)
+			{
+				if (String(TARGET_STYLES[i].id) == cur) return TARGET_STYLES[i];
+			}
+			return TARGET_STYLES[0];
+		}
+
 		private function refreshAll() : void
 		{
-			m_modeBtnTf.text = "Mode: " + String(m_doc.mode || "3d").toUpperCase();
-			m_prevBtnTf.text = m_preview3D ? "2D Edit" : "3D View";
-			m_outlineBtnTf.text = m_outlineOn ? "Outline: On" : "Outline: Off";
-			m_fxBtnTf.text = "FX: " + FX_NAMES[int(m_doc.fxMode) % FX_NAMES.length];
-			m_hueBtnTf.text = "Hue: " + HUE_NAMES[int(m_doc.hueMode) % HUE_NAMES.length];
-			m_bgmBtnTf.text = "BGM: " + String(m_doc.bgm || "bgm_battlefield").replace("bgm_", "");
-			m_stockBgBtnTf.text = "BG: " + String(m_doc.stockBg || "None");
-			m_2dUploadsBox.visible = (m_doc.mode == "2d");
-
-			m_tabStyleBox.visible = (m_rightTab == 0);
-			m_tabPropsBox.visible = (m_rightTab == 1);
-			m_tabBoundsBox.visible = (m_rightTab == 2);
-
-			for (var ti:int = 0; ti < m_toolBtns.length; ti++) paintBtn(m_toolBtns[ti], 58, 18, ti == m_tool ? (ti == 9 ? COL_RED : COL_ACCENT) : COL_CARD_HI, ti == m_tool);
-			for (var rt:int = 0; rt < m_tabBtns.length; rt++) paintBtn(m_tabBtns[rt], 44, 19, rt == m_rightTab ? COL_ACCENT : COL_CARD_HI, rt == m_rightTab);
-			for (var li:int = 0; li < m_layerBtns.length; li++) paintBtn(m_layerBtns[li], 42, 18, li == m_layerIdx ? COL_ACCENT : COL_CARD_HI, li == m_layerIdx);
-			for (var mi:int = 0; mi < m_matBtns.length; mi++) paintBtn(m_matBtns[mi], 32, 17, mi == m_matIdx ? COL_ACCENT : COL_CARD_HI, mi == m_matIdx);
-			for (var ci:int = 0; ci < m_swatchBtns.length; ci++) paintSwatch(m_swatchBtns[ci], SWATCHES[ci], ci == m_colorIdx);
-			for (var bi:int = 0; bi < m_bgSwatchBtns.length; bi++) paintSwatch(m_bgSwatchBtns[bi], BG_SWATCHES[bi], uint(BG_SWATCHES[bi]) == uint(m_doc.bgColor));
-
-			// Props tab text
-			var sh:Object = selectedShape();
-			var tgSel:Object = selectedTarget();
-			if (sh)
-			{
-				m_propTitleTf.text = "Shape #" + (m_selIdx + 1) + " Selected";
-				m_propKindTf.text = "Type: " + (sh.kind == "plat" ? "Fallthrough Plat" : "Solid Terrain");
-				m_propLayerTf.text = "Layer: " + String(sh.layer || "play").toUpperCase();
-				m_propMatTf.text = "Mat: " + String(sh.mat || "squiggle");
-				m_propOutTf.text = "Outline: " + (sh.outline === false ? "Off" : "On");
-				var mvI:int = Math.max(0, MOVE_MODES.indexOf(String(sh.moveMode || "off")));
-				m_propMoveTf.text = "Move: " + MOVE_LABELS[mvI];
-				m_propAmpTf.text = "Dist: " + Math.round(Number(sh.moveAmp || 90)) + " px";
-				m_propSpdTf.text = "Speed: " + Number(sh.moveSpeed || 0.9).toFixed(1);
-			}
-			else if (tgSel)
-			{
-				m_propTitleTf.text = "Target #" + (m_selIdx + 1) + " (Break!)";
-				m_propKindTf.text = "Type: Target Bullseye";
-				m_propLayerTf.text = "Layer: PLAY";
-				m_propMatTf.text = "Radius: " + Math.round(Number(tgSel.r || 18));
-				m_propOutTf.text = "Breakable";
-				var mvT:int = Math.max(0, MOVE_MODES.indexOf(String(tgSel.moveMode || "off")));
-				m_propMoveTf.text = "Move: " + MOVE_LABELS[mvT];
-				m_propAmpTf.text = "Dist: " + Math.round(Number(tgSel.moveAmp || 65)) + " px";
-				m_propSpdTf.text = "Speed: " + Number(tgSel.moveSpeed || 1.2).toFixed(1);
-			}
-			else if (m_selKind != "" && m_selIdx >= 0)
-			{
-				m_propTitleTf.text = m_selKind.toUpperCase() + " #" + (m_selIdx + 1) + " Selected";
-			}
-			else
-			{
-				m_propTitleTf.text = "Select an object...";
-			}
-
-			// Bounds tab text
+			// Top floating pills
+			paintFloatPill(m_btn2D, m_doc.mode == "2d", false);
+			paintFloatPill(m_btn3D, m_doc.mode != "2d", false);
+			paintFloatPill(m_btnOrbit, false, m_preview3D);
 			var szIdx:int = int(m_doc.size) % SIZE_NAMES.length;
-			m_sizeBtnTf.text = "Size: " + SIZE_NAMES[szIdx];
-			m_boundSelTf.text = "Zone: " + BOUND_LABELS[m_activeBoundIdx];
-			var br:Object = m_doc[BOUND_KEYS[m_activeBoundIdx]];
-			if (br) m_boundInfoTf.text = "x:" + Math.round(br.x) + " y:" + Math.round(br.y) + "\nw:" + Math.round(br.w) + " h:" + Math.round(br.h);
-			m_showBoundsTf.text = "Show Bounds: " + (m_showBounds ? "On" : "Off");
-			var tCnt:int = (m_doc.targets is Array) ? (m_doc.targets as Array).length : 0;
-			if (m_targetModeTf) m_targetModeTf.text = "Target Test: " + (m_doc.targetTest ? "ON" : "Off");
-			m_beaconCntTf.text = "Beacons: " + (m_doc.beacons ? (m_doc.beacons as Array).length : 0) + " | Targets: " + tCnt;
-			if (m_worldInfoTf)
+			var cb:Object = m_doc.camBounds;
+			m_sizePillTf.text = SIZE_NAMES[szIdx] + " " + Math.round(cb.w) + "x" + Math.round(cb.h);
+
+			// Left rail highlight
+			var isDraw:Boolean = (m_tool == T_BOX || m_tool == T_POLY || m_tool == T_CIRCLE || m_tool == T_PLAT || m_tool == T_FREE);
+			var isPlace:Boolean = (m_tool == T_LEDGE_L || m_tool == T_LEDGE_R || m_tool == T_SPAWN || m_tool == T_BEACON || m_tool == T_TARGET);
+			paintRailTool("select", m_tool == T_SELECT && m_openFlyout == "");
+			paintRailTool("draw", isDraw || m_openFlyout == "draw");
+			paintRailTool("erase", m_tool == T_ERASE);
+			paintRailTool("place", isPlace || m_openFlyout == "place");
+			paintRailTool("move", m_openFlyout == "move");
+			paintRailTool("copy", false);
+			paintRailTool("scale", m_showScaleGhost);
+
+			// Right layer cards
+			var curLay:String = LAYERS[m_layerIdx];
+			var keys:Array = ["fg", "play", "bg", "targets"];
+			for (var ki:int = 0; ki < keys.length; ki++)
 			{
-				var cbInfo:Object = m_doc.camBounds;
-				m_worldInfoTf.text = SIZE_NAMES[szIdx].toUpperCase() + "  (" + Math.round(cbInfo.w) + "x" + Math.round(cbInfo.h) + ")" + (m_doc.targetTest ? ("  |  TARGET TEST (" + tCnt + ")") : "");
+				var k:String = keys[ki];
+				var isActL:Boolean = (k == "targets") ? (m_dockTab == "target") : (m_dockTab == "shape" && curLay == k);
+				paintLayerCard(m_layerCards[k] as Sprite, isActL);
+				paintLayerChk(m_layerChks[k] as Sprite, Boolean(m_layerVis[k]));
 			}
+			var tCnt:int = (m_doc.targets is Array) ? (m_doc.targets as Array).length : 0;
+			var tsObj:Object = getTargetStyleObj();
+			if (m_tgCountSubTf) m_tgCountSubTf.text = tCnt + " • " + tsObj.name;
+
+			paintTinyTog(m_btnGridTog, m_showGrid);
+			paintTinyTog(m_btnBoundsTog, m_showBounds);
+
+			// Bottom dock Shape pane sync
+			var sh:Object = selectedShape();
+			var activeMat:String = sh ? String(sh.mat || "squiggle") : MATS[m_matIdx];
+			var activeCol:uint = sh ? uint(sh.color) : uint(SWATCHES[m_colorIdx]);
+			for (var mi:int = 0; mi < m_matSwatches.length; mi++)
+			{
+				paintMatSwatchBorder(m_matSwatches[mi] as Sprite, MATS[mi] == activeMat);
+			}
+			for (var ci:int = 0; ci < m_colSwatches.length; ci++)
+			{
+				paintColorSwatch(m_colSwatches[ci] as Sprite, uint(SWATCHES[ci]), uint(SWATCHES[ci]) == activeCol);
+			}
+			var activeTex:String = sh ? String(sh.texFile || "") : m_customTexFile;
+			m_texStudioBtnTf.text = activeTex ? ("TEX: " + activeTex.substr(0, 10)) : "+ CUSTOM TEX";
+
+			var isPlat:Boolean = sh ? (sh.kind == "plat") : false;
+			m_kindPillTf.text = isPlat ? "Pass-Thru" : "Solid";
+			paintDockPill(m_kindPill, !isPlat, false);
+
+			var isOut:Boolean = sh ? (sh.outline !== false) : m_outlineOn;
+			m_outPillTf.text = "Outline: " + (isOut ? "On" : "Off");
+			paintDockPill(m_outPill, isOut, false);
+
+			var selMovObj:Object = sh || selectedTarget();
+			var mvIdx:int = selMovObj ? Math.max(0, MOVE_MODES.indexOf(String(selMovObj.moveMode || "off"))) : 0;
+			m_motPillTf.text = "Move: " + MOVE_LABELS[mvIdx];
+			paintDockPill(m_motPill, mvIdx > 0, false);
+			if (m_tgMotPillTf) m_tgMotPillTf.text = "Move: " + MOVE_LABELS[mvIdx];
+
+			// Target Test toggle
+			m_ttOnPillTf.text = m_doc.targetTest ? "Target Test: ON (Target Menu)" : "Target Test: OFF (VS Stage)";
+			paintDockPill(m_ttOnPill, Boolean(m_doc.targetTest), false);
+			if (m_dockTab == "target") rebuildTargetOrbRow();
 
 			if (m_preview3D) uploadPreviewScene();
 			redrawCanvas();
+		}
+
+		private function shadeHex(hex:uint, delta:int) : uint
+		{
+			var r:int = Math.max(0, Math.min(255, ((hex >> 16) & 0xFF) + delta));
+			var g:int = Math.max(0, Math.min(255, ((hex >> 8) & 0xFF) + delta));
+			var b:int = Math.max(0, Math.min(255, (hex & 0xFF) + delta));
+			return uint((r << 16) | (g << 8) | b);
 		}
 
 		private function redrawCanvas() : void
@@ -1480,35 +2412,54 @@ package
 			g.clear();
 			while (m_badgeLayer.numChildren > 0) m_badgeLayer.removeChildAt(0);
 
-			g.beginFill(m_preview3D ? uint(m_doc.bgColor) : 0x0D1424, 1);
-			g.lineStyle(1.5, COL_BORDER, 1);
-			g.drawRect(0, 0, CANV_W, CANV_H);
-			g.endFill();
+			// 1. Live Scenic Smash Sky Backdrop!
+			var bgCol:uint = uint(m_doc.bgColor);
+			var topC:uint = shadeHex(bgCol, -52);
+			var botC:uint = shadeHex(bgCol, 48);
+			drawGradRect(g, 0, 0, CANV_W, CANV_H, [topC, bgCol, botC], [0, 150, 255]);
+
 			if (m_preview3D) return;
 
-			// World-scaled snap grid (visually shrinks grid spacing as stage size grows!)
-			var vw:Number = viewWorldW();
-			var vh:Number = viewWorldH();
-			var gridStep:Number = (vw > 1300) ? 100 : ((vw > 950) ? 80 : 60);
-			g.lineStyle(1, 0x1A253D, 0.78);
-			for (var wgx:Number = -Math.ceil(vw * 0.6 / gridStep) * gridStep; wgx <= vw * 0.6; wgx += gridStep)
-			{
-				var gcx:Number = s2cx(wgx);
-				if (gcx > 0 && gcx < CANV_W) { g.moveTo(gcx, 0); g.lineTo(gcx, CANV_H); }
-			}
-			for (var wgy:Number = -Math.ceil(vh * 0.6 / gridStep) * gridStep; wgy <= vh * 0.6; wgy += gridStep)
-			{
-				var gcy:Number = s2cy(wgy);
-				if (gcy > 0 && gcy < CANV_H) { g.moveTo(0, gcy); g.lineTo(CANV_W, gcy); }
-			}
-			g.lineStyle(1, COL_ACCENT, 0.42);
-			g.moveTo(s2cx(0), 0); g.lineTo(s2cx(0), CANV_H);
-			g.moveTo(0, s2cy(62)); g.lineTo(CANV_W, s2cy(62));
+			// Soft distant clouds & floating sanctuary silhouette islands for Smash Ultimate feel
+			g.lineStyle();
+			g.beginFill(0xFFFFFF, 0.16);
+			g.drawEllipse(65, 36, 130, 26);
+			g.drawEllipse(220, 24, 175, 32);
+			g.drawEllipse(420, 52, 145, 28);
+			g.drawEllipse(130, 198, 220, 44);
+			g.drawEllipse(340, 206, 200, 42);
+			g.endFill();
 
-			// Optional Bounds overlay (Camera=blue, Death=red, SmashBall=purple, Items=yellow)
+			g.beginFill(shadeHex(bgCol, -40), 0.24);
+			// Left distant floating island
+			g.moveTo(82, 126); g.lineTo(148, 126); g.lineTo(132, 154); g.lineTo(115, 166); g.lineTo(98, 154); g.lineTo(82, 126);
+			// Right distant floating island
+			g.moveTo(436, 114); g.lineTo(512, 114); g.lineTo(494, 146); g.lineTo(474, 160); g.lineTo(454, 146); g.lineTo(436, 114);
+			g.endFill();
+
+			// 2. Subtle Grid + Center Axes
+			var sc:Number = viewScale();
+			if (m_showGrid)
+			{
+				var step:Number = 40 * sc;
+				if (step < 14) step = 14;
+				var cx0:Number = s2cx(0);
+				var cy0:Number = s2cy(62);
+				g.lineStyle(1, 0xFFFFFF, 0.12);
+				var gx:Number;
+				for (gx = cx0 % step; gx < CANV_W; gx += step) { g.moveTo(gx, 0); g.lineTo(gx, CANV_H); }
+				var gy:Number;
+				for (gy = cy0 % step; gy < CANV_H; gy += step) { g.moveTo(0, gy); g.lineTo(CANV_W, gy); }
+				g.lineStyle(1, 0xFFFFFF, 0.28);
+				g.moveTo(cx0, 0); g.lineTo(cx0, CANV_H);
+				g.moveTo(0, cy0); g.lineTo(CANV_W, cy0);
+			}
+
+			// 3. Bounds Overlay
 			if (m_showBounds)
 			{
-				var bCols:Array = [0x38BDF8, 0xF87171, 0xC084FC, 0xFACC15];
+				var bCols:Array = [0xFFFFFF, 0xF87171, 0xC084FC, 0xFACC15];
+				var bAlphas:Array = [0.58, 0.35, 0.35, 0.35];
 				for (var bk:int = 0; bk < BOUND_KEYS.length; bk++)
 				{
 					var br:Object = m_doc[BOUND_KEYS[bk]];
@@ -1519,196 +2470,541 @@ package
 					var by1:Number = Math.min(CANV_H - 2, s2cy(Number(br.y) + Number(br.h)));
 					if (bx1 > bx0 && by1 > by0)
 					{
-						g.lineStyle(bk == m_activeBoundIdx && m_rightTab == 2 ? 2 : 1, bCols[bk], bk == m_activeBoundIdx && m_rightTab == 2 ? 0.95 : 0.45);
+						g.lineStyle(bk == 0 ? 1.5 : 1, bCols[bk], bAlphas[bk]);
 						g.drawRect(bx0, by0, bx1 - bx0, by1 - by0);
 					}
 				}
 			}
 
-			// Shapes
+			// 4. Shapes by layer (BG -> Play -> FG), with 3D top deck + live texture preview!
 			var shs:Array = m_doc.shapes as Array;
 			var i:int;
-			for (i = 0; i < shs.length; i++)
+			for (var pass:int = 0; pass < 3; pass++)
 			{
-				var sh:Object = shs[i];
-				var pts:Array = sh.pts as Array;
-				if (!pts || pts.length < 3) continue;
-				var isSel:Boolean = (m_selKind == "shape" && m_selIdx == i);
-				var alpha:Number = (sh.layer == "bg") ? 0.45 : ((sh.layer == "fg") ? 0.75 : 0.90);
-				g.beginFill(uint(sh.color), alpha);
-				g.lineStyle(isSel ? 2.5 : (sh.kind == "plat" ? 2 : 1.5), isSel ? 0xFFFFFF : (sh.kind == "plat" ? 0x22D3EE : 0x000000), 1);
-				g.moveTo(s2cx(pts[0].x), s2cy(pts[0].y));
-				for (var j:int = 1; j < pts.length; j++) g.lineTo(s2cx(pts[j].x), s2cy(pts[j].y));
-				g.lineTo(s2cx(pts[0].x), s2cy(pts[0].y));
-				g.endFill();
-
-				// Moving platform indicator arrows
-				if (sh.moveMode && sh.moveMode != "off")
+				var passLay:String = LAYERS[pass];
+				if (!m_layerVis[passLay]) continue;
+				for (i = 0; i < shs.length; i++)
 				{
-					var cxm:Number = s2cx((Number(pts[0].x) + Number(pts[1].x)) * 0.5);
-					var cym:Number = s2cy((Number(pts[0].y) + Number(pts[pts.length - 1].y)) * 0.5);
-					addBadge(sh.moveMode == "horiz" ? "<->" : (sh.moveMode == "vert" ? "^v" : "O"), cxm, cym, 0x0EA5E9);
+					var sh:Object = shs[i];
+					if (String(sh.layer || "play") != passLay) continue;
+					var pts:Array = sh.pts as Array;
+					if (!pts || pts.length < 3) continue;
+					var isSel:Boolean = (m_selKind == "shape" && m_selIdx == i);
+					var isBg:Boolean = (passLay == "bg");
+					var col:uint = uint(sh.color);
+
+					var minX:Number = 1e9, maxX:Number = -1e9, minY:Number = 1e9, maxY:Number = -1e9;
+					for (var k:int = 0; k < pts.length; k++)
+					{
+						var sxk:Number = s2cx(pts[k].x);
+						var syk:Number = s2cy(pts[k].y);
+						if (sxk < minX) minX = sxk; if (sxk > maxX) maxX = sxk;
+						if (syk < minY) minY = syk; if (syk > maxY) maxY = syk;
+					}
+
+					var hasTex:Boolean = Boolean(sh.texFile && String(sh.texFile).length > 0);
+					var texBmd:BitmapData = hasTex ? getTexBitmapData(String(sh.texFile)) : null;
+					var texMode:String = hasTex ? String(sh.texMode || "faces3d") : "";
+
+					// 3D top-deck bevel preview in 3D mode (unless Replace Shape cutout)
+					if (m_doc.mode != "2d" && !isBg && !(hasTex && texMode == "replace"))
+					{
+						var dx3:Number = 5;
+						var dy3:Number = (sh.kind == "plat") ? 5 : 9;
+						g.beginFill(shadeHex(col, 48), 0.92);
+						if (sh.outline !== false && passLay == "play") g.lineStyle(1.4, COL_INK, 0.9);
+						else g.lineStyle();
+						g.moveTo(s2cx(pts[0].x), s2cy(pts[0].y));
+						g.lineTo(s2cx(pts[0].x) + dx3, s2cy(pts[0].y) - dy3);
+						g.lineTo(s2cx(pts[1].x) + dx3, s2cy(pts[1].y) - dy3);
+						g.lineTo(s2cx(pts[1].x), s2cy(pts[1].y));
+						g.lineTo(s2cx(pts[0].x), s2cy(pts[0].y));
+						g.endFill();
+					}
+
+					// Fill shape (with live BitmapData texture if uploaded!)
+					if (hasTex && texBmd)
+					{
+						var tm:Matrix = new Matrix();
+						var isTile:Boolean = (String(sh.texFit || "stretch") == "tile") && texMode != "replace";
+						if (!isTile)
+						{
+							tm.scale(Math.max(4, maxX - minX) / Math.max(1, texBmd.width), Math.max(4, maxY - minY) / Math.max(1, texBmd.height));
+							tm.translate(minX, minY);
+						}
+						if (texMode == "replace")
+						{
+							g.beginBitmapFill(texBmd, tm, false, true);
+							g.lineStyle(isSel ? 2.2 : 1, isSel ? COL_GOLD_HI : 0xFFFFFF, isSel ? 1 : 0.45);
+							g.drawRect(minX, minY, Math.max(6, maxX - minX), Math.max(6, maxY - minY));
+							g.endFill();
+						}
+						else
+						{
+							g.beginBitmapFill(texBmd, tm, isTile, true);
+							if (isSel) g.lineStyle(2.4, COL_GOLD_HI, 1);
+							else if (!isBg && passLay == "play" && sh.outline !== false) g.lineStyle(1.8, COL_INK, 1);
+							else g.lineStyle();
+							g.moveTo(s2cx(pts[0].x), s2cy(pts[0].y));
+							for (var j2:int = 1; j2 < pts.length; j2++) g.lineTo(s2cx(pts[j2].x), s2cy(pts[j2].y));
+							g.lineTo(s2cx(pts[0].x), s2cy(pts[0].y));
+							g.endFill();
+						}
+					}
+					else
+					{
+						g.beginFill(col, isBg ? 0.48 : 0.96);
+						if (isSel) g.lineStyle(2.4, COL_GOLD_HI, 1);
+						else if (passLay == "play" && sh.outline !== false) g.lineStyle(sh.kind == "plat" ? 1.8 : 2.0, sh.kind == "plat" ? 0x22D3EE : COL_INK, 1);
+						else g.lineStyle();
+						g.moveTo(s2cx(pts[0].x), s2cy(pts[0].y));
+						for (var j:int = 1; j < pts.length; j++) g.lineTo(s2cx(pts[j].x), s2cy(pts[j].y));
+						g.lineTo(s2cx(pts[0].x), s2cy(pts[0].y));
+						g.endFill();
+					}
+
+					// Moving platform indicator badge
+					if (sh.moveMode && sh.moveMode != "off")
+					{
+						addBadge(sh.moveMode == "horiz" ? "<>" : (sh.moveMode == "vert" ? "^v" : "O"), (minX + maxX) * 0.5, (minY + maxY) * 0.5, 0x0284C7, false);
+					}
 				}
 			}
 
-			// In-progress polygon
-			if (m_polyPts.length > 0)
+			// 5. In-progress polygon / freehand stroke
+			var drawPts:Array = (m_polyPts.length > 0) ? m_polyPts : m_freePts;
+			if (drawPts.length > 0)
 			{
-				g.lineStyle(2, 0xFACC15, 1);
-				g.moveTo(s2cx(m_polyPts[0].x), s2cy(m_polyPts[0].y));
-				for (i = 1; i < m_polyPts.length; i++) g.lineTo(s2cx(m_polyPts[i].x), s2cy(m_polyPts[i].y));
-				for (i = 0; i < m_polyPts.length; i++)
+				g.lineStyle(2, COL_GOLD_HI, 1);
+				g.moveTo(s2cx(drawPts[0].x), s2cy(drawPts[0].y));
+				for (i = 1; i < drawPts.length; i++) g.lineTo(s2cx(drawPts[i].x), s2cy(drawPts[i].y));
+				for (i = 0; i < drawPts.length; i++)
 				{
-					g.beginFill(i == 0 ? 0x22C55E : 0xFACC15, 1);
-					g.drawCircle(s2cx(m_polyPts[i].x), s2cy(m_polyPts[i].y), 3.5);
+					g.beginFill(i == 0 ? 0x22C55E : COL_GOLD_HI, 1);
+					g.drawCircle(s2cx(drawPts[i].x), s2cy(drawPts[i].y), 3.2);
 					g.endFill();
 				}
 			}
-			// Drag preview
-			if (m_dragging)
+			// Drag rectangle / circle preview
+			if (m_dragging && m_tool != T_FREE)
 			{
 				var px0:Number = s2cx(Math.min(m_dragX0, m_dragX1));
 				var py0:Number = s2cy(Math.min(m_dragY0, m_dragY1));
 				var px1:Number = s2cx(Math.max(m_dragX0, m_dragX1));
 				var py1:Number = s2cy(Math.max(m_dragY0, m_dragY1));
-				g.beginFill(COL_ACCENT_HI, 0.35);
-				g.lineStyle(1.5, 0xFFFFFF, 0.9);
-				if (m_tool == 3) g.drawEllipse(px0, py0, px1 - px0, py1 - py0);
+				g.beginFill(COL_GOLD_HI, 0.28);
+				g.lineStyle(1.5, 0xFFFFFF, 0.95);
+				if (m_tool == T_CIRCLE) g.drawEllipse(px0, py0, px1 - px0, py1 - py0);
 				else g.drawRect(px0, py0, px1 - px0, Math.max(8, py1 - py0));
 				g.endFill();
 			}
 
-			// Distinct L and R Ledge Badges!
+			// 6. 1x Fighter Scale Reference Ghost at P1!
+			var sps:Array = m_doc.spawns as Array;
+			if (m_showScaleGhost && sps && sps.length > 0)
+			{
+				var fx:Number = s2cx(sps[0].x);
+				var fy:Number = s2cy(sps[0].y);
+				var fh:Number = 36 * sc;
+				g.lineStyle();
+				g.beginFill(0xEF4444, 0.78); g.drawCircle(fx, fy - fh * 0.85, fh * 0.22); g.endFill();
+				g.beginFill(0x2563EB, 0.78); g.drawRect(fx - fh * 0.2, fy - fh * 0.62, fh * 0.4, fh * 0.42); g.endFill();
+				g.beginFill(0x92400E, 0.78);
+				g.drawRect(fx - fh * 0.22, fy - fh * 0.2, fh * 0.18, fh * 0.2);
+				g.drawRect(fx + fh * 0.04, fy - fh * 0.2, fh * 0.18, fh * 0.2);
+				g.endFill();
+				var gTf:TextField = makeTf("1x FIGHTER", 6.5, 0xFFFFFF, 56, 12, true, "center");
+				gTf.x = fx - 28; gTf.y = fy - fh - 12;
+				m_badgeLayer.addChild(gTf);
+			}
+
+			// 7. Ledges, Spawns, AI Beacons
 			var ls:Array = m_doc.ledges as Array;
 			for (i = 0; i < ls.length; i++)
 			{
 				var isR:Boolean = Boolean(ls[i].right);
-				var selL:Boolean = (m_selKind == "ledge" && m_selIdx == i);
-				addBadge(isR ? "R" : "L", s2cx(ls[i].x), s2cy(ls[i].y), isR ? 0xEA580C : 0xF59E0B, selL);
+				addBadge(isR ? "R" : "L", s2cx(ls[i].x), s2cy(ls[i].y), isR ? 0xEA580C : 0xF59E0B, m_selKind == "ledge" && m_selIdx == i);
 			}
-			// Numbered P1..P4 Spawn Badges!
-			var sps:Array = m_doc.spawns as Array;
 			for (i = 0; i < sps.length; i++)
 			{
-				var selS:Boolean = (m_selKind == "spawn" && m_selIdx == i);
-				addBadge("P" + (i + 1), s2cx(sps[i].x), s2cy(sps[i].y), 0x16A34A, selS);
+				addBadge("P" + (i + 1), s2cx(sps[i].x), s2cy(sps[i].y), 0x16A34A, m_selKind == "spawn" && m_selIdx == i);
 			}
-			// CPU Recovery Beacon Badges!
 			var bcs:Array = m_doc.beacons as Array;
 			for (i = 0; i < bcs.length; i++)
 			{
-				var selB:Boolean = (m_selKind == "beacon" && m_selIdx == i);
-				addBadge("B", s2cx(bcs[i].x), s2cy(bcs[i].y), 0x06B6D4, selB);
+				addBadge("B", s2cx(bcs[i].x), s2cy(bcs[i].y), 0x0EA5E9, m_selKind == "beacon" && m_selIdx == i);
 			}
-			// Break-the-Targets Bullseye Badges!
+
+			// 8. Vanilla Style-Colored Target Test Bullseyes!
 			var tgs:Array = m_doc.targets as Array;
-			if (tgs)
+			if (m_layerVis.targets && tgs && tgs.length > 0)
 			{
+				var tCol:uint = uint(getTargetStyleObj().col);
 				for (i = 0; i < tgs.length; i++)
 				{
+					var tgx:Number = s2cx(tgs[i].x);
+					var tgy:Number = s2cy(tgs[i].y);
+					var tr:Number = Math.max(7, Number(tgs[i].r || 18) * sc);
 					var selT:Boolean = (m_selKind == "target" && m_selIdx == i);
-					var tx:Number = s2cx(tgs[i].x);
-					var ty:Number = s2cy(tgs[i].y);
-					g.lineStyle(selT ? 2 : 1.5, selT ? 0xFFFFFF : 0xEF4444, 1);
-					g.beginFill(0xEF4444, 0.95); g.drawCircle(tx, ty, 8); g.endFill();
+					g.lineStyle(selT ? 2 : 1, selT ? COL_GOLD_HI : COL_INK, 1);
+					g.beginFill(tCol, 0.96); g.drawCircle(tgx, tgy, tr); g.endFill();
 					g.lineStyle();
-					g.beginFill(0xFFFFFF, 1); g.drawCircle(tx, ty, 5); g.endFill();
-					g.beginFill(0xEF4444, 1); g.drawCircle(tx, ty, 2.5); g.endFill();
+					g.beginFill(0xFFFFFF, 1); g.drawCircle(tgx, tgy, tr * 0.65); g.endFill();
+					g.beginFill(tCol, 1); g.drawCircle(tgx, tgy, tr * 0.36); g.endFill();
+					g.beginFill(0xFFFFFF, 1); g.drawCircle(tgx, tgy, tr * 0.14); g.endFill();
 					if (tgs[i].moveMode && tgs[i].moveMode != "off")
 					{
-						addBadge(tgs[i].moveMode == "horiz" ? "<->" : (tgs[i].moveMode == "vert" ? "^v" : "O"), tx, ty - 11, 0xEF4444, selT);
+						addBadge(tgs[i].moveMode == "horiz" ? "<>" : (tgs[i].moveMode == "vert" ? "^v" : "O"), tgx, tgy - tr - 7, 0x0284C7, false);
 					}
 				}
 			}
 		}
 
-		private function addBadge(txt:String, cx:Number, cy:Number, col:uint, sel:Boolean = false) : void
+		// =========================================================================
+		// 10. UI COMPONENT FACTORIES (CUSTOM COLORS BEVELS + TEXTURED SWATCHES)
+		// =========================================================================
+		private function drawGradRect(g:*, rx:Number, ry:Number, rw:Number, rh:Number, cols:Array, ratios:Array, rad:Number = 0) : void
 		{
-			var b:Sprite = new Sprite();
-			b.x = cx; b.y = cy;
-			var w:Number = txt.length > 1 ? 18 : 13;
-			b.graphics.beginFill(col, 0.96);
-			b.graphics.lineStyle(sel ? 2 : 1, sel ? 0xFFFFFF : 0x0A0E18, 1);
-			b.graphics.drawRoundRect(-w * 0.5, -7, w, 14, 4, 4);
-			b.graphics.endFill();
-			var tf:TextField = makeTf(txt, 8, 0xFFFFFF, w, 13, true, "center");
-			tf.x = -w * 0.5; tf.y = -6.5;
-			b.addChild(tf);
-			m_badgeLayer.addChild(b);
+			var m:Matrix = new Matrix();
+			m.createGradientBox(rw, rh, Math.PI * 0.5, rx, ry);
+			var alphas:Array = [];
+			for (var i:int = 0; i < cols.length; i++) alphas.push(1);
+			g.beginGradientFill(GradientType.LINEAR, cols, alphas, ratios, m);
+			if (rad > 0) g.drawRoundRect(rx, ry, rw, rh, rad, rad);
+			else g.drawRect(rx, ry, rw, rh);
+			g.endFill();
 		}
 
-		// =========================================================================
-		// UI Helpers
-		// =========================================================================
-		private function drawCard(x:Number, y:Number, w:Number, h:Number) : void
+		private function makeCcBtn(label:String, bx:Number, by:Number, bw:Number, bh:Number, style:int, cb:Function) : Sprite
 		{
-			graphics.beginFill(COL_CARD, 0.96);
-			graphics.lineStyle(1, COL_BORDER, 1);
-			graphics.drawRoundRect(x, y, w, h, 8, 8);
-			graphics.endFill();
+			// style: 0=navy metallic, 1=blue accent, 2=green
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+			var cols:Array = (style == 1) ? [0x4F94FA, 0x2563EB, 0x1D4ED8] : ((style == 2) ? [0x39DB70, 0x16A34A, 0x147A38] : [0x2B4F8C, 0x173161, 0x11244A]);
+			var rim:uint = (style == 1) ? 0x93C5FD : ((style == 2) ? 0x86EFAC : COL_METAL);
+			sp.graphics.lineStyle(1.4, COL_INK, 1);
+			drawGradRect(sp.graphics, 0, 0, bw, bh, cols, [0, 140, 255], 3);
+			sp.graphics.lineStyle(0.8, rim, 0.9);
+			sp.graphics.drawRoundRect(1, 1, bw - 2, bh - 2, 2.5, 2.5);
+			var tf:TextField = makeTf(label, 8, 0xFFFFFF, bw, 15, true, "center");
+			tf.y = Math.round((bh - 14) * 0.5);
+			sp.addChild(tf);
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); cb(); });
+			return sp;
 		}
 
-		private function makeTf(s:String, sz:int, col:uint, w:Number, h:Number, bold:Boolean, align:String = "left") : TextField
+		private function makeFloatPill(label:String, bx:Number, by:Number, bw:Number, bh:Number, activeBlue:Boolean, cb:Function) : Sprite
+		{
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+			var tf:TextField = makeTf(label, 7.6, 0xE8F1FF, bw, 14, true, "center");
+			tf.y = Math.round((bh - 13) * 0.5);
+			sp.addChild(tf);
+			paintFloatPill(sp, activeBlue, false);
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); cb(); });
+			return sp;
+		}
+
+		private function paintFloatPill(sp:Sprite, blueOn:Boolean, goldOn:Boolean) : void
+		{
+			if (!sp) return;
+			var tf:TextField = sp.getChildAt(0) as TextField;
+			var bw:Number = tf ? tf.width : 40;
+			var bh:Number = (tf && tf.y <= 1) ? 15 : 19;
+			sp.graphics.clear();
+			if (goldOn)
+			{
+				sp.graphics.lineStyle(1.2, 0xFEF08A, 1);
+				drawGradRect(sp.graphics, 0, 0, bw, bh, [COL_GOLD_HI, COL_GOLD], [0, 255], 3);
+				if (tf) tf.textColor = COL_INK;
+			}
+			else if (blueOn)
+			{
+				sp.graphics.lineStyle(1.2, 0x93C5FD, 1);
+				drawGradRect(sp.graphics, 0, 0, bw, bh, [0x4B8FF7, 0x2563EB], [0, 255], 3);
+				if (tf) tf.textColor = 0xFFFFFF;
+			}
+			else
+			{
+				sp.graphics.beginFill(0x0C1832, 0.88);
+				sp.graphics.lineStyle(1.1, 0x5985C9, 0.95);
+				sp.graphics.drawRoundRect(0, 0, bw, bh, 3, 3);
+				sp.graphics.endFill();
+				if (tf) tf.textColor = 0xE8F1FF;
+			}
+		}
+
+		private function paintLayerCard(card:Sprite, active:Boolean) : void
+		{
+			if (!card) return;
+			card.graphics.clear();
+			if (active)
+			{
+				card.graphics.lineStyle(1.3, COL_GOLD_HI, 1);
+				drawGradRect(card.graphics, 0, 0, 88, 26, [0x295AB3, 0x193B7D], [0, 255], 4);
+			}
+			else
+			{
+				card.graphics.beginFill(0x0E1C38, 0.9);
+				card.graphics.lineStyle(1.1, COL_METAL, 1);
+				card.graphics.drawRoundRect(0, 0, 88, 26, 4, 4);
+				card.graphics.endFill();
+			}
+		}
+
+		private function paintLayerChk(chk:Sprite, on:Boolean) : void
+		{
+			if (!chk) return;
+			chk.graphics.clear();
+			chk.graphics.beginFill(on ? COL_GOLD : 0x0C1730, 1);
+			chk.graphics.lineStyle(1, on ? COL_INK : 0x416399, 1);
+			chk.graphics.drawRoundRect(0, 0, 14, 14, 2.5, 2.5);
+			chk.graphics.endFill();
+			var tf:TextField = chk.getChildAt(0) as TextField;
+			if (tf) tf.visible = on;
+		}
+
+		private function makeTinyTog(label:String, bx:Number, by:Number, bw:Number, bh:Number, on:Boolean, cb:Function) : Sprite
+		{
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+			var tf:TextField = makeTf(label, 6.8, 0xFFFFFF, bw, 13, true, "center");
+			tf.y = 3;
+			sp.addChild(tf);
+			paintTinyTog(sp, on);
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); cb(); });
+			return sp;
+		}
+
+		private function paintTinyTog(sp:Sprite, on:Boolean) : void
+		{
+			if (!sp) return;
+			var tf:TextField = sp.getChildAt(0) as TextField;
+			var bw:Number = tf ? tf.width : 42;
+			sp.graphics.clear();
+			sp.graphics.beginFill(on ? 0x1E468F : 0x0C1832, 0.9);
+			sp.graphics.lineStyle(1, on ? COL_METAL_HI : 0x4870AD, 1);
+			sp.graphics.drawRoundRect(0, 0, bw, 18, 3, 3);
+			sp.graphics.endFill();
+			if (tf) tf.textColor = on ? 0xFFFFFF : 0xB7D0F2;
+		}
+
+		private function makeSmashActionBtn(label:String, bx:Number, by:Number, bw:Number, bh:Number, cTop:uint, cBot:uint, rim:uint, cb:Function, playTri:Boolean = false) : Sprite
+		{
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+			sp.graphics.lineStyle(1.5, COL_INK, 1);
+			drawGradRect(sp.graphics, 0, 0, bw, bh, [cTop, cBot], [0, 255], 4);
+			sp.graphics.lineStyle(1, rim, 0.95);
+			sp.graphics.drawRoundRect(1.2, 1.2, bw - 2.4, bh - 2.4, 3, 3);
+			if (playTri)
+			{
+				sp.graphics.lineStyle();
+				sp.graphics.beginFill(0xFFFFFF, 1);
+				sp.graphics.moveTo(22, 7.5);
+				sp.graphics.lineTo(30, 12);
+				sp.graphics.lineTo(22, 16.5);
+				sp.graphics.lineTo(22, 7.5);
+				sp.graphics.endFill();
+			}
+			var tf:TextField = makeTf(label, 9.2, (cTop == COL_GOLD_HI) ? COL_INK : 0xFFFFFF, bw, 16, true, "center");
+			tf.y = 4;
+			sp.addChild(tf);
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); cb(); });
+			return sp;
+		}
+
+		private function makeDockTab(label:String, bx:Number, by:Number, bw:Number, bh:Number, active:Boolean, cb:Function) : Sprite
+		{
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+			var tf:TextField = makeTf(label, 7.2, 0xFFFFFF, bw, 14, true, "center");
+			tf.y = 4; sp.addChild(tf);
+			paintDockTab(sp, active);
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); cb(); });
+			return sp;
+		}
+
+		private function paintDockTab(sp:Sprite, active:Boolean) : void
+		{
+			if (!sp) return;
+			var tf:TextField = sp.getChildAt(0) as TextField;
+			sp.graphics.clear();
+			if (active)
+			{
+				sp.graphics.lineStyle(1.2, 0x93C5FD, 1);
+				drawGradRect(sp.graphics, 0, 0, 50, 22, [0x3B82F6, 0x1D4ED8], [0, 255], 3);
+				if (tf) tf.textColor = 0xFFFFFF;
+			}
+			else
+			{
+				sp.graphics.beginFill(0x102040, 1);
+				sp.graphics.lineStyle(1, 0x3C629C, 1);
+				sp.graphics.drawRoundRect(0, 0, 50, 22, 3, 3);
+				sp.graphics.endFill();
+				if (tf) tf.textColor = COL_MUTED;
+			}
+		}
+
+		// Procedurally painted visual textured material swatches!
+		private function makeMaterialSwatch(matId:String, label:String, bx:Number, by:Number, idx:int) : Sprite
+		{
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+			var fill:Shape = new Shape();
+			var g:* = fill.graphics;
+			var w:Number = 36, h:Number = 22;
+			if (matId == "grass")
+			{
+				g.beginFill(0x22C55E, 1); g.drawRect(0, 0, w, 9); g.endFill();
+				g.beginFill(0x78350F, 1); g.drawRect(0, 9, w, h - 9); g.endFill();
+			}
+			else if (matId == "wood")
+			{
+				g.beginFill(0xB45309, 1); g.drawRect(0, 0, w, h); g.endFill();
+				g.lineStyle(1, 0x78350F, 0.9);
+				g.moveTo(0, 5); g.lineTo(w, 5); g.moveTo(0, 10); g.lineTo(w, 10); g.moveTo(0, 15); g.lineTo(w, 15);
+			}
+			else if (matId == "stone")
+			{
+				g.beginFill(0x64748B, 1); g.drawRect(0, 0, w, h); g.endFill();
+				g.beginFill(0x475569, 1); g.drawRect(0, 0, 18, 10); g.drawRect(18, 10, 18, 12); g.endFill();
+			}
+			else if (matId == "metal")
+			{
+				drawGradRect(g, 0, 0, w, h, [0xCBD5E1, 0x475569, 0x94A3B8], [0, 130, 255]);
+			}
+			else if (matId == "ice")
+			{
+				drawGradRect(g, 0, 0, w, h, [0xE0F2FE, 0x38BDF8, 0x0284C7], [0, 140, 255]);
+			}
+			else if (matId == "lava")
+			{
+				drawGradRect(g, 0, 0, w, h, [0xFDE047, 0xF97316, 0xB91C1C], [0, 110, 255]);
+			}
+			else if (matId == "glass")
+			{
+				drawGradRect(g, 0, 0, w, h, [0xA5F3FC, 0x06B6D4, 0x164E63], [0, 120, 255]);
+				g.lineStyle(1.5, 0xFFFFFF, 0.65); g.moveTo(4, 14); g.lineTo(14, 2);
+			}
+			else
+			{
+				drawGradRect(g, 0, 0, w, h, [0x3B82F6, 0x1D4ED8], [0, 255]);
+			}
+			// Bottom label strip
+			g.lineStyle();
+			g.beginFill(COL_INK, 0.72);
+			g.drawRect(0, 12, w, 10);
+			g.endFill();
+			sp.addChild(fill);
+
+			var tf:TextField = makeTf(label, 6.5, 0xFFFFFF, w, 11, true, "center");
+			tf.y = 11.5; sp.addChild(tf);
+
+			var rim:Shape = new Shape();
+			rim.name = "rim";
+			sp.addChild(rim);
+			paintMatSwatchBorder(sp, false);
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); onMatPick(idx); });
+			return sp;
+		}
+
+		private function paintMatSwatchBorder(sp:Sprite, active:Boolean) : void
+		{
+			var rim:Shape = sp.getChildByName("rim") as Shape;
+			if (!rim) return;
+			rim.graphics.clear();
+			rim.graphics.lineStyle(active ? 1.8 : 1.1, active ? COL_GOLD_HI : 0x476EA8, 1);
+			rim.graphics.drawRoundRect(0, 0, 36, 22, 3, 3);
+		}
+
+		private function makeColorSwatch(col:uint, bx:Number, by:Number, idx:int) : Sprite
+		{
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+			paintColorSwatch(sp, col, false);
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); onColorPick(idx); });
+			return sp;
+		}
+
+		private function paintColorSwatch(sp:Sprite, col:uint, active:Boolean) : void
+		{
+			sp.graphics.clear();
+			sp.graphics.lineStyle(active ? 1.8 : 1, active ? COL_GOLD_HI : COL_INK, 1);
+			sp.graphics.beginFill(col, 1);
+			sp.graphics.drawRoundRect(0, 0, 17, 17, 3, 3);
+			sp.graphics.endFill();
+		}
+
+		private function makeDockPill(label:String, bx:Number, by:Number, bw:Number, bh:Number, on:Boolean, cb:Function, isDanger:Boolean = false) : Sprite
+		{
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+			var tf:TextField = makeTf(label, 7.6, 0xFFFFFF, bw, 15, true, "center");
+			tf.y = Math.round((bh - 14) * 0.5);
+			sp.addChild(tf);
+			paintDockPill(sp, on, isDanger);
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); cb(); });
+			return sp;
+		}
+
+		private function paintDockPill(sp:Sprite, on:Boolean, isDanger:Boolean = false) : void
+		{
+			if (!sp) return;
+			var tf:TextField = sp.getChildAt(0) as TextField;
+			var bw:Number = tf ? tf.width : 50;
+			var bh:Number = (tf ? (tf.y * 2 + 14) : 19);
+			sp.graphics.clear();
+			var bg:uint = isDanger ? 0x7F1D1D : (on ? COL_BLUE : 0x142850);
+			var bd:uint = isDanger ? 0xF87171 : (on ? 0x93C5FD : 0x4870AD);
+			sp.graphics.beginFill(bg, 1);
+			sp.graphics.lineStyle(1, bd, 1);
+			sp.graphics.drawRoundRect(0, 0, bw, bh, 3, 3);
+			sp.graphics.endFill();
+		}
+
+		private function addBadge(txt:String, cx:Number, cy:Number, col:uint, selected:Boolean = false) : void
+		{
+			var sp:Sprite = new Sprite();
+			var w:Number = txt.length > 1 ? 18 : 14;
+			sp.x = Math.round(cx - w * 0.5);
+			sp.y = Math.round(cy - 7);
+			sp.graphics.beginFill(col, 0.96);
+			sp.graphics.lineStyle(selected ? 2 : 1, selected ? COL_GOLD_HI : COL_INK, 1);
+			sp.graphics.drawRoundRect(0, 0, w, 14, 3, 3);
+			sp.graphics.endFill();
+			var tf:TextField = makeTf(txt, 8, 0xFFFFFF, w, 14, true, "center");
+			tf.y = 0;
+			sp.addChild(tf);
+			m_badgeLayer.addChild(sp);
+		}
+
+		private function showToast(msg:String) : void
+		{
+			if (!m_toastWrap || !m_toastTf) return;
+			m_toastTf.text = msg;
+			var tw:Number = Math.min(420, Math.max(130, m_toastTf.textWidth + 24));
+			m_toastTf.width = tw;
+			m_toastWrap.x = Math.round((640 - tw) * 0.5);
+			m_toastWrap.graphics.clear();
+			m_toastWrap.graphics.beginFill(COL_NAVY_DEEP, 0.92);
+			m_toastWrap.graphics.lineStyle(1, 0x7CB4FF, 1);
+			m_toastWrap.graphics.drawRoundRect(0, 0, tw, 17, 9, 9);
+			m_toastWrap.graphics.endFill();
+			m_toastWrap.visible = true;
+			m_toastFrames = 75;
+		}
+
+		private function makeTf(text:String, size:Number, col:uint, w:Number, h:Number, bold:Boolean, align:String = "left") : TextField
 		{
 			var tf:TextField = new TextField();
-			var fmt:TextFormat = new TextFormat("_sans", sz, col, bold);
+			var fmt:TextFormat = new TextFormat("_sans", size, col, bold);
 			fmt.align = align;
 			tf.defaultTextFormat = fmt;
 			tf.selectable = false; tf.mouseEnabled = false;
-			tf.width = w; tf.height = h; tf.text = s;
+			tf.width = w; tf.height = h;
+			tf.text = text;
 			return tf;
 		}
-
-		private function makePill(label:String, x:Number, y:Number, w:Number, h:Number, col:uint, cb:Function) : Sprite
-		{
-			var sp:Sprite = new Sprite();
-			sp.x = x; sp.y = y; sp.buttonMode = true;
-			paintBtn(sp, w, h, col, false);
-			var tf:TextField = makeTf(label, 9, COL_TEXT, w, h - 2, true, "center");
-			tf.y = Math.max(1, (h - 14) * 0.5);
-			sp.addChild(tf);
-			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { cb(); });
-			return sp;
-		}
-
-		private function makeIndexedBtn(label:String, x:Number, y:Number, w:Number, h:Number, idx:int, cb:Function) : Sprite
-		{
-			var sp:Sprite = new Sprite();
-			sp.x = x; sp.y = y; sp.buttonMode = true;
-			var tf:TextField = makeTf(label, 9, COL_TEXT, w, h - 2, true, "center");
-			tf.y = Math.max(1, (h - 14) * 0.5);
-			sp.addChild(tf);
-			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { cb(idx); });
-			return sp;
-		}
-
-		private function paintBtn(sp:Sprite, w:Number, h:Number, col:uint, active:Boolean) : void
-		{
-			sp.graphics.clear();
-			sp.graphics.beginFill(col, 0.96);
-			sp.graphics.lineStyle(1, active ? COL_ACCENT_HI : COL_BORDER, 1);
-			sp.graphics.drawRoundRect(0, 0, w, h, 5, 5);
-			sp.graphics.endFill();
-		}
-
-		private function makeSwatch(col:uint, x:Number, y:Number, sz:Number, idx:int, cb:Function) : Sprite
-		{
-			var sp:Sprite = new Sprite();
-			sp.x = x; sp.y = y; sp.buttonMode = true;
-			paintSwatch(sp, col, false);
-			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { cb(idx); });
-			return sp;
-		}
-
-		private function paintSwatch(sp:Sprite, col:uint, sel:Boolean) : void
-		{
-			sp.graphics.clear();
-			sp.graphics.beginFill(col, 1);
-			sp.graphics.lineStyle(sel ? 2 : 1, sel ? 0xFFFFFF : COL_BORDER, 1);
-			sp.graphics.drawRoundRect(0, 0, 14, 14, 3, 3);
-			sp.graphics.endFill();
-		}
-
-		private function setStatus(s:String) : void { if (m_statusTf) m_statusTf.text = s; }
 	}
 }

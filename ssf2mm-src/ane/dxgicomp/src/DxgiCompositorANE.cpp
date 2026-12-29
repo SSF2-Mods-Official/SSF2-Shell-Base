@@ -7,6 +7,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
 #include <shobjidl.h>
 #include <wincodec.h>
 #include <d3d11.h>
@@ -44,6 +45,7 @@
 #pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "user32.lib")
+#pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "windowsapp.lib")
 
 using Microsoft::WRL::ComPtr;
@@ -56,6 +58,17 @@ extern "C" {
 typedef void* FREContext;
 typedef void* FREObject;
 typedef enum { FRE_OK = 0 } FREResult;
+typedef enum {
+    FRE_TYPE_OBJECT = 0,
+    FRE_TYPE_NUMBER = 1,
+    FRE_TYPE_STRING = 2,
+    FRE_TYPE_BYTEARRAY = 3,
+    FRE_TYPE_ARRAY = 4,
+    FRE_TYPE_VECTOR = 5,
+    FRE_TYPE_BITMAPDATA = 6,
+    FRE_TYPE_BOOLEAN = 7,
+    FRE_TYPE_NULL = 8
+} FREObjectType;
 typedef struct {
     uint32_t width, height, hasAlpha, isPremultiplied, lineStride32, isInvertedY;
     uint32_t* bits32;
@@ -65,6 +78,7 @@ typedef FREObject (*FREFunction)(FREContext, void*, uint32_t, FREObject[]);
 typedef struct { const uint8_t* name; void* functionData; FREFunction function; } FRENamedFunction;
 typedef void (*FREContextInitializer)(void*, const uint8_t*, FREContext, uint32_t*, const FRENamedFunction**);
 typedef void (*FREContextFinalizer)(FREContext);
+typedef FREResult (*PFN_FREGetObjectType)(FREObject, FREObjectType*);
 typedef FREResult (*PFN_FRENewObjectFromBool)(uint32_t, FREObject*);
 typedef FREResult (*PFN_FRENewObjectFromInt32)(int32_t, FREObject*);
 typedef FREResult (*PFN_FREGetObjectAsBool)(FREObject, uint32_t*);
@@ -77,6 +91,7 @@ typedef FREResult (*PFN_FREAcquireByteArray)(FREObject, FREByteArray*);
 typedef FREResult (*PFN_FREReleaseByteArray)(FREObject);
 }
 
+static PFN_FREGetObjectType      pFREGetObjectType      = nullptr;
 static PFN_FRENewObjectFromBool  pFRENewObjectFromBool  = nullptr;
 static PFN_FRENewObjectFromInt32 pFRENewObjectFromInt32 = nullptr;
 static PFN_FREGetObjectAsBool    pFREGetObjectAsBool    = nullptr;
@@ -93,6 +108,7 @@ static void resolveFRE() {
     HMODULE h = GetModuleHandleW(L"Adobe AIR.dll");
     if (!h) h = GetModuleHandleW(nullptr);
     if (!h) return;
+    pFREGetObjectType      = reinterpret_cast<PFN_FREGetObjectType>(GetProcAddress(h, "FREGetObjectType"));
     pFRENewObjectFromBool  = reinterpret_cast<PFN_FRENewObjectFromBool>(GetProcAddress(h, "FRENewObjectFromBool"));
     pFRENewObjectFromInt32 = reinterpret_cast<PFN_FRENewObjectFromInt32>(GetProcAddress(h, "FRENewObjectFromInt32"));
     pFREGetObjectAsBool    = reinterpret_cast<PFN_FREGetObjectAsBool>(GetProcAddress(h, "FREGetObjectAsBool"));
@@ -159,11 +175,22 @@ VSOut FullVS(uint vid : SV_VertexID) {
     return o;
 }
 
-// Present + True Pixel-Center Sharp Scaling (fixes half-texel bilinear seam!)
-// At 640x360 -> 2560x1440 (exact 4x) or 1280x720 -> 2560x1440 (exact 2x), every pixel lands dead-center!
+// Present + True Sharp Pixel-Edge Scaling (1:1 crisp at native res, sharp antialiased pixel edges when scaling!)
 float3 samplePixelSharp(float2 uv) {
-    // Pure vanilla software-mode pass-through (exact hardware bilinear, zero artificial sharpening or choppiness!)
-    return gFrameTex.Sample(gSamp, uv).rgb;
+    float2 texSz = max(float2(1.0f, 1.0f), gViewport.xy);
+    float2 texel = uv * texSz;
+    float2 box = max(fwidth(texel), float2(1e-4f, 1e-4f));
+    // If rendering 1:1 (or downscaling), sample directly with zero artificial edge warping
+    if (box.x >= 0.92f && box.y >= 0.92f) {
+        return gFrameTex.Sample(gSamp, uv).rgb;
+    }
+    // Sharp bilinear: snaps inside each source pixel and smoothly blends ONLY across the 1-screen-pixel boundary!
+    float2 p = texel - 0.5f;
+    float2 fl = floor(p);
+    float2 fr = p - fl;
+    float2 sharpFr = saturate((fr - 0.5f) / box + 0.5f);
+    float2 sharpUv = (fl + sharpFr + 0.5f) / texSz;
+    return gFrameTex.Sample(gSamp, sharpUv).rgb;
 }
 
 float4 FramePS(VSOut i) : SV_TARGET {
@@ -431,6 +458,8 @@ static void syncAirBehindDisplay() {
     POINT pt = { 0, 0 };
     ClientToScreen(gOverlayHwnd, &pt);
     RECT cr{}; GetClientRect(gOverlayHwnd, &cr);
+    // Cap hidden AIR window at 1280x720 (exact 2x of SSF2's 640x360 and 1/2x of 1440p!) so AIR's single-threaded
+    // CPU rasterizer never drops frames in fullscreen while GPU samplePixelSharp upscales crisply!
     int cw = std::clamp(static_cast<int>(cr.right - cr.left), 320, 1280);
     int ch = std::clamp(static_cast<int>(cr.bottom - cr.top), 180, 720);
     // Keep AIR flush behind gOverlayHwnd and never larger than gOverlayHwnd so it NEVER peeks out!
@@ -871,6 +900,16 @@ static bool initD3D11AndSwapChain(HWND targetHwnd, int w, int h) {
 }
 
 static void renderLoopThread() {
+    // Extract the real SSF2.exe Smash Ball logo (both 32x32 taskbar and 16x16 title bar icons!)
+    HICON hIconBig = nullptr, hIconSmall = nullptr;
+    wchar_t exePath[MAX_PATH] = {};
+    if (GetModuleFileNameW(nullptr, exePath, MAX_PATH) > 0) {
+        ExtractIconExW(exePath, 0, &hIconBig, &hIconSmall, 1);
+    }
+    if (!hIconBig && gParentHwnd) hIconBig = reinterpret_cast<HICON>(GetClassLongPtrW(gParentHwnd, GCLP_HICON));
+    if (!hIconSmall && gParentHwnd) hIconSmall = reinterpret_cast<HICON>(GetClassLongPtrW(gParentHwnd, GCLP_HICONSM));
+    if (!hIconSmall) hIconSmall = hIconBig;
+
     // Create dedicated native Win32 + DXGI top-level window right on this thread (owns its own message pump!)
     static bool reg = false;
     if (!reg) {
@@ -878,18 +917,41 @@ static void renderLoopThread() {
         wc.lpfnWndProc = DisplayWndProc;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.hCursor = LoadCursorA(nullptr, IDC_ARROW);
-        wc.hIcon = gParentHwnd ? reinterpret_cast<HICON>(SendMessageW(gParentHwnd, WM_GETICON, ICON_BIG, 0)) : nullptr;
+        wc.hIcon = hIconBig;
+        wc.hIconSm = hIconSmall;
         wc.lpszClassName = L"SSF2DxgiNativeWindow";
         RegisterClassExW(&wc);
         reg = true;
     }
 
-    int initW = 1280, initH = 720;
-    RECT wr = { 0, 0, initW, initH };
-    AdjustWindowRectEx(&wr, WS_OVERLAPPEDWINDOW, FALSE, 0);
-    int winW = wr.right - wr.left, winH = wr.bottom - wr.top;
-    int scrW = GetSystemMetrics(SM_CXSCREEN), scrH = GetSystemMetrics(SM_CYSCREEN);
-    int winX = std::max(0, (scrW - winW) / 2), winY = std::max(0, (scrH - winH) / 2);
+    // Match the exact default SSF2 AIR window size & position instead of forcing a bigger 1280x720 window!
+    int initW = 640, initH = 360;
+    int winX = 120, winY = 80, winW = 656, winH = 399;
+    if (gParentHwnd && IsWindow(gParentHwnd)) {
+        RECT airCr{}, airWr{};
+        if (GetClientRect(gParentHwnd, &airCr) && (airCr.right - airCr.left) >= 320 && (airCr.bottom - airCr.top) >= 180) {
+            initW = static_cast<int>(airCr.right - airCr.left);
+            initH = static_cast<int>(airCr.bottom - airCr.top);
+        }
+        RECT adj = { 0, 0, initW, initH };
+        AdjustWindowRectEx(&adj, WS_OVERLAPPEDWINDOW, FALSE, 0);
+        winW = adj.right - adj.left;
+        winH = adj.bottom - adj.top;
+        if (GetWindowRect(gParentHwnd, &airWr) && (airWr.right - airWr.left) >= 320) {
+            winX = airWr.left;
+            winY = airWr.top;
+        } else {
+            int scrW = GetSystemMetrics(SM_CXSCREEN), scrH = GetSystemMetrics(SM_CYSCREEN);
+            winX = std::max(0, (scrW - winW) / 2);
+            winY = std::max(0, (scrH - winH) / 2);
+        }
+    } else {
+        RECT wr = { 0, 0, initW, initH };
+        AdjustWindowRectEx(&wr, WS_OVERLAPPEDWINDOW, FALSE, 0);
+        winW = wr.right - wr.left; winH = wr.bottom - wr.top;
+        int scrW = GetSystemMetrics(SM_CXSCREEN), scrH = GetSystemMetrics(SM_CYSCREEN);
+        winX = std::max(0, (scrW - winW) / 2); winY = std::max(0, (scrH - winH) / 2);
+    }
 
     // Create ONE unified visible DXGI window from boot (Windowed WS_OVERLAPPEDWINDOW) and silently park AIR behind it!
     gOverlayHwnd = CreateWindowExW(
@@ -902,6 +964,8 @@ static void renderLoopThread() {
         gInitState.store(-1);
         return;
     }
+    if (hIconBig)   SendMessageW(gOverlayHwnd, WM_SETICON, ICON_BIG,   reinterpret_cast<LPARAM>(hIconBig));
+    if (hIconSmall) SendMessageW(gOverlayHwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hIconSmall));
     GetWindowRect(gOverlayHwnd, &gSavedWinRect);
     RECT cr{}; GetClientRect(gOverlayHwnd, &cr);
     gPhysW = std::max(128, static_cast<int>(cr.right - cr.left));
@@ -1252,8 +1316,15 @@ static FREObject fnIsFullscreen(FREContext, void*, uint32_t, FREObject[]) {
     return makeBool(gIsFullscreen.load());
 }
 
+static bool isFreType(FREObject o, FREObjectType want) {
+    if (!o || !pFREGetObjectType) return false;
+    FREObjectType t = FRE_TYPE_NULL;
+    return pFREGetObjectType(o, &t) == FRE_OK && t == want;
+}
+
 static std::vector<float> readF(FREObject o) {
-    std::vector<float> out; if (!o || !pFREAcquireByteArray || !pFREReleaseByteArray) return out;
+    std::vector<float> out;
+    if (!isFreType(o, FRE_TYPE_BYTEARRAY) || !pFREAcquireByteArray || !pFREReleaseByteArray) return out;
     FREByteArray ba = {};
     if (pFREAcquireByteArray(o, &ba) == FRE_OK) {
         if (ba.bytes && ba.length >= 4) {
@@ -1277,7 +1348,7 @@ static FREObject fnPresentFrame(FREContext, void*, uint32_t argc, FREObject argv
     auto shA = (argc >= 3 && argv[2]) ? readF(argv[2]) : std::vector<float>{};
     bool mLit = argc >= 4 ? getBool(argv[3], false) : false;
 
-    if (argc < 1 || !argv[0] || gWgcActive.load()) {
+    if (argc < 1 || !isFreType(argv[0], FRE_TYPE_BITMAPDATA) || gWgcActive.load()) {
         // WGC GPU capture mode: only update lights/shadows, zero BitmapData copy!
         std::lock_guard<std::mutex> flk(gFrameMutex);
         gPrevLights = gCurrLights; gCurrLights.clear();

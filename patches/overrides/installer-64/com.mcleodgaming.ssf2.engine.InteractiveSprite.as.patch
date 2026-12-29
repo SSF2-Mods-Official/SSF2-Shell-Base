@@ -1,32 +1,7 @@
 # com/mcleodgaming/ssf2/engine/InteractiveSprite.as
 ## class header
 ## why: unclear - ModHost import; moves cached Point/Rectangle field initializers into the constructor
-@@ 0 4802 c381a22d0543d25e 5061
-+package com.mcleodgaming.ssf2.engine
-+{
-+   import com.mcleodgaming.ssf2.Main;
-+   import com.mcleodgaming.ssf2.api.SSF2API;
-+   import com.mcleodgaming.ssf2.api.SSF2Event;
-+   import com.mcleodgaming.ssf2.api.SSF2GameObject;
-+   import com.mcleodgaming.ssf2.controllers.MenuController;
-+   import com.mcleodgaming.ssf2.enemies.Enemy;
-+   import com.mcleodgaming.ssf2.enums.Mode;
-+   import com.mcleodgaming.ssf2.enums.ModeFeatures;
-+   import com.mcleodgaming.ssf2.enums.SpecialMode;
-+   import com.mcleodgaming.ssf2.events.EventManager;
-+   import com.mcleodgaming.ssf2.items.Item;
-+   import com.mcleodgaming.ssf2.platforms.*;
-+   import com.mcleodgaming.ssf2.util.*;
-+   import flash.display.Bitmap;
-+   import flash.display.BitmapData;
-+   import flash.display.DisplayObject;
-+   import flash.display.MovieClip;
-+   import flash.events.Event;
-+   import flash.geom.ColorTransform;
-+   import flash.geom.Matrix;
-+   import flash.geom.Point;
-+   import flash.geom.Rectangle;
-+   import flash.text.TextField;
+@@ 25 0 da39a3ee5e6b4b0d 11
 +   import com.mcleodgaming.ssf2.*;
 +   import com.mcleodgaming.ssf2.api.*;
 +   import com.mcleodgaming.ssf2.controllers.*;
@@ -38,411 +13,31 @@
 +   import flash.display.*;
 +   import flash.geom.*;
 +   import flash.text.*;
-+   
-+   public class InteractiveSprite
-+   {
-+      
-+      public static var SHOW_HITBOXES:Boolean = false;
-+      
-+      public var HITBOXES_WAS_ON:Boolean = false;
-+      
-+      protected var m_uid:int;
-+      
-+      protected var m_state:uint;
-+      
-+      protected var m_hitBoxManager:HitBoxManager;
-+      
-+      protected var m_apiInstance:SSF2GameObject;
-+      
-+      protected var m_delayPlayback:Boolean;
-+      
-+      protected var m_delayPlayBackAnimation:String;
-+      
-+      protected var m_delayPlayBackFrame:String;
-+      
-+      protected var m_delayPlayBackFacingRight:Boolean;
-+      
-+      protected var m_delayPlayBackHitStun:Boolean;
-+      
-+      protected var STAGE:MovieClip;
-+      
-+      protected var STAGEPARENT:MovieClip;
-+      
-+      protected var STAGEEFFECTS:MovieClip;
-+      
-+      protected var CAM:Vcam;
-+      
-+      protected var STAGEDATA:StageData;
-+      
-+      protected var m_baseStats:InteractiveSpriteStats;
-+      
-+      protected var m_sprite:MovieClip;
-+      
-+      protected var m_collision:Collision;
-+      
-+      protected var m_width:Number;
-+      
-+      protected var m_height:Number;
-+      
-+      protected var m_terrains:Vector.<Platform>;
-+      
-+      protected var m_platforms:Vector.<Platform>;
-+      
-+      protected var m_eventManager:EventManager;
-+      
-+      protected var m_tempEvents:Vector.<Object>;
-+      
-+      protected var m_timers:Vector.<IntervalTimer>;
-+      
-+      protected var m_sizeRatio:Number;
-+      
-+      protected var m_currentPlatform:Platform;
-+      
-+      protected var m_gravity:Number;
-+      
-+      protected var m_max_ySpeed:Number;
-+      
-+      protected var m_xSpeed:Number;
-+      
-+      protected var m_ySpeed:Number;
-+      
-+      protected var m_facingForward:Boolean;
-+      
-+      protected var m_started:Boolean;
-+      
-+      protected var m_hitPlatform:Platform;
-+      
-+      protected var m_collisionPoint:Point;
-+      
-+      protected var m_selfPlatform:MovingPlatform;
-+      
-+      protected var m_player_id:int;
-+      
-+      protected var m_team_id:int;
-+      
-+      protected var m_healthBoxMC:MovieClip;
-+      
-+      protected var m_damage:Number;
-+      
-+      protected var m_attack:AttackState;
-+      
-+      protected var m_attackCache:AttackState;
-+      
-+      protected var m_attackData:AttackData;
-+      
-+      protected var m_skipAttackCollisionTests:Boolean;
-+      
-+      protected var m_skipAttackProcessing:Boolean;
-+      
-+      protected var m_attackCollisionTestsPreProcessed:Boolean;
-+      
-+      protected var m_lastHitID:int;
-+      
-+      protected var m_lastHitObject:AttackDamage;
-+      
-+      protected var m_lastAttackID:Array;
-+      
-+      protected var m_lastAttackIndex:int;
-+      
-+      protected var m_lastStaleID:Array;
-+      
-+      protected var m_lastStaleIndex:int;
-+      
-+      protected var m_xKnockback:Number;
-+      
-+      protected var m_yKnockback:Number;
-+      
-+      protected var m_xKnockbackDecay:Number;
-+      
-+      protected var m_yKnockbackDecay:Number;
-+      
-+      protected var m_knockbackStackingTimer:FrameTimer;
-+      
-+      protected var m_knockbackStacked:Boolean;
-+      
-+      protected var m_counterAttackData:Object;
-+      
-+      protected var m_invincible:Boolean;
-+      
-+      protected var m_intangible:Boolean;
-+      
-+      protected var m_actionShot:Boolean;
-+      
-+      protected var m_actionTimer:int;
-+      
-+      protected var m_actionTimerUpdatedOnFrame:Boolean;
-+      
-+      protected var m_paralysis:Boolean;
-+      
-+      protected var m_paralysisHitCount:int;
-+      
-+      protected var m_paralysisTimer:int;
-+      
-+      protected var m_maxParalysisTime:FrameTimer;
-+      
-+      protected var m_hitStunToggle:Boolean;
-+      
-+      protected var m_hitStunTimer:int;
-+      
-+      protected var m_weight2:Number;
-+      
-+      protected var m_cancelEffectDelay:FrameTimer;
-+      
-+      protected var m_cancelEffectDelay2:FrameTimer;
-+      
-+      protected var m_cancelEffectCount:int;
-+      
-+      protected var m_cancelEffect:String;
-+      
-+      protected var m_bypassCollisionTesting:Boolean;
-+      
-+      private var m_globalVariables:Object;
-+      
-+      protected var m_framesSinceLastState:int;
-+      
-+      protected var m_shadowEffect:MovieClip;
-+      
-+      protected var m_reflectionEffect:MovieClip;
-+      
-+      protected var m_fadeTimer:FrameTimer;
-+      
-+      protected var m_hurtInterrupt:Function;
-+      
-+      protected var m_targetInterrupt:Function;
-+      
-+      protected var m_warningBounds_lower:Array;
-+      
-+      protected var m_warningBounds_upper:Array;
-+      
-+      protected var m_currentAnimationID:String;
-+      
-+      protected var m_paletteSwapData:Object;
-+      
-+      protected var m_paletteSwapPAData:Object;
-+      
-+      protected var m_shortestPath:Vector.<Beacon>;
-+      
-+      protected var m_currentTarget:Target;
-+      
-+      protected var m_targetTemp:Target;
-+      
-+      protected var m_previousAnimation:String;
-+      
+@@ 215 1 aeef83e875a36c71 1
 +      private var __locationCached:Point;
-+      
+@@ 217 1 42cdc626fe9fb5f7 1
 +      private var __boundsRectCached:Rectangle;
-+      
+@@ 219 1 6aa99578f6b4293a 1
 +      private var __currentScaleCached:Point;
-+      
+@@ 221 1 24371dcdd9b62bf8 1
 +      private var __attemptToMovePointCache:Point;
-+      
-+      public function InteractiveSprite(mc:MovieClip, stageData:StageData, addMC:Boolean = true)
-+      {
+## public function InteractiveSprite(_:MovieClip, _:StageData, _:Boolean = true)
+## why: unclear - initializes the cached Point/Rectangle fields here instead of at declaration
+@@ 225 0 da39a3ee5e6b4b0d 4
 +         this.__locationCached = new Point();
 +         this.__boundsRectCached = new Rectangle();
 +         this.__currentScaleCached = new Point();
 +         this.__attemptToMovePointCache = new Point();
-+         super();
-+         this.m_globalVariables = new Object();
-+         this.m_attack = new AttackState(this);
-+         this.m_attackCache = new AttackState(this);
-+         var i:int = 0;
-+         this.m_state = 0;
-+         this.STAGEDATA = stageData;
-+         this.STAGE = this.STAGEDATA.StageRef;
-+         this.STAGEPARENT = this.STAGEDATA.StageParentRef;
-+         this.STAGEEFFECTS = this.STAGEDATA.StageEffectsRef;
-+         this.CAM = this.STAGEDATA.CamRef;
-+         this.m_uid = Utils.getUID();
-+         if(addMC)
-+         {
-+            this.m_sprite = MovieClip(this.STAGE.addChild(mc));
-+         }
-+         else
-+         {
-+            this.m_sprite = mc;
-+         }
-+         this.m_delayPlayback = false;
-+         this.m_delayPlayBackAnimation = null;
-+         this.m_delayPlayBackFrame = null;
-+         this.m_delayPlayBackFacingRight = true;
-+         this.m_delayPlayBackHitStun = false;
-+         this.m_collision = new Collision();
-+         this.m_healthBoxMC = null;
-+         this.m_damage = this.m_baseStats.Stamina > 0 ? this.m_baseStats.Stamina : 0;
-+         this.m_currentPlatform = null;
-+         this.m_gravity = 0;
-+         this.m_max_ySpeed = 0;
-+         this.m_xSpeed = 0;
-+         this.m_ySpeed = 0;
-+         this.m_sizeRatio = 1;
-+         this.m_facingForward = true;
-+         this.m_terrains = this.STAGEDATA.Terrains;
-+         this.m_platforms = this.STAGEDATA.Platforms;
-+         this.m_started = false;
-+         this.m_collisionPoint = new Point();
-+         this.m_hitPlatform = null;
-+         this.m_selfPlatform = null;
-+         this.m_counterAttackData = null;
-+         this.m_eventManager = new EventManager();
-+         this.m_tempEvents = new Vector.<Object>();
-+         this.m_timers = new Vector.<IntervalTimer>();
-+         this.m_player_id = -1;
-+         this.m_team_id = -1;
-+         this.m_lastHitID = 0;
-+         this.m_lastHitObject = null;
-+         this.m_lastAttackIndex = 0;
-+         this.m_lastAttackID = new Array(60);
-+         this.m_shadowEffect = new MovieClip();
-+         this.m_reflectionEffect = new MovieClip();
-+         for(i = 0; i < this.m_lastAttackID.length; i++)
-+         {
-+            this.m_lastAttackID[i] = 0;
-+         }
-+         this.m_lastStaleIndex = 0;
-+         this.m_lastStaleID = new Array(60);
-+         for(i = 0; i < this.m_lastStaleID.length; i++)
-+         {
-+            this.m_lastStaleID[i] = 0;
-+         }
-+         this.m_xKnockback = 0;
-+         this.m_yKnockback = 0;
-+         this.m_xKnockbackDecay = 0;
-+         this.m_yKnockbackDecay = 0;
-+         this.m_knockbackStackingTimer = new FrameTimer(5);
-+         this.m_knockbackStacked = false;
-+         this.m_invincible = false;
-+         this.m_intangible = false;
-+         this.m_actionShot = false;
-+         this.m_actionTimer = 0;
-+         this.m_paralysis = false;
-+         this.m_paralysisHitCount = 0;
-+         this.m_paralysisTimer = 0;
-+         this.m_maxParalysisTime = new FrameTimer(15);
-+         this.m_maxParalysisTime.finish();
-+         this.m_hitStunTimer = 0;
-+         this.m_hitStunToggle = false;
-+         this.m_weight2 = Utils.VELOCITY_SCALE * Utils.WEIGHT2_BASE;
-+         this.m_cancelEffectDelay = new FrameTimer(10);
-+         this.m_cancelEffectDelay2 = new FrameTimer(60);
-+         this.m_cancelEffectCount = 0;
-+         this.m_cancelEffect = "effect_cancel";
-+         this.m_bypassCollisionTesting = false;
-+         this.m_framesSinceLastState = 0;
-+         this.m_fadeTimer = new FrameTimer(15);
-+         this.m_hurtInterrupt = null;
-+         this.m_targetInterrupt = null;
-+         this.m_warningBounds_lower = new Array(this.STAGEDATA.getWarningBounds_LL(),this.STAGEDATA.getWarningBounds_LR());
-+         this.m_warningBounds_upper = new Array(this.STAGEDATA.getWarningBounds_UL(),this.STAGEDATA.getWarningBounds_UR());
-+         this.m_skipAttackCollisionTests = false;
-+         this.m_skipAttackProcessing = false;
-+         this.m_attackCollisionTestsPreProcessed = false;
-+         this.m_shortestPath = null;
-+         this.m_currentTarget = new Target();
-+         this.m_targetTemp = new Target();
-+         this.m_previousAnimation = null;
-+         this.m_currentAnimationID = this.m_sprite.xframe || this.m_sprite.currentLabel || null;
-+         this.m_paletteSwapData = null;
-+         this.m_paletteSwapPAData = null;
-+      }
-+      
+## public static function hitTest(_:InteractiveSprite, _:InteractiveSprite, _:uint, _:uint, _:Function = null, _:HitBoxProcessor = null, _:Boolean = false) : Vector.<HitBoxCollisionResult>
+## why: unclear - caches CurrentAnimation in a local before getHitBoxes, no visible behavior change
+@@ 329 0 da39a3ee5e6b4b0d 1
 +      private static const EMPTY_HIT_RESULTS:Vector.<HitBoxCollisionResult> = new Vector.<HitBoxCollisionResult>();
-+      public static function hitTest(mySprite:InteractiveSprite, theirSprite:InteractiveSprite, myType:uint, theirType:uint, callback:Function = null, processor:HitBoxProcessor = null, optimized:Boolean = false) : Vector.<HitBoxCollisionResult>
-+      {
-+         var anim:HitBoxAnimation = null;
-+         var i:int = 0;
-+         var j:int = 0;
-+         var rect:Rectangle = null;
-+         var tmpResult:HitBoxCollisionResult = null;
-+         var cindex:int = 0;
-+         var collisionRect:Vector.<HitBoxCollisionResult> = null;
-+         var myHitBoxes:Array = null;
-+         var theirHitBoxes:Array = null;
-+         if(!mySprite.hitboxManager.HasHitBoxes || !theirSprite.hitboxManager.HasHitBoxes)
-+         {
+@@ 342 1 bd12025f3232e561 1
 +            return EMPTY_HIT_RESULTS;
-+         }
-+         if(myType == HitBoxSprite.SHIELD && Boolean(mySprite as Character))
-+         {
-+            myHitBoxes = Character(mySprite).ShieldHitBoxes;
-+         }
-+         else if(myType == HitBoxSprite.STAR && Boolean(mySprite as Character))
-+         {
-+            myHitBoxes = Character(mySprite).StarHitBoxes;
-+         }
-+         else if(myType == HitBoxSprite.EGG && Boolean(mySprite as Character))
-+         {
-+            myHitBoxes = Character(mySprite).EggHitBoxes;
-+         }
-+         else if(myType == HitBoxSprite.FREEZE && Boolean(mySprite as Character))
-+         {
-+            myHitBoxes = Character(mySprite).FreezeHitBoxes;
-+         }
-+         else if(myType == HitBoxSprite.PICKUP && Boolean(mySprite as Character))
-+         {
-+            myHitBoxes = Character(mySprite).PickupHitBoxes;
-+         }
-+         else
-+         {
+@@ 366 1 4219bf2b083153ad 2
 +            anim = mySprite.CurrentAnimation;
 +            myHitBoxes = anim.getHitBoxes(mySprite.CurrentFrameNum,myType);
-+         }
-+         if(theirType == HitBoxSprite.SHIELD && Boolean(theirSprite as Character))
-+         {
-+            theirHitBoxes = Character(theirSprite).ShieldHitBoxes;
-+         }
-+         else if(theirType == HitBoxSprite.STAR && Boolean(theirType as Character))
-+         {
-+            theirHitBoxes = Character(theirSprite).StarHitBoxes;
-+         }
-+         else if(theirType == HitBoxSprite.EGG && Boolean(theirSprite as Character))
-+         {
-+            theirHitBoxes = Character(theirSprite).EggHitBoxes;
-+         }
-+         else if(theirType == HitBoxSprite.FREEZE && Boolean(theirSprite as Character))
-+         {
-+            theirHitBoxes = Character(theirSprite).FreezeHitBoxes;
-+         }
-+         else if(theirType == HitBoxSprite.PICKUP && Boolean(theirSprite as Character))
-+         {
-+            theirHitBoxes = Character(theirSprite).PickupHitBoxes;
-+         }
-+         else
-+         {
-+            anim = theirSprite.CurrentAnimation;
-+            theirHitBoxes = Boolean(theirSprite) && Boolean(anim) ? anim.getHitBoxes(theirSprite.CurrentFrameNum,theirType) : null;
-+            if(!anim)
-+            {
-+               SSF2API.print("Warning!!! Missing hitboxes for animation detected in MC. Current label: " + theirSprite.MC.currentLabel + " Frame #: " + theirSprite.MC.currentFrame);
-+            }
-+         }
-+         var priority:int = 6;
-+         if(myType == HitBoxSprite.GRAB || theirType === HitBoxSprite.GRAB)
-+         {
-+            priority = 0;
-+         }
-+         else if(myType == HitBoxSprite.COUNTER || theirType === HitBoxSprite.COUNTER)
-+         {
-+            priority = 1;
-+         }
-+         else if(myType == HitBoxSprite.REVERSE || theirType === HitBoxSprite.REVERSE)
-+         {
-+            priority = 2;
-+         }
-+         else if(myType == HitBoxSprite.ATTACK && theirType === HitBoxSprite.ATTACK)
-+         {
-+            priority = 3;
-+         }
-+         else if(myType == HitBoxSprite.GRAB && theirType === HitBoxSprite.GRAB)
-+         {
-+            priority = 4;
-+         }
-+         else if(myType == HitBoxSprite.SHIELDPROJECTILE || theirType === HitBoxSprite.SHIELDPROJECTILE)
-+         {
-+            priority = 5;
-+         }
-+         if(optimized)
-+         {
+@@ 424 2 326c196b6ecc1254 13
 +            if(myHitBoxes == null || myHitBoxes.length == 0 || theirHitBoxes == null || theirHitBoxes.length == 0) { return EMPTY_HIT_RESULTS; }
 +            collisionRect = null;
 +            var _myLoc:Point = mySprite.Location;
@@ -456,742 +51,102 @@
 +            var _nMy:int = myHitBoxes.length;
 +            var _nTh:int = theirHitBoxes.length;
 +            for(i = 0; i < _nMy; i++)
-+            {
+@@ 427 5 f8dc2f5e309ae988 1
 +               for(j = 0; j < _nTh; j++)
-+               {
+@@ 433 1 64c4c9294f32f81d 1
 +                  rect = myHitBoxes[i].hitTest(theirHitBoxes[j],_myLoc,_thLoc,_myFlp,_thFlp,_mySc,_thSc,_myRot,_thRot);
-+                  if(Boolean(rect))
-+                  {
-+                     tmpResult = new HitBoxCollisionResult(myHitBoxes[i],theirHitBoxes[j],new HitBoxSprite(myHitBoxes[i].Type,rect,myHitBoxes[i].Circular,myHitBoxes[i].CustomData));
+@@ 437 0 da39a3ee5e6b4b0d 1
 +                     if(collisionRect == null) { collisionRect = new Vector.<HitBoxCollisionResult>(); }
-+                     collisionRect.push(tmpResult);
-+                     if(callback != null && Boolean(callback(theirSprite,tmpResult)))
-+                     {
-+                        return collisionRect;
-+                     }
-+                  }
-+               }
-+            }
-+         }
-+         else
-+         {
-+            collisionRect = HitBoxSprite.hitTestArray(myHitBoxes,theirHitBoxes,mySprite.Location,theirSprite.Location,!mySprite.FacingForward,!theirSprite.FacingForward,mySprite.CurrentScale,theirSprite.CurrentScale,mySprite.CurrentRotation,theirSprite.CurrentRotation);
-+            if(collisionRect.length > 0 && callback != null)
-+            {
-+               for(cindex = 0; cindex < collisionRect.length; cindex++)
-+               {
-+                  if(Boolean(processor))
-+                  {
-+                     processor.queue(new HitBoxProcessorNode(mySprite,theirSprite,collisionRect[cindex],callback),priority);
-+                  }
-+                  else
-+                  {
-+                     callback(theirSprite,collisionRect[cindex]);
-+                  }
-+               }
-+            }
-+         }
+@@ 464 1 0bcb34a2c46ec765 1
 +         return collisionRect != null ? collisionRect : EMPTY_HIT_RESULTS;
-+      }
-+      
-+      public function get ID() : int
-+      {
-+         return this.m_player_id;
-+      }
-+      
-+      public function get UID() : int
-+      {
-+         return this.m_uid;
-+      }
-+      
-+      public function get APIInstance() : SSF2GameObject
-+      {
-+         return this.m_apiInstance;
-+      }
-+      
-+      public function get Team() : int
-+      {
-+         return this.m_team_id;
-+      }
-+      
-+      public function set Team(value:int) : void
-+      {
-+         if(value === -1 || value >= 1 && value <= 3)
-+         {
-+            this.m_team_id = value;
-+         }
-+      }
-+      
-+      public function get EventManagerObj() : EventManager
-+      {
-+         return this.m_eventManager;
-+      }
-+      
-+      public function get TempEventObj() : Vector.<Object>
-+      {
-+         return this.m_tempEvents;
-+      }
-+      
-+      public function get ActionShot() : Boolean
-+      {
-+         return this.m_actionShot;
-+      }
-+      
-+      public function get SelfPlatform() : MovingPlatform
-+      {
-+         return this.m_selfPlatform;
-+      }
-+      
-+      public function get Location() : Point
-+      {
-+         this.__locationCached.setTo(this.m_sprite.x,this.m_sprite.y);
-+         return this.__locationCached;
-+      }
-+      
-+      public function get BoundsRect() : Rectangle
-+      {
-+         this.__boundsRectCached.setTo(this.m_sprite.x - this.m_width / 2 * this.m_sizeRatio,this.m_sprite.y - this.m_height * this.m_sizeRatio,this.m_width * this.m_sizeRatio,this.m_height * this.m_sizeRatio);
-+         return this.__boundsRectCached;
-+      }
-+      
-+      public function get CurrentAnimation() : HitBoxAnimation
-+      {
-+         return this.m_hitBoxManager == null ? null : (this.m_hitBoxManager.HitBoxAnimationList.length <= 0 || !this.m_currentAnimationID ? null : this.m_hitBoxManager.getHitBoxAnimation(this.m_currentAnimationID));
-+      }
-+      
-+      public function get CurrentFrame() : String
-+      {
-+         return this.m_sprite.xframe != null ? this.m_sprite.xframe : this.m_currentAnimationID;
-+      }
-+      
-+      public function get CurrentFrameNum() : int
-+      {
-+         return this.HasStance ? int(this.m_sprite.stance.currentFrame) : this.m_sprite.currentFrame;
-+      }
-+      
-+      public function get CurrentScale() : Point
-+      {
-+         this.__currentScaleCached.setTo(Utils.fastAbs(this.m_sprite.scaleX),Utils.fastAbs(this.m_sprite.scaleY));
-+         return this.__currentScaleCached;
-+      }
-+      
-+      public function get CurrentRotation() : Number
-+      {
-+         return Utils.forceBase360(360 - this.m_sprite.rotation);
-+      }
-+      
-+      public function get CollisionObj() : Collision
-+      {
-+         return this.m_collision;
-+      }
-+      
-+      public function get Width() : Number
-+      {
-+         return this.m_width;
-+      }
-+      
-+      public function get FacingForward() : Boolean
-+      {
-+         return this.m_facingForward;
-+      }
-+      
-+      public function get Height() : Number
-+      {
-+         return this.m_height;
-+      }
-+      
-+      public function get OnPlatform() : Boolean
-+      {
-+         return this.m_currentPlatform != null && this.STAGEDATA.Platforms.indexOf(this.m_currentPlatform) >= 0;
-+      }
-+      
-+      public function get OnTerrain() : Boolean
-+      {
-+         return this.m_currentPlatform != null && this.STAGEDATA.Terrains.indexOf(this.m_currentPlatform) >= 0;
-+      }
-+      
-+      public function get Weight2() : Number
-+      {
-+         return this.m_weight2;
-+      }
-+      
-+      public function set Weight2(value:Number) : void
-+      {
-+         this.m_weight2 = value;
-+      }
-+      
-+      public function get LastHitID() : int
-+      {
-+         return this.m_lastHitID;
-+      }
-+      
-+      public function get X() : Number
-+      {
-+         return this.m_sprite.x;
-+      }
-+      
-+      public function get Y() : Number
-+      {
-+         return this.m_sprite.y;
-+      }
-+      
-+      public function set X(value:Number) : void
-+      {
-+         this.m_sprite.x = value;
-+      }
-+      
-+      public function set Y(value:Number) : void
-+      {
-+         this.m_sprite.y = value;
-+      }
-+      
-+      public function get XSpeed() : Number
-+      {
-+         return this.m_xSpeed;
-+      }
-+      
-+      public function set XSpeed(value:Number) : void
-+      {
-+         this.m_xSpeed = value;
-+      }
-+      
-+      public function get YSpeed() : Number
-+      {
-+         return this.m_ySpeed;
-+      }
-+      
-+      public function set YSpeed(value:Number) : void
-+      {
-+         this.m_ySpeed = value;
-+      }
-+      
-+      public function get GlobalX() : Number
-+      {
-+         return this.m_sprite.x;
-+      }
-+      
-+      public function get GlobalY() : Number
-+      {
-+         return this.m_sprite.y;
-+      }
-+      
-+      public function get OverlayX() : Number
-+      {
-+         return this.m_sprite.x + this.STAGEDATA.StageRef.x;
-+      }
-+      
-+      public function get OverlayY() : Number
-+      {
-+         return this.m_sprite.y + this.STAGEDATA.StageRef.y;
-+      }
-+      
-+      public function get Ground() : Boolean
-+      {
-+         return this.m_collision.ground as Boolean;
-+      }
-+      
-+      public function get MC() : MovieClip
-+      {
-+         return this.m_sprite;
-+      }
-+      
-+      public function get CurrentPlatform() : Platform
-+      {
-+         return this.m_currentPlatform;
-+      }
-+      
-+      public function get Depth() : Number
-+      {
-+         return !this.m_sprite.parent ? 0 : this.m_sprite.parent.getChildIndex(this.m_sprite);
-+      }
-+      
-+      public function get HasMC() : Boolean
-+      {
-+         return Boolean(this.m_sprite != null);
-+      }
-+      
-+      public function get HasStance() : Boolean
-+      {
-+         return Boolean(this.HasMC && this.m_sprite.stance != null);
-+      }
-+      
-+      public function get HasHand() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.HAND));
-+      }
-+      
-+      public function get HasHitBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.HIT));
-+      }
-+      
-+      public function get HasAttackBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.ATTACK));
-+      }
-+      
-+      public function get HasReverseBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.REVERSE));
-+      }
-+      
-+      public function get HasAbsorbBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.ABSORB));
-+      }
-+      
-+      public function get HasShieldAttackBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.SHIELDATTACK));
-+      }
-+      
-+      public function get HasShieldProjectileBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.SHIELDPROJECTILE));
-+      }
-+      
-+      public function get HasCamBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.CAM));
-+      }
-+      
-+      public function get HasGrabBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.GRAB));
-+      }
-+      
-+      public function get HasGrabber() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.m_sprite.stance.grabber != null);
-+      }
-+      
-+      public function get HasItemBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.ITEM));
-+      }
-+      
-+      public function get HasHatBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.HAT));
-+      }
-+      
-+      public function get HasTouchBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.TOUCH));
-+      }
-+      
-+      public function get HasRange() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.m_sprite.stance.range != null);
-+      }
-+      
-+      public function get HasHoming() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.HOMING));
-+      }
-+      
-+      public function get HasCatchBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.CATCH));
-+      }
-+      
-+      public function get HasCounterBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.COUNTER));
-+      }
-+      
-+      public function get HasPLockBox() : Boolean
-+      {
-+         return Boolean(this.HasStance && this.CurrentAnimation && this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.PLOCK));
-+      }
-+      
-+      public function get PickupHitBoxes() : Array
-+      {
-+         return null;
-+      }
-+      
-+      public function get ShieldHitBoxes() : Array
-+      {
-+         return null;
-+      }
-+      
-+      public function get StarHitBoxes() : Array
-+      {
-+         return null;
-+      }
-+      
-+      public function get EggHitBoxes() : Array
-+      {
-+         return null;
-+      }
-+      
-+      public function get FreezeHitBoxes() : Array
-+      {
-+         return null;
-+      }
-+      
-+      public function get hitboxManager() : HitBoxManager
-+      {
-+         return this.m_hitBoxManager;
-+      }
-+      
-+      public function get AttackDataObj() : AttackData
-+      {
-+         return this.m_attackData;
-+      }
-+      
-+      public function get AttackStateData() : AttackState
-+      {
-+         return this.m_attack;
-+      }
-+      
-+      public function get AttackCache() : AttackState
-+      {
-+         return this.m_attackCache;
-+      }
-+      
-+      public function get PreviousAttackID() : int
-+      {
-+         return this.m_lastAttackIndex == 0 ? int(this.m_lastAttackID[this.m_lastAttackID.length - 1]) : int(this.m_lastAttackID[this.m_lastAttackIndex - 1]);
-+      }
-+      
-+      public function get LastAttackID() : Array
-+      {
-+         return this.m_lastAttackID;
-+      }
-+      
-+      public function get LastHitObject() : AttackDamage
-+      {
-+         return this.m_lastHitObject;
-+      }
-+      
-+      public function get LastAttackIndex() : int
-+      {
-+         return this.m_lastAttackIndex;
-+      }
-+      
-+      public function get Stance() : MovieClip
-+      {
-+         return this.HasStance ? this.m_sprite.stance : null;
-+      }
-+      
-+      public function get SizeRatio() : Number
-+      {
-+         return this.m_sizeRatio;
-+      }
-+      
-+      public function get Invincible() : Boolean
-+      {
-+         return this.isInvincible();
-+      }
-+      
-+      public function get Intangible() : Boolean
-+      {
-+         return this.isIntangible();
-+      }
-+      
-+      public function set SizeRatio(value:Number) : void
-+      {
-+         this.m_sizeRatio = value;
-+         this.m_sprite.scaleX = this.m_sprite.scaleX > 0 ? this.m_sizeRatio : -this.m_sizeRatio;
-+         this.m_sprite.scaleY = this.m_sprite.scaleY > 0 ? this.m_sizeRatio : -this.m_sizeRatio;
-+      }
-+      
-+      public function get BypassCollisionTesting() : Boolean
-+      {
-+         return this.m_bypassCollisionTesting;
-+      }
-+      
-+      public function set BypassCollisionTesting(value:Boolean) : void
-+      {
-+         this.m_bypassCollisionTesting = value;
-+      }
-+      
-+      public function get HurtInterrupt() : Function
-+      {
-+         return this.m_hurtInterrupt;
-+      }
-+      
-+      public function set HurtInterrupt(fn:Function) : void
-+      {
-+         this.m_hurtInterrupt = fn;
-+      }
-+      
-+      public function get TargetInterrupt() : Function
-+      {
-+         return this.m_targetInterrupt;
-+      }
-+      
-+      public function set TargetInterrupt(fn:Function) : void
-+      {
-+         this.m_targetInterrupt = fn;
-+      }
-+      
-+      public function get PreviousAnimation() : String
-+      {
-+         return this.m_previousAnimation;
-+      }
-+      
-+      public function get HealthBox() : MovieClip
-+      {
-+         return this.m_healthBoxMC;
-+      }
-+      
-+      public function get SkipAttackCollisionTests() : Boolean
-+      {
-+         return this.m_skipAttackCollisionTests;
-+      }
-+      
-+      public function get SkipAttackProcessing() : Boolean
-+      {
-+         return this.m_skipAttackProcessing;
-+      }
-+      
-+      public function get AttackCollisionTestsPreProcessed() : Boolean
-+      {
-+         return this.m_attackCollisionTestsPreProcessed;
-+      }
-+      
-+      public function get PaletteSwapData() : Object
-+      {
-+         return this.m_paletteSwapData;
-+      }
-+      
-+      public function set PaletteSwapData(value:Object) : void
-+      {
-+         this.m_paletteSwapData = value;
-+      }
-+      
-+      public function get PaletteSwapPAData() : Object
-+      {
-+         return this.m_paletteSwapPAData;
-+      }
-+      
-+      public function set PaletteSwapPAData(value:Object) : void
-+      {
-+         this.m_paletteSwapPAData = value;
-+      }
-+      
-+      protected function buildHitBoxData(linkage_id:String, processAdditional:Boolean = true) : void
-+      {
+## protected function buildHitBoxData(_:String, _:Boolean = true) : void
+## why: menu preview: reuse cached hitbox data or an empty manager instead of loading hitboxes
+@@ 947 0 da39a3ee5e6b4b0d 12
 +         if(Boolean(this.STAGEDATA) && this.STAGEDATA.IsMenuPreview)
-+         {
+=238
 +            if(Boolean(linkage_id) && HitBoxManager.HitBoxManageList[linkage_id] != null)
-+            {
+=393
 +               this.m_hitBoxManager = HitBoxManager.HitBoxManageList[linkage_id];
-+            }
-+            else
-+            {
+=395
+=1078
+=393
 +               this.m_hitBoxManager = HitBoxManager.createEmpty(linkage_id);
-+            }
-+            return;
-+         }
-+         var obj:* = undefined;
-+         var obj2:* = undefined;
-+         this.m_hitBoxManager = HitBoxManager.getOrCreate(linkage_id);
-+         if(processAdditional)
-+         {
-+            for(obj in this.m_attackData.ProjectilesArray)
-+            {
-+               if(Boolean(ProjectileAttack(this.m_attackData.ProjectilesArray[obj]).LinkageID))
-+               {
-+                  HitBoxManager.getOrCreate(ProjectileAttack(this.m_attackData.ProjectilesArray[obj]).LinkageID);
-+               }
-+            }
-+            for(obj2 in this.m_attackData.ItemsArray)
-+            {
-+               if(Boolean(ItemData(this.m_attackData.ItemsArray[obj2]).LinkageID))
-+               {
-+                  HitBoxManager.getOrCreate(ItemData(this.m_attackData.ItemsArray[obj2]).LinkageID);
-+               }
-+            }
-+         }
-+      }
-+      
-+      public function setInvincibility(value:Boolean) : void
-+      {
-+         this.m_invincible = value;
-+      }
-+      
-+      public function setIntangibility(value:Boolean) : void
-+      {
-+         this.m_intangible = value;
-+      }
-+      
-+      public function playSound(linkage:*, vfx:Boolean = false) : int
-+      {
+=395
+=1508
+=240
+## public function playSound(_:*, _:Boolean = false) : int
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 981 1 5ccfb164feecc0f8 2
 +         var _altP:int = this.m_player_id;
 +         if(_altP > 0)
-+         {
+@@ 983 1 3d720579a4ba21a8 1
 +            CharacterAlts.pushSoundContext(_altP,this is Character ? Character(this).StatsName : null);
-+         }
+@@ 985 1 181c4f1b477e3bef 1
 +         try
-+         {
+@@ 987 1 24171711a9072051 9
 +            if(linkage is Array)
-+            {
+=393
 +               return this.STAGEDATA.SoundQueueRef.playChainedAudio(linkage,vfx);
-+            }
+=395
 +            if(vfx)
-+            {
+=393
 +               return this.STAGEDATA.SoundQueueRef.playVoiceEffect(linkage);
-+            }
+=395
 +            return this.STAGEDATA.SoundQueueRef.playSoundEffect(linkage);
-+         }
+@@ 989 1 80bb9a4771c55265 7
 +         finally
-+         {
+=238
 +            if(_altP > 0)
-+            {
+=393
 +               CharacterAlts.popSoundContext();
-+            }
-+         }
-+      }
-+      
-+      public function stopSound(id:int) : void
-+      {
-+         this.STAGEDATA.SoundQueueRef.stopSound(id);
-+      }
-+      
-+      public function applyPalette(mc:MovieClip) : void
-+      {
-+         var filters:Array = [];
-+         var i:int = 0;
-+         while(Boolean(this.m_sprite.filters) && i < this.m_sprite.filters.length)
-+         {
-+            filters.push(this.m_sprite.filters[i].clone());
-+            i++;
-+         }
-+         mc.filters = filters;
-+      }
-+      
-+      public function updatePaletteSwap() : void
-+      {
-+         if(Boolean(this.m_paletteSwapData) && this.HasStance)
-+         {
+=395
+=240
+## public function updatePaletteSwap() : void
+## why: custom costumes: deeper recursive replacePalette so nested stance clips recolor
+@@ 1013 1 2cda7da6ed3d2315 1
 +            Utils.replacePalette(this.m_sprite.stance,this.m_paletteSwapData,16,true,false);
-+         }
-+      }
-+      
-+      public function setPaletteSwap(normalData:Object, PADAta:Object) : void
-+      {
-+         this.m_paletteSwapData = normalData;
-+         this.m_paletteSwapPAData = PADAta;
+## public function setPaletteSwap(_:Object, _:Object) : void
+## why: custom costumes: null-guard charHead; paint health box via overridable getHealthBoxPaletteData
+@@ 1021 1 8367ec958c912e18 1
 +         if(Boolean(this.m_healthBoxMC) && Boolean(this.m_healthBoxMC.charHead))
-+         {
+@@ 1023 1 1315b7ca21cf3600 1
 +            Utils.replacePalette(this.m_healthBoxMC.charHead,this.getHealthBoxPaletteData(),12,true,true);
-+         }
-+         this.updatePaletteSwap();
-+      }
-+      
+@@ 1026 0 da39a3ee5e6b4b0d 5
+=327
+=28
 +      protected function getHealthBoxPaletteData() : Object
-+      {
-+         return this.m_paletteSwapPAData;
-+      }
-+      
-+      public function updateColorFilter(mc:DisplayObject, team_id:int, statsName:String, costumeID:int = -1) : void
-+      {
-+         var count:int = 0;
-+         var i:int = 0;
-+         var char:Character = null;
-+         var colorStr:String = Utils.getColorString(team_id);
-+         var colorObj:Object = ResourceManager.getCostume(statsName,colorStr,costumeID);
-+         if(colorObj == null)
-+         {
-+            colorObj = Utils.getCostumeObject();
-+         }
-+         if(colorObj != null)
-+         {
-+            if(team_id > 0)
-+            {
-+               count = 0;
-+               for(i = 0; i < this.STAGEDATA.Players.length; i++)
-+               {
-+                  char = this.STAGEDATA.Players[i];
-+                  if(char != null)
-+                  {
-+                     if(char == this)
-+                     {
-+                        break;
-+                     }
-+                     if(char.Team == team_id && char !== this && this is Character && char.StatsName == Character(this).StatsName)
-+                     {
-+                        count++;
-+                     }
-+                  }
-+               }
-+               if(count == 1)
-+               {
-+                  colorObj.redOffset = colorObj.redOffset || 0;
-+                  colorObj.greenOffset = colorObj.greenOffset || 0;
-+                  colorObj.blueOffset = colorObj.blueOffset || 0;
-+                  colorObj.redOffset += 60;
-+                  colorObj.greenOffset += 60;
-+                  colorObj.blueOffset += 60;
-+               }
-+               else if(count == 2)
-+               {
-+                  colorObj.redOffset = colorObj.redOffset || 0;
-+                  colorObj.greenOffset = colorObj.greenOffset || 0;
-+                  colorObj.blueOffset = colorObj.blueOffset || 0;
-+                  colorObj.redOffset -= 60;
-+                  colorObj.greenOffset -= 60;
-+                  colorObj.blueOffset -= 60;
-+               }
-+            }
-+            else
-+            {
-+               colorObj.brightness = colorObj.brightness || 0;
-+            }
-+            Utils.setColorFilter(mc,colorObj);
-+         }
-+         this.setPaletteSwap(colorObj.paletteSwap || null,colorObj.paletteSwapPA || null);
+=224
+=937
+## public function updateColorFilter(_:DisplayObject, _:int, _:String, _:int = -1) : void
+## why: applyCostumeMcName patch so mods can recolor named costume clips
+@@ 1085 0 da39a3ee5e6b4b0d 1
 +         ModHost.applyPatch("applyCostumeMcName",[mc,statsName,colorObj],null);
-+      }
-+      
-+      public function updateColorFilterAPI(settings:Object) : void
-+      {
-+         if(settings == null)
-+         {
-+            settings = Utils.getCostumeObject();
-+         }
-+         if(settings != null)
-+         {
-+            Utils.setColorFilter(this.m_sprite,settings);
-+         }
-+      }
-+      
-+      public function attachHealthBox(name:String, thumbnail:String, seriesIcon:String, teamID:int = -1, costumeName:String = null, costumeIndex:int = -1) : void
-+      {
+## public function attachHealthBox(_:String, _:String, _:String, _:int = -1, _:String = null, _:int = -1) : void
+## why: safe UI icon lookup for expansion thumbnails/series icons + BEFORE_HEALTHBOX_PAINT hook
+@@ 1101 0 da39a3ee5e6b4b0d 1
 +         var _loc0_:Object = null;
-+         var mcLoad:MovieClip = null;
-+         if(!this.m_healthBoxMC)
-+         {
-+            this.m_healthBoxMC = ResourceManager.getLibraryMC("DamageCounter");
-+         }
-+         if(!this.m_healthBoxMC)
-+         {
-+            return;
-+         }
-+         this.m_healthBoxMC.visible = true;
-+         this.m_healthBoxMC.cacheAsBitmap = true;
+@@ 1106 0 da39a3ee5e6b4b0d 4
+=1102
+=238
+=1508
+=240
+@@ 1108 1 1e3eb0c68f9bbe1c 1
 +         if(Boolean(this.m_healthBoxMC.charHead))
-+         {
+@@ 1110 1 4d391726bfb5a77e 10
 +            if(Boolean(this.m_healthBoxMC.charHead.getChildByName("charhead")))
-+            {
+=393
 +               this.m_healthBoxMC.charHead.removeChild(this.m_healthBoxMC.charHead.getChildByName("charhead"));
-+            }
+=395
 +            mcLoad = ResourceManager.getSafeUiIconMC(thumbnail);
 +            if(mcLoad != null)
-+            {
+=393
 +               mcLoad.name = "charhead";
 +               this.m_healthBoxMC.charHead.addChild(mcLoad);
-+            }
-+         }
+=395
+@@ 1112 8 8c80ec539852ea64 2
 +         mcLoad = ResourceManager.getSafeUiIconMC(seriesIcon);
 +         if(mcLoad != null && Boolean(this.m_healthBoxMC.icon))
-+         {
-+            mcLoad.name = "icon";
-+            this.m_healthBoxMC.icon.addChild(mcLoad);
-+            this.applyPalette(this.m_healthBoxMC.charHead);
+@@ 1124 1 1315b7ca21cf3600 17
 +            _loc0_ = {
 +               "cancel":false,
 +               "sprite":this,
@@ -1204,3160 +159,315 @@
 +               "teamID":teamID,
 +               "costumeName":costumeName,
 +               "costumeIndex":costumeIndex
-+            };
+=4508
 +            if(!ModHost.runHook(ModHooks.BEFORE_HEALTHBOX_PAINT,_loc0_))
-+            {
+=393
 +               Utils.replacePalette(this.m_healthBoxMC.charHead,_loc0_.palette != null ? _loc0_.palette : this.getHealthBoxPaletteData(),12,true,true);
-+            }
-+            if(teamID > 0 && !ModeFeatures.hasFeature(ModeFeatures.IGNORE_TEAM_COSTUME,this.STAGEDATA.GameRef.GameMode))
-+            {
-+               switch(teamID)
-+               {
-+                  case 1:
-+                     Utils.setTint(this.m_healthBoxMC.icon,1,1,1,1,90,0,0,0);
-+                     break;
-+                  case 2:
-+                     Utils.setTint(this.m_healthBoxMC.icon,1,1,1,1,0,90,0,0);
-+                     break;
-+                  case 3:
-+                     Utils.setTint(this.m_healthBoxMC.icon,1,1,1,1,0,0,90,0);
-+                     break;
-+                  case 4:
-+                     Utils.setTint(this.m_healthBoxMC.icon,1,1,1,1,90,72,0,0);
-+               }
-+            }
-+            else
-+            {
-+               switch(this.m_player_id)
-+               {
-+                  case 1:
-+                     Utils.setTint(this.m_healthBoxMC.icon,1,1,1,1,90,0,0,0);
-+                     break;
-+                  case 2:
-+                     Utils.setTint(this.m_healthBoxMC.icon,1,1,1,1,0,0,90,0);
-+                     break;
-+                  case 3:
-+                     Utils.setTint(this.m_healthBoxMC.icon,1,1,1,1,90,90,0,0);
-+                     break;
-+                  case 4:
-+                     Utils.setTint(this.m_healthBoxMC.icon,1,1,1,1,0,90,0,0);
-+               }
-+               if(this.STAGEDATA.GameRef.GameMode == Mode.TRAINING && this.m_player_id > 1)
-+               {
-+                  Utils.setTint(this.m_healthBoxMC.icon,1,1,1,1,0,0,0,0);
-+               }
-+            }
-+         }
-+         if(!ModeFeatures.hasFeature(ModeFeatures.IGNORE_TEAM_COSTUME,this.STAGEDATA.GameRef.GameMode))
-+         {
-+            if(teamID < 0)
-+            {
-+               switch(this.m_player_id)
-+               {
-+                  case 1:
-+                     Utils.tryToGotoAndStop(this.m_healthBoxMC.damageBox,"team1");
-+                     Utils.tryToGotoAndStop(this.m_healthBoxMC.damageStrike,"team1");
-+                     break;
-+                  case 2:
-+                     Utils.tryToGotoAndStop(this.m_healthBoxMC.damageBox,"team3");
-+                     Utils.tryToGotoAndStop(this.m_healthBoxMC.damageStrike,"team3");
-+                     break;
-+                  case 3:
-+                     Utils.tryToGotoAndStop(this.m_healthBoxMC.damageBox,"team4");
-+                     Utils.tryToGotoAndStop(this.m_healthBoxMC.damageStrike,"team4");
-+                     break;
-+                  case 4:
-+                     Utils.tryToGotoAndStop(this.m_healthBoxMC.damageBox,"team2");
-+                     Utils.tryToGotoAndStop(this.m_healthBoxMC.damageStrike,"team2");
-+               }
-+            }
-+            else
-+            {
-+               Utils.tryToGotoAndStop(this.m_healthBoxMC.damageBox,"team" + teamID);
-+               Utils.tryToGotoAndStop(this.m_healthBoxMC.damageStrike,"team" + teamID);
-+            }
-+         }
-+         else
-+         {
-+            switch(this.m_player_id)
-+            {
-+               case 1:
-+                  Utils.tryToGotoAndStop(this.m_healthBoxMC.damageBox,"team1");
-+                  Utils.tryToGotoAndStop(this.m_healthBoxMC.damageStrike,"team1");
-+                  break;
-+               case 2:
-+                  Utils.tryToGotoAndStop(this.m_healthBoxMC.damageBox,"team3");
-+                  Utils.tryToGotoAndStop(this.m_healthBoxMC.damageStrike,"team3");
-+                  break;
-+               case 3:
-+                  Utils.tryToGotoAndStop(this.m_healthBoxMC.damageBox,"team4");
-+                  Utils.tryToGotoAndStop(this.m_healthBoxMC.damageStrike,"team4");
-+                  break;
-+               case 4:
-+                  Utils.tryToGotoAndStop(this.m_healthBoxMC.damageBox,"team2");
-+                  Utils.tryToGotoAndStop(this.m_healthBoxMC.damageStrike,"team2");
-+            }
-+            if(this.m_player_id > 1)
-+            {
-+               Utils.tryToGotoAndStop(this.m_healthBoxMC.damageBox,"team-1");
-+               Utils.tryToGotoAndStop(this.m_healthBoxMC.damageStrike,"team-1");
-+            }
-+         }
+=395
+@@ 1219 1 095a259aa67e8e6e 4
 +         if(Boolean(this.m_healthBoxMC.charName))
-+         {
+=238
 +            this.m_healthBoxMC.charName.text = name || "";
-+         }
-+         this.setDamage(this.m_damage);
-+         if(Boolean(this.m_healthBoxMC.score))
-+         {
-+            this.m_healthBoxMC.score.visible = false;
-+            this.m_healthBoxMC.scoreLabel.visible = false;
-+         }
+=240
+@@ 1226 1 7d5133692cd2940c 4
 +         if(Boolean(this.STAGEDATA) && Boolean(this.STAGEDATA.HudRef))
-+         {
+=238
 +            this.STAGEDATA.HudRef.addHealthBox(this.m_healthBoxMC);
-+         }
-+      }
-+      
-+      public function detachHealthBox() : void
-+      {
-+         this.STAGEDATA.HudRef.removeHealthBox(this.m_healthBoxMC);
-+         this.m_healthBoxMC = null;
-+      }
-+      
-+      public function getDamage() : Number
-+      {
-+         return this.m_damage;
-+      }
-+      
-+      public function dealDamage(damage:Number) : void
-+      {
-+         this.setDamage(this.m_baseStats.Stamina > 0 ? this.m_damage - damage : this.m_damage + damage);
+=240
+## public function dealDamage(_:Number) : void
+## why: AFTER_APPLY_DAMAGE hook for mods
+@@ 1243 0 da39a3ee5e6b4b0d 6
 +         ModHost.runHook(ModHooks.AFTER_APPLY_DAMAGE,{
 +            "cancel":false,
 +            "sprite":this,
 +            "damage":damage,
 +            "totalDamage":this.m_damage
 +         });
-+      }
-+      
-+      public function healDamage(damage:Number) : void
-+      {
-+         this.setDamage(this.m_baseStats.Stamina > 0 ? Math.min(this.m_baseStats.Stamina,this.m_damage + damage) : this.m_damage - damage);
-+      }
-+      
-+      public function setDamage(amount:Number) : void
-+      {
-+         var percent:Number = NaN;
-+         var red:uint = 0;
-+         var green:uint = 0;
-+         var blue:uint = 0;
-+         if(amount > 999)
-+         {
-+            amount = 999;
-+         }
-+         else if(amount < 0)
-+         {
-+            amount = 0;
-+         }
+## public function setDamage(_:Number) : void
+## why: HUD_UPDATE hook for mods when percent changes
+@@ 1264 1 3e58ee2f7164e95a 2
 +         var _hasStamina:Boolean = Boolean(this.m_baseStats) && this.m_baseStats.Stamina > 0;
 +         if(_hasStamina && this.m_damage > this.m_baseStats.Stamina)
-+         {
-+            amount = this.m_baseStats.Stamina;
-+         }
-+         var difference:Number = amount - this.m_damage;
-+         this.m_damage = amount;
-+         if(this.m_healthBoxMC != null)
-+         {
+@@ 1272 2 21459be3a102bf10 8
 +            if(Boolean(this.m_healthBoxMC.damageMC_holder) && Boolean(this.m_healthBoxMC.damageMC_holder.damageMC) && Boolean(this.m_healthBoxMC.damageMC_holder.damageMC.damage))
-+            {
+=393
 +               this.m_healthBoxMC.damageMC_holder.damageMC.damage.text = this.m_damage > 0 && this.m_damage < 1.5 ? 1 : Math.ceil(this.m_damage);
-+            }
+=395
 +            if(Boolean(this.m_healthBoxMC.percent_mc) && Boolean(this.m_healthBoxMC.percent_mc.damage))
-+            {
+=393
 +               this.m_healthBoxMC.percent_mc.damage.text = _hasStamina ? "HP" : "%";
-+            }
-+            percent = 0;
+=395
+@@ 1275 1 4c29398fe7791c19 1
 +            if(_hasStamina)
-+            {
-+               percent = this.m_damage < 50 ? 1 : 1 - Math.max(1,this.m_damage - 50) / Math.max(1,this.m_baseStats.Stamina - 50);
-+            }
-+            else
-+            {
-+               percent = this.m_damage > 300 ? 1 : this.m_damage / 300;
-+            }
-+            red = percent < 0.6 ? 255 : uint(255 - 128 * ((percent - 0.6) / 0.6));
-+            green = percent >= 0.6 ? 0 : uint(255 - 255 * (percent / 0.6));
-+            blue = percent >= 0.6 ? 0 : uint(255 - 255 * (percent / 0.6));
+@@ 1286 2 d02febe7c0b73d34 15
 +            if(Boolean(this.m_healthBoxMC.damageMC_holder) && Boolean(this.m_healthBoxMC.damageMC_holder.damageMC) && Boolean(this.m_healthBoxMC.damageMC_holder.damageMC.damage))
-+            {
+=393
 +               TextField(this.m_healthBoxMC.damageMC_holder.damageMC.damage).textColor = (red << 16) + (green << 8) + blue;
-+            }
+=395
 +            if(Boolean(this.m_healthBoxMC.percent_mc) && Boolean(this.m_healthBoxMC.percent_mc.damage))
-+            {
+=393
 +               TextField(this.m_healthBoxMC.percent_mc.damage).textColor = (red << 16) + (green << 8) + blue;
-+            }
+=395
 +            ModHost.runHook(ModHooks.HUD_UPDATE,{
 +               "cancel":false,
 +               "sprite":this,
 +               "healthBox":this.m_healthBoxMC,
 +               "damage":this.m_damage,
 +               "difference":difference
-+            });
-+         }
-+         if(difference !== 0)
-+         {
-+            this.m_eventManager.dispatchEvent(new SSF2Event(SSF2Event.DAMAGE_CHANGED,{
-+               "caller":this.APIInstance.instance,
-+               "damage":difference
-+            }));
-+         }
-+      }
-+      
-+      public function throbDamageCounter() : void
-+      {
-+         if(this.m_healthBoxMC != null)
-+         {
-+            if(Boolean(this.m_healthBoxMC.damageMC_holder))
-+            {
-+               this.m_healthBoxMC.damageMC_holder.damage = this.m_damage;
-+            }
-+            this.m_healthBoxMC.damageMC_holder.gotoAndPlay("throb");
-+         }
-+      }
-+      
-+      public function inLowerLeftWarningBounds() : Boolean
-+      {
-+         this.updateWarningCollision();
-+         return this.m_collision.lbound_lower;
-+      }
-+      
-+      public function inUpperLeftWarningBounds() : Boolean
-+      {
-+         this.updateWarningCollision();
-+         return this.m_collision.lbound_upper;
-+      }
-+      
-+      public function inLowerRightWarningBounds() : Boolean
-+      {
-+         this.updateWarningCollision();
-+         return this.m_collision.rbound_lower;
-+      }
-+      
-+      public function inUpperRightWarningBounds() : Boolean
-+      {
-+         this.updateWarningCollision();
-+         return this.m_collision.rbound_upper;
-+      }
-+      
-+      public function updateWarningCollision() : void
-+      {
-+         var foundLeft:Boolean = false;
-+         var foundRight:Boolean = false;
-+         var i:int = 0;
-+         i = 0;
-+         while(i < this.m_warningBounds_lower[0].length && !foundLeft)
-+         {
-+            if(Boolean(this.m_warningBounds_lower[0][i].hitTestPoint(this.GlobalX,this.GlobalY,true)))
-+            {
-+               foundLeft = true;
-+            }
-+            i++;
-+         }
-+         i = 0;
-+         while(i < this.m_warningBounds_lower[1].length && !foundRight)
-+         {
-+            if(Boolean(this.m_warningBounds_lower[1][i].hitTestPoint(this.GlobalX,this.GlobalY,true)))
-+            {
-+               foundRight = true;
-+            }
-+            i++;
-+         }
-+         this.m_collision.lbound_lower = foundLeft;
-+         this.m_collision.rbound_lower = foundRight;
-+         foundLeft = false;
-+         foundRight = false;
-+         i = 0;
-+         while(i < this.m_warningBounds_upper[0].length && !foundLeft)
-+         {
-+            if(Boolean(this.m_warningBounds_upper[0][i].hitTestPoint(this.GlobalX,this.GlobalY,true)))
-+            {
-+               foundLeft = true;
-+            }
-+            i++;
-+         }
-+         i = 0;
-+         while(i < this.m_warningBounds_upper[1].length && !foundRight)
-+         {
-+            if(Boolean(this.m_warningBounds_upper[1][i].hitTestPoint(this.GlobalX,this.GlobalY,true)))
-+            {
-+               foundRight = true;
-+            }
-+            i++;
-+         }
-+         this.m_collision.lbound_upper = foundLeft;
-+         this.m_collision.rbound_upper = foundRight;
-+      }
-+      
-+      public function getNearestPath(type:String, skipSameTeam:Boolean = true, skipOwner:Boolean = true) : Array
-+      {
-+         var i:int = 0;
-+         var results:Array = [];
-+         this.m_shortestPath = null;
-+         this.getNearestOpponent(type,skipSameTeam,skipOwner);
-+         if(Boolean(this.m_currentTarget.CurrentTarget))
-+         {
-+            this.getNearestOpponent(type,skipSameTeam,skipOwner);
-+            this.checkPotentialBeaconPath(type,skipSameTeam,skipOwner);
-+            if(this.m_shortestPath !== null)
-+            {
-+               for(i = this.m_shortestPath.length - 1; i >= 0; i--)
-+               {
-+                  results.push(this.m_shortestPath[i]);
-+               }
-+            }
-+            results.push(this.m_targetTemp.CurrentTarget);
-+         }
-+         return results;
-+      }
-+      
-+      protected function getNearestTarget(type:String, skipSameTeam:Boolean = true, skipOwner:Boolean = true) : Target
-+      {
-+         var target:Target = new Target();
-+         target.CurrentTarget = this.getNearest(type,skipSameTeam,skipOwner);
-+         if(Boolean(target.CurrentTarget))
-+         {
-+            target.Distance = Utils.getDistanceFrom(this,target.CurrentTarget);
-+         }
-+         return target.CurrentTarget == null ? null : target;
-+      }
-+      
-+      protected function getNearestOpponent(type:String, skipSameTeam:Boolean = true, skipOwner:Boolean = true) : void
-+      {
-+         var myBeacon:Beacon = null;
-+         var theirBeacon:Beacon = null;
-+         if(this.m_targetTemp.CurrentTarget != null && this.m_targetTemp.CurrentTarget.MC.parent == null)
-+         {
-+            this.m_targetTemp.CurrentTarget = null;
-+         }
-+         this.m_currentTarget.CurrentTarget = null;
-+         var results:Target = this.getNearestTarget(type,skipSameTeam,skipOwner);
-+         if(results != null)
-+         {
-+            this.m_currentTarget.CurrentTarget = results.CurrentTarget;
-+            this.m_targetTemp.CurrentTarget = this.m_currentTarget.CurrentTarget;
-+            this.m_currentTarget.setDistance(new Point(this.m_sprite.x,this.m_sprite.y));
-+            this.m_targetTemp.setDistance(new Point(this.m_sprite.x,this.m_sprite.y));
-+         }
-+         if(this.m_currentTarget != null && this.m_currentTarget.CurrentTarget != null && this.STAGEDATA.getBeacons().length > 0 && this.m_shortestPath == null && (this.m_currentTarget.Distance > 200 || !this.m_currentTarget.CurrentTarget.checkLinearPath(this)))
-+         {
-+            myBeacon = Utils.getClosetBeaconTo(this.STAGEDATA,this.m_sprite);
-+            theirBeacon = Utils.getClosetBeaconTo(this.STAGEDATA,this.m_currentTarget.CurrentTarget.MC);
-+            if(myBeacon != theirBeacon)
-+            {
-+               this.m_shortestPath = Utils.getPath(this.STAGEDATA.getBeacons(),Utils.dijkstra(this.STAGEDATA,this.STAGEDATA.getBeacons(),this.STAGEDATA.getAdjMatrix(),myBeacon,theirBeacon),myBeacon.BID,theirBeacon.BID);
-+            }
-+         }
-+         else if(this.m_shortestPath != null)
-+         {
-+            this.m_currentTarget.CurrentTarget = this.m_shortestPath[this.m_shortestPath.length - 1];
-+            this.m_currentTarget.setDistance(new Point(this.m_sprite.x,this.m_sprite.y));
-+         }
-+      }
-+      
-+      protected function checkPotentialBeaconPath(type:String, skipSameTeam:Boolean = true, skipOwner:Boolean = true) : void
-+      {
-+         if(this.m_targetTemp.CurrentTarget != null)
-+         {
-+            this.m_targetTemp.setDistance(new Point(this.m_sprite.x,this.m_sprite.y));
-+         }
-+         if(this.m_shortestPath != null && this.m_targetTemp.CurrentTarget != null && (this.m_targetTemp.Distance < 100 && this.m_targetTemp.CurrentTarget.checkLinearPath(this)))
-+         {
-+            this.m_shortestPath = null;
-+            this.m_currentTarget.CurrentTarget = this.m_targetTemp.CurrentTarget;
-+            this.m_targetTemp.CurrentTarget = null;
-+            this.getNearestOpponent(type,skipSameTeam,skipOwner);
-+         }
-+         else if(this.m_shortestPath != null)
-+         {
-+            this.m_currentTarget.CurrentTarget = this.m_shortestPath[this.m_shortestPath.length - 1];
-+            this.m_currentTarget.setDistance(new Point(this.m_sprite.x,this.m_sprite.y));
-+            if(this.m_currentTarget.Distance < 50)
-+            {
-+               this.m_currentTarget.CurrentTarget = null;
-+               this.m_shortestPath.pop();
-+               if(this.m_shortestPath.length > 0 && !(this.m_targetTemp.CurrentTarget != null && this.m_targetTemp.CurrentTarget.checkLinearPath(this) && this.m_targetTemp.Distance < Utils.getDistanceFrom(this,this.m_shortestPath[this.m_shortestPath.length - 1])))
-+               {
-+                  this.m_currentTarget.CurrentTarget = this.m_shortestPath[this.m_shortestPath.length - 1];
-+               }
-+               else
-+               {
-+                  this.m_shortestPath = null;
-+                  this.getNearestOpponent(type,skipSameTeam,skipOwner);
-+               }
-+            }
-+         }
-+      }
-+      
-+      public function getNearestLedge() : MovieClip
-+      {
-+         var ledges:Array = this.STAGEDATA.getLedgesAPI();
-+         var closest:MovieClip = null;
-+         var oldDistance:Number = 0;
-+         for(var i:int = 0; i < ledges.length; i++)
-+         {
-+            if(!closest || closest.x * this.m_sprite.x + closest.y * this.m_sprite.y < oldDistance)
-+            {
-+               if(Boolean(closest))
-+               {
-+                  oldDistance = Math.pow(closest.x - this.m_sprite.x,2) + Math.pow(closest.y - this.m_sprite.y,2);
-+               }
-+               closest = ledges[i];
-+            }
-+         }
-+         return closest;
-+      }
-+      
-+      public function forceOnGroundAPI(threshold:Number = 200) : void
-+      {
-+         var startY:Number = this.m_sprite.y;
-+         var tmpDistance:Number = 0;
-+         if(Boolean(this.m_currentPlatform))
-+         {
-+            return;
-+         }
-+         while(!(this.m_currentPlatform = this.testGroundWithCoord(this.m_sprite.x,this.m_sprite.y + 1)) && tmpDistance < threshold)
-+         {
-+            ++this.m_sprite.y;
-+            tmpDistance++;
-+         }
-+         if(!this.m_currentPlatform)
-+         {
-+            this.m_sprite.y = startY;
-+         }
-+         else
-+         {
-+            this.m_collision.ground = true;
-+            this.attachToGround();
-+         }
-+      }
-+      
-+      public function forceAttack(value:String, toFrame:* = null, isSpecial:Boolean = false) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function getLinkageID() : String
-+      {
-+         return null;
-+      }
-+      
-+      public function getProjectiles() : Array
-+      {
-+         return [];
-+      }
-+      
-+      public function isInvincible() : Boolean
-+      {
-+         return this.m_invincible;
-+      }
-+      
-+      public function isIntangible() : Boolean
-+      {
-+         return this.m_intangible;
-+      }
-+      
-+      public function isHitStunOrParalysis() : Boolean
-+      {
-+         return this.inParalysis() || this.inHitStun();
-+      }
-+      
-+      public function inHitStun() : Boolean
-+      {
-+         return this.m_actionShot;
-+      }
-+      
-+      public function inParalysis() : Boolean
-+      {
-+         return this.m_paralysis;
-+      }
-+      
-+      protected function checkShowHitBoxes() : void
-+      {
-+         var arr:Array = null;
-+         var rect:Rectangle = null;
-+         var i:int = 0;
-+         var point1:Point = null;
-+         var point2:Point = null;
-+         var point3:Point = null;
-+         var point4:Point = null;
-+         var holder:MovieClip = null;
-+         var theHolder:MovieClip = null;
-+         if(InteractiveSprite.SHOW_HITBOXES)
-+         {
-+            this.HITBOXES_WAS_ON = true;
-+            arr = null;
-+            rect = null;
-+            i = 0;
-+            point1 = new Point();
-+            point2 = new Point();
-+            point3 = new Point();
-+            point4 = new Point();
-+            holder = Boolean(this.m_sprite.getChildByName("hBoxHolder")) ? MovieClip(this.m_sprite.getChildByName("hBoxHolder")) : null;
-+            if(Boolean(holder))
-+            {
-+               holder.graphics.clear();
-+            }
-+            if(this.HasHitBox)
-+            {
-+               if(!holder)
-+               {
-+                  holder = new MovieClip();
-+                  holder.name = "hBoxHolder";
-+                  this.m_sprite.addChild(holder);
-+               }
-+               arr = this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.HIT);
-+               for(i = 0; i < arr.length; i++)
-+               {
-+                  rect = arr[i].BoundingBox;
-+                  point1.x = rect.x;
-+                  point1.y = rect.y;
-+                  point2.x = rect.x + rect.width;
-+                  point2.y = rect.y;
-+                  point3.x = rect.x + rect.width;
-+                  point3.y = rect.y + rect.height;
-+                  point4.x = rect.x;
-+                  point4.y = rect.y + rect.height;
-+                  holder.graphics.beginFill(16763904,0.5);
-+                  holder.graphics.moveTo(point1.x,point1.y);
-+                  holder.graphics.lineTo(point2.x,point2.y);
-+                  holder.graphics.lineTo(point3.x,point3.y);
-+                  holder.graphics.lineTo(point4.x,point4.y);
-+                  holder.graphics.lineTo(point1.x,point1.y);
-+                  holder.graphics.endFill();
-+                  holder.parent.setChildIndex(holder,holder.parent.numChildren - 1);
-+               }
-+            }
-+            if(this.HasAttackBox)
-+            {
-+               if(!holder)
-+               {
-+                  holder = new MovieClip();
-+                  holder.name = "hBoxHolder";
-+                  this.m_sprite.addChild(holder);
-+               }
-+               arr = this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.ATTACK);
-+               for(i = 0; i < arr.length; i++)
-+               {
-+                  rect = arr[i].BoundingBox;
-+                  point1.x = rect.x;
-+                  point1.y = rect.y;
-+                  point2.x = rect.x + rect.width;
-+                  point2.y = rect.y;
-+                  point3.x = rect.x + rect.width;
-+                  point3.y = rect.y + rect.height;
-+                  point4.x = rect.x;
-+                  point4.y = rect.y + rect.height;
-+                  holder.graphics.beginFill(16711680,0.5);
-+                  holder.graphics.moveTo(point1.x,point1.y);
-+                  holder.graphics.lineTo(point2.x,point2.y);
-+                  holder.graphics.lineTo(point3.x,point3.y);
-+                  holder.graphics.lineTo(point4.x,point4.y);
-+                  holder.graphics.lineTo(point1.x,point1.y);
-+                  holder.graphics.endFill();
-+                  holder.parent.setChildIndex(holder,holder.parent.numChildren - 1);
-+               }
-+            }
-+            if(this.HasTouchBox)
-+            {
-+               if(!holder)
-+               {
-+                  holder = new MovieClip();
-+                  holder.name = "hBoxHolder";
-+                  this.m_sprite.addChild(holder);
-+               }
-+               arr = this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.TOUCH);
-+               for(i = 0; i < arr.length; i++)
-+               {
-+                  rect = arr[i].BoundingBox;
-+                  point1.x = rect.x;
-+                  point1.y = rect.y;
-+                  point2.x = rect.x + rect.width;
-+                  point2.y = rect.y;
-+                  point3.x = rect.x + rect.width;
-+                  point3.y = rect.y + rect.height;
-+                  point4.x = rect.x;
-+                  point4.y = rect.y + rect.height;
-+                  holder.graphics.beginFill(255,0.5);
-+                  holder.graphics.moveTo(point1.x,point1.y);
-+                  holder.graphics.lineTo(point2.x,point2.y);
-+                  holder.graphics.lineTo(point3.x,point3.y);
-+                  holder.graphics.lineTo(point4.x,point4.y);
-+                  holder.graphics.lineTo(point1.x,point1.y);
-+                  holder.graphics.endFill();
-+                  holder.parent.setChildIndex(holder,holder.parent.numChildren - 1);
-+               }
-+            }
-+            if(this.HasGrabBox)
-+            {
-+               if(!holder)
-+               {
-+                  holder = new MovieClip();
-+                  holder.name = "hBoxHolder";
-+                  this.m_sprite.addChild(holder);
-+               }
-+               arr = this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.GRAB);
-+               for(i = 0; i < arr.length; i++)
-+               {
-+                  rect = arr[i].BoundingBox;
-+                  point1.x = rect.x;
-+                  point1.y = rect.y;
-+                  point2.x = rect.x + rect.width;
-+                  point2.y = rect.y;
-+                  point3.x = rect.x + rect.width;
-+                  point3.y = rect.y + rect.height;
-+                  point4.x = rect.x;
-+                  point4.y = rect.y + rect.height;
-+                  holder.graphics.beginFill(16711935,0.5);
-+                  holder.graphics.moveTo(point1.x,point1.y);
-+                  holder.graphics.lineTo(point2.x,point2.y);
-+                  holder.graphics.lineTo(point3.x,point3.y);
-+                  holder.graphics.lineTo(point4.x,point4.y);
-+                  holder.graphics.lineTo(point1.x,point1.y);
-+                  holder.graphics.endFill();
-+                  holder.parent.setChildIndex(holder,holder.parent.numChildren - 1);
-+               }
-+            }
-+            if(this.HasHand)
-+            {
-+               if(!holder)
-+               {
-+                  holder = new MovieClip();
-+                  holder.name = "hBoxHolder";
-+                  this.m_sprite.addChild(holder);
-+               }
-+               arr = this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.HAND);
-+               for(i = 0; i < arr.length; i++)
-+               {
-+                  rect = arr[i].BoundingBox;
-+                  point1.x = rect.x;
-+                  point1.y = rect.y;
-+                  point2.x = rect.x + rect.width;
-+                  point2.y = rect.y;
-+                  point3.x = rect.x + rect.width;
-+                  point3.y = rect.y + rect.height;
-+                  point4.x = rect.x;
-+                  point4.y = rect.y + rect.height;
-+                  holder.graphics.beginFill(6737151,0.25);
-+                  holder.graphics.moveTo(point1.x,point1.y);
-+                  holder.graphics.lineTo(point2.x,point2.y);
-+                  holder.graphics.lineTo(point3.x,point3.y);
-+                  holder.graphics.lineTo(point4.x,point4.y);
-+                  holder.graphics.lineTo(point1.x,point1.y);
-+                  holder.graphics.endFill();
-+                  holder.parent.setChildIndex(holder,holder.parent.numChildren - 1);
-+               }
-+            }
-+            if(this.HasCounterBox)
-+            {
-+               if(!holder)
-+               {
-+                  holder = new MovieClip();
-+                  holder.name = "hBoxHolder";
-+                  this.m_sprite.addChild(holder);
-+               }
-+               arr = this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.COUNTER);
-+               for(i = 0; i < arr.length; i++)
-+               {
-+                  rect = arr[i].BoundingBox;
-+                  point1.x = rect.x;
-+                  point1.y = rect.y;
-+                  point2.x = rect.x + rect.width;
-+                  point2.y = rect.y;
-+                  point3.x = rect.x + rect.width;
-+                  point3.y = rect.y + rect.height;
-+                  point4.x = rect.x;
-+                  point4.y = rect.y + rect.height;
-+                  holder.graphics.beginFill(31265,0.25);
-+                  holder.graphics.moveTo(point1.x,point1.y);
-+                  holder.graphics.lineTo(point2.x,point2.y);
-+                  holder.graphics.lineTo(point3.x,point3.y);
-+                  holder.graphics.lineTo(point4.x,point4.y);
-+                  holder.graphics.lineTo(point1.x,point1.y);
-+                  holder.graphics.endFill();
-+                  holder.parent.setChildIndex(holder,holder.parent.numChildren - 1);
-+               }
-+            }
-+            arr = this.PickupHitBoxes;
-+            if(Boolean(arr) && arr.length > 0)
-+            {
-+               if(!holder)
-+               {
-+                  holder = new MovieClip();
-+                  holder.name = "hBoxHolder";
-+                  this.m_sprite.addChild(holder);
-+               }
-+               for(i = 0; i < arr.length; i++)
-+               {
-+                  rect = arr[i].BoundingBox;
-+                  point1.x = rect.x;
-+                  point1.y = rect.y;
-+                  point2.x = rect.x + rect.width;
-+                  point2.y = rect.y;
-+                  point3.x = rect.x + rect.width;
-+                  point3.y = rect.y + rect.height;
-+                  point4.x = rect.x;
-+                  point4.y = rect.y + rect.height;
-+                  holder.graphics.beginFill(6750003,0.15);
-+                  holder.graphics.moveTo(point1.x,point1.y);
-+                  holder.graphics.lineTo(point2.x,point2.y);
-+                  holder.graphics.lineTo(point3.x,point3.y);
-+                  holder.graphics.lineTo(point4.x,point4.y);
-+                  holder.graphics.lineTo(point1.x,point1.y);
-+                  holder.graphics.endFill();
-+                  holder.parent.setChildIndex(holder,holder.parent.numChildren - 1);
-+               }
-+            }
-+         }
-+         else if(this.HITBOXES_WAS_ON)
-+         {
-+            theHolder = Boolean(this.m_sprite.getChildByName("hBoxHolder")) ? MovieClip(this.m_sprite.getChildByName("hBoxHolder")) : null;
-+            if(Boolean(theHolder))
-+            {
-+               theHolder.graphics.clear();
-+            }
-+            this.HITBOXES_WAS_ON = false;
-+         }
-+      }
-+      
-+      public function verifiyHitBoxData() : void
-+      {
-+         var animationName:String = null;
-+         var j:int = 0;
-+         var attack:AttackObject = null;
-+         var user:String = null;
-+         if(!Main.DEBUG)
-+         {
-+            return;
-+         }
-+         for(var i:int = 0; i < this.m_hitBoxManager.HitBoxAnimationList.length; i++)
-+         {
-+            animationName = this.m_hitBoxManager.HitBoxAnimationList[i].Name;
-+            animationName = Boolean(animationName) ? animationName.substr(animationName.indexOf("_") + 1) : "";
-+            if(animationName != "item")
-+            {
-+               for(j = 0; j < this.m_hitBoxManager.HitBoxAnimationList[i].AttackBoxes.length; j++)
-+               {
-+                  attack = this.m_attackData.getAttack(animationName);
-+                  if(Boolean(Main.DEBUG && animationName != "star") && Boolean(attack) && !attack.AttackBoxes[this.m_hitBoxManager.HitBoxAnimationList[i].AttackBoxes[j].Name])
-+                  {
-+                     user = "some object";
-+                     if(this is Character)
-+                     {
-+                        user = Character(this).LinkageName;
-+                     }
-+                     else if(this is Projectile)
-+                     {
-+                        user = Projectile(this).LinkageID;
-+                     }
-+                     else if(this is Item)
-+                     {
-+                        user = Item(this).LinkageID;
-+                     }
-+                     else if(this is Enemy)
-+                     {
-+                        user = Enemy(this).LinkageID;
-+                     }
-+                     if(Boolean(MenuController.debugConsole))
-+                     {
-+                        MenuController.debugConsole.alert("Warning! Unstatted " + this.m_hitBoxManager.HitBoxAnimationList[i].AttackBoxes[j].Name + " found on " + user + "\'s " + animationName + " attack!");
-+                     }
-+                  }
-+               }
-+            }
-+         }
-+      }
-+      
-+      public function hasHitBoxType(type:int) : Boolean
-+      {
-+         if(type == HitBoxSprite.HIT)
-+         {
-+            return this.HasHitBox;
-+         }
-+         if(type == HitBoxSprite.ATTACK)
-+         {
-+            return this.HasAttackBox;
-+         }
-+         if(type == HitBoxSprite.REVERSE)
-+         {
-+            return this.HasReverseBox;
-+         }
-+         if(type == HitBoxSprite.ABSORB)
-+         {
-+            return this.HasAbsorbBox;
-+         }
-+         if(type == HitBoxSprite.SHIELDATTACK)
-+         {
-+            return this.HasShieldAttackBox;
-+         }
-+         if(type == HitBoxSprite.SHIELDPROJECTILE)
-+         {
-+            return this.HasShieldProjectileBox;
-+         }
-+         if(type == HitBoxSprite.CAM)
-+         {
-+            return this.HasCamBox;
-+         }
-+         if(type == HitBoxSprite.GRAB)
-+         {
-+            return this.HasGrabBox;
-+         }
-+         if(type == HitBoxSprite.ITEM)
-+         {
-+            return this.HasItemBox;
-+         }
-+         if(type == HitBoxSprite.HAT)
-+         {
-+            return this.HasHatBox;
-+         }
-+         if(type == HitBoxSprite.TOUCH)
-+         {
-+            return this.HasTouchBox;
-+         }
-+         if(type == HitBoxSprite.RANGE)
-+         {
-+            return this.HasRange;
-+         }
-+         if(type == HitBoxSprite.HOMING)
-+         {
-+            return this.HasHoming;
-+         }
-+         if(type == HitBoxSprite.CATCH)
-+         {
-+            return this.HasCatchBox;
-+         }
-+         if(type == HitBoxSprite.COUNTER)
-+         {
-+            return this.HasCounterBox;
-+         }
-+         if(type == HitBoxSprite.PLOCK)
-+         {
-+            return this.HasPLockBox;
-+         }
-+         return false;
-+      }
-+      
-+      public function addEventListener(type:String, func:Function, options:Object = null) : void
-+      {
-+         var i:* = undefined;
-+         var defaults:Object = {"persistent":false};
-+         if(!options)
-+         {
-+            options = new Object();
-+         }
-+         for(i in defaults)
-+         {
-+            if(options[i] === undefined)
-+            {
-+               options[i] = defaults[i];
-+            }
-+         }
-+         this.m_eventManager.addEventListener(type,func);
-+         if(!options.persistent)
-+         {
-+            this.m_tempEvents.push({
-+               "type":type,
-+               "listener":func,
-+               "useCapture":false
-+            });
-+         }
-+      }
-+      
-+      public function hasEventListener(type:String, func:Function = null) : Boolean
-+      {
-+         return this.m_eventManager.hasEvent(type,func);
-+      }
-+      
-+      public function removeEventListener(type:String, func:Function) : void
-+      {
-+         this.m_eventManager.removeEventListener(type,func);
-+      }
-+      
-+      public function reactionMaster(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return true;
-+      }
-+      
-+      public function reactionShield(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionShieldAttack(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionShieldProjectile(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionAbsorb(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionGrab(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionReverse(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionAttackReverse(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionClank(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionHit(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionCollide(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionCounter(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionTouch(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionRange(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reactionCatch(otherSprite:InteractiveSprite, hBoxResult:HitBoxCollisionResult) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function clang(attackBoxData:AttackDamage, hBoxResult:HitBoxCollisionResult) : void
-+      {
-+      }
-+      
-+      public function handleHit(otherSprite:InteractiveSprite, attackBoxData:AttackDamage, hBoxResult:HitBoxCollisionResult) : void
-+      {
-+      }
-+      
-+      public function cancelAttack(attackBoxData:AttackDamage, hBoxResult:HitBoxCollisionResult) : void
-+      {
-+      }
-+      
-+      public function setXSpeed(amount:Number, absolute:Boolean = true) : void
-+      {
-+         if(absolute)
-+         {
-+            this.m_xSpeed = amount;
-+         }
-+         else if(this.m_facingForward)
-+         {
-+            this.m_xSpeed = amount > 0 ? Utils.fastAbs(amount) : -Utils.fastAbs(amount);
-+         }
-+         else
-+         {
-+            this.m_xSpeed = amount < 0 ? Utils.fastAbs(amount) : -Utils.fastAbs(amount);
-+         }
-+      }
-+      
-+      public function forceHitStun(num:int, sdiDistance:Number = -1) : void
-+      {
-+         this.startActionShot(num);
-+      }
-+      
-+      protected function checkHitStun() : void
-+      {
-+         if(this.m_actionShot)
-+         {
-+            --this.m_actionTimer;
-+            --this.m_hitStunTimer;
-+            if(this.m_actionTimer < 0)
-+            {
-+               if(this.m_paralysis)
-+               {
-+                  this.m_actionShot = false;
-+               }
-+               else
-+               {
-+                  this.stopActionShot();
-+               }
-+            }
-+            else if(this.m_hitStunTimer <= 0)
-+            {
-+               this.m_hitStunTimer = 2;
-+               this.m_hitStunToggle = !this.m_hitStunToggle;
-+               this.m_attemptToMove(this.m_hitStunToggle ? 2 : -2,0);
-+            }
-+         }
-+         else if(this.m_paralysis)
-+         {
-+            --this.m_paralysisTimer;
-+            if(this.m_paralysisTimer < 0)
-+            {
-+               this.stopActionShot();
-+            }
-+            else if(this.m_hitStunTimer <= 0)
-+            {
-+               this.m_hitStunTimer = 2;
-+               this.m_hitStunToggle = !this.m_hitStunToggle;
-+               this.m_attemptToMove(this.m_hitStunToggle ? 4 : -4,0);
-+            }
-+         }
-+      }
-+      
-+      public function startActionShot(hitStun:int, paralysis:int = -1) : void
-+      {
+=1953
+## public function startActionShot(_:int, _:int = -1) : void
+## why: BEFORE_HITSTUN hook (mods can cancel or alter hitstun/paralysis)
+@@ 2117 0 da39a3ee5e6b4b0d 1
 +         var _loc0_:Object = null;
-+         if(SpecialMode.modeEnabled(this.STAGEDATA.GameRef.LevelData.specialModes,SpecialMode.SSF1))
-+         {
-+            return;
-+         }
-+         if(hitStun > 0)
-+         {
+@@ 2120 0 da39a3ee5e6b4b0d 15
+=240
+=2121
+=238
 +            _loc0_ = {
 +               "cancel":false,
 +               "sprite":this,
 +               "hitStun":hitStun,
 +               "paralysis":paralysis
-+            };
+=4508
 +            if(ModHost.runHook(ModHooks.BEFORE_HITSTUN,_loc0_))
-+            {
+=393
 +               return;
-+            }
+=395
 +            hitStun = int(_loc0_.hitStun);
 +            paralysis = int(_loc0_.paralysis);
-+         }
-+         if(hitStun > 0)
-+         {
-+            if(!this.m_actionShot)
-+            {
-+               if(this.HasStance)
-+               {
-+                  this.Stance.stop();
-+               }
-+               this.m_actionShot = true;
-+            }
-+            if(this.m_actionTimerUpdatedOnFrame)
-+            {
-+               this.m_actionTimer = Math.max(this.m_actionTimer,hitStun - 1);
-+            }
-+            else
-+            {
-+               this.m_actionTimer = hitStun - 1;
-+               this.m_actionTimerUpdatedOnFrame = true;
-+            }
-+         }
-+         if(paralysis > 0 && this.m_paralysisHitCount < 3 && this.m_maxParalysisTime.IsComplete)
-+         {
-+            if(!this.m_paralysis)
-+            {
-+               if(this.HasStance)
-+               {
-+                  this.Stance.stop();
-+               }
-+               this.m_paralysis = true;
-+               this.m_paralysisHitCount = 1;
-+               this.m_paralysisTimer = paralysis - 1;
-+            }
-+            else
-+            {
-+               ++this.m_paralysisHitCount;
-+               if(this.m_paralysisHitCount >= 3)
-+               {
-+                  this.stopActionShot();
-+                  return;
-+               }
-+            }
-+         }
-+      }
-+      
-+      public function stopActionShot(hitstun:Boolean = true, paralysis:Boolean = true) : void
-+      {
-+         if(this.m_actionShot && hitstun)
-+         {
-+            this.m_actionShot = false;
-+            this.m_controlFrames();
-+         }
-+         if(this.m_paralysis && paralysis)
-+         {
-+            this.m_paralysis = false;
-+            this.m_maxParalysisTime.reset();
-+            this.m_controlFrames();
-+         }
-+      }
-+      
-+      public function getGameObjectStat(statName:String) : *
-+      {
-+         return this.m_baseStats.getVar(statName);
-+      }
-+      
-+      public function updateAttackStats(statValues:Object) : void
-+      {
-+         this.m_attack.importAttackStateData(statValues);
-+      }
-+      
-+      public function getAttackStat(statName:String) : *
-+      {
-+         return this.m_attack.getVar(statName);
-+      }
-+      
-+      public function updateAttackBoxStats(id:int, statValues:Object) : void
-+      {
-+         var str:String = "attackBox";
-+         var calculateChargeDamage:Boolean = false;
-+         if(id > 1)
-+         {
-+            str += id;
-+         }
-+         this.m_attackData.setAttackBoxDataOverride(this.m_attack.Frame,str,statValues);
-+      }
-+      
-+      public function getAttackBoxStat(id:int, statName:String) : *
-+      {
-+         var str:String = "attackBox";
-+         if(id > 1)
-+         {
-+            str += id;
-+         }
-+         var attack:AttackDamage = this.m_attackData.getAttackBoxData(this.m_attack.Frame,str).syncState(this.m_attack);
-+         return attack.getVar(statName);
-+      }
-+      
-+      public function exportAttackBoxStats(id:int, frame:String) : Object
-+      {
-+         var str:String = "attackBox";
-+         if(id > 1)
-+         {
-+            str += id;
-+         }
-+         var attack:AttackDamage = this.m_attackData.getAttackBoxData(frame,str).syncState(this.m_attack);
-+         return attack.exportAttackDamageData();
-+      }
-+      
-+      public function replaceAttackStats(attackName:String, statValues:Object) : void
-+      {
-+         this.m_attackData.getAttack(attackName).importAttackData(statValues);
-+      }
-+      
-+      public function replaceAttackBoxStats(attackName:String, attackBoxID:int, statValues:Object) : void
-+      {
-+         var attackBox:AttackDamage = null;
-+         var str:String = "attackBox";
-+         if(attackBoxID > 1)
-+         {
-+            str += attackBoxID;
-+         }
-+         var attack:AttackObject = this.m_attackData.getAttack(attackName);
-+         if(Boolean(attack.AttackBoxes[str]))
-+         {
-+            attackBox = attack.AttackBoxes[str];
-+            attackBox.importAttackDamageData(statValues);
-+         }
-+      }
-+      
-+      public function refreshAttackID() : void
-+      {
-+         this.m_attack.AttackID = Utils.getUID();
-+      }
-+      
-+      public function refreshStaleID() : void
-+      {
-+         this.m_attack.ID = Utils.getUID();
-+      }
-+      
-+      public function getHitBox(name:String) : Object
-+      {
-+         var text:String = null;
-+         var id:int = 0;
-+         var types:Object = null;
-+         var hitBoxes:Array = null;
-+         var hBox:HitBoxSprite = null;
-+         var matches1:Array = name.match(/[a-zA-Z]+/g);
-+         var matches2:Array = name.match(/[0-9]+/g);
-+         if(!matches1 || !matches2)
-+         {
-+            return null;
-+         }
-+         text = matches1[0];
-+         id = parseInt(matches2[0]) - 1;
-+         types = {};
-+         types["attackBox"] = HitBoxSprite.ATTACK;
-+         types["hitBox"] = HitBoxSprite.HIT;
-+         types["grabBox"] = HitBoxSprite.GRAB;
-+         types["touchBox"] = HitBoxSprite.TOUCH;
-+         types["hand"] = HitBoxSprite.HAND;
-+         types["range"] = HitBoxSprite.RANGE;
-+         types["absorbBox"] = HitBoxSprite.ABSORB;
-+         types["counterBox"] = HitBoxSprite.COUNTER;
-+         types["shieldBox"] = HitBoxSprite.SHIELD;
-+         types["shieldAttackBox"] = HitBoxSprite.SHIELDATTACK;
-+         types["shieldProjectileBox"] = HitBoxSprite.SHIELDPROJECTILE;
-+         types["reverseBox"] = HitBoxSprite.REVERSE;
-+         types["catchBox"] = HitBoxSprite.CATCH;
-+         types["ledgeBox"] = HitBoxSprite.LEDGE;
-+         types["camBox"] = HitBoxSprite.CAM;
-+         types["homing"] = HitBoxSprite.HOMING;
-+         types["pLockBox"] = HitBoxSprite.PLOCK;
-+         types["hatBox"] = HitBoxSprite.HAT;
-+         types["itemBox"] = HitBoxSprite.ITEM;
-+         types["eggBox"] = HitBoxSprite.EGG;
-+         types["freezeBox"] = HitBoxSprite.FREEZE;
-+         types["starBox"] = HitBoxSprite.STAR;
-+         types["customBox"] = HitBoxSprite.CUSTOM;
-+         if(Boolean(types[text]))
-+         {
-+            hitBoxes = this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,types[text]);
-+            if(Boolean(hitBoxes) && id < hitBoxes.length)
-+            {
-+               hBox = hitBoxes[id];
-+               return {
-+                  "x":hBox.BoundingBox.x,
-+                  "y":hBox.BoundingBox.y,
-+                  "width":hBox.BoundingBox.width,
-+                  "height":hBox.BoundingBox.height,
-+                  "rotation":hBox.rotation,
-+                  "xreg":hBox.xreg,
-+                  "yreg":hBox.yreg,
-+                  "scaleX":hBox.scaleX,
-+                  "scaleY":hBox.scaleY,
-+                  "transform":hBox.transform,
-+                  "depth":hBox.depth
-+               };
-+            }
-+            return null;
-+         }
-+         return null;
-+      }
-+      
-+      public function getHomingTarget() : InteractiveSprite
-+      {
-+         if(Boolean(this.m_attack) && Boolean(this.m_attack.HomingTarget))
-+         {
-+            return this.m_attack.HomingTarget;
-+         }
-+         return null;
-+      }
-+      
-+      public function getHomingTargetAPI() : *
-+      {
-+         if(Boolean(this.m_attack) && Boolean(this.m_attack.HomingTarget))
-+         {
-+            return this.m_attack.HomingTarget.APIInstance.instance;
-+         }
-+         return null;
-+      }
-+      
-+      public function homeTowardsTargetAPI(speed:Number, target:InteractiveSprite) : void
-+      {
-+         var angle:Number = NaN;
-+         if(Boolean(this.m_attack) && Boolean(target))
-+         {
-+            angle = Utils.getAngleBetween(new Point(this.m_sprite.x,this.m_sprite.y),new Point(target.X,target.Y));
-+            this.m_xSpeed = Utils.calculateXSpeed(speed,angle);
-+            this.m_ySpeed = -Utils.calculateYSpeed(speed,angle);
-+            if(this.m_xSpeed > 0)
-+            {
-+               this.m_faceRight();
-+            }
-+            else
-+            {
-+               this.m_faceLeft();
-+            }
-+         }
-+      }
-+      
-+      protected function syncStats() : void
-+      {
-+      }
-+      
+## public function setYSpeed(_:Number, _:Boolean = true) : void
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 2364 1 50df91f1ae9ffef7 1
 +      public function setYSpeed(amount:Number, absolute:Boolean = true) : void
-+      {
-+         this.m_ySpeed = amount;
-+         if(amount < 0 && this.m_collision.ground)
-+         {
-+            this.unnattachFromGround();
-+         }
-+      }
-+      
-+      public function forceSetXSpeed(value:Number) : void
-+      {
-+         this.m_xSpeed = value;
-+      }
-+      
-+      public function forceSetYSpeed(value:Number) : void
-+      {
-+         this.m_ySpeed = value;
-+      }
-+      
-+      public function swapDepths(c:InteractiveSprite) : void
-+      {
-+         if(c != null && c.MC.parent == this.m_sprite.parent && this.m_sprite.parent != null)
-+         {
-+            this.m_sprite.parent.swapChildren(c.MC,this.m_sprite);
-+         }
-+      }
-+      
-+      public function swapDepthsAPI(c:InteractiveSprite) : void
-+      {
-+         if(c != null && c.MC.parent == this.m_sprite.parent && this.m_sprite.parent != null)
-+         {
-+            this.m_sprite.parent.swapChildren(c.MC,this.m_sprite);
-+         }
-+      }
-+      
-+      public function bringBehindAPI(c:InteractiveSprite) : void
-+      {
-+         if(c != null && c.MC.parent == this.m_sprite.parent && this.m_sprite.parent != null && this.Depth > c.Depth)
-+         {
-+            this.m_sprite.parent.swapChildren(c.MC,this.m_sprite);
-+         }
-+      }
-+      
-+      public function bringInFrontAPI(c:InteractiveSprite) : void
-+      {
-+         if(c != null && c.MC.parent == this.m_sprite.parent && this.m_sprite.parent != null && this.Depth < c.Depth)
-+         {
-+            this.m_sprite.parent.swapChildren(c.MC,this.m_sprite);
-+         }
-+      }
-+      
-+      public function updateSelfPlatform() : void
-+      {
-+         var diffX:Number = NaN;
-+         var diffY:Number = NaN;
-+         if(Boolean(this.m_selfPlatform))
-+         {
-+            this.m_selfPlatform.storeOldLocation();
-+            diffX = this.m_sprite.x - this.m_selfPlatform.PreviousX;
-+            diffY = this.m_sprite.y - this.m_selfPlatform.PreviousY;
-+            this.m_selfPlatform.setXSpeed(diffX);
-+            this.m_selfPlatform.setYSpeed(diffY);
-+         }
-+      }
-+      
-+      public function recover(amount:int) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function reverse(pid:int, team_id:int, isForward:Boolean) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function stackAttackID(num:Number) : void
-+      {
-+         this.m_lastAttackID[this.m_lastAttackIndex] = num;
-+         ++this.m_lastAttackIndex;
-+         if(this.m_lastAttackIndex >= this.m_lastAttackID.length)
-+         {
-+            this.m_lastAttackIndex = 0;
-+         }
-+      }
-+      
-+      public function attackIDArrayContains(num:Number) : Boolean
-+      {
-+         for(var i:int = 0; i < this.m_lastAttackID.length; i++)
-+         {
-+            if(this.m_lastAttackID[i] == num)
-+            {
-+               return true;
-+            }
-+         }
-+         return false;
-+      }
-+      
-+      public function stackStaleID(num:Number) : void
-+      {
-+         this.m_lastStaleID[this.m_lastStaleIndex] = num;
-+         ++this.m_lastStaleIndex;
-+         if(this.m_lastStaleIndex >= this.m_lastStaleID.length)
-+         {
-+            this.m_lastStaleIndex = 0;
-+         }
-+      }
-+      
-+      public function staleIDArrayContains(num:Number) : Boolean
-+      {
-+         for(var i:int = 0; i < this.m_lastStaleID.length; i++)
-+         {
-+            if(this.m_lastStaleID[i] == num)
-+            {
-+               return true;
-+            }
-+         }
-+         return false;
-+      }
-+      
-+      public function createSelfPlatform(x:Number, y:Number, width:Number, height:Number, terrain:Boolean = true, platformClass:Class = null) : MovingPlatform
-+      {
-+         this.removeSelfPlatform();
-+         var platform:MovieClip = new MovieClip();
-+         this.STAGE.addChild(platform);
-+         platform.graphics.beginFill(16711680,1);
-+         platform.graphics.drawRect(x,y,width,height);
-+         platform.graphics.endFill();
-+         platform.visible = false;
-+         this.m_selfPlatform = new MovingPlatform(platform,this.STAGEDATA,"ground",{"classAPI":platformClass});
-+         this.m_selfPlatform.SpriteOwner = this;
-+         if(terrain)
-+         {
-+            this.STAGEDATA.Terrains.push(this.m_selfPlatform);
-+         }
-+         else
-+         {
-+            this.STAGEDATA.Platforms.push(this.m_selfPlatform);
-+         }
-+         this.STAGEDATA.MovingPlatforms.push(this.m_selfPlatform);
-+         this.updateSelfPlatform();
-+         if(Boolean(this.m_selfPlatform.APIInstance))
-+         {
-+            this.m_selfPlatform.APIInstance.initialize();
-+         }
-+         this.m_selfPlatform.IgnoreList.push(this);
-+         return this.m_selfPlatform;
-+      }
-+      
-+      public function createSelfPlatformWithMC(mc:MovieClip, terrain:Boolean = true, platformClass:Class = null) : MovingPlatform
-+      {
-+         this.removeSelfPlatform();
-+         this.STAGE.addChild(mc);
-+         this.m_selfPlatform = new MovingPlatform(mc,this.STAGEDATA,"ground",{"classAPI":platformClass});
-+         this.m_selfPlatform.SpriteOwner = this;
-+         if(terrain)
-+         {
-+            this.STAGEDATA.Terrains.push(this.m_selfPlatform);
-+         }
-+         else
-+         {
-+            this.STAGEDATA.Platforms.push(this.m_selfPlatform);
-+         }
-+         this.STAGEDATA.MovingPlatforms.push(this.m_selfPlatform);
-+         if(Boolean(this.m_selfPlatform.APIInstance))
-+         {
-+            this.m_selfPlatform.APIInstance.initialize();
-+         }
-+         this.m_selfPlatform.IgnoreList.push(this);
-+         return this.m_selfPlatform;
-+      }
-+      
-+      public function pushBackSlightly(toTheRight:Boolean) : void
-+      {
-+         this.stackKnockback(3,toTheRight ? 0 : 180,this.m_xKnockback,this.m_yKnockback);
-+      }
-+      
-+      protected function m_convertForceToSpeed() : void
-+      {
-+         this.m_xSpeed += this.m_xKnockback;
-+         this.m_ySpeed += this.m_yKnockback;
-+         this.m_xKnockback = 0;
-+         this.m_yKnockback = 0;
-+      }
-+      
-+      public function resetRotation() : void
-+      {
-+         this.m_sprite.rotation = 0;
-+      }
-+      
-+      public function getKnockbackDecay() : Object
-+      {
-+         return {
-+            "x":this.m_xKnockbackDecay,
-+            "y":this.m_yKnockbackDecay
-+         };
-+      }
-+      
-+      public function setKnockbackDecay(xDecay:Number, yDecay:Number) : void
-+      {
-+         this.m_xKnockbackDecay = xDecay;
-+         this.m_yKnockbackDecay = yDecay;
-+      }
-+      
-+      public function resetKnockbackDecay() : void
-+      {
-+         var angle:Number = Utils.getAngleBetween(new Point(0,0),new Point(this.m_xKnockback,this.m_yKnockback));
-+         this.m_xKnockbackDecay = -Utils.calculateXSpeed(this.m_weight2,angle);
-+         this.m_yKnockbackDecay = Utils.calculateYSpeed(this.m_weight2,angle);
-+      }
-+      
-+      protected function stackKnockback(velocity:Number, angle:Number, oldXVector:Number, oldYVector:Number) : void
-+      {
-+         var newXVector:Number = 0;
-+         var newYVector:Number = 0;
-+         var finalXVector:Number = 0;
-+         var finalYVector:Number = 0;
-+         newXVector = velocity * Math.cos(angle * Math.PI / 180);
-+         newYVector = -velocity * Math.sin(angle * Math.PI / 180);
-+         if(newXVector <= 0 && oldXVector >= 0 || newXVector >= 0 && oldXVector <= 0)
-+         {
-+            finalXVector = newXVector + oldXVector;
-+         }
-+         else if(Utils.fastAbs(newXVector) > Utils.fastAbs(oldXVector))
-+         {
-+            finalXVector = newXVector;
-+         }
-+         else
-+         {
-+            finalXVector = oldXVector;
-+         }
-+         if(newYVector <= 0 && oldYVector >= 0 || newYVector >= 0 && oldYVector <= 0)
-+         {
-+            finalYVector = newYVector + oldYVector;
-+         }
-+         else if(Utils.fastAbs(newYVector) > Utils.fastAbs(oldYVector))
-+         {
-+            finalYVector = newYVector;
-+         }
-+         else
-+         {
-+            finalYVector = oldYVector;
-+         }
-+         var finalAngle:Number = Utils.getAngleBetween(new Point(0,0),new Point(finalXVector,finalYVector));
-+         var finalSpeed:Number = Utils.calculateSpeed(finalXVector,finalYVector);
-+         angle = finalAngle;
-+         if(this.m_knockbackStackingTimer.CurrentTime == 0 && finalSpeed < Utils.calculateSpeed(this.m_xKnockback,this.m_yKnockback))
-+         {
-+            return;
-+         }
-+         this.m_xKnockback = finalSpeed * Math.cos(finalAngle * Math.PI / 180);
-+         this.m_yKnockback = -finalSpeed * Math.sin(finalAngle * Math.PI / 180);
-+         this.resetKnockbackDecay();
-+         this.m_knockbackStackingTimer.reset();
-+      }
-+      
-+      protected function move() : void
-+      {
-+         this.applyGroundInfluence();
-+         this.m_sprite.x += this.m_xSpeed;
-+         this.m_sprite.y += this.m_ySpeed;
-+      }
-+      
-+      protected function gravity() : void
-+      {
-+         if(!this.m_collision.ground && this.m_ySpeed < this.m_max_ySpeed && !this.isHitStunOrParalysis())
-+         {
-+            this.m_ySpeed += this.m_gravity;
-+         }
-+      }
-+      
-+      public function decel(rate:Number) : void
-+      {
-+         var wasRight:Boolean = false;
-+         var correctRate:Number = NaN;
-+         var wasRight2:Boolean = false;
-+         if(this.m_xSpeed == 0)
-+         {
-+            return;
-+         }
-+         if(!this.m_collision.ground)
-+         {
-+            if(rate >= 0)
-+            {
-+               this.m_xSpeed = this.m_xSpeed < 0 ? -Math.abs(-this.m_xSpeed * rate) : this.m_xSpeed * rate;
-+            }
-+            else
-+            {
-+               wasRight = this.m_xSpeed > 0;
-+               this.m_xSpeed -= this.m_xSpeed > 0 ? Utils.fastAbs(rate) : -Utils.fastAbs(rate);
-+               if(wasRight && this.m_xSpeed < 0 || !wasRight && this.m_xSpeed > 0)
-+               {
-+                  this.m_xSpeed = 0;
-+               }
-+            }
-+            if(Utils.fastAbs(this.m_xSpeed) < 0.5)
-+            {
-+               this.m_xSpeed = 0;
-+            }
-+         }
-+         else
-+         {
-+            if(rate >= 0)
-+            {
-+               correctRate = this.m_currentPlatform != null && this.m_currentPlatform.decel_friction != 1 ? this.m_currentPlatform.decel_friction * rate : rate;
-+               this.m_xSpeed = this.m_xSpeed < 0 ? -Math.abs(-this.m_xSpeed * correctRate) : this.m_xSpeed * correctRate;
-+            }
-+            else
-+            {
-+               if(this.m_currentPlatform != null)
-+               {
-+                  rate *= this.m_currentPlatform.decel_friction;
-+               }
-+               else if(SpecialMode.modeEnabled(this.STAGEDATA.GameRef.LevelData.specialModes,SpecialMode.SSF1))
-+               {
-+                  rate *= 0.6;
-+               }
-+               wasRight2 = this.m_xSpeed > 0;
-+               this.m_xSpeed -= this.m_xSpeed > 0 ? Utils.fastAbs(rate) : -Utils.fastAbs(rate);
-+               if(wasRight2 && this.m_xSpeed < 0 || !wasRight2 && this.m_xSpeed > 0)
-+               {
-+                  this.m_xSpeed = 0;
-+               }
-+            }
-+            if(Utils.fastAbs(this.m_xSpeed) < 0.5)
-+            {
-+               this.m_xSpeed = 0;
-+            }
-+         }
-+         if(Utils.fastAbs(this.m_xSpeed) < 0.5)
-+         {
-+            this.m_xSpeed = 0;
-+         }
-+      }
-+      
-+      public function decel_air(rate:Number) : void
-+      {
-+         var wasUp:Boolean = false;
-+         var wasUp2:Boolean = false;
-+         if(this.m_ySpeed == 0)
-+         {
-+            return;
-+         }
-+         if(!this.m_collision.ground)
-+         {
-+            if(rate >= 0)
-+            {
-+               this.m_ySpeed *= rate;
-+            }
-+            else
-+            {
-+               wasUp = this.m_ySpeed < 0;
-+               this.m_ySpeed -= this.m_ySpeed > 0 ? Utils.fastAbs(rate) : -Utils.fastAbs(rate);
-+               if(wasUp && this.m_ySpeed > 0 || !wasUp && this.m_ySpeed < 0)
-+               {
-+                  this.m_ySpeed = 0;
-+               }
-+            }
-+            if(Utils.fastAbs(this.m_ySpeed) < 0.5)
-+            {
-+               this.m_ySpeed = 0;
-+            }
-+         }
-+         else if(this.m_ySpeed > 0)
-+         {
-+            this.m_ySpeed = 0;
-+         }
-+         else
-+         {
-+            if(rate >= 0)
-+            {
-+               this.m_ySpeed *= this.m_ySpeed != 0 ? (this.m_currentPlatform != null && this.m_currentPlatform.decel_friction != 1 ? this.m_currentPlatform.decel_friction * rate : rate) : 0;
-+            }
-+            else
-+            {
-+               if(this.m_currentPlatform != null)
-+               {
-+                  rate *= this.m_currentPlatform.decel_friction;
-+               }
-+               wasUp2 = this.m_ySpeed < 0;
-+               this.m_ySpeed -= this.m_ySpeed > 0 ? Utils.fastAbs(rate) : -Utils.fastAbs(rate);
-+               if(wasUp2 && this.m_ySpeed < 0 || !wasUp2 && this.m_ySpeed > 0)
-+               {
-+                  this.m_ySpeed = 0;
-+               }
-+            }
-+            if(Utils.fastAbs(this.m_ySpeed) < 0.5)
-+            {
-+               this.m_ySpeed = 0;
-+            }
-+         }
-+         if(Utils.fastAbs(this.m_ySpeed) < 0.5)
-+         {
-+            this.m_ySpeed = 0;
-+         }
-+      }
-+      
-+      public function netXSpeed(ignoreNormal:Boolean = false, ignoreKnockback:Boolean = false) : Number
-+      {
-+         var xspeed:Number = 0;
-+         if(!ignoreNormal)
-+         {
-+            xspeed += this.m_xSpeed;
-+         }
-+         if(!ignoreKnockback)
-+         {
-+            xspeed += this.m_xKnockback;
-+         }
-+         return xspeed;
-+      }
-+      
-+      public function netYSpeed(ignoreNormal:Boolean = false, ignoreKnockback:Boolean = false) : Number
-+      {
-+         var yspeed:Number = 0;
-+         if(!ignoreNormal)
-+         {
-+            yspeed += this.m_ySpeed;
-+         }
-+         if(!ignoreKnockback)
-+         {
-+            yspeed += this.m_yKnockback;
-+         }
-+         return yspeed;
-+      }
-+      
-+      public function netSpeed(ignoreNormal:Boolean = false, ignoreKnockback:Boolean = false) : Number
-+      {
-+         return Utils.getDistance(new Point(),new Point(this.netXSpeed(ignoreNormal,ignoreKnockback),this.netYSpeed(ignoreNormal,ignoreKnockback)));
-+      }
-+      
-+      protected function applyGroundInfluence() : void
-+      {
-+         if(Boolean(this.m_currentPlatform && this.m_currentPlatform.x_influence && !this.m_attack.IgnorePlatformInfluence) && Boolean(!this.STAGEDATA.FSCutscene) && this.STAGEDATA.FSCutins <= 0)
-+         {
-+            this.m_attemptToMove(this.m_currentPlatform.x_influence,0);
-+         }
-+      }
-+      
-+      protected function checkPlatformBounce() : void
-+      {
-+      }
-+      
-+      protected function validateBypass(attackObj:AttackDamage) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function validateOnlyAffects(attackObj:AttackDamage) : Boolean
-+      {
-+         if(attackObj.OnlyAffectsAir && this.m_collision.ground)
-+         {
-+            return false;
-+         }
-+         if(attackObj.OnlyAffectsGround && !this.m_collision.ground)
-+         {
-+            return false;
-+         }
-+         if(attackObj.OnlyAffectsFall && !(!this.m_collision.ground && this.netYSpeed() >= 0))
-+         {
-+            return false;
-+         }
-+         return true;
-+      }
-+      
-+      public function checkUnhittableTeamHit(attackObj:AttackDamage) : Boolean
-+      {
-+         return !attackObj.HurtSelf && !this.m_baseStats.HurtByTeam && this.m_team_id == attackObj.TeamID && this.m_team_id > 0 && !this.STAGEDATA.TeamDamage;
-+      }
-+      
-+      public function checkUnhittableSelfHit(attackObj:AttackDamage) : Boolean
-+      {
-+         return !attackObj.HurtSelf && !this.m_baseStats.HurtByOwner && (attackObj.PlayerID == this.m_player_id && this.m_player_id > 0 || attackObj.Owner is Projectile && Projectile(attackObj.Owner).getOwner() === this && Projectile(attackObj.Owner).WasReversed != true);
-+      }
-+      
-+      public function validateHit(attackObj:AttackDamage, ignoreInvincible:Boolean = false, ignoreIntangible:Boolean = false) : Boolean
-+      {
-+         if(!attackObj || !this.m_baseStats.CanReceiveHits || !this.validateBypass(attackObj) || !this.validateOnlyAffects(attackObj) || this.checkUnhittableSelfHit(attackObj) || this.checkUnhittableTeamHit(attackObj) || !ignoreInvincible && this.isInvincible() || !ignoreIntangible && this.isIntangible() || this.attackIDArrayContains(attackObj.AttackID))
-+         {
-+            return false;
-+         }
-+         if(this is Character && attackObj.Damage === 0 && !attackObj.ReverseCharacter && (attackObj.ReverseItem || attackObj.ReverseProjectile) || this is Item && attackObj.Damage === 0 && !attackObj.ReverseItem && (attackObj.ReverseCharacter || attackObj.ReverseProjectile) || this is Projectile && attackObj.Damage === 0 && !attackObj.ReverseProjectile && (attackObj.ReverseCharacter || attackObj.ReverseItem))
-+         {
-+            return false;
-+         }
-+         return true;
-+      }
-+      
-+      public function removeSelfPlatform() : void
-+      {
-+         var index:int = 0;
-+         if(Boolean(this.m_selfPlatform))
-+         {
-+            this.m_selfPlatform.SpriteOwner = null;
-+            index = this.STAGEDATA.Terrains.indexOf(this.m_selfPlatform);
-+            if(index >= 0)
-+            {
-+               this.STAGEDATA.Terrains.splice(index,1);
-+            }
-+            index = this.STAGEDATA.Platforms.indexOf(this.m_selfPlatform);
-+            if(index >= 0)
-+            {
-+               this.STAGEDATA.Platforms.splice(index,1);
-+            }
-+            index = this.STAGEDATA.MovingPlatforms.indexOf(this.m_selfPlatform);
-+            if(index >= 0)
-+            {
-+               this.STAGEDATA.MovingPlatforms.splice(index,1);
-+            }
-+            if(Boolean(this.m_selfPlatform) && Boolean(this.m_selfPlatform.Container.parent))
-+            {
-+               this.m_selfPlatform.Container.parent.removeChild(this.m_selfPlatform.Container);
-+            }
-+         }
-+      }
-+      
-+      public function attachToGround() : Boolean
-+      {
-+         var i:int = 0;
-+         var movedDistance:Number = NaN;
-+         if(!this.m_currentPlatform)
-+         {
-+            return false;
-+         }
-+         var result:Boolean = true;
-+         var j:Number = 0;
-+         var oldY:Number = this.m_sprite.y;
-+         i = this.m_sprite.y + 20;
-+         while(this.m_sprite.y < i && !this.testGroundWithCoord(this.m_sprite.x,this.m_sprite.y))
-+         {
-+            ++this.m_sprite.y;
-+         }
-+         if(!this.testGroundWithCoord(this.m_sprite.x,this.m_sprite.y))
-+         {
-+            this.m_sprite.y = i - 20;
-+         }
-+         if(this.m_currentPlatform != null && this.netYSpeed() >= 0)
-+         {
-+            j = 0;
-+            if(this.m_currentPlatform.fallthrough != true && !this.m_currentPlatform.shouldIgnore(this))
-+            {
-+               while(Boolean(this.testGroundWithCoord(this.m_sprite.x,this.m_sprite.y)) && j < 150)
-+               {
-+                  this.m_sprite.y -= 0.5;
-+                  j += 0.5;
-+               }
-+            }
-+            movedDistance = Utils.fastAbs(this.m_currentPlatform.Y - this.m_currentPlatform.PreviousY);
-+            if(j >= (this.STAGEDATA.Terrains.indexOf(this.m_currentPlatform) >= 0 ? 40 + movedDistance : 10))
-+            {
-+               this.m_sprite.y += j - 0.5;
-+               result = false;
-+            }
-+         }
-+         else
-+         {
-+            result = false;
-+         }
-+         if(Boolean(this.STAGEDATA.testGroundWithCoord(this.m_sprite.x,this.m_sprite.y,{
-+            "platforms":false,
-+            "ignoreList":[this.m_currentPlatform]
-+         })))
-+         {
-+            this.m_sprite.y = oldY;
-+         }
-+         return result;
-+      }
-+      
-+      protected function calcGroundAngle() : Number
-+      {
-+         var i:int = 0;
-+         var y_pos:Number = NaN;
-+         var x1:Number = NaN;
-+         var x2:Number = NaN;
-+         var y1:Number = NaN;
-+         var y2:Number = NaN;
-+         var angle:Number = 0;
-+         var diff:Number = 0;
-+         if(this.m_currentPlatform != null)
-+         {
-+            i = 0;
-+            y_pos = this.m_sprite.y;
-+            x1 = 0;
-+            x2 = 0;
-+            y1 = 0;
-+            y2 = 0;
-+            while(this.testCoordCollision(this.m_sprite.x - 5,y_pos) && diff > -20)
-+            {
-+               y_pos -= 1 / 4;
-+               diff -= 1 / 4;
-+            }
-+            if(diff <= -20)
-+            {
-+               y_pos = this.m_sprite.y;
-+               diff = 0;
-+            }
-+            i = this.m_sprite.y + 20;
-+            while(y_pos < i && !this.testCoordCollision(this.m_sprite.x - 5,y_pos - 2))
-+            {
-+               y_pos++;
-+            }
-+            if(y_pos < i && this.testCoordCollision(this.m_sprite.x - 5,y_pos))
-+            {
-+               x1 = this.m_sprite.x - 5;
-+               y1 = y_pos;
-+               y_pos = this.m_sprite.y;
-+               while(this.testCoordCollision(this.m_sprite.x + 5,y_pos) && diff > -20)
-+               {
-+                  y_pos -= 1 / 4;
-+                  diff -= 1 / 4;
-+               }
-+               if(diff <= -20)
-+               {
-+                  y_pos = this.m_sprite.y;
-+                  diff = 0;
-+               }
-+               i = this.m_sprite.y + 20;
-+               while(y_pos < i && !this.testCoordCollision(this.m_sprite.x + 5,y_pos - 2))
-+               {
-+                  y_pos++;
-+               }
-+               if(y_pos < i && this.testCoordCollision(this.m_sprite.x + 5,y_pos))
-+               {
-+                  x2 = this.m_sprite.x + 5;
-+                  y2 = y_pos;
-+                  angle = y2 > y1 ? Math.tan(Utils.fastAbs(y1 - y2) / Utils.fastAbs(x1 - x2)) / (Math.PI / 180) : -Math.tan(Utils.fastAbs(y1 - y2) / Utils.fastAbs(x1 - x2)) / (Math.PI / 180);
-+               }
-+            }
-+         }
-+         if(angle > 45)
-+         {
-+            angle = 45;
-+         }
-+         else if(angle < -45)
-+         {
-+            angle = -45;
-+         }
-+         return angle;
-+      }
-+      
-+      protected function attachToGroundTest(xpos:Number, ypos:Number) : Boolean
-+      {
-+         var origX:Number = this.m_sprite.x;
-+         var origY:Number = this.m_sprite.y;
-+         this.m_sprite.x = xpos;
-+         this.m_sprite.y = ypos;
-+         var result:Boolean = this.attachToGround();
-+         this.m_sprite.x = origX;
-+         this.m_sprite.y = origY;
-+         return result;
-+      }
-+      
-+      public function willFallOffRange(x_loc:Number, y_loc:Number, range:int = 5, angleTolerance:int = 85) : Boolean
-+      {
-+         var angle:Number = NaN;
-+         angleTolerance = 90 - angleTolerance;
-+         for(var i:int = -range; i < range; i++)
-+         {
-+            if(Boolean(this.testGroundWithCoord(x_loc,y_loc + i)))
-+            {
-+               angle = Utils.getAngleBetween(new Point(this.m_sprite.x,this.m_sprite.y),new Point(x_loc,y_loc + i));
-+               if(!(angle >= 90 - angleTolerance && angle <= 90 + angleTolerance || angle >= 270 - angleTolerance && angle <= 270 + angleTolerance))
-+               {
-+                  return false;
-+               }
-+            }
-+         }
-+         return true;
-+      }
-+      
-+      protected function testCoordCollision(x_pos:Number, y_pos:Number) : Boolean
-+      {
-+         if(this.m_currentPlatform != null && this.m_currentPlatform.hitTestPoint(x_pos,y_pos + 1,true) && this.m_currentPlatform.fallthrough != true && !this.m_currentPlatform.shouldIgnore(this) && !(this.OnPlatform && this.netYSpeed() < 0))
-+         {
-+            return true;
-+         }
-+         return false;
-+      }
-+      
-+      protected function testAbsCoordCollision(x_pos:Number, y_pos:Number) : Boolean
-+      {
-+         if(this.m_currentPlatform != null && this.m_currentPlatform.hitTestPoint(x_pos,y_pos + 1,true) && this.m_currentPlatform.fallthrough != true && !this.m_currentPlatform.shouldIgnore(this) && !(this.OnPlatform && this.netYSpeed() < 0))
-+         {
-+            return true;
-+         }
-+         return false;
-+      }
-+      
+## public function testGroundWithCoord(_:Number, _:Number) : Platform
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 3050 0 da39a3ee5e6b4b0d 1
 +      // FAST_GROUND_COORD
-+      public function testGroundWithCoord(xpos:Number, ypos:Number) : Platform
-+      {
-+         var i:int = 0;
+@@ 3052 1 d773755da34f81af 0
+@@ 3054 2 3df4c89af9bc1a47 3
 +         var p:Platform = null;
 +         var nT:int = this.m_terrains.length;
 +         for(i = 0; i < nT; i++)
-+         {
+@@ 3057 1 1f9a1d1e00600adf 6
 +            p = this.m_terrains[i];
 +            if(!p.fallthrough && this.m_selfPlatform != p && !p.shouldIgnore(this) && p.hitTestPoint(xpos,ypos,true))
-+            {
+=393
 +               var tmpGround:Platform = this.testPlatformWithCoord(xpos,ypos);
 +               return tmpGround != null ? tmpGround : p;
-+            }
-+         }
+=395
+@@ 3059 1 04c99eb63ea029b6 1
 +         if(this.netYSpeed() >= 0)
-+         {
+@@ 3061 2 2631e3e6e0e11bff 2
 +            var nP:int = this.m_platforms.length;
 +            for(i = 0; i < nP; i++)
-+            {
+@@ 3064 1 0159e2f8907d844e 5
 +               p = this.m_platforms[i];
 +               if(!p.fallthrough && this.m_selfPlatform != p && !p.shouldIgnore(this) && p.hitTestPoint(xpos,ypos,true))
-+               {
+=432
 +                  return p;
-+               }
-+            }
-+         }
-+         return null;
-+      }
-+      
+=443
+@@ 3066 10 6fd6100820782ad4 0
+## public function testTerrainWithCoord(_:Number, _:Number) : Platform
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 3080 0 da39a3ee5e6b4b0d 1
 +      // FAST_TERRAIN_COORD
-+      public function testTerrainWithCoord(xpos:Number, ypos:Number) : Platform
-+      {
+@@ 3082 3 7d8d2a2323e105e4 2
 +         var n:int = this.m_terrains.length;
 +         for(var i:int = 0; i < n; i++)
-+         {
+@@ 3086 5 2f5522b8620df35e 5
 +            var p:Platform = this.m_terrains[i];
 +            if(!p.fallthrough && this.m_selfPlatform != p && !p.shouldIgnore(this) && p.hitTestPoint(xpos,ypos,true))
-+            {
+=393
 +               return p;
-+            }
-+         }
-+         return null;
-+      }
-+      
-+      public function testPlatformWithCoord(xpos:Number, ypos:Number) : Platform
-+      {
+=395
+## public function testPlatformWithCoord(_:Number, _:Number) : Platform
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 3097 3 286790d565509449 3
 +         if(this.netYSpeed() < 0) { return null; }
 +         var n:int = this.m_platforms.length;
 +         for(var i:int = 0; i < n; i++)
-+         {
+@@ 3101 5 0c1d2731cab0b93e 5
 +            var p:Platform = this.m_platforms[i];
 +            if(!p.fallthrough && this.m_selfPlatform != p && !p.shouldIgnore(this) && p.hitTestPoint(xpos,ypos,true))
-+            {
+=393
 +               return p;
-+            }
-+         }
-+         return null;
-+      }
-+      
-+      protected function testAbsCoordinates(xpos:Number, ypos:Number) : Boolean
-+      {
+=395
+## protected function testAbsCoordinates(_:Number, _:Number) : Boolean
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 3112 3 7d8d2a2323e105e4 2
 +         var n:int = this.m_terrains.length;
 +         for(var i:int = 0; i < n; i++)
-+         {
+@@ 3116 5 5efd4f9e71262b09 5
 +            var p:Platform = this.m_terrains[i];
 +            if(!p.fallthrough && this.m_selfPlatform != p && !p.shouldIgnore(this) && p.hitTestPoint(xpos,ypos,true))
-+            {
-+               return true;
-+            }
-+         }
-+         return false;
-+      }
-+      
-+      public function testCoordinates(xpos:Number, ypos:Number) : Platform
-+      {
+=393
+=2455
+=395
+## public function testCoordinates(_:Number, _:Number) : Platform
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 3127 3 22a772f6bd47df70 2
 +         var n:int = this.m_terrains.length;
 +         for(var i:int = 0; i < n; i++)
-+         {
+@@ 3131 14 927ae89745c6e008 5
 +            var p:Platform = this.m_terrains[i];
 +            if(this.m_selfPlatform != p && p.hitTestPoint(xpos,ypos,true))
-+            {
+=393
 +               return p;
-+            }
-+         }
-+         return null;
-+      }
-+      
-+      public function checkLinearPath(b:InteractiveSprite) : Boolean
-+      {
-+         return this.checkLinearPathBetweenPoints(new Point(this.X,this.Y),new Point(b.X,b.Y));
-+      }
-+      
-+      public function checkLinearPathBetweenPoints(p1:Point, p2:Point, terrainOnly:Boolean = true, currentPlatform:Platform = null) : Boolean
-+      {
-+         return this.getPlatformBetweenPoints(p1,p2,terrainOnly,currentPlatform) == null;
-+      }
-+      
-+      public function getPlatformBetweenPoints(p1:Point, p2:Point, terrainOnly:Boolean = true, currentPlatform:Platform = null) : Platform
-+      {
-+         var startX:Number = p1.x;
-+         var startY:Number = p1.y;
-+         var currentX:Number = p1.x;
-+         var currentY:Number = p1.y;
-+         var xDis:Number = p2.x - p1.x;
-+         var yDis:Number = p2.y - p1.y;
-+         var repeats:Number = (Math.abs(xDis) + Math.abs(yDis)) / 10;
-+         var ground:Platform = currentPlatform;
-+         if(repeats < 1)
-+         {
-+            repeats = 1;
-+         }
-+         for(var i:int = 0; i < Math.floor(repeats); i++)
-+         {
-+            if(Boolean(currentPlatform) && Boolean(currentPlatform.hitTestPoint(currentX + xDis / repeats,currentY + yDis / repeats)) || Boolean(terrainOnly && currentPlatform == null) && (Boolean(ground = this.testTerrainWithCoord(currentX + xDis / repeats,currentY + yDis / repeats))) || Boolean(!terrainOnly && currentPlatform == null) && (Boolean(ground = this.testGroundWithCoord(currentX + xDis / repeats,currentY + yDis / repeats))))
-+            {
-+               return ground;
-+            }
-+            currentX += xDis / repeats;
-+            currentY += yDis / repeats;
-+         }
-+         return null;
-+      }
-+      
-+      protected function pushOutOfGround() : void
-+      {
-+         var max:int = 50;
-+         var i:int = 0;
-+         while(i < max && Boolean(this.testTerrainWithCoord(this.m_sprite.x,this.m_sprite.y)))
-+         {
-+            --this.m_sprite.y;
-+            i++;
-+         }
-+         if(i >= max)
-+         {
-+            this.m_sprite.y += i;
-+         }
-+      }
-+      
-+      protected function m_groundCollisionTest() : void
-+      {
-+         var wasHittingGround:Boolean = this.m_collision.ground;
-+         if(this.m_collision.ground && !this.m_ySpeed < 0)
-+         {
-+            this.attachToGround();
-+         }
-+         var onGround:Boolean = (this.m_currentPlatform = this.testGroundWithCoord(this.m_sprite.x,this.m_sprite.y + 1)) != null;
-+         this.m_collision.ground = onGround;
-+         if(this.m_collision.ground)
-+         {
-+            this.attachToGround();
-+         }
-+         if(this.m_collision.ground)
-+         {
-+            this.attachToGround();
-+         }
-+         if(this.m_collision.ground && !wasHittingGround)
-+         {
-+            this.m_ySpeed = 0;
-+            this.m_eventManager.dispatchEvent(new SSF2Event(SSF2Event.GROUND_TOUCH,{"caller":this.APIInstance.instance}));
-+         }
-+         else if(!this.m_collision.ground && wasHittingGround)
-+         {
-+            this.m_eventManager.dispatchEvent(new SSF2Event(SSF2Event.GROUND_LEAVE,{"caller":this.APIInstance.instance}));
-+         }
-+      }
-+      
-+      public function m_attemptToMove(xSpeed:Number, ySpeed:Number) : void
-+      {
-+         var i:int = 0;
-+         var origLocation:Point = null;
-+         var hitGround:Platform = null;
-+         var hasHit:Boolean = false;
-+         var angle:Number = NaN;
-+         var divisions:int = 0;
-+         var triggeredWallHit:Boolean = false;
-+         if(!(xSpeed == 0 && ySpeed == 0))
-+         {
-+            i = 0;
-+            this.m_collision.leftSide = xSpeed < 0 && this.m_collision.ground && Boolean(this.testTerrainWithCoord(this.m_sprite.x + xSpeed - this.m_baseStats.KneeXOffset,this.m_sprite.y + ySpeed + this.m_baseStats.KneeYOffset));
-+            this.m_collision.rightSide = xSpeed > 0 && this.m_collision.ground && Boolean(this.testTerrainWithCoord(this.m_sprite.x + xSpeed + this.m_baseStats.KneeXOffset,this.m_sprite.y + ySpeed + this.m_baseStats.KneeYOffset));
-+            if(!this.m_collision.ground)
-+            {
-+               origLocation = this.__attemptToMovePointCache;
-+               origLocation.copyFrom(this.Location);
-+               hitGround = this.moveSprite(xSpeed,ySpeed,xSpeed === 0 && ySpeed >= 20 ? 10 : 5);
-+               hasHit = hitGround != null;
+=395
+## public function getPlatformBetweenPoints(_:Point, _:Point, _:Boolean = true, _:Platform = null) : Platform
+## why: TODO
+@@ 3175 1 c82085bc9401fc2c 1
++            if(Boolean(currentPlatform) && Boolean(currentPlatform.hitTestPoint(currentX + xDis / repeats,currentY + yDis / repeats,true)) || Boolean(terrainOnly && currentPlatform == null) && (Boolean(ground = this.testTerrainWithCoord(currentX + xDis / repeats,currentY + yDis / repeats))) || Boolean(!terrainOnly && currentPlatform == null) && (Boolean(ground = this.testGroundWithCoord(currentX + xDis / repeats,currentY + yDis / repeats))))
+## public function m_attemptToMove(_:Number, _:Number) : void
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 3248 1 218e14c8f12f83d3 1
 +               angle = hasHit ? Utils.getAngleBetween(origLocation,this.Location) : 0;
-+               if(hasHit && !(angle >= 225 && angle <= 315) && !(this.m_sprite.x == origLocation.x && this.m_sprite.y == origLocation.y))
-+               {
-+                  this.m_eventManager.dispatchEvent(new SSF2Event(SSF2Event.HIT_WALL,{
-+                     "caller":this.APIInstance.instance,
-+                     "left":angle < 225 && angle > 135,
-+                     "right":angle < 45 && angle >= 0 || angle <= 360 && angle > 315,
-+                     "top":angle >= 45 && angle >= 135
-+                  }));
-+               }
-+               if(this.m_collision.rightSide && xSpeed > 0 || this.m_collision.leftSide && xSpeed < 0)
-+               {
-+                  this.m_sprite.x = origLocation.x;
-+               }
-+               if(hasHit && ySpeed >= 0)
-+               {
-+                  this.m_groundCollisionTest();
-+               }
-+            }
-+            else
-+            {
-+               divisions = Utils.fastAbs(xSpeed) >= 10 || Utils.fastAbs(ySpeed) >= 10 ? 10 : 1;
-+               triggeredWallHit = false;
-+               xSpeed /= divisions;
-+               ySpeed /= divisions;
-+               for(i = 0; i < divisions; i++)
-+               {
-+                  this.m_collision.leftSide = xSpeed < 0 && this.m_collision.ground && Boolean(this.testTerrainWithCoord(this.m_sprite.x + xSpeed - this.m_width / 2,this.m_sprite.y + ySpeed - 35));
-+                  this.m_collision.rightSide = xSpeed > 0 && this.m_collision.ground && Boolean(this.testTerrainWithCoord(this.m_sprite.x + xSpeed + this.m_width / 2,this.m_sprite.y + ySpeed - 35));
-+                  if(!triggeredWallHit && xSpeed != 0 && (this.m_collision.rightSide || this.m_collision.leftSide))
-+                  {
-+                     triggeredWallHit = true;
-+                     this.m_eventManager.dispatchEvent(new SSF2Event(SSF2Event.HIT_WALL,{
-+                        "caller":this.APIInstance.instance,
-+                        "left":this.m_collision.leftSide,
-+                        "right":this.m_collision.rightSide,
-+                        "top":false
-+                     }));
-+                  }
-+                  if(ySpeed < 0)
-+                  {
-+                     this.m_sprite.y += ySpeed;
-+                  }
-+                  this.m_sprite.x += !(this.m_collision.rightSide && xSpeed > 0 || this.m_collision.leftSide && xSpeed < 0) ? xSpeed : 0;
-+                  if(ySpeed > 0 && !this.testTerrainWithCoord(this.m_sprite.x,this.m_sprite.y + ySpeed))
-+                  {
-+                     this.m_sprite.y += ySpeed;
-+                  }
-+                  if(!this.m_collision.leftSide && !this.m_collision.rightSide)
-+                  {
-+                     this.attachToGround();
-+                  }
-+                  if((Utils.fastAbs(xSpeed) > 10 || Utils.fastAbs(ySpeed) > 10) && this.runExtraHitTests(0,0))
-+                  {
-+                     break;
-+                  }
-+               }
-+            }
-+         }
-+      }
-+      
-+      public function safeMove(xSpeed:Number, ySpeed:Number) : Boolean
-+      {
-+         return this.moveSprite(xSpeed,ySpeed) != null;
-+      }
-+      
-+      protected function moveSprite(xSpeed:Number, ySpeed:Number, repeats:int = 5) : Platform
-+      {
-+         this.m_hitPlatform = null;
-+         var i:int = 0;
-+         var j:int = 0;
-+         var absX:Number = Utils.fastAbs(xSpeed);
-+         var absY:Number = Utils.fastAbs(ySpeed);
-+         var ground:Platform = null;
-+         var origRepeats:int = repeats;
-+         if(repeats == 0 || xSpeed == 0 && ySpeed == 0)
-+         {
-+            return ground;
-+         }
-+         if(absX > absY)
-+         {
-+            repeats = Math.max(repeats,absX / repeats);
-+         }
-+         else
-+         {
-+            repeats = Math.max(repeats,absY / repeats);
-+         }
-+         var origX:Number = this.m_sprite.x;
-+         var origY:Number = this.m_sprite.y;
-+         var currentX:Number = origX;
-+         var currentY:Number = origY;
-+         var Xoffset:Number = 0;
-+         var Yoffset:Number = 0;
-+         if(xSpeed > 0)
-+         {
-+            Xoffset = -this.m_width * this.m_sizeRatio / 2;
-+            currentX += this.m_width * this.m_sizeRatio / 2;
-+         }
-+         else if(xSpeed < 0)
-+         {
-+            Xoffset = this.m_width * this.m_sizeRatio / 2;
-+            currentX -= this.m_width * this.m_sizeRatio / 2;
-+         }
-+         if(ySpeed == 0)
-+         {
-+            Yoffset = this.m_height * this.m_sizeRatio / 2;
-+            currentY -= this.m_height * this.m_sizeRatio / 2;
-+         }
-+         else if(ySpeed < 0)
-+         {
-+            Yoffset = this.m_height * this.m_sizeRatio;
-+            currentY -= this.m_height * this.m_sizeRatio;
-+         }
+## protected function moveSprite(_:Number, _:Number, _:int = 5) : Platform
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 3361 0 da39a3ee5e6b4b0d 23
 +         // FAST_OPEN_SPACE_MOVE: if endpoint (and midpoint) are clear, skip 10-step raymarch!
 +         if(absX <= 10 && absY <= 10)
-+         {
+=238
 +            var _endG:Platform = this.testGroundWithCoord(currentX + xSpeed, currentY + ySpeed);
 +            if(_endG == null || ((ySpeed <= 0) && this.STAGEDATA.Platforms.indexOf(_endG) >= 0))
-+            {
+=393
 +               var _midClear:Boolean = true;
 +               if(absX > 5 || absY > 5)
-+               {
+=432
 +                  var _midG:Platform = this.testGroundWithCoord(currentX + xSpeed * 0.5, currentY + ySpeed * 0.5);
 +                  if(_midG != null && !((ySpeed <= 0) && this.STAGEDATA.Platforms.indexOf(_midG) >= 0)) { _midClear = false; }
-+               }
+=443
 +               if(_midClear && !this.testTerrainWithCoord(origX + xSpeed, origY + ySpeed))
-+               {
+=432
 +                  this.m_sprite.x = origX + xSpeed;
 +                  this.m_sprite.y = origY + ySpeed;
 +                  this.m_collisionPoint.x = currentX + xSpeed - Xoffset;
 +                  this.m_collisionPoint.y = currentY + ySpeed - Yoffset;
 +                  this.m_hitPlatform = null;
 +                  return null;
-+               }
-+            }
-+         }
-+         var divXSpeed:Number = xSpeed / repeats;
-+         var divYSpeed:Number = ySpeed / repeats;
-+         var collisionFound:Boolean = false;
-+         for(i = 0; i < repeats - 1; i++)
-+         {
-+            ground = this.testGroundWithCoord(currentX + divXSpeed,currentY + divYSpeed);
-+            if(Boolean(ground))
-+            {
-+               if(!((ySpeed < 0 || ySpeed == 0) && this.STAGEDATA.Platforms.indexOf(ground) >= 0))
-+               {
-+                  break;
-+               }
-+               ground = null;
-+            }
-+            else
-+            {
-+               if(absX > 10 || absY > 10)
-+               {
-+                  if(this.runExtraHitTests(currentX + Xoffset - origX,currentY + Yoffset - origY))
-+                  {
-+                     return null;
-+                  }
-+               }
-+               currentX += divXSpeed;
-+               currentY += divYSpeed;
-+            }
-+         }
-+         repeats = origRepeats;
-+         divXSpeed /= repeats;
-+         divYSpeed /= repeats;
-+         collisionFound = false;
-+         i = 0;
-+         while(i < repeats && !collisionFound)
-+         {
-+            ground = this.testGroundWithCoord(currentX + divXSpeed,currentY + divYSpeed);
-+            if(Boolean(ground))
-+            {
-+               if(!((ySpeed < 0 || ySpeed == 0) && this.STAGEDATA.Platforms.indexOf(ground) >= 0))
-+               {
-+                  break;
-+               }
-+               ground = null;
-+            }
-+            else
-+            {
-+               if(absX > 10 || absY > 10)
-+               {
-+                  if(this.runExtraHitTests(currentX + Xoffset - origX,currentY + Yoffset - origY))
-+                  {
-+                     return null;
-+                  }
-+               }
-+               currentX += divXSpeed;
-+               currentY += divYSpeed;
-+            }
-+            i++;
-+         }
-+         if(ground == null && !this.testTerrainWithCoord(origX + xSpeed,origY + ySpeed))
-+         {
-+            this.m_sprite.x = origX + xSpeed;
-+            this.m_sprite.y = origY + ySpeed;
-+         }
-+         else
-+         {
-+            this.m_sprite.x = currentX + Xoffset;
-+            this.m_sprite.y = currentY + Yoffset;
-+         }
-+         this.m_collisionPoint.x = currentX - Xoffset;
-+         this.m_collisionPoint.y = currentY - Yoffset;
-+         this.m_hitPlatform = ground;
-+         return ground;
-+      }
-+      
-+      protected function getCollisionQuadrants(angle:Number) : Object
-+      {
-+         return {
-+            "left":angle < 225 && angle > 135,
-+            "right":angle < 45 && angle >= 0 || angle <= 360 && angle > 315,
-+            "top":angle >= 45 && angle >= 135,
-+            "bottom":angle >= 225 && angle <= 315
-+         };
-+      }
-+      
-+      public function extraHitTests(x_offset:Number, y_offset:Number, caller:InteractiveSprite = null) : Boolean
-+      {
-+         return this.m_apiInstance.extraHitTests(x_offset,y_offset,caller);
-+      }
-+      
+=443
+=395
+=240
+## public function runExtraHitTests(_:Number, _:Number) : Boolean
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 3449 0 da39a3ee5e6b4b0d 1
 +      // FAST_EXTRA_HITTESTS: skip 99% of objects whose _api has no extraHitTests!
-+      public function runExtraHitTests(x_offset:Number, y_offset:Number) : Boolean
-+      {
-+         var j:int = 0;
+@@ 3451 4 7e57d6fdc47315b5 0
+@@ 3456 0 da39a3ee5e6b4b0d 2
 +         var n:int = 0;
-+         var result:Boolean = false;
-+         var tmpPlatList:Vector.<MovingPlatform> = this.STAGEDATA.MovingPlatforms;
+=3457
+@@ 3457 2 fedadd76f8ec10d2 2
 +         n = tmpPlatList.length;
 +         for(j = 0; j < n; j++)
-+         {
+@@ 3460 1 57ef89c882f98255 2
 +            var mp:MovingPlatform = tmpPlatList[j];
 +            if(mp && mp.APIInstance && mp.APIInstance.hasExtraHitTests != 0 && mp.extraHitTests(x_offset,y_offset,this)) { result = true; }
-+         }
+@@ 3462 1 c1eb2e34521f70cb 3
 +         var pList:Vector.<Character> = this.STAGEDATA.Players;
 +         n = pList.length;
 +         for(j = 0; j < n; j++)
-+         {
+@@ 3464 5 686261bb276e9bda 2
 +            var ch:Character = pList[j];
 +            if(ch && ch.APIInstance && ch.APIInstance.hasExtraHitTests != 0 && ch.extraHitTests(x_offset,y_offset,this)) { result = true; }
-+         }
+@@ 3470 1 f9cb3db320ad9104 3
 +         var iList:Vector.<Item> = this.STAGEDATA.ItemsRef.ItemsInUse;
 +         n = iList.length;
 +         for(j = 0; j < n; j++)
-+         {
+@@ 3472 5 2827bddc4f55b360 2
 +            var it:Item = iList[j];
 +            if(it && it.APIInstance && it.APIInstance.hasExtraHitTests != 0 && it.extraHitTests(x_offset,y_offset,this)) { result = true; }
-+         }
+@@ 3478 1 bef7195fcdfd92d3 3
 +         var prList:Vector.<Projectile> = this.STAGEDATA.Projectiles;
 +         n = prList.length;
 +         for(j = 0; j < n; j++)
-+         {
+@@ 3480 5 4caee5042eeb2f9d 2
 +            var pr:Projectile = prList[j];
 +            if(pr && pr.APIInstance && pr.APIInstance.hasExtraHitTests != 0 && pr.extraHitTests(x_offset,y_offset,this)) { result = true; }
-+         }
+@@ 3486 1 4f2432101126b7f2 3
 +         var eList:Vector.<Enemy> = this.STAGEDATA.Enemies;
 +         n = eList.length;
 +         for(j = 0; j < n; j++)
-+         {
+@@ 3488 5 324040df6b234a6f 2
 +            var en:Enemy = eList[j];
 +            if(en && en.APIInstance && en.APIInstance.hasExtraHitTests != 0 && en.extraHitTests(x_offset,y_offset,this)) { result = true; }
-+         }
-+         return result;
-+      }
-+      
-+      public function checkMovingPlatforms(mc:MovingPlatform) : void
-+      {
-+         var x_difference:Number = NaN;
-+         var y_difference:Number = NaN;
-+         if(this.m_collision.ground && this.m_currentPlatform != null && this.m_currentPlatform == mc)
-+         {
-+            x_difference = mc.X - mc.PreviousX;
-+            y_difference = mc.Y - mc.PreviousY;
-+            this.safeMove(0,y_difference);
-+            this.safeMove(x_difference,0);
-+         }
-+      }
-+      
-+      public function faceLeft() : void
-+      {
-+         this.m_faceLeft();
-+      }
-+      
-+      public function faceRight() : void
-+      {
-+         this.m_faceRight();
-+      }
-+      
-+      public function isFacingRight() : Boolean
-+      {
-+         return this.m_facingForward;
-+      }
-+      
-+      public function isCloseToGround() : Boolean
-+      {
-+         return this.m_collision.ground || Boolean(this.testGroundWithCoord(this.m_sprite.x,this.m_sprite.y + 10));
-+      }
-+      
-+      public function isOnGround() : Boolean
-+      {
-+         return this.m_collision.ground;
-+      }
-+      
-+      public function getCounterAttackBoxStats() : Object
-+      {
-+         return this.m_counterAttackData;
-+      }
-+      
-+      public function flip(e:* = null) : void
-+      {
-+         if(this.m_facingForward)
-+         {
-+            this.m_faceLeft();
-+         }
-+         else
-+         {
-+            this.m_faceRight();
-+         }
-+      }
-+      
-+      public function addToCamera() : void
-+      {
-+         this.STAGEDATA.CamRef.addTarget(this.m_sprite);
-+      }
-+      
-+      public function removeFromCamera() : void
-+      {
+## public function removeFromCamera() : void
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 3559 1 4cbd625b7cbba56d 1
 +         if(this.STAGEDATA && this.STAGEDATA.CamRef && this.m_sprite) { this.STAGEDATA.CamRef.deleteTarget(this.m_sprite); }
-+      }
-+      
-+      public function resetCameraBox() : void
-+      {
-+         if(Boolean(this.m_sprite))
-+         {
-+            this.m_sprite.camOverride = null;
-+         }
-+      }
-+      
-+      public function updateCamerBox() : void
-+      {
-+         var hBox:HitBoxSprite = null;
-+         if(this.HasCamBox)
-+         {
-+            hBox = this.CurrentAnimation.getHitBoxes(this.CurrentFrameNum,HitBoxSprite.CAM)[0];
-+            if(Boolean(this.m_sprite.camOverride) && this.m_sprite.camOverride is Rectangle)
-+            {
-+               this.m_sprite.camOverride.x = hBox.x;
-+               this.m_sprite.camOverride.y = hBox.y;
-+               this.m_sprite.camOverride.width = hBox.width;
-+               this.m_sprite.camOverride.height = hBox.height;
-+            }
-+            else
-+            {
-+               this.m_sprite.camOverride = new Rectangle(hBox.x,hBox.y,hBox.width,hBox.height);
-+            }
-+         }
-+         else
-+         {
-+            if(Boolean(this.m_sprite.camOverride) && this.m_sprite.camOverride is Rectangle)
-+            {
-+               this.m_sprite.camOverride = null;
-+            }
-+            this.resetCameraBox();
-+         }
-+      }
-+      
-+      protected function m_faceRight() : void
-+      {
-+         if(this.m_delayPlayback)
-+         {
-+            this.m_delayPlayBackFacingRight = true;
-+         }
-+         else
-+         {
-+            this.m_sprite.scaleX = Math.abs(this.m_sprite.scaleX);
-+         }
-+         this.m_facingForward = true;
-+         if(Boolean(this.m_attack))
-+         {
-+            this.m_attack.IsForward = true;
-+         }
-+      }
-+      
-+      protected function m_faceLeft() : void
-+      {
-+         if(this.m_delayPlayback)
-+         {
-+            this.m_delayPlayBackFacingRight = false;
-+         }
-+         else
-+         {
-+            this.m_sprite.scaleX = -Math.abs(this.m_sprite.scaleX);
-+         }
-+         this.m_facingForward = false;
-+         if(Boolean(this.m_attack))
-+         {
-+            this.m_attack.IsForward = false;
-+         }
-+      }
-+      
-+      public function setGravity(value:Number) : void
-+      {
-+         this.m_gravity = value;
-+      }
-+      
-+      public function setCamBoxSize(width:Number, height:Number, x_offset:Number = 0, y_offset:Number = 0) : void
-+      {
-+         this.m_sprite.cam_width = width;
-+         this.m_sprite.cam_height = height;
-+         this.m_sprite.cam_x_offset = x_offset;
-+         this.m_sprite.cam_y_offset = y_offset;
-+      }
-+      
-+      public function camFocus(length:int) : void
-+      {
-+         this.CAM.addZoomFocus(this.m_sprite,length);
-+      }
-+      
-+      public function camUnfocus() : void
-+      {
-+         this.CAM.removeZoomFocus(this.m_sprite);
-+         this.CAM.deleteForcedTarget(this.m_sprite);
-+      }
-+      
-+      public function setGlobalVariable(vName:String, value:*) : void
-+      {
-+         this.m_globalVariables[vName] = value;
-+      }
-+      
-+      public function getGlobalVariable(vName:String) : *
-+      {
-+         return this.m_globalVariables[vName] == undefined ? null : this.m_globalVariables[vName];
-+      }
-+      
-+      public function getRotation() : Number
-+      {
-+         return this.m_sprite.rotation;
-+      }
-+      
-+      public function setRotation(value:Number) : void
-+      {
-+         this.m_sprite.rotation = value;
-+      }
-+      
-+      public function getWidth() : Number
-+      {
-+         return this.m_width;
-+      }
-+      
-+      public function getHeight() : Number
-+      {
-+         return this.m_height;
-+      }
-+      
-+      public function setWidth(value:Number) : void
-+      {
-+         this.m_width = value;
-+      }
-+      
-+      public function setHeight(value:Number) : void
-+      {
-+         this.m_height = value;
-+      }
-+      
-+      public function getXSpeed() : Number
-+      {
-+         return this.m_xSpeed;
-+      }
-+      
-+      public function getYSpeed() : Number
-+      {
-+         return this.m_ySpeed;
-+      }
-+      
-+      public function getX() : Number
-+      {
-+         return this.m_sprite.x;
-+      }
-+      
-+      public function setX(value:Number) : void
-+      {
-+         this.m_sprite.x = value;
-+      }
-+      
-+      public function getY() : Number
-+      {
-+         return this.m_sprite.y;
-+      }
-+      
-+      public function setY(value:Number) : void
-+      {
-+         this.m_sprite.y = value;
-+      }
-+      
-+      public function getXScale() : Number
-+      {
-+         return this.CurrentScale.x;
-+      }
-+      
-+      public function getYScale() : Number
-+      {
-+         return this.CurrentScale.y;
-+      }
-+      
-+      public function playFrame(n:String) : void
-+      {
-+         if(this.m_delayPlayback)
-+         {
-+            this.m_delayPlayBackAnimation = n;
-+            this.m_delayPlayBackFrame = null;
-+            return;
-+         }
-+         this.m_delayPlayBackAnimation = null;
-+         this.m_delayPlayBackFrame = null;
-+         if(!this.currentFrameIs(n))
-+         {
-+            this.m_currentAnimationID = n;
+## public function playFrame(_:String) : void
+## why: tryToGotoAndStop so a missing label in a mod SWF doesn't throw
+@@ 3749 1 d7616cbd96657109 1
 +            Utils.tryToGotoAndStop(this.m_sprite,n);
-+            this.refreshAttackID();
-+            this.updatePaletteSwap();
-+         }
-+      }
-+      
-+      public function stancePlayFrame(n:*) : void
-+      {
-+         if(this.m_delayPlayback)
-+         {
-+            this.m_delayPlayBackFrame = n;
-+            return;
-+         }
-+         if(this.HasStance)
-+         {
+## public function stancePlayFrame(_:*) : void
+## why: tryToGotoAndStop so a missing label in a mod SWF doesn't throw
+@@ 3764 1 bb8c053377546d42 8
 +            if(n is String)
-+            {
+=393
 +               Utils.tryToGotoAndStop(this.m_sprite.stance,String(n));
-+            }
-+            else
-+            {
+=395
+=1078
+=393
 +               Utils.tryToGotoAndStop(this.m_sprite.stance,n);
-+            }
-+            this.updatePaletteSwap();
-+         }
-+      }
-+      
-+      public function currentStanceFrameIs(s:String) : Boolean
-+      {
-+         return this.HasStance && this.m_sprite.stance.xframe != null && this.m_sprite.stance.xframe == s ? true : false;
-+      }
-+      
-+      protected function getStanceVar(varName:String, varValue:*) : Boolean
-+      {
-+         if(this.HasStance && this.m_sprite.stance[varName] != null && this.m_sprite.stance[varName] == varValue)
-+         {
-+            return true;
-+         }
-+         return false;
-+      }
-+      
-+      public function currentFrameIs(s:String) : Boolean
-+      {
-+         return this.m_sprite.xframe != null && this.m_sprite.xframe == s || this.m_sprite.xframe == null && this.m_currentAnimationID == s ? true : false;
-+      }
-+      
-+      protected function setBrightness(level:Number) : void
-+      {
-+         if(Math.abs(level) > 100)
-+         {
-+            level = level > 0 ? 100 : -100;
-+         }
-+         var priorAlpha:Number = this.m_sprite.alpha;
-+         var color:ColorTransform = new ColorTransform();
-+         color.redOffset = level * 2.55;
-+         color.greenOffset = level * 2.55;
-+         color.blueOffset = level * 2.55;
-+         this.m_sprite.transform.colorTransform = color;
-+         this.m_sprite.alpha = priorAlpha;
-+      }
-+      
-+      public function setPosition(x:Number, y:Number) : void
-+      {
-+         this.m_sprite.x = x;
-+         this.m_sprite.y = y;
-+      }
-+      
-+      protected function setTint(redMultiplier:Number, greenMultiplier:Number, blueMultiplier:Number, alphaMultiplier:Number, redOffset:Number, greenOffset:Number, blueOffset:Number, alphaOffset:Number) : void
-+      {
-+         Utils.setTint(this.m_sprite,redMultiplier,greenMultiplier,blueMultiplier,alphaMultiplier,redOffset,greenOffset,blueOffset,alphaOffset);
-+      }
-+      
-+      public function getMC() : MovieClip
-+      {
-+         return this.m_sprite;
-+      }
-+      
-+      public function getStanceMC() : MovieClip
-+      {
-+         return this.HasStance ? this.m_sprite.stance : null;
-+      }
-+      
-+      public function getScale() : Point
-+      {
-+         return this.CurrentScale;
-+      }
-+      
-+      public function setScale(x:Number, y:Number) : void
-+      {
-+         this.m_sprite.scaleX = x * this.m_sizeRatio;
-+         this.m_sprite.scaleY = y * this.m_sizeRatio;
-+      }
-+      
-+      public function getID() : int
-+      {
-+         return this.m_player_id;
-+      }
-+      
-+      public function getNearest(type:String, skipSameTeam:Boolean = true, skipOwner:Boolean = true) : InteractiveSprite
-+      {
-+         var currTarget:InteractiveSprite = null;
-+         var target:InteractiveSprite = null;
-+         var closest:Number = Number.MAX_VALUE;
-+         var dis:Number = 0;
-+         var x:int = 0;
-+         switch(type)
-+         {
-+            case "character":
-+               for(x = 0; x < this.STAGEDATA.Characters.length; x++)
-+               {
-+                  currTarget = this.STAGEDATA.Characters[x];
-+                  if(!(Boolean(currTarget && !Character(currTarget).isStandby()) && Boolean(this.m_targetInterrupt != null) && Boolean(this.m_targetInterrupt({"target":currTarget.APIInstance.instance}))))
-+                  {
-+                     if(Boolean(currTarget && currTarget != this) && Boolean(!this.STAGEDATA.Characters[x].StandBy) && !(this.m_player_id > 0 && currTarget.ID == this.m_player_id))
-+                     {
-+                        if(!(skipSameTeam && (this.m_team_id > 0 && currTarget.Team == this.m_team_id || this.m_player_id === currTarget.ID)))
-+                        {
-+                           dis = Utils.getDistanceFrom(this,currTarget);
-+                           if(dis < closest)
-+                           {
-+                              target = currTarget;
-+                              closest = dis;
-+                           }
-+                        }
-+                     }
-+                  }
-+               }
-+               break;
-+            case "player":
-+               for(x = 0; x < this.STAGEDATA.Players.length; x++)
-+               {
-+                  currTarget = this.STAGEDATA.Players[x];
-+                  if(!(this.m_targetInterrupt != null && Boolean(this.m_targetInterrupt({"target":currTarget.APIInstance.instance}))))
-+                  {
-+                     if(Boolean(currTarget) && Boolean(currTarget != this) && !(this.m_player_id > 0 && currTarget.ID == this.m_player_id))
-+                     {
-+                        if(!(skipSameTeam && (this.m_team_id > 0 && currTarget.Team == this.m_team_id) || this.m_player_id === currTarget.ID))
-+                        {
-+                           dis = Utils.getDistanceFrom(this,currTarget);
-+                           if(dis < closest)
-+                           {
-+                              target = currTarget;
-+                              closest = dis;
-+                           }
-+                        }
-+                     }
-+                  }
-+               }
-+               break;
-+            case "item":
-+               for(x = 0; x < this.STAGEDATA.ItemsRef.ItemsInUse.length; x++)
-+               {
-+                  currTarget = this.STAGEDATA.ItemsRef.ItemsInUse[x];
-+                  if(!(this.m_targetInterrupt != null && Boolean(this.m_targetInterrupt({"target":currTarget.APIInstance.instance}))))
-+                  {
-+                     if(Boolean(currTarget) && Boolean(currTarget != this) && !(this.m_player_id > 0 && currTarget.ID == this.m_player_id))
-+                     {
-+                        if(!(skipSameTeam && (this.m_team_id > 0 && currTarget.Team == this.m_team_id || this.m_player_id === currTarget.ID)) && !(skipOwner && Item(currTarget).getOwner() === this))
-+                        {
-+                           dis = Utils.getDistanceFrom(this,currTarget);
-+                           if(dis < closest)
-+                           {
-+                              target = currTarget;
-+                              closest = dis;
-+                           }
-+                        }
-+                     }
-+                  }
-+               }
-+               break;
-+            case "projectile":
-+               for(x = 0; x < this.STAGEDATA.Projectiles.length; x++)
-+               {
-+                  currTarget = this.STAGEDATA.Projectiles[x];
-+                  if(!(this.m_targetInterrupt != null && Boolean(this.m_targetInterrupt({"target":currTarget.APIInstance.instance}))))
-+                  {
-+                     if(Boolean(currTarget) && Boolean(currTarget != this) && !(this.m_player_id > 0 && currTarget.ID == this.m_player_id))
-+                     {
-+                        if(!(skipSameTeam && (this.m_team_id > 0 && currTarget.Team == this.m_team_id) || this.m_player_id === currTarget.ID) && !(skipOwner && Projectile(currTarget).getOwner() === this))
-+                        {
-+                           dis = Utils.getDistanceFrom(this,currTarget);
-+                           if(dis < closest)
-+                           {
-+                              target = currTarget;
-+                              closest = dis;
-+                           }
-+                        }
-+                     }
-+                  }
-+               }
-+               break;
-+            case "enemy":
-+               x = 0;
+=395
+## public function getNearest(_:String, _:Boolean = true, _:Boolean = true) : InteractiveSprite
+## why: unclear - removes a stray `continue;` left by the decompile
+@@ 3935 1 50085f2733e42aa6 1
 +               while(true)
-+               {
+@@ 3937 2 a899777f17de9a63 1
 +                  if(x < this.STAGEDATA.Enemies.length)
-+                  {
+@@ 3940 1 b9b699b8aadef465 2
 +                     currTarget = this.STAGEDATA.Enemies[x];
 +                     if(!(this.m_targetInterrupt != null && Boolean(this.m_targetInterrupt({"target":currTarget.APIInstance.instance}))))
-+                     {
+@@ 3942 1 14640df014c45b15 1
 +                        if(Boolean(currTarget) && Boolean(currTarget != this) && !(this.m_player_id > 0 && currTarget.ID == this.m_player_id))
-+                        {
+@@ 3944 2 d1579670bc987e87 1
 +                           if(!(skipSameTeam && (this.m_team_id > 0 && currTarget.Team == this.m_team_id || this.m_player_id === currTarget.ID)) && !(skipOwner && Enemy(currTarget).getOwner() === this))
-+                           {
+@@ 3947 2 4a61453e0ba2d697 6
 +                              dis = Number(Utils.getDistanceFrom(this,currTarget));
 +                              if(dis < closest)
 +                              {
 +                                 target = currTarget;
 +                                 closest = dis;
 +                              }
-+                           }
-+                        }
-+                     }
+@@ 3952 0 da39a3ee5e6b4b0d 1
 +                     x++;
-+                  }
-+               }
-+         }
-+         return target;
-+      }
-+      
-+      public function showHealthBoxes(show:Boolean) : void
-+      {
-+         if(show && this.STAGEDATA.GameRef.GameMode === Mode.TRAINING && this.STAGEDATA.HudRef.HudMode === 2)
-+         {
-+            return;
-+         }
-+         if(Boolean(this.m_healthBoxMC))
-+         {
-+            this.m_healthBoxMC.visible = show;
-+            this.m_healthBoxMC.damageMC_holder.visible = show;
-+            this.m_healthBoxMC.percent_mc.damage.visible = show;
-+         }
-+      }
-+      
-+      public function setVisibility(value:Boolean) : void
-+      {
-+         this.m_sprite.visible = value;
-+         this.m_shadowEffect.visible = value;
-+         this.m_reflectionEffect.visible = value;
-+      }
-+      
-+      public function unnattachFromGround() : void
-+      {
-+         var limit:Number = 0;
-+         while(limit < 30 && Boolean(this.testGroundWithCoord(this.m_sprite.x,this.m_sprite.y + 1)))
-+         {
-+            limit++;
-+            --this.m_sprite.y;
-+         }
-+         if(limit >= 30)
-+         {
-+            this.m_sprite.y += limit;
-+         }
-+         this.m_collision.ground = false;
-+         this.m_currentPlatform = null;
-+      }
-+      
-+      public function resetFade(duration:int = 15) : void
-+      {
-+         this.m_fadeTimer.reset();
-+         this.m_fadeTimer.MaxTime = duration;
-+      }
-+      
-+      public function resetKnockback() : void
-+      {
-+         this.m_xKnockback = 0;
-+         this.m_yKnockback = 0;
-+         this.resetKnockbackDecay();
-+      }
-+      
-+      public function fadeIn() : void
-+      {
-+         if(!this.m_fadeTimer.IsComplete)
-+         {
-+            this.m_fadeTimer.tick();
-+            this.setBrightness((1 - this.m_fadeTimer.CurrentTime / this.m_fadeTimer.MaxTime) * 100);
-+         }
-+      }
-+      
-+      public function fadeOut() : void
-+      {
-+         if(!this.m_fadeTimer.IsComplete)
-+         {
-+            this.m_fadeTimer.tick();
-+            this.setBrightness(this.m_fadeTimer.CurrentTime / this.m_fadeTimer.MaxTime * 100);
-+         }
-+      }
-+      
-+      public function isFading() : Boolean
-+      {
-+         return !this.m_fadeTimer.IsComplete;
-+      }
-+      
-+      public function initDelayPlayback(useHitstun:Boolean = false) : void
-+      {
-+         this.m_delayPlayback = true;
-+         this.m_delayPlayBackFacingRight = this.m_facingForward;
-+         this.m_delayPlayBackHitStun = useHitstun;
-+      }
-+      
-+      public function disableDelayPlayback() : void
-+      {
-+         this.m_delayPlayback = false;
-+         this.m_delayPlayBackAnimation = null;
-+         this.m_delayPlayBackFrame = null;
-+      }
-+      
-+      protected function handleDelayPlayback() : void
-+      {
-+         if(this.m_delayPlayback && !(this.m_delayPlayBackHitStun && this.isHitStunOrParalysis()))
-+         {
-+            this.m_delayPlayback = false;
-+            if(this.m_delayPlayBackFacingRight)
-+            {
-+               this.m_faceRight();
-+            }
-+            else
-+            {
-+               this.m_faceLeft();
-+            }
-+            if(Boolean(this.m_delayPlayBackAnimation))
-+            {
-+               this.playFrame(this.m_delayPlayBackAnimation);
-+            }
-+            if(Boolean(this.m_delayPlayBackFrame))
-+            {
-+               this.stancePlayFrame(this.m_delayPlayBackFrame);
-+            }
-+            this.m_delayPlayBackAnimation = null;
-+            this.m_delayPlayBackFrame = null;
-+         }
-+      }
-+      
-+      protected function PREPERFORM() : void
-+      {
-+         this.m_actionTimerUpdatedOnFrame = false;
-+         if(this.m_started && this.HasMC && !this.STAGEDATA.Paused && !this.isHitStunOrParalysis() && !this.m_delayPlayback)
-+         {
-+            Utils.advanceFrame(this.m_sprite);
-+            Utils.recursiveMovieClipPlay(this.m_sprite,true);
-+         }
-+         else
-+         {
-+            this.handleDelayPlayback();
-+         }
-+      }
-+      
-+      public function PERFORMALL() : void
-+      {
-+         this.PREPERFORM();
-+         this.move();
-+         this.m_forces();
-+         this.gravity();
-+         this.m_groundCollisionTest();
-+         this.updateSelfPlatform();
-+         this.updateCamerBox();
-+         this.POSTPERFORM();
-+      }
-+      
-+      protected function POSTPERFORM() : void
-+      {
-+         if(this.HasMC)
-+         {
-+            this.m_sprite.stop();
-+            Utils.recursiveMovieClipPlay(this.m_sprite,false);
-+            this.updatePaletteSwap();
-+            this.checkReflection();
-+            this.checkShadow();
-+         }
-+         this.m_started = true;
-+      }
-+      
-+      protected function checkReflection(multiplier:Number = 1) : void
-+      {
+@@ 3953 1 1825e2256abfea0a 0
+## protected function checkReflection(_:Number = 1) : void
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 4113 0 da39a3ee5e6b4b0d 9
 +         // FAST_NO_REFLECT
 +         if(!this.m_reflectionEffect || !this.STAGEDATA || !this.STAGEDATA.ReflectionsRef) { return; }
-+         var groundPoint:Point = null;
-+         var boundsRect:Rectangle = null;
-+         var outsideRect:Rectangle = null;
-+         var bmpData:BitmapData = null;
-+         var flippedH:Boolean = false;
-+         var flippedV:Boolean = false;
-+         var mat:Matrix = null;
-+         var bmp:Bitmap = null;
-+         var skewMat:Matrix = null;
-+         var actualAngle:Number = NaN;
-+         if(Boolean(this.m_baseStats.Reflection && this.m_reflectionEffect && this.STAGEDATA.ReflectionsRef && this.STAGEDATA.ReflectionsMaskRef) && Boolean(this.HasStance) && Boolean(this.STAGEDATA.getQualitySettings().shadows))
-+         {
++         // Skip expensive per-frame BitmapData.draw() glass reflections in 5+ player chaos (and on non-fighters in 3-4P)
++         var _reflChars:int = this.STAGEDATA.Characters ? this.STAGEDATA.Characters.length : 0;
++         if(_reflChars > 4 || (_reflChars > 2 && !(this is Character)))
+=238
++            this.toggleEffect(this.m_reflectionEffect,false);
+=1508
+=240
+@@ 4125 2 40cd11d682f9edb2 2
 +            groundPoint = this.STAGEDATA.getPlatformBetweenPointsAsPoint(this.Location,new Point(this.m_sprite.x,this.m_sprite.y + 120));
 +            if(Boolean(this.m_sprite) && Boolean(this.m_sprite.parent) && Boolean(groundPoint) && (groundPoint.y - this.m_sprite.y) <= 110)
-+            {
-+               while(Boolean(this.STAGEDATA.testGroundWithCoord(groundPoint.x,groundPoint.y)))
-+               {
-+                  --groundPoint.y;
-+               }
+@@ 4132 0 da39a3ee5e6b4b0d 2
 +               var _reflDist:Number = Math.max(0, groundPoint.y - this.m_sprite.y);
 +               var _reflFade:Number = Math.max(0.08, 1.0 - _reflDist / 115.0);
-+               boundsRect = this.m_sprite.getBounds(this.m_sprite);
-+               boundsRect.x *= multiplier;
-+               boundsRect.y *= multiplier;
-+               boundsRect.width *= multiplier;
-+               boundsRect.height *= multiplier;
-+               outsideRect = this.m_sprite.getBounds(this.m_sprite.parent);
-+               if(boundsRect.width > 2000 || boundsRect.height > 2000)
-+               {
-+                  return;
-+               }
-+               bmpData = new BitmapData(Math.round(boundsRect.width + 0.5),Math.round(boundsRect.height + 0.5),true,1127270);
-+               flippedH = false;
-+               flippedV = false;
-+               mat = new Matrix();
-+               mat.tx = -boundsRect.x;
-+               mat.ty = -boundsRect.y;
-+               mat.a = multiplier;
-+               mat.d = multiplier;
-+               flippedH = this.m_sprite.transform.matrix.a < 0;
-+               flippedV = this.m_sprite.transform.matrix.d < 0;
-+               bmpData.draw(this.m_sprite,mat,null,null,new Rectangle(0,0,boundsRect.width,Utils.fastAbs(boundsRect.height)),false);
-+               while(this.m_reflectionEffect.numChildren > 0)
-+               {
-+                  if(this.m_reflectionEffect.getChildAt(0) is Bitmap)
-+                  {
-+                     (this.m_reflectionEffect.getChildAt(0) as Bitmap).bitmapData.dispose();
-+                     (this.m_reflectionEffect.getChildAt(0) as Bitmap).bitmapData = null;
-+                  }
-+                  this.m_reflectionEffect.removeChild(this.m_reflectionEffect.getChildAt(0));
-+               }
-+               bmp = new Bitmap(bmpData);
-+               bmp.transform.colorTransform = new ColorTransform(1,1,1,0.75);
-+               skewMat = new Matrix();
-+               actualAngle = 0;
-+               if(flippedH)
-+               {
-+                  skewMat.a = -1;
-+               }
-+               if(flippedV)
-+               {
-+                  skewMat.d = -1;
-+               }
-+               skewMat.tx = flippedH ? -boundsRect.x : boundsRect.x;
-+               skewMat.ty = flippedV ? -boundsRect.y : boundsRect.y;
-+               bmp.transform.matrix = skewMat.clone();
-+               this.m_reflectionEffect.addChild(bmp);
-+               this.m_reflectionEffect.scaleX = this.CurrentScale.x;
-+               this.m_reflectionEffect.scaleY = -0.82 * this.CurrentScale.y;
-+               this.m_reflectionEffect.alpha = this.m_sprite.alpha * _reflFade * 0.65;
-+               this.m_reflectionEffect.x = this.m_sprite.x;
-+               this.m_reflectionEffect.y = groundPoint.y + (groundPoint.y - this.m_sprite.y) * 0.72;
-+               if(!this.m_reflectionEffect.parent)
-+               {
-+                  this.STAGEDATA.ReflectionsRef.addChildAt(this.m_reflectionEffect,0);
-+               }
-+            }
-+            else
-+            {
-+               this.toggleEffect(this.m_reflectionEffect,false);
-+            }
-+         }
-+      }
-+      
+@@ 4178 0 da39a3ee5e6b4b0d 1
++               var _is3dRefl:Boolean = Boolean((this.STAGEDATA.StageRef && this.STAGEDATA.StageRef.hasOwnProperty("__mesh3d")) || (this.STAGEDATA.StageParentRef && this.STAGEDATA.StageParentRef.hasOwnProperty("__mesh3d")));
+@@ 4179 2 5f460201c695fed6 2
++               this.m_reflectionEffect.scaleY = (_is3dRefl ? -0.36 : -0.82) * this.CurrentScale.y;
++               this.m_reflectionEffect.alpha = this.m_sprite.alpha * _reflFade * (_is3dRefl ? 0.56 : 0.65);
+@@ 4182 1 7b430d0a60e040c1 1
++               this.m_reflectionEffect.y = groundPoint.y + (groundPoint.y - this.m_sprite.y) * (_is3dRefl ? 0.34 : 0.72);
+## protected function checkShadow(_:Number = 1) : void
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 4195 0 da39a3ee5e6b4b0d 2
 +      private var __ovalShadowDrawn:Boolean = false;
 +      private var __shadowRayTo:Point = new Point();
-+      protected function checkShadow(multiplier:Number = 1) : void
-+      {
+@@ 4197 0 da39a3ee5e6b4b0d 54
 +         // FAST_OVAL_SHADOW: smooth 3-ring soft grounded shadow + altitude projection (zero BitmapData.draw!)
 +         if(Boolean(this.m_shadowEffect) && Boolean(this.STAGEDATA) && Boolean(this.STAGEDATA.ShadowsRef) && Boolean(this.m_sprite))
-+         {
+=238
 +            if(!this.__ovalShadowDrawn && this.m_shadowEffect.graphics)
-+            {
+=393
 +               this.__ovalShadowDrawn = true;
 +               this.m_shadowEffect.graphics.clear();
 +               this.m_shadowEffect.graphics.beginFill(0x000000, 0.11);
@@ -4369,23 +479,23 @@
 +               this.m_shadowEffect.graphics.beginFill(0x000000, 0.28);
 +               this.m_shadowEffect.graphics.drawEllipse(-12, -3, 24, 6);
 +               this.m_shadowEffect.graphics.endFill();
-+            }
+=395
 +            if(Boolean(this.m_collision && this.m_collision.ground))
-+            {
+=393
 +               this.m_shadowEffect.x = this.m_sprite.x;
-+               this.m_shadowEffect.y = this.m_sprite.y;
+=4272
 +               this.m_shadowEffect.scaleX = 1.0;
 +               this.m_shadowEffect.scaleY = 1.0;
-+               this.m_shadowEffect.alpha = this.m_sprite.alpha;
+=4276
 +               this.m_shadowEffect.visible = true;
 +               if(this.m_shadowEffect.parent != this.STAGEDATA.ShadowsRef) { this.STAGEDATA.ShadowsRef.addChild(this.m_shadowEffect); }
-+            }
+=395
 +            else if(this.STAGEDATA.Characters != null && this.STAGEDATA.Characters.length <= 8)
-+            {
+=393
 +               this.__shadowRayTo.setTo(this.m_sprite.x, this.m_sprite.y + 115);
 +               var _gp:Point = this.STAGEDATA.getPlatformBetweenPointsAsPoint(this.Location, this.__shadowRayTo);
 +               if(_gp != null && _gp.y >= this.m_sprite.y - 4 && (_gp.y - this.m_sprite.y) <= 115)
-+               {
+=432
 +                  var _h:Number = Math.max(0, _gp.y - this.m_sprite.y);
 +                  var _sc:Number = Math.max(0.32, 1.0 - _h / 145.0);
 +                  this.m_shadowEffect.x = this.m_sprite.x;
@@ -4395,308 +505,23 @@
 +                  this.m_shadowEffect.alpha = this.m_sprite.alpha * Math.max(0.12, 1.0 - _h / 120.0);
 +                  this.m_shadowEffect.visible = true;
 +                  if(this.m_shadowEffect.parent != this.STAGEDATA.ShadowsRef) { this.STAGEDATA.ShadowsRef.addChild(this.m_shadowEffect); }
-+               }
-+               else
-+               {
+=443
+=1474
+=432
 +                  this.m_shadowEffect.visible = false;
-+               }
-+            }
-+            else
-+            {
+=443
+=395
+=1078
+=393
 +               this.m_shadowEffect.visible = false;
-+            }
-+         }
+=395
+=240
 +         return;
-+         var boundsRect:Rectangle = null;
-+         var outsideRect:Rectangle = null;
-+         var bmpData:BitmapData = null;
-+         var flippedH:Boolean = false;
-+         var flippedV:Boolean = false;
-+         var mat:Matrix = null;
-+         var bmp:Bitmap = null;
-+         var skewMat:Matrix = null;
-+         var actualAngle:Number = NaN;
-+         var angle:Number = NaN;
-+         if(Boolean(this.m_baseStats.Shadow && this.m_shadowEffect && this.STAGEDATA.LightSource && this.STAGEDATA.ShadowsRef) && Boolean(this.HasStance) && Boolean(this.STAGEDATA.getQualitySettings().shadows))
-+         {
-+            if(Boolean(this.m_collision.ground && this.m_currentPlatform) && Boolean(this.m_sprite) && Boolean(this.m_sprite.parent))
-+            {
-+               boundsRect = this.m_sprite.getBounds(this.m_sprite);
-+               boundsRect.x *= multiplier;
-+               boundsRect.y *= multiplier;
-+               boundsRect.width *= multiplier;
-+               boundsRect.height *= multiplier;
-+               outsideRect = this.m_sprite.getBounds(this.m_sprite.parent);
-+               if(boundsRect.width > 2000 || boundsRect.height > 2000 || boundsRect.y >= 0)
-+               {
-+                  return;
-+               }
-+               if(boundsRect.y + boundsRect.height > 0)
-+               {
-+                  boundsRect.height -= boundsRect.height + boundsRect.y;
-+               }
-+               bmpData = new BitmapData(Math.round(boundsRect.width + 0.5),Math.round(boundsRect.height + 0.5),true,1127270);
-+               flippedH = false;
-+               flippedV = false;
-+               mat = new Matrix();
-+               mat.tx = -boundsRect.x;
-+               mat.ty = -boundsRect.y;
-+               mat.a = multiplier;
-+               mat.d = multiplier;
-+               flippedH = this.m_sprite.transform.matrix.a < 0;
-+               flippedV = this.m_sprite.transform.matrix.d < 0;
-+               bmpData.draw(this.m_sprite,mat,null,null,new Rectangle(0,0,boundsRect.width,Utils.fastAbs(boundsRect.height)),false);
-+               while(this.m_shadowEffect.numChildren > 0)
-+               {
-+                  if(this.m_shadowEffect.getChildAt(0) is Bitmap)
-+                  {
-+                     (this.m_shadowEffect.getChildAt(0) as Bitmap).bitmapData.dispose();
-+                     (this.m_shadowEffect.getChildAt(0) as Bitmap).bitmapData = null;
-+                  }
-+                  this.m_shadowEffect.removeChild(this.m_shadowEffect.getChildAt(0));
-+               }
-+               bmp = new Bitmap(bmpData);
-+               bmp.transform.colorTransform = new ColorTransform(1,1,1,0.25,-255,-255,-255,0);
-+               skewMat = new Matrix();
-+               actualAngle = 0;
-+               if(Boolean(this.STAGEDATA.LightSource))
-+               {
-+                  actualAngle = Utils.forceBase360(90 - Utils.getAngleBetween(new Point(this.STAGEDATA.LightSource.x,this.m_sprite.y > this.STAGEDATA.LightSource.y ? this.STAGEDATA.LightSource.y - Utils.fastAbs(this.STAGEDATA.LightSource.y - this.m_sprite.y) : this.m_sprite.y),new Point(this.m_sprite.x,this.STAGEDATA.LightSource.y)));
-+                  if(actualAngle > 180)
-+                  {
-+                     actualAngle -= 180;
-+                  }
-+               }
-+               angle = actualAngle >= 45 && actualAngle < 90 ? 45 : (actualAngle >= 90 && actualAngle < 135 ? 135 : actualAngle);
-+               skewMat.c = Math.tan(Utils.toRadians(angle));
-+               if(flippedH)
-+               {
-+                  skewMat.a = -1;
-+               }
-+               if(flippedV)
-+               {
-+                  skewMat.d = -1;
-+               }
-+               skewMat.tx = flippedH ? -boundsRect.x : boundsRect.x;
-+               skewMat.ty = flippedV ? -boundsRect.y : boundsRect.y;
-+               bmp.transform.matrix = skewMat.clone();
-+               this.m_shadowEffect.addChild(bmp);
-+               this.m_shadowEffect.x = this.m_sprite.x - Math.tan(Utils.toRadians(angle)) * boundsRect.height;
-+               this.m_shadowEffect.y = this.m_sprite.y;
-+               this.m_shadowEffect.scaleX = 1;
-+               this.m_shadowEffect.scaleY = 1;
-+               this.m_shadowEffect.scaleY = -0.25;
-+               this.m_shadowEffect.alpha = this.m_sprite.alpha;
-+               if(!this.m_shadowEffect.parent)
-+               {
-+                  this.STAGEDATA.ShadowsRef.addChildAt(this.m_shadowEffect,0);
-+               }
-+            }
-+            else
-+            {
-+               this.toggleEffect(this.m_shadowEffect,false);
-+            }
-+         }
-+      }
-+      
-+      protected function toggleEffect(effect:MovieClip, visible:Boolean = true) : void
-+      {
-+         if(visible)
-+         {
-+            if(Boolean(effect) && !effect.parent)
-+            {
-+               this.STAGE.addChild(effect);
-+            }
-+         }
-+         else if(Boolean(effect) && effect.parent != null)
-+         {
-+            effect.parent.removeChild(effect);
-+         }
-+      }
-+      
-+      protected function hideAllEffects() : void
-+      {
-+         this.toggleEffect(this.m_shadowEffect,false);
-+      }
-+      
-+      public function inKnockback() : Boolean
-+      {
-+         return !(this.m_xKnockback == 0 && this.m_yKnockback == 0);
-+      }
-+      
-+      public function inState(state:uint) : Boolean
-+      {
-+         return this.m_state == state;
-+      }
-+      
-+      public function getState() : uint
-+      {
-+         return this.m_state;
-+      }
-+      
-+      public function setState(state:uint) : void
-+      {
-+         var changedStates:Boolean = state != this.m_state;
-+         var oldState:uint = this.m_state;
-+         this.m_state = state;
-+         if(changedStates)
-+         {
-+            this.m_framesSinceLastState = 0;
-+            this.flushTimers();
-+            this.removeAllTempEvents();
-+            this.m_controlFrames();
-+            this.m_eventManager.dispatchEvent(new SSF2Event(SSF2Event.STATE_CHANGE,{
-+               "caller":this.APIInstance.instance,
-+               "fromState":oldState,
-+               "toState":this.m_state
-+            }));
-+         }
-+      }
-+      
-+      protected function removeAllTempEvents() : void
-+      {
-+         while(this.m_tempEvents.length > 0)
-+         {
-+            this.m_eventManager.removeEventListener(this.m_tempEvents[0].type,this.m_tempEvents[0].listener,this.m_tempEvents[0].useCapture);
-+            this.m_tempEvents.splice(0,1);
-+         }
-+      }
-+      
-+      protected function m_controlFrames() : void
-+      {
-+      }
-+      
-+      public function attachEffect(id:*, options:Object = null) : MovieClip
-+      {
-+         options = options || {};
-+         var absolute:Boolean = false;
-+         var resize:Boolean = true;
-+         var flip:Boolean = true;
-+         var force:Boolean = false;
-+         var scaleX:Number = 1;
-+         var scaleY:Number = 1;
-+         var behind:Boolean = false;
-+         flip = options.flip !== undefined ? Boolean(options.flip) : flip;
-+         resize = options.resize !== undefined ? Boolean(options.resize) : resize;
-+         absolute = options.absolute !== undefined ? Boolean(options.absolute) : absolute;
-+         force = options.force !== undefined ? Boolean(options.force) : force;
-+         options.x = options.x !== undefined ? options.x : 0;
-+         options.y = options.y !== undefined ? options.y : 0;
-+         behind = options.behind !== undefined ? Boolean(options.behind) : false;
-+         if(Boolean(id is String && id.match(/^global_/)) && Boolean(!this.STAGEDATA.getQualitySettings().global_effects) && !force)
-+         {
-+            return new MovieClip();
-+         }
-+         var tmpMC:MovieClip = null;
-+         if(id != null && (this.m_cancelEffectDelay.IsComplete || id != this.m_cancelEffect || this.m_cancelEffectCount < 6))
-+         {
-+            if(!absolute)
-+            {
-+               if(resize)
-+               {
-+                  options.x = this.m_sprite.x + options.x * this.m_sizeRatio;
-+                  options.y = this.m_sprite.y + options.y * this.m_sizeRatio;
-+               }
-+               else
-+               {
-+                  options.x = this.m_sprite.x + options.x;
-+                  options.y = this.m_sprite.y + options.y;
-+               }
-+            }
-+            tmpMC = this.STAGEDATA.attachEffect(id,options);
-+            if(Boolean(tmpMC))
-+            {
-+               if(resize)
-+               {
-+                  tmpMC.width *= this.m_sizeRatio;
-+                  tmpMC.height *= this.m_sizeRatio;
-+               }
-+               if(!this.m_facingForward && flip)
-+               {
-+                  tmpMC.scaleX *= -1;
-+               }
-+               if(id != this.m_cancelEffect)
-+               {
-+                  this.m_cancelEffectCount = 0;
-+               }
-+               else
-+               {
-+                  ++this.m_cancelEffectCount;
-+                  this.m_cancelEffectDelay2.reset();
-+               }
-+               this.m_cancelEffectDelay.reset();
-+               this.augmentEffect(tmpMC,options);
-+               if(Boolean(behind) && Boolean(tmpMC.parent) && tmpMC.parent === this.m_sprite.parent)
-+               {
-+                  tmpMC.parent.setChildIndex(tmpMC,this.m_sprite.parent.getChildIndex(this.m_sprite));
-+               }
-+            }
-+         }
-+         return tmpMC;
-+      }
-+      
-+      public function attachEffectOverlay(id:*, options:Object = null) : MovieClip
-+      {
-+         options = options || {};
-+         var absolute:Boolean = false;
-+         var resize:Boolean = true;
-+         var flip:Boolean = true;
-+         var force:Boolean = false;
-+         var scaleX:Number = 1;
-+         var scaleY:Number = 1;
-+         flip = options.flip !== undefined ? Boolean(options.flip) : flip;
-+         resize = options.resize !== undefined ? Boolean(options.resize) : resize;
-+         absolute = options.absolute !== undefined ? Boolean(options.absolute) : absolute;
-+         force = options.force !== undefined ? Boolean(options.force) : force;
-+         options.x = options.x !== undefined ? options.x : 0;
-+         options.y = options.y !== undefined ? options.y : 0;
-+         if(Boolean(id is String && id.match(/^global_/)) && Boolean(!this.STAGEDATA.getQualitySettings().global_effects) && !force)
-+         {
-+            return new MovieClip();
-+         }
-+         var tmpMC:MovieClip = null;
-+         if(id != null)
-+         {
-+            if(absolute)
-+            {
-+               options.x = this.STAGEDATA.StageRef.x + options.x;
-+               options.y = this.STAGEDATA.StageRef.y + options.y;
-+            }
-+            else if(resize)
-+            {
-+               options.x = this.OverlayX + options.x * this.m_sizeRatio;
-+               options.y = this.OverlayY + options.y * this.m_sizeRatio;
-+            }
-+            else
-+            {
-+               options.x = this.OverlayX + options.x;
-+               options.y = this.OverlayY + options.y;
-+            }
-+            tmpMC = this.STAGEDATA.attachEffectOverlay(id,options);
-+            if(Boolean(tmpMC))
-+            {
-+               if(resize)
-+               {
-+                  tmpMC.width *= this.m_sizeRatio;
-+                  tmpMC.height *= this.m_sizeRatio;
-+               }
-+               if(!this.m_facingForward && flip)
-+               {
-+                  tmpMC.scaleX *= -1;
-+               }
-+               this.augmentEffect(tmpMC,options);
-+            }
-+         }
-+         return tmpMC;
-+      }
-+      
+## private function augmentEffect(_:MovieClip, _:Object) : void
+## why: unclear - inits parentLock/flipOnX/syncHitStun and drops a duplicate loop=0 (decompile fix)
+@@ 4480 1 769c218752461593 1
 +      private function augmentEffect(param1:MovieClip, param2:Object) : void
-+      {
-+         var loop:int = 0;
-+         var loopHandler:Function = null;
-+         var parentLockHandler:Function = null;
-+         var flipXHandler:Function = null;
-+         var hitStuncheckHandler:Function = null;
+@@ 4487 0 da39a3ee5e6b4b0d 8
 +         var effect:MovieClip = param1;
 +         loopHandler = null;
 +         parentLockHandler = null;
@@ -4705,302 +530,60 @@
 +         parentLock = false;
 +         flipOnX = false;
 +         syncHitStun = false;
-+         loop = 0;
-+         var parentLock:Boolean = false;
-+         var flipOnX:Boolean = false;
-+         var syncHitStun:Boolean = false;
+@@ 4491 4 ee10fdc60fc6b8f4 4
 +         loop = param2.loop !== undefined ? int(param2.loop) : loop;
 +         parentLock = param2.parentLock !== undefined ? Boolean(param2.parentLock) : parentLock;
 +         flipOnX = param2.flipOnX !== undefined ? Boolean(param2.flipOnX) : flipOnX;
 +         syncHitStun = param2.syncHitStun !== undefined ? Boolean(param2.syncHitStun) : syncHitStun;
-+         if(loop > 0)
-+         {
+@@ 4497 1 b8001c34d952eb5e 1
 +            loopHandler = function(param1:Event):void
-+            {
-+               if(effect.currentFrame === effect.totalFrames - 1)
-+               {
-+                  effect.gotoAndStop(1);
-+                  --loop;
-+                  if(loop <= 0)
-+                  {
-+                     STAGEDATA.removeEventListener(SSF2Event.GAME_TICK_END,loopHandler);
-+                  }
-+               }
-+            };
-+            this.STAGEDATA.addEventListener(SSF2Event.GAME_TICK_END,loopHandler);
-+         }
-+         if(parentLock)
-+         {
+@@ 4513 1 6006c6d838bf390b 1
 +            parentLockHandler = function(param1:Event):void
-+            {
-+               effect.x = m_sprite.x + effect.x_offset;
-+               effect.y = m_sprite.y + effect.y_offset;
-+               if(effect.currentFrame === effect.totalFrames || !effect.parent)
-+               {
-+                  STAGEDATA.removeEventListener(SSF2Event.GAME_TICK_END,parentLockHandler);
-+               }
-+            };
-+            effect.x_offset = effect.x - this.m_sprite.x;
-+            effect.y_offset = effect.y - this.m_sprite.y;
-+            this.STAGEDATA.addEventListener(SSF2Event.GAME_TICK_END,parentLockHandler);
-+         }
-+         if(flipOnX)
-+         {
-+            effect.originalScaleX = effect.scaleX;
-+            effect.originalFacingRight = this.m_facingForward;
+@@ 4530 1 3ed553e888200dea 1
 +            flipXHandler = function(param1:Event):void
-+            {
-+               if(m_facingForward !== effect.originalFacingRight)
-+               {
-+                  effect.scaleX = effect.originalScaleX * -1;
-+               }
-+               else
-+               {
-+                  effect.scaleX = effect.originalScaleX;
-+               }
-+               if(effect.currentFrame === effect.totalFrames)
-+               {
-+                  STAGEDATA.removeEventListener(SSF2Event.GAME_TICK_END,flipXHandler);
-+               }
-+            };
-+            this.STAGEDATA.addEventListener(SSF2Event.GAME_TICK_END,flipXHandler);
-+         }
-+         if(syncHitStun)
-+         {
-+            effect.bypassTicker = this.inHitStun();
+@@ 4550 1 c68649215a383295 1
 +            hitStuncheckHandler = function(param1:Event):void
-+            {
-+               effect.bypassTicker = inHitStun();
-+               if(!effect.parent)
-+               {
-+                  STAGEDATA.removeEventListener(SSF2Event.GAME_TICK_END,hitStuncheckHandler);
-+               }
-+            };
-+            this.STAGEDATA.addEventListener(SSF2Event.GAME_TICK_END,hitStuncheckHandler);
-+         }
-+      }
-+      
-+      public function attachHurtEffect(id:String, collisionHitBox:HitBoxSprite = null, options:Object = null) : MovieClip
-+      {
-+         var i:* = undefined;
-+         var opts:Object = {
-+            "x":(Boolean(collisionHitBox) ? collisionHitBox.centerx : 0),
-+            "y":(Boolean(collisionHitBox) ? collisionHitBox.centery : 0),
-+            "scaleX":(1 + Math.min(0 / 100,0.5)) * this.CurrentScale.x,
-+            "scaleY":(1 + Math.min(0 / 100,0.5)) * this.CurrentScale.y,
-+            "resize":false,
-+            "absolute":true
-+         };
-+         if(Boolean(options))
-+         {
-+            for(i in options)
-+            {
-+               opts[i] = options[i];
-+            }
-+         }
-+         return this.attachEffectOverlay(id,opts);
-+      }
-+      
-+      public function dispose() : void
-+      {
-+         while(Boolean(this.m_shadowEffect) && this.m_shadowEffect.numChildren > 0)
-+         {
-+            if(this.m_shadowEffect.getChildAt(0) is Bitmap)
-+            {
-+               (this.m_shadowEffect.getChildAt(0) as Bitmap).bitmapData.dispose();
-+               (this.m_shadowEffect.getChildAt(0) as Bitmap).bitmapData = null;
-+            }
-+            this.m_shadowEffect.removeChild(this.m_shadowEffect.getChildAt(0));
-+         }
-+         while(Boolean(this.m_reflectionEffect) && this.m_reflectionEffect.numChildren > 0)
-+         {
-+            if(this.m_reflectionEffect.getChildAt(0) is Bitmap)
-+            {
-+               (this.m_reflectionEffect.getChildAt(0) as Bitmap).bitmapData.dispose();
-+               (this.m_reflectionEffect.getChildAt(0) as Bitmap).bitmapData = null;
-+            }
-+            this.m_reflectionEffect.removeChild(this.m_reflectionEffect.getChildAt(0));
-+         }
-+         if(Boolean(this.m_apiInstance))
-+         {
-+            this.m_apiInstance.dispose();
-+         }
-+      }
-+      
-+      protected function checkTimers() : void
-+      {
-+         if(SpecialMode.modeEnabled(this.STAGEDATA.GameRef.LevelData.specialModes,SpecialMode.SSF1))
-+         {
-+            this.m_attack.RefreshRate = 1;
-+         }
-+         ++this.m_framesSinceLastState;
-+         this.tickTimers();
-+         this.m_knockbackStackingTimer.tick();
-+         if(!this.m_paralysis)
-+         {
-+            if(!this.m_maxParalysisTime.IsComplete)
-+            {
-+               this.m_maxParalysisTime.tick();
-+               if(this.m_maxParalysisTime.IsComplete)
-+               {
-+                  this.m_paralysisHitCount = 0;
-+               }
-+            }
-+         }
-+         this.m_cancelEffectDelay.tick();
-+         this.m_cancelEffectDelay2.tick();
-+         if(this.m_cancelEffectDelay2.IsComplete)
-+         {
-+            this.m_cancelEffectDelay2.reset();
-+            this.m_cancelEffectCount = 0;
-+         }
-+         this.m_knockbackStacked = false;
-+      }
-+      
-+      public function createTimer(interval:int, repeats:int, func:Function, options:Object = null) : void
-+      {
-+         var i:* = undefined;
-+         var defaults:Object = {
-+            "persistent":false,
-+            "hitStunPause":true
-+         };
-+         if(!options)
-+         {
-+            options = {};
-+         }
-+         for(i in defaults)
-+         {
-+            if(options[i] === undefined)
-+            {
-+               options[i] = defaults[i];
-+            }
-+         }
-+         if(Boolean(options.hitStunPause))
-+         {
-+            options.pauseCondition = this.timerHitStunPauseCallback;
-+         }
-+         this.m_timers.push(new IntervalTimer(interval,repeats,func,options));
-+      }
-+      
-+      public function flushTimers(flushPersistent:Boolean = false) : void
-+      {
-+         for(var i:int = 0; i < this.m_timers.length; i++)
-+         {
-+            if(flushPersistent || !this.m_timers[i].Options.persistent)
-+            {
-+               this.m_timers[i].disableProcess();
-+               this.m_timers.splice(i--,1);
-+            }
-+         }
-+      }
-+      
-+      private function timerHitStunPauseCallback() : Boolean
-+      {
-+         return this.m_actionShot;
-+      }
-+      
-+      private function tickTimers() : void
-+      {
-+         var i:int = 0;
-+         var batchTimers:Vector.<IntervalTimer> = null;
-+         var index:int = 0;
-+         if(Boolean(this.m_timers.length))
-+         {
-+            batchTimers = new Vector.<IntervalTimer>();
-+            for(i = 0; i < this.m_timers.length; i++)
-+            {
-+               this.m_timers[i].tick();
-+               if(this.m_timers[i].ReadyToProcess)
-+               {
-+                  batchTimers.push(this.m_timers[i]);
-+               }
-+            }
-+            for(i = 0; i < batchTimers.length; i++)
-+            {
-+               batchTimers[i].process();
-+               if(!batchTimers[i].Active)
-+               {
-+                  index = this.m_timers.indexOf(batchTimers[i]);
-+                  if(index >= 0)
-+                  {
-+                     this.m_timers.splice(index,1);
-+                  }
-+               }
-+            }
-+         }
-+      }
-+      
+## public function destroyTimer(_:* = null, _:* = null, _:* = null) : void
+## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+@@ 4712 1 46f8b39988017824 1
 +      public function destroyTimer(a:* = null, b:* = null, c:* = null) : void
-+      {
+@@ 4714 1 78afe15a83f66643 19
 +         var func:Function = null;
-+         var i:int = 0;
+=229
 +         if(a is Function)
-+         {
+=238
 +            func = a as Function;
-+         }
+=240
 +         else if(b is Function)
-+         {
+=238
 +            func = b as Function;
-+         }
+=240
 +         else if(c is Function)
-+         {
+=238
 +            func = c as Function;
-+         }
+=240
 +         if(func == null)
-+         {
-+            return;
-+         }
+=238
+=1508
+=240
 +         for(i = 0; i < this.m_timers.length; i++)
-+         {
-+            if(this.m_timers[i].Callback == func)
-+            {
-+               this.m_timers[i].disableProcess();
-+               this.m_timers.splice(i--,1);
-+            }
-+         }
-+      }
-+      
-+      public function takeDamage(attackObj:AttackDamage, collisionHitBox:HitBoxSprite = null) : Boolean
-+      {
-+         return false;
-+      }
-+      
-+      public function attackCollisionTest() : void
-+      {
-+      }
-+      
-+      public function attackCollisionTestsCompleted() : void
-+      {
-+         this.m_skipAttackCollisionTests = false;
-+         this.m_skipAttackProcessing = false;
-+         this.m_attackCollisionTestsPreProcessed = false;
-+         this.m_attack.HasClanked = false;
-+      }
-+      
-+      public function applyKnockback(knockback:Number, angle:Number) : void
-+      {
-+         var speed:Number = Utils.calculateVelocity(knockback);
-+         this.applyKnockbackSpeed(speed,angle);
-+      }
-+      
-+      public function applyKnockbackSpeed(speed:Number, angle:Number) : void
-+      {
+## public function applyKnockbackSpeed(_:Number, _:Number) : void
+## why: BEFORE/AFTER_APPLY_KNOCKBACK hooks so mods can alter or cancel knockback
+@@ 4749 0 da39a3ee5e6b4b0d 13
 +         var _loc0_:Object = null;
 +         _loc0_ = {
 +            "cancel":false,
 +            "sprite":this,
 +            "speed":speed,
 +            "angle":angle
-+         };
+=2558
 +         if(ModHost.runHook(ModHooks.BEFORE_APPLY_KNOCKBACK,_loc0_))
-+         {
-+            return;
-+         }
+=238
+=1508
+=240
 +         speed = Number(_loc0_.speed);
 +         angle = Number(_loc0_.angle);
-+         this.m_xKnockback = Utils.calculateXSpeed(speed,angle);
-+         this.m_yKnockback = -Utils.calculateYSpeed(speed,angle);
-+         this.resetKnockbackDecay();
+@@ 4752 0 da39a3ee5e6b4b0d 8
 +         ModHost.runHook(ModHooks.AFTER_APPLY_KNOCKBACK,{
 +            "cancel":false,
 +            "sprite":this,
@@ -5009,57 +592,14 @@
 +            "xKnockback":this.m_xKnockback,
 +            "yKnockback":this.m_yKnockback
 +         });
-+      }
-+      
-+      protected function decel_knockback() : void
-+      {
-+         if(this.m_xKnockback == 0 && this.m_yKnockback == 0)
-+         {
-+            return;
-+         }
-+         var wasRight:Boolean = this.m_xKnockback > 0;
-+         var wasUp:Boolean = this.m_yKnockback < 0;
-+         if(this.m_xKnockback != 0)
-+         {
-+            this.m_xKnockback += this.m_xKnockbackDecay;
-+         }
-+         if(this.m_yKnockback != 0)
-+         {
-+            this.m_yKnockback += this.m_yKnockbackDecay;
-+         }
-+         if(wasRight && this.m_xKnockback < 0 || !wasRight && this.m_xKnockback > 0 || Utils.fastAbs(this.m_xKnockback) < 0.0001)
-+         {
-+            this.m_xKnockback = 0;
-+         }
-+         if(wasUp && this.m_yKnockback > 0 || !wasUp && this.m_yKnockback < 0 || Utils.fastAbs(this.m_yKnockback) < 0.0001)
-+         {
-+            this.m_yKnockback = 0;
-+         }
-+      }
-+      
-+      protected function m_forces() : void
-+      {
-+         if(!this.isHitStunOrParalysis() && this.inKnockback())
-+         {
-+            if(this.m_collision.ground && this.m_yKnockback > 0)
-+            {
-+               this.m_yKnockback = 0;
-+            }
-+            this.m_attemptToMove(this.m_xKnockback,0);
-+            this.m_attemptToMove(0,this.m_yKnockback);
-+            this.decel_knockback();
-+            if(Main.FRAMERATE == 30)
-+            {
-+               this.m_attemptToMove(this.m_xKnockback,0);
-+               this.m_attemptToMove(0,this.m_yKnockback);
-+               this.decel_knockback();
-+            }
-+         }
-+      }
-+      
+## public function get IsFrozenInTime() : Boolean
+## why: time stop: base getter (never frozen) overridden by Character/Projectile/Item/Enemy
+@@ 4799 0 da39a3ee5e6b4b0d 5
+=28
 +      public function get IsFrozenInTime() : Boolean
-+      {
-+         return false;
-+      }
-+   }
-+}
+=224
+=1528
+=327
+## class footer
+## why: TODO
+@@ 4801 1 adc83b19e793491b 0

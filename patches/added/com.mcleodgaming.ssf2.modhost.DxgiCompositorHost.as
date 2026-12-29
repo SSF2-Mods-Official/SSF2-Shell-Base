@@ -1,17 +1,11 @@
 package com.mcleodgaming.ssf2.modhost
 {
-   import com.masterwex.ane.dxgicomp.DxgiCompositor;
-   import com.mcleodgaming.ssf2.Main;
-   import com.mcleodgaming.ssf2.controllers.Chip;
-   import com.mcleodgaming.ssf2.controllers.GameController;
-   import com.mcleodgaming.ssf2.controllers.MenuController;
-   import com.mcleodgaming.ssf2.controllers.PlayerSetting;
-   import com.mcleodgaming.ssf2.engine.Character;
-   import com.mcleodgaming.ssf2.engine.StageData;
-   import com.mcleodgaming.ssf2.engine.Stats;
-   import com.mcleodgaming.ssf2.events.SSF2Event;
-   import com.mcleodgaming.ssf2.util.GameLog;
-   import com.mcleodgaming.ssf2.util.ResourceManager;
+   import com.masterwex.ane.dxgicomp.*;
+   import com.mcleodgaming.ssf2.*;
+   import com.mcleodgaming.ssf2.api.*;
+   import com.mcleodgaming.ssf2.controllers.*;
+   import com.mcleodgaming.ssf2.engine.*;
+   import com.mcleodgaming.ssf2.util.*;
    import flash.display.MovieClip;
    import flash.desktop.NativeApplication;
    import flash.display.BitmapData;
@@ -241,7 +235,7 @@ package com.mcleodgaming.ssf2.modhost
       public static var PROF_C_POST:int = 0;
 
       // C++ ANE Broadphase Pair Solver for StageData.runAttackCollisionTests (#1 optimization!)
-      private static var s_cppNearMap:Dictionary = new Dictionary(true);
+      private static var s_cppNearMap:flash.utils.Dictionary = new flash.utils.Dictionary(true);
       private static var s_cppNearReady:Boolean = false;
       public static var CPP_BROADPHASE_ENABLED:Boolean = true;
       public static var CPP_PAIRS_TOTAL:int = 0;
@@ -255,7 +249,7 @@ package com.mcleodgaming.ssf2.modhost
          var n:int = chars.length;
          s_hitBa.position = 0; s_hitBa.length = 0;
          s_hurtBa.position = 0; s_hurtBa.length = 0;
-         if (!s_cppNearMap) s_cppNearMap = new Dictionary(true);
+         if (!s_cppNearMap) s_cppNearMap = new flash.utils.Dictionary(true);
          for (var i:int = 0; i < n; i++)
          {
             var ch:* = chars[i];
@@ -316,9 +310,9 @@ package com.mcleodgaming.ssf2.modhost
          var cAct:Number = PROF_C_ACT / n;
          var cPst:Number = PROF_C_POST / n;
          var cOth:Number = Math.max(0, ch - (cPre + cAi + cGnd + cAct + cPst));
-         GameLog.write("[DXGI-PIE] FRAMES=" + PROF_FRAMES + " | TOTAL_PERFORMALL=" + tot.toFixed(1) + "ms | dtEma=" + s_dtEma.toFixed(1) + "ms");
-         GameLog.write("[DXGI-PIE]   1_CHARACTERS_30x=" + ch.toFixed(1) + "ms | 2_ATTACK_COLLISIONS=" + co.toFixed(1) + "ms | 3_FX_STAGE_PRJ_ITEMS=" + fx.toFixed(1) + "ms | 4_HUD_CAM=" + hc.toFixed(1) + "ms | 5_OTHER=" + oth.toFixed(1) + "ms");
-         GameLog.write("[DXGI-PIE]   CHAR_SPLIT -> PRE_ANIM=" + cPre.toFixed(1) + "ms | AI_GETKEY=" + cAi.toFixed(1) + "ms | GROUND_COLL=" + cGnd.toFixed(1) + "ms | ACTIONS_PUSH_WALLS=" + cAct.toFixed(1) + "ms | POST_SCRIPTS=" + cPst.toFixed(1) + "ms | CHAR_OTHER=" + cOth.toFixed(1) + "ms");
+         GameLogCtl.write("[DXGI-PIE] FRAMES=" + PROF_FRAMES + " | TOTAL_PERFORMALL=" + tot.toFixed(1) + "ms | dtEma=" + s_dtEma.toFixed(1) + "ms");
+         GameLogCtl.write("[DXGI-PIE]   1_CHARACTERS_30x=" + ch.toFixed(1) + "ms | 2_ATTACK_COLLISIONS=" + co.toFixed(1) + "ms | 3_FX_STAGE_PRJ_ITEMS=" + fx.toFixed(1) + "ms | 4_HUD_CAM=" + hc.toFixed(1) + "ms | 5_OTHER=" + oth.toFixed(1) + "ms");
+         GameLogCtl.write("[DXGI-PIE]   CHAR_SPLIT -> PRE_ANIM=" + cPre.toFixed(1) + "ms | AI_GETKEY=" + cAi.toFixed(1) + "ms | GROUND_COLL=" + cGnd.toFixed(1) + "ms | ACTIONS_PUSH_WALLS=" + cAct.toFixed(1) + "ms | POST_SCRIPTS=" + cPst.toFixed(1) + "ms | CHAR_OTHER=" + cOth.toFixed(1) + "ms");
       }
 
       public static function boot() : void
@@ -329,7 +323,7 @@ package com.mcleodgaming.ssf2.modhost
          {
             var ok:Boolean = DxgiCompositor.initialize();
             s_initOk = ok;
-            GameLog.write("[DXGI] init ok=" + ok + (ok ? "" : (" err=" + DxgiCompositor.getLastError())));
+            GameLogCtl.write("[DXGI] init ok=" + ok + (ok ? "" : (" err=" + DxgiCompositor.getLastError())));
             if (!ok) return;
 
             s_frameBmd = new BitmapData(LOGICAL_W, LOGICAL_H, false, 0x000000);
@@ -372,16 +366,16 @@ package com.mcleodgaming.ssf2.modhost
                         "metaknight", "pacman", "blackmage", "bomberman", "bandanadee"
                      ];
                      for (var ri:int = 0; ri < r30.length; ri++) ev.queue(r30[ri]);
-                     GameLog.write("[DXGI-30P] Queued all 30 distinct characters in QUEUE_MATCH_RESOURCES!");
+                     GameLogCtl.write("[DXGI-30P] Queued all 30 distinct characters in QUEUE_MATCH_RESOURCES!");
                   });
                }
-               catch (eHk:*) { GameLog.write("[DXGI-30P] hook err: " + eHk); }
+               catch (eHk:*) { GameLogCtl.write("[DXGI-30P] hook err: " + eHk); }
             }
             tryHookStage();
          }
          catch (e:Error)
          {
-            GameLog.write("[DXGI] boot ERR: " + e + " " + e.getStackTrace());
+            GameLogCtl.write("[DXGI] boot ERR: " + e + " " + e.getStackTrace());
          }
       }
 
@@ -393,11 +387,11 @@ package com.mcleodgaming.ssf2.modhost
             s_prevDamages = [];
             s_hitFlashes = [];
             s_testMatchFrames = 0;
-            GameLog.write("[DXGI] Phase 1 active (matchInit) sd=" + (sd != null));
+            GameLogCtl.write("[DXGI] Phase 1 active (matchInit) sd=" + (sd != null));
          }
          catch (e:Error)
          {
-            GameLog.write("[DXGI] onMatchInit ERR: " + e);
+            GameLogCtl.write("[DXGI] onMatchInit ERR: " + e);
          }
       }
 
@@ -406,7 +400,7 @@ package com.mcleodgaming.ssf2.modhost
          s_activeStageData = null;
          s_prevDamages = [];
          s_hitFlashes = [];
-         GameLog.write("[DXGI] Phase 2 active (matchDeinit)");
+         GameLogCtl.write("[DXGI] Phase 2 active (matchDeinit)");
       }
 
       private static function loadTestConfig() : void
@@ -423,12 +417,12 @@ package com.mcleodgaming.ssf2.modhost
                var txt:String = fs.readUTFBytes(fs.bytesAvailable);
                fs.close();
                s_testCfg = JSON.parse(txt);
-               GameLog.write("[DXGI-TEST] loaded dxgi_test.json");
+               GameLogCtl.write("[DXGI-TEST] loaded dxgi_test.json");
             }
          }
          catch (e:Error)
          {
-            GameLog.write("[DXGI-TEST] config parse err: " + e);
+            GameLogCtl.write("[DXGI-TEST] config parse err: " + e);
          }
       }
 
@@ -453,7 +447,7 @@ package com.mcleodgaming.ssf2.modhost
                s_stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyDown, false, 99999);
                s_lastTickMs = getTimer();
                // Floating DXGI menu pill intentionally disabled for clean always-on presentation
-               GameLog.write("[DXGI] Stage hooked (" + s_stage.stageWidth + "x" + s_stage.stageHeight + ")");
+               GameLogCtl.write("[DXGI] Stage hooked (" + s_stage.stageWidth + "x" + s_stage.stageHeight + ")");
                tryAttach();
             }
             else if (s_stagePollTimer == null)
@@ -468,7 +462,7 @@ package com.mcleodgaming.ssf2.modhost
          }
          catch (e:Error)
          {
-            GameLog.write("[DXGI] tryHookStage ERR: " + e + " " + e.getStackTrace());
+            GameLogCtl.write("[DXGI] tryHookStage ERR: " + e + " " + e.getStackTrace());
          }
       }
 
@@ -480,11 +474,11 @@ package com.mcleodgaming.ssf2.modhost
          if (ok)
          {
             s_attached = true;
-            GameLog.write("[DXGI] attached Hidden NativeWindow (0% idle in Windowed) on attempt " + s_attachRetries);
+            GameLogCtl.write("[DXGI] attached Hidden NativeWindow (0% idle in Windowed) on attempt " + s_attachRetries);
             // If SSF2 launched directly into AIR Fullscreen (saved Options setting), hand off seamlessly to DXGI Fullscreen!
             if (s_stage != null && s_stage.displayState != StageDisplayState.NORMAL)
             {
-               GameLog.write("[DXGI] Detected AIR Fullscreen on launch — handing off to DXGI GPU Fullscreen");
+               GameLogCtl.write("[DXGI] Detected AIR Fullscreen on launch — handing off to DXGI GPU Fullscreen");
                try { s_stage.displayState = StageDisplayState.NORMAL; } catch (eFs0:*) {}
                enterDxgiFullscreen();
             }
@@ -497,7 +491,7 @@ package com.mcleodgaming.ssf2.modhost
          if (s_testCfg != null && s_testCfg.suiteAneOff) return;
          if (DxgiCompositor.isFullscreen()) return;
          // Intercept AIR entering fullscreen (e.g. SSF2 Options menu or startup) -> hand off to DXGI GPU Fullscreen!
-         GameLog.write("[DXGI] Intercepted AIR FullScreenEvent — handing off to DXGI GPU Fullscreen");
+         GameLogCtl.write("[DXGI] Intercepted AIR FullScreenEvent — handing off to DXGI GPU Fullscreen");
          try { if (s_stage != null) s_stage.displayState = StageDisplayState.NORMAL; } catch (eFs1:*) {}
          enterDxgiFullscreen();
       }
@@ -572,16 +566,16 @@ package com.mcleodgaming.ssf2.modhost
          }
          if (s_attached)
          {
-            try { DxgiCompositor.setOverlayVisible(s_enabled); } catch (e0:*) { GameLog.write("[DXGI] visErr=" + e0); }
+            try { DxgiCompositor.setOverlayVisible(s_enabled); } catch (e0:*) { GameLogCtl.write("[DXGI] visErr=" + e0); }
             if (!s_enabled)
             {
-               try { DxgiCompositor.submitSprites(null); } catch (e1:*) { GameLog.write("[DXGI] subErr=" + e1); }
+               try { DxgiCompositor.submitSprites(null); } catch (e1:*) { GameLogCtl.write("[DXGI] subErr=" + e1); }
                try { DxgiCompositor.submitTexturedSprites(null); } catch (e1b:*) {}
             }
          }
-         try { syncStressLayerMode(); } catch (e2:*) { GameLog.write("[DXGI] syncErr=" + e2); }
+         try { syncStressLayerMode(); } catch (e2:*) { GameLogCtl.write("[DXGI] syncErr=" + e2); }
          try { updateButtonStyles(); } catch (e3:*) {}
-         GameLog.write("[DXGI] Compositor enabled=" + s_enabled);
+         GameLogCtl.write("[DXGI] Compositor enabled=" + s_enabled);
       }
 
       public static function toggleFullscreen() : void
@@ -603,7 +597,7 @@ package com.mcleodgaming.ssf2.modhost
                {
                   enterDxgiFullscreen();
                }
-               GameLog.write("[DXGI] Native Fullscreen=" + (!isCurrentlyFs) + " enabled=" + s_enabled);
+               GameLogCtl.write("[DXGI] Native Fullscreen=" + (!isCurrentlyFs) + " enabled=" + s_enabled);
                return;
             }
             if (!s_stage) return;
@@ -614,7 +608,7 @@ package com.mcleodgaming.ssf2.modhost
          }
          catch (e:Error)
          {
-            GameLog.write("[DXGI] toggleFullscreen err: " + e);
+            GameLogCtl.write("[DXGI] toggleFullscreen err: " + e);
          }
       }
 
@@ -632,10 +626,10 @@ package com.mcleodgaming.ssf2.modhost
          s_stressMode = mode;
          if (mode == 0) clear20Fighters();
          else if (mode == 1) spawn20DifferentFighters();
-         try { rebuildStressOrbs(); } catch (e1:*) { GameLog.write("[DXGI] orbErr=" + e1); }
+         try { rebuildStressOrbs(); } catch (e1:*) { GameLogCtl.write("[DXGI] orbErr=" + e1); }
          if (s_stressMode == 0 && s_attached) { try { DxgiCompositor.submitSprites(null); } catch (e2:*) {} }
          try { updateButtonStyles(); } catch (e3:*) {}
-         GameLog.write("[DXGI] StressMode=" + s_stressMode + " orbs=" + s_orbs.length);
+         GameLogCtl.write("[DXGI] StressMode=" + s_stressMode + " orbs=" + s_orbs.length);
       }
 
       public static function spawn20DifferentFighters() : void
@@ -689,7 +683,7 @@ package com.mcleodgaming.ssf2.modhost
                   queuedCount++;
                }
             }
-            GameLog.write("[DXGI-20F] Existing real chars=" + existingCount + ", queued " + queuedCount + " additional Character SWFs (spawning " + pickList.length + " real AI Characters)...");
+            GameLogCtl.write("[DXGI-20F] Existing real chars=" + existingCount + ", queued " + queuedCount + " additional Character SWFs (spawning " + pickList.length + " real AI Characters)...");
             if (queuedCount > 0)
             {
                ResourceManager.load({
@@ -705,7 +699,7 @@ package com.mcleodgaming.ssf2.modhost
          catch (e:*)
          {
             s_fighters20Loading = false;
-            GameLog.write("[DXGI-20F] load ERR: " + e);
+            GameLogCtl.write("[DXGI-20F] load ERR: " + e);
          }
       }
 
@@ -781,17 +775,17 @@ package com.mcleodgaming.ssf2.modhost
                if (!loggedStack && eSpawn is Error)
                {
                   loggedStack = true;
-                  GameLog.write("[DXGI-20F] spawn ERR cid=" + cid + ": " + Error(eSpawn).getStackTrace());
+                  GameLogCtl.write("[DXGI-20F] spawn ERR cid=" + cid + ": " + Error(eSpawn).getStackTrace());
                }
                else
                {
-                  GameLog.write("[DXGI-20F] spawn ERR cid=" + cid + ": " + eSpawn);
+                  GameLogCtl.write("[DXGI-20F] spawn ERR cid=" + cid + ": " + eSpawn);
                }
             }
          }
          s_fighters20Loaded = true;
          var totalChars:int = (sd.Characters != null) ? sd.Characters.length : spawned;
-         GameLog.write("[DXGI-20F] Spawned " + spawned + " REAL AI Character instances! Total sd.Characters.length=" + totalChars);
+         GameLogCtl.write("[DXGI-20F] Spawned " + spawned + " REAL AI Character instances! Total sd.Characters.length=" + totalChars);
       }
 
       public static function clear20Fighters() : void
@@ -1087,14 +1081,14 @@ package com.mcleodgaming.ssf2.modhost
                s_prevDamages = [];
                s_hitFlashes = [];
                s_testMatchFrames = 0;
-               GameLog.write("[DXGI] " + (curSd != null ? "Phase 1 active (match)" : "Phase 2 active (menu)"));
+               GameLogCtl.write("[DXGI] " + (curSd != null ? "Phase 1 active (match)" : "Phase 2 active (menu)"));
             }
          }
          catch (eSd:*) {}
 
          step20Fighters();
          try { stepStressAndBenchmarks(); }
-         catch (eSt:*) { if (s_tickCount % 60 == 1) GameLog.write("[DXGI] stress ERR: " + eSt + (eSt is Error ? (" " + Error(eSt).getStackTrace()) : "")); }
+         catch (eSt:*) { if (s_tickCount % 60 == 1) GameLogCtl.write("[DXGI] stress ERR: " + eSt + (eSt is Error ? (" " + Error(eSt).getStackTrace()) : "")); }
          if (s_panelOpen || (s_tickCount % 10 == 0)) refreshTelemetryText();
 
          // Present via DXGI Hardware Compositor when attached & enabled
@@ -1131,8 +1125,11 @@ package com.mcleodgaming.ssf2.modhost
                {
                   s_cachedCssObj = null;
                }
-               // Pure max-settings vanilla software-mode look: ALWAYS StageQuality.HIGH (4x MSAA)!
-               if (s_stage.quality != StageQuality.HIGH) s_stage.quality = StageQuality.HIGH;
+               // Auto-scale Flash StageQuality: HIGH (4x MSAA) for menus & 1-4P, MEDIUM for 5-6P, LOW for 7+P Smash!
+               var wantQ:String = StageQuality.HIGH;
+               if (inActiveMatch && charCountNow >= 7) wantQ = StageQuality.LOW;
+               else if (inActiveMatch && charCountNow >= 5) wantQ = StageQuality.MEDIUM;
+               if (s_stage.quality != wantQ) s_stage.quality = wantQ;
 
                var gpuCap:Boolean = DxgiCompositor.isGpuCaptureActive();
                if (gpuCap)
@@ -1218,7 +1215,7 @@ package com.mcleodgaming.ssf2.modhost
             catch (e:Error)
             {
                if (Main.Root != null) { Main.Root.alpha = 1.0; Main.Root.visible = true; }
-               if (s_tickCount % 60 == 0) GameLog.write("[DXGI] presentFrame err: " + e);
+               if (s_tickCount % 60 == 0) GameLogCtl.write("[DXGI] presentFrame err: " + e);
             }
          }
 
@@ -1235,7 +1232,7 @@ package com.mcleodgaming.ssf2.modhost
                   stepAutomatedTest();
                }
             }
-            catch (eT:*) { if (s_tickCount % 60 == 1) GameLog.write("[DXGI] test ERR: " + eT + (eT is Error ? (" " + Error(eT).getStackTrace()) : "")); }
+            catch (eT:*) { if (s_tickCount % 60 == 1) GameLogCtl.write("[DXGI] test ERR: " + eT + (eT is Error ? (" " + Error(eT).getStackTrace()) : "")); }
          }
          s_lastFrameEndMs = getTimer();
       }
@@ -1632,7 +1629,7 @@ package com.mcleodgaming.ssf2.modhost
                var c:DisplayObject = s_stage.getChildAt(i);
                msg += " | [" + i + "]" + c + " vis=" + c.visible + " a=" + c.alpha + " xy=(" + int(c.x) + "," + int(c.y) + ") wh=(" + int(c.width) + "," + int(c.height) + ")";
             }
-            GameLog.write(msg);
+            GameLogCtl.write(msg);
          }
          catch (e:Error) {}
       }
@@ -1651,7 +1648,7 @@ package com.mcleodgaming.ssf2.modhost
             dumpStageTree("MENU");
             var okM:Boolean = DxgiCompositor.captureFramePng(String(s_testCfg.captureMenuPng));
             var rootInfo:String = Main.Root ? ("rootVis=" + Main.Root.visible + " a=" + Main.Root.alpha + " ch=" + Main.Root.numChildren + " bnd=" + Main.Root.getBounds(s_stage)) : "noRoot";
-            GameLog.write("[DXGI-TEST] MENU_CAPTURE ok=" + okM + " " + rootInfo + " stgCh=" + s_stage.numChildren + " path=" + s_testCfg.captureMenuPng + " stats=" + DxgiCompositor.getStats());
+            GameLogCtl.write("[DXGI-TEST] MENU_CAPTURE ok=" + okM + " " + rootInfo + " stgCh=" + s_stage.numChildren + " path=" + s_testCfg.captureMenuPng + " stats=" + DxgiCompositor.getStats());
             if (s_testCfg.menuOnly)
             {
                if (s_testCfg.captureMenuFullscreenPng)
@@ -1671,7 +1668,7 @@ package com.mcleodgaming.ssf2.modhost
             if (s_testTimer == 20)
             {
                var okMfs:Boolean = DxgiCompositor.captureFramePng(String(s_testCfg.captureMenuFullscreenPng));
-               GameLog.write("[DXGI-TEST] MENU_FS_CAPTURE ok=" + okMfs + " path=" + s_testCfg.captureMenuFullscreenPng + " stats=" + DxgiCompositor.getStats());
+               GameLogCtl.write("[DXGI-TEST] MENU_FS_CAPTURE ok=" + okMfs + " path=" + s_testCfg.captureMenuFullscreenPng + " stats=" + DxgiCompositor.getStats());
                toggleFullscreen();
                finishTest();
             }
@@ -1715,12 +1712,12 @@ package com.mcleodgaming.ssf2.modhost
                {
                   var pxCenter:uint = s_frameBmd ? s_frameBmd.getPixel(480, 270) : 0;
                   var pxTopLeft:uint = s_frameBmd ? s_frameBmd.getPixel(120, 120) : 0;
-                  GameLog.write("[DXGI-DIAG] center=0x" + pxCenter.toString(16) + " tl=0x" + pxTopLeft.toString(16) + " rootCh=" + (Main.Root ? Main.Root.numChildren : -1));
+                  GameLogCtl.write("[DXGI-DIAG] center=0x" + pxCenter.toString(16) + " tl=0x" + pxTopLeft.toString(16) + " rootCh=" + (Main.Root ? Main.Root.numChildren : -1));
                   if (s_testCfg.captureMatchWindowedPng)
                   {
                      var okW:Boolean = DxgiCompositor.captureFramePng(String(s_testCfg.captureMatchWindowedPng));
                      var realN:int = (s_activeStageData && s_activeStageData.Characters) ? s_activeStageData.Characters.length : 0;
-                     GameLog.write("[DXGI-TEST] MATCH_WINDOWED ok=" + okW + " path=" + s_testCfg.captureMatchWindowedPng + " fps=" + s_fpsEma.toFixed(1) + " dt=" + s_dtEma.toFixed(1) + "ms max=" + s_dtMaxWindow.toFixed(0) + "ms draw=" + s_drawMsEma.toFixed(1) + "ms pres=" + s_presentMsEma.toFixed(1) + "ms realChars=" + realN + " stats=" + DxgiCompositor.getStats());
+                     GameLogCtl.write("[DXGI-TEST] MATCH_WINDOWED ok=" + okW + " path=" + s_testCfg.captureMatchWindowedPng + " fps=" + s_fpsEma.toFixed(1) + " dt=" + s_dtEma.toFixed(1) + "ms max=" + s_dtMaxWindow.toFixed(0) + "ms draw=" + s_drawMsEma.toFixed(1) + "ms pres=" + s_presentMsEma.toFixed(1) + "ms realChars=" + realN + " stats=" + DxgiCompositor.getStats());
                   }
                }
                var winBurstN:int = (s_testCfg.burstWinFrames != null) ? int(s_testCfg.burstWinFrames) : 0;
@@ -1756,7 +1753,7 @@ package com.mcleodgaming.ssf2.modhost
                {
                   var okFs:Boolean = DxgiCompositor.captureFramePng(String(s_testCfg.captureMatchFullscreenPng));
                   var realNfs:int = (s_activeStageData && s_activeStageData.Characters) ? s_activeStageData.Characters.length : 0;
-                  GameLog.write("[DXGI-TEST] MATCH_FULLSCREEN ok=" + okFs + " path=" + s_testCfg.captureMatchFullscreenPng + " fps=" + s_fpsEma.toFixed(1) + " dt=" + s_dtEma.toFixed(1) + "ms max=" + s_dtMaxWindow.toFixed(0) + "ms draw=" + s_drawMsEma.toFixed(1) + "ms pres=" + s_presentMsEma.toFixed(1) + "ms realChars=" + realNfs + " hits=" + s_lastHitCount + " stats=" + DxgiCompositor.getStats());
+                  GameLogCtl.write("[DXGI-TEST] MATCH_FULLSCREEN ok=" + okFs + " path=" + s_testCfg.captureMatchFullscreenPng + " fps=" + s_fpsEma.toFixed(1) + " dt=" + s_dtEma.toFixed(1) + "ms max=" + s_dtMaxWindow.toFixed(0) + "ms draw=" + s_drawMsEma.toFixed(1) + "ms pres=" + s_presentMsEma.toFixed(1) + "ms realChars=" + realNfs + " hits=" + s_lastHitCount + " stats=" + DxgiCompositor.getStats());
                }
                var fsBurstN:int = (s_testCfg.burstFsFrames != null) ? int(s_testCfg.burstFsFrames) : 0;
                if (s_testTimer > 60 && fsBurstN > 0 && s_testCfg.burstFsDir)
@@ -1785,9 +1782,9 @@ package com.mcleodgaming.ssf2.modhost
                      s_testAirFpsSum = 0; s_testAirFpsN = 0;
                      s_testPhase = 3;
                      s_testTimer = 0;
-                     try { setPanelOpen(true); } catch (e1:*) { GameLog.write("[DXGI] e1=" + e1); }
-                     try { setStressMode(2); } catch (e2:*) { GameLog.write("[DXGI] e2=" + e2); }
-                     try { setDxgiEnabled(false); } catch (e3:*) { GameLog.write("[DXGI] e3=" + e3); }
+                     try { setPanelOpen(true); } catch (e1:*) { GameLogCtl.write("[DXGI] e1=" + e1); }
+                     try { setStressMode(2); } catch (e2:*) { GameLogCtl.write("[DXGI] e2=" + e2); }
+                     try { setDxgiEnabled(false); } catch (e3:*) { GameLogCtl.write("[DXGI] e3=" + e3); }
                   }
                   else
                   {
@@ -1806,7 +1803,7 @@ package com.mcleodgaming.ssf2.modhost
                if (s_testTimer == 43)
                {
                   var airAvg:Number = (s_testAirFpsN > 0) ? (s_testAirFpsSum / s_testAirFpsN) : 0;
-                  GameLog.write("[DXGI-TEST] STRESS_AIR_OFF avgFps=" + airAvg.toFixed(1) + " dtEma=" + s_dtEma.toFixed(1) + "ms collMs=" + s_lastCollMs + " palMs=" + s_lastPalMs);
+                  GameLogCtl.write("[DXGI-TEST] STRESS_AIR_OFF avgFps=" + airAvg.toFixed(1) + " dtEma=" + s_dtEma.toFixed(1) + "ms collMs=" + s_lastCollMs + " palMs=" + s_lastPalMs);
                   s_testDxgiFpsSum = 0; s_testDxgiFpsN = 0;
                   s_testPhase = 4;
                   s_testTimer = 0;
@@ -1828,7 +1825,7 @@ package com.mcleodgaming.ssf2.modhost
                   {
                      DxgiCompositor.captureFramePng(String(s_testCfg.captureStressDxgiPng));
                   }
-                  GameLog.write("[DXGI-TEST] STRESS_DXGI_ON avgFps=" + dxgiAvg.toFixed(1) + " dtEma=" + s_dtEma.toFixed(1) + "ms collMs=" + s_lastCollMs + " palMs=" + s_lastPalMs + " stats=" + DxgiCompositor.getStats());
+                  GameLogCtl.write("[DXGI-TEST] STRESS_DXGI_ON avgFps=" + dxgiAvg.toFixed(1) + " dtEma=" + s_dtEma.toFixed(1) + "ms collMs=" + s_lastCollMs + " palMs=" + s_lastPalMs + " stats=" + DxgiCompositor.getStats());
                   setStressMode(0);
                   setPanelOpen(false);
                   finishTest();
@@ -1842,7 +1839,7 @@ package com.mcleodgaming.ssf2.modhost
          var autoExit:Boolean = Boolean(s_testCfg && s_testCfg.autoExit);
          s_testCfg = null;
          s_suiteActive = false;
-         GameLog.write("[DXGI-TEST] COMPLETE");
+         GameLogCtl.write("[DXGI-TEST] COMPLETE");
          if (autoExit)
          {
             try { DxgiCompositor.shutdown(); } catch (e:Error) {}
@@ -1987,12 +1984,12 @@ package com.mcleodgaming.ssf2.modhost
             if (toLoad.length > 0)
             {
                s_30PreloadDone = true;
-               GameLog.write("[DXGI-30P] Loading " + toLoad.length + " extra character SWFs before StageData starts...");
+               GameLogCtl.write("[DXGI-30P] Loading " + toLoad.length + " extra character SWFs before StageData starts...");
                ResourceManager.queueResources(toLoad);
                ResourceManager.load({
                   flushUnused: false,
                   oncomplete: function():void {
-                     GameLog.write("[DXGI-30P] All 30 character SWFs loaded! Starting 30-player match from Frame 1...");
+                     GameLogCtl.write("[DXGI-30P] All 30 character SWFs loaded! Starting 30-player match from Frame 1...");
                      GameController.startMatch(game);
                   }
                });
@@ -2023,7 +2020,7 @@ package com.mcleodgaming.ssf2.modhost
             existing[cid] = true;
             added++;
          }
-         GameLog.write("[DXGI-30P] Expanded Game.PlayerSettings from frame 1! added=" + added + " total=" + game.PlayerSettings.length);
+         GameLogCtl.write("[DXGI-30P] Expanded Game.PlayerSettings from frame 1! added=" + added + " total=" + game.PlayerSettings.length);
          return false;
       }
 
@@ -2106,11 +2103,11 @@ package com.mcleodgaming.ssf2.modhost
                if (errCount <= 3)
                {
                   var resChk:* = ResourceManager.getResourceByID(cid, false);
-                  GameLog.write("[DXGI-30P] spawn ERR cid=" + cid + " step=" + stageStep + " loaded=" + (resChk ? resChk.Loaded : "null") + " err=" + eSp + (eSp is Error ? (" msg=" + Error(eSp).message) : ""));
+                  GameLogCtl.write("[DXGI-30P] spawn ERR cid=" + cid + " step=" + stageStep + " loaded=" + (resChk ? resChk.Loaded : "null") + " err=" + eSp + (eSp is Error ? (" msg=" + Error(eSp).message) : ""));
                }
             }
          }
-         GameLog.write("[DXGI-30P] Spawned " + spawned + " extra REAL distinct AI Characters (errs=" + errCount + ")! Total sd.Characters.length=" + sd.Characters.length);
+         GameLogCtl.write("[DXGI-30P] Spawned " + spawned + " extra REAL distinct AI Characters (errs=" + errCount + ")! Total sd.Characters.length=" + sd.Characters.length);
       }
 
       private static function startSuiteTest(id:int) : void
@@ -2191,7 +2188,7 @@ package com.mcleodgaming.ssf2.modhost
                         }
                      });
                   }
-                  catch (eEv:*) { GameLog.write("[DXGI-PROF31] hook err: " + eEv); }
+                  catch (eEv:*) { GameLogCtl.write("[DXGI-PROF31] hook err: " + eEv); }
                }
             }
             var r30:Array = [
@@ -2207,7 +2204,7 @@ package com.mcleodgaming.ssf2.modhost
                var res:* = ResourceManager.getResourceByID(r30[li], false);
                if (res != null && !res.Loaded) toLoad.push(r30[li]);
             }
-            GameLog.write("[DXGI-30P] Loading " + toLoad.length + " additional distinct character SWFs...");
+            GameLogCtl.write("[DXGI-30P] Loading " + toLoad.length + " additional distinct character SWFs...");
             if (toLoad.length > 0)
             {
                ResourceManager.queueResources(toLoad);
@@ -2273,7 +2270,7 @@ package com.mcleodgaming.ssf2.modhost
 
          if (s_suiteTopTitle) s_suiteTopTitle.text = "TEST " + id + "  —  " + suiteTestName(id);
          paintSuiteResultBox(0xFBBF24, "Test results: RUNNING...", "Collecting windowed metrics...");
-         GameLog.write("[DXGI-SUITE] START TEST " + id + " (" + suiteTestName(id) + ")");
+         GameLogCtl.write("[DXGI-SUITE] START TEST " + id + " (" + suiteTestName(id) + ")");
       }
 
       private static function profileDisplayTree(tag:String) : void
@@ -2303,11 +2300,11 @@ package com.mcleodgaming.ssf2.modhost
                }
             }
             entries.sortOn("ms", Array.NUMERIC | Array.DESCENDING);
-            GameLog.write("[DXGI-PROF] === " + tag + " | dt=" + s_dtEma.toFixed(1) + "ms outside=" + s_outsideMsEma.toFixed(1) + "ms draw=" + s_drawMsEma.toFixed(1) + "ms pres=" + s_presentMsEma.toFixed(1) + "ms ===");
+            GameLogCtl.write("[DXGI-PROF] === " + tag + " | dt=" + s_dtEma.toFixed(1) + "ms outside=" + s_outsideMsEma.toFixed(1) + "ms draw=" + s_drawMsEma.toFixed(1) + "ms pres=" + s_presentMsEma.toFixed(1) + "ms ===");
             for (var k:int = 0; k < Math.min(8, entries.length); k++)
             {
                var e:Object = entries[k];
-               GameLog.write("[DXGI-PROF]   ROOT #" + (k + 1) + " " + e.ms + "ms | name=" + e.name + " " + e.cls + " | filters=" + e.nf + " children=" + e.nc + " cache=" + e.cab);
+               GameLogCtl.write("[DXGI-PROF]   ROOT #" + (k + 1) + " " + e.ms + "ms | name=" + e.name + " " + e.cls + " | filters=" + e.nf + " children=" + e.nc + " cache=" + e.cab);
             }
             if (topSlow != null)
             {
@@ -2324,18 +2321,18 @@ package com.mcleodgaming.ssf2.modhost
                   sub.push({ ms: sms, name: sc.name, cls: String(sc), nf: snf, nc: snc, cab: sc.cacheAsBitmap });
                }
                sub.sortOn("ms", Array.NUMERIC | Array.DESCENDING);
-               GameLog.write("[DXGI-PROF]   --- Drill into " + topSlow.name + " (" + topSlow + ", " + topSlow.numChildren + " children) ---");
+               GameLogCtl.write("[DXGI-PROF]   --- Drill into " + topSlow.name + " (" + topSlow + ", " + topSlow.numChildren + " children) ---");
                for (var m:int = 0; m < Math.min(10, sub.length); m++)
                {
                   var se:Object = sub[m];
-                  GameLog.write("[DXGI-PROF]     SUB #" + (m + 1) + " " + se.ms + "ms | name=" + se.name + " " + se.cls + " | filters=" + se.nf + " children=" + se.nc + " cache=" + se.cab);
+                  GameLogCtl.write("[DXGI-PROF]     SUB #" + (m + 1) + " " + se.ms + "ms | name=" + se.name + " " + se.cls + " | filters=" + se.nf + " children=" + se.nc + " cache=" + se.cab);
                }
             }
             Main.Root.visible = wasVis;
          }
          catch (eP:*)
          {
-            GameLog.write("[DXGI-PROF] err: " + eP);
+            GameLogCtl.write("[DXGI-PROF] err: " + eP);
          }
       }
 
@@ -2622,7 +2619,7 @@ package com.mcleodgaming.ssf2.modhost
 
          var resStr:String = passed ? "PASS" : "FAIL";
          paintSuiteResultBox(passed ? 0x22C55E : 0xEF4444, "Test results: " + resStr, detail);
-         GameLog.write("[DXGI-SUITE] TEST " + id + " " + resStr + " | " + suiteTestName(id) + " | " + detail + " | " + (s_attached ? DxgiCompositor.getStats() : ""));
+         GameLogCtl.write("[DXGI-SUITE] TEST " + id + " " + resStr + " | " + suiteTestName(id) + " | " + detail + " | " + (s_attached ? DxgiCompositor.getStats() : ""));
       }
 
       private static function step20TestSuite() : void
@@ -2752,7 +2749,7 @@ package com.mcleodgaming.ssf2.modhost
                }
                else
                {
-                  GameLog.write("[DXGI-SUITE] RUN_DONE passed=" + s_suitePassCount + " failed=" + s_suiteFailCount);
+                  GameLogCtl.write("[DXGI-SUITE] RUN_DONE passed=" + s_suitePassCount + " failed=" + s_suiteFailCount);
                   finishTest();
                }
             }

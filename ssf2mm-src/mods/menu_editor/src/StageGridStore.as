@@ -1,5 +1,9 @@
 package
 {
+	import flash.filesystem.File;
+	import flash.filesystem.FileMode;
+	import flash.filesystem.FileStream;
+
 	/**
 	 * Stage Select persistence and sync: stage_editor_grid, stage_editor_page_count,
 	 * stage_editor_training, and stage_editor_seen_expansions; legacy page keys; stock defaults;
@@ -268,8 +272,61 @@ package
 			};
 		}
 
+		private function loadTargetTestStageSet():Object
+		{
+			var out:Object = {};
+			try
+			{
+				var root:File = File.applicationDirectory.resolvePath("expansions/stages");
+				if (!root.exists || !root.isDirectory) return out;
+				var dirs:Array = root.getDirectoryListing();
+				for (var i:int = 0; i < dirs.length; i++)
+				{
+					var d:File = dirs[i] as File;
+					if (!d || !d.isDirectory) continue;
+					var isTt:Boolean = false;
+					var fInfo:File = d.resolvePath("info.json");
+					if (fInfo.exists)
+					{
+						try
+						{
+							var fs:FileStream = new FileStream();
+							fs.open(fInfo, FileMode.READ);
+							var raw:String = fs.readUTFBytes(fs.bytesAvailable);
+							fs.close();
+							var obj:Object = JSON.parse(raw);
+							if (obj && (Boolean(obj.targetTest) || String(obj.type || "").toLowerCase() == "targettest")) isTt = true;
+						}
+						catch (e1:*) {}
+					}
+					if (!isTt)
+					{
+						var fStage:File = d.resolvePath("stage.json");
+						if (fStage.exists)
+						{
+							try
+							{
+								var fs2:FileStream = new FileStream();
+								fs2.open(fStage, FileMode.READ);
+								var raw2:String = fs2.readUTFBytes(fs2.bytesAvailable);
+								fs2.close();
+								var obj2:Object = JSON.parse(raw2);
+								if (obj2 && Boolean(obj2.targetTest)) isTt = true;
+							}
+							catch (e2:*) {}
+						}
+					}
+					if (isTt) out[d.name] = true;
+				}
+			}
+			catch (e:*) {}
+			StageSelectRules.customSpecialIds = out;
+			return out;
+		}
+
 		private function pruneRemovedStages(mappings:Object):Boolean
 		{
+			var ttSet:Object = loadTargetTestStageSet();
 			var stagesObj:Object = mappings ? mappings.stages : null;
 			if (!stagesObj || !mod.m_grid)
 			{
@@ -305,7 +362,7 @@ package
 							while (c >= 0)
 							{
 								var sid:String = String(row[c] || "");
-								if (sid && !valid[sid])
+								if (sid && (!valid[sid] || ttSet[sid]))
 								{
 									row.splice(c, 1);
 									pruned = true;
@@ -341,6 +398,7 @@ package
 			{
 				mod.m_grid = mod.m_book.emptyGrid();
 			};
+			var ttSet2:Object = loadTargetTestStageSet();
 			extras = mod.m_catalog.stageExpansionList();
 			expansionIds = [];
 			expansionSet = {};
@@ -349,7 +407,7 @@ package
 			{
 				id = extras[i] ? String(extras[i].id) : "";
 				i++;
-				if (!id || expansionSet[id])
+				if (!id || expansionSet[id] || ttSet2[id])
 				{
 					continue;
 				};

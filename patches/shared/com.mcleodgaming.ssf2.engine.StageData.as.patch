@@ -1026,6 +1026,8 @@
 +         if(Boolean(Main.DEBUG) && !Main.LAZYDEBUG)
 @@ 1494 0 da39a3ee5e6b4b0d 1
 +         tmpNum = 0;
+@@ 1542 1 cca4e88b18028f92 1
++         if(ModeFeatures.hasFeature(ModeFeatures.IS_CUSTOM,this.GAME.GameMode) && Boolean(this.GAME.CustomMatchObj) && Boolean(this.GAME.CustomMatchObj.APIInstance))
 ## public function endGame(_:Boolean = false) : void
 ## why: MATCH_END/MATCH_SUDDEN_DEATH hooks, ModAPI/ModHost deinit; log to game.log if endMatch throws
 @@ 1856 2 4d335c9868f905df 0
@@ -1051,6 +1053,16 @@
 =424
 =369
 @@ 2019 1 30de4f2a4fec1b35 0
+@@ 2081 1 84544064b39bca10 9
++                     if(Boolean(GAME.CustomModeObj.APIInstance))
+=802
++                        GAME.CustomModeObj.APIInstance.handleMatchComplete();
+=804
+=809
+=802
+=2071
+=2062
+=804
 ## private function showMatchResults() : void
 ## why: ModHost hook so mods can react to the results screen
 @@ 2195 0 da39a3ee5e6b4b0d 1
@@ -1211,6 +1223,8 @@
 +                  DxgiCompositorHost.buildCppBroadphase(this.CHARACTERS);
 @@ 3098 1 ad3a88c557fefc1c 1
 +               if(!this.m_fsCutscene && this.m_fsCutins <= 0 && !this.m_timestop)
+@@ 3107 1 823538fd56869bfd 1
++               if(ModeFeatures.hasFeature(ModeFeatures.IS_CUSTOM,this.GAME.GameMode) && Boolean(this.GAME.CustomMatchObj))
 ## public function getCharacterByMC(_:MovieClip) : Character
 ## why: SSF2API.getCharacter: match nested clips/stance and skip null entries
 @@ 3279 1 9f8fb9447b42fbc2 1
@@ -1934,3 +1948,6 @@
 =424
 =369
 =731
+## class footer
+## why: TODO
+@@ 5255 1 adc83b19e793491b 0

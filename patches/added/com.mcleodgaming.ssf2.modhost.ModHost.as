@@ -6,6 +6,7 @@ package com.mcleodgaming.ssf2.modhost
    import com.mcleodgaming.ssf2.controllers.*;
    import com.mcleodgaming.ssf2.engine.*;
    import com.mcleodgaming.ssf2.enums.*;
+   import com.mcleodgaming.ssf2.modes.*;
    import com.mcleodgaming.ssf2.platforms.*;
    import com.mcleodgaming.ssf2.modapi.*;
    import com.mcleodgaming.ssf2.net.*;
@@ -404,7 +405,7 @@ package com.mcleodgaming.ssf2.modhost
          Upscaler.initialize();
          var m3dOk:Boolean = Mesh3DRenderer.initialize();
          GameLog.write("[Mesh3D] init ok=" + m3dOk + (m3dOk ? "" : (" err=" + Mesh3DRenderer.getLastError())));
-         DxgiCompositorHost.boot();
+         try { (getDefinitionByName("com.mcleodgaming.ssf2.modhost.DxgiCompositorHost") as Class)["boot"](); } catch (eDx:*) {}
          ensureModsOption();
          hydrateSaveExtFromDisk();
          discoverMods();
@@ -449,6 +450,8 @@ package com.mcleodgaming.ssf2.modhost
                               cand["__mesh3dLog"] = GameLog.write;
                               cand["__mesh3dStageData"] = s3dSd;
                               cand["__mesh3dOverlayRoot"] = Main.Root;
+                              cand["__mesh3dHudRoot"] = s3dSd.HudForegroundRef;
+                              m_activeMesh3dCand = cand;
                               cand["__mesh3dSetStudioCollision"] = function(customActive:Boolean, solids:Array, plats:Array, ledges:Array, activeBuiltIn:Array):void
                               {
                                  try
@@ -679,7 +682,18 @@ package com.mcleodgaming.ssf2.modhost
                                           drawPolyShape(gnd.graphics, ptsS);
                                           smc.ground = gnd; smc.addChild(gnd); smc.visible = false;
                                           s3dSd.StageRef.addChild(smc);
-                                          ts.push(new Platform(smc, s3dSd, "ground", false));
+                                          if(Boolean(solids[i].moving))
+                                          {
+                                             var smp:MovingPlatform = new MovingPlatform(smc, s3dSd, "ground");
+                                             smp.conserve_horizontal_momentum = true;
+                                             smp.conserve_upward_momentum = true;
+                                             s3dSd.MovingPlatforms.push(smp);
+                                             ts.push(smp);
+                                          }
+                                          else
+                                          {
+                                             ts.push(new Platform(smc, s3dSd, "ground", false));
+                                          }
                                        }
                                     }
                                     if(plats)
@@ -696,7 +710,18 @@ package com.mcleodgaming.ssf2.modhost
                                           drawPolyShape(pgnd.graphics, ptsP);
                                           pmc.ground = pgnd; pmc.addChild(pgnd); pmc.visible = false;
                                           s3dSd.StageRef.addChild(pmc);
-                                          ps.push(new Platform(pmc, s3dSd, "ground", false));
+                                          if(Boolean(plats[i].moving))
+                                          {
+                                             var pmp:MovingPlatform = new MovingPlatform(pmc, s3dSd, "ground");
+                                             pmp.conserve_horizontal_momentum = true;
+                                             pmp.conserve_upward_momentum = true;
+                                             s3dSd.MovingPlatforms.push(pmp);
+                                             ps.push(pmp);
+                                          }
+                                          else
+                                          {
+                                             ps.push(new Platform(pmc, s3dSd, "ground", false));
+                                          }
                                        }
                                     }
                                     // Apply custom Camera / Death / SmashBall / Item bounds
@@ -862,6 +887,29 @@ package com.mcleodgaming.ssf2.modhost
                                  catch(eRec:*) {}
                                  return false;
                               };
+                              cand["__mesh3dFinishTargetTest"] = function(success:Boolean, stageId:String, frames:int):void
+                              {
+                                 try
+                                 {
+                                    if(!s3dSd) return;
+                                    var isRec:Boolean = false;
+                                    if(success)
+                                    {
+                                       var scoreFrames:int = (s3dSd.ElapsedPlayableFrames > 0) ? int(s3dSd.ElapsedPlayableFrames) : int(frames);
+                                       if(scoreFrames <= 0) scoreFrames = 1;
+                                       try
+                                       {
+                                          if(cand.hasOwnProperty("__mesh3dSaveTargetRecord") && cand["__mesh3dSaveTargetRecord"] is Function)
+                                          {
+                                             isRec = Boolean(cand["__mesh3dSaveTargetRecord"](stageId, scoreFrames));
+                                          }
+                                       }
+                                       catch(eRec2:*) {}
+                                    }
+                                    s3dSd.prepareEndGameCustom({ "success": success, "record": isRec, "exit": true, "immediate": false, "slowMo": false, "silent": false });
+                                 }
+                                 catch(eFin:*) { GameLog.write("[TargetTest] finish err: " + eFin); }
+                              };
                               cand["__mesh3dEndTargetTest"] = function():void
                               {
                                  try
@@ -877,23 +925,186 @@ package com.mcleodgaming.ssf2.modhost
                                  }
                                  catch(eEnd:*) {}
                               };
+                              cand["__mesh3dSpawnVanillaTargets"] = function(tList:Array, targetStyle:String = "targettest", stageIdForFinish:String = ""):Object
+                              {
+                                 var out:Array = [];
+                                 var hud:MovieClip = null;
+                                 var vanillaTargetsOk:Boolean = false;
+                                 var vanillaHudOk:Boolean = false;
+                                 try
+                                 {
+                                    if(!s3dSd || !tList || tList.length == 0) return { targets: out, hud: null, vanillaTargets: false, vanillaHud: false };
+                                    var styleLinkMap:Object = {
+                                       "targettest": "targettest_fla.Target5MC_17",
+                                       "targettest2": "targettest2_fla.Target5MC_15",
+                                       "targettest3": "targettest3_fla.Target_5_19",
+                                       "targettest_mario": "targettest_mario_fla.TargetMC_15",
+                                       "targettest_luigi": "targettest_luigi_fla.TargetMC_17",
+                                       "targettest_link": "targettest_link_fla.TargetMC_13",
+                                       "targettest_zelda": "targettest_zelda_fla.TargetMC_20",
+                                       "targettest_sheik": "targettest_sheik_fla.TargetMC_18",
+                                       "targettest_pikachu": "targettest_pikachu_fla.TargetMC_15",
+                                       "targettest_jigglypuff": "targettest_jigglypuff_fla.TargetMC_17",
+                                       "targettest_donkeykong": "targettest_donkeykong_fla.TargetMC_14",
+                                       "targettest_bowser": "targettest_bowser_fla.TargetMC_17",
+                                       "targettest_yoshi": "targettest_yoshi_fla.TargetMC_14",
+                                       "targettest_wario": "targettest_wario_fla.TargetMC_28",
+                                       "targettest_waluigi": "targettest_waluigi_fla.TargetMC_23",
+                                       "targettest_captainfalcon": "targettest_captainfalcon_fla.TargetMC_21",
+                                       "targettest_marth": "targettest_marth_fla.TargetMC_12",
+                                       "targettest_metaknight": "targettest_metaknight_fla.TargetMC_17",
+                                       "targettest_bandanadee": "targettest_bandanadee_fla.TargetMC_15",
+                                       "targettest_zamus": "targettest_zamus_fla.TargetMC_12",
+                                       "targettest_lucario": "targettest_lucario_fla.TargetMC_16",
+                                       "targettest_megaman": "targettest_megaman_fla.TargetMC_15",
+                                       "targettest_bomberman": "targettest_bomberman_fla.TargetMC_14",
+                                       "targettest_blackmage": "targettest_blackmage_fla.TargetMC_18",
+                                       "targettest_simon": "targettest_simon_fla.TargetMC_16",
+                                       "targettest_sora": "targettest_sora_fla.TargetMC_18"
+                                    };
+                                    var prefSym:String = (targetStyle && styleLinkMap.hasOwnProperty(targetStyle)) ? String(styleLinkMap[targetStyle]) : "targettest_fla.Target5MC_17";
+                                    while(s3dSd.Targets && s3dSd.Targets.length > 0)
+                                    {
+                                       var oldT:TargetTestTarget = s3dSd.Targets.pop();
+                                       if(oldT && oldT.MC && oldT.MC.parent) oldT.MC.parent.removeChild(oldT.MC);
+                                    }
+                                    var remCounter:int = 0;
+                                    var finishedSent:Boolean = false;
+                                    var onOneBroken:Function = function(ev:* = null):void
+                                    {
+                                       try
+                                       {
+                                          var aliveN:int = 0;
+                                          for(var ai:int = 0; ai < out.length; ai++)
+                                          {
+                                             if(out[ai] && out[ai].tgt && out[ai].tgt.inState(TState.IDLE)) aliveN++;
+                                          }
+                                          remCounter = aliveN;
+                                          if(hud && hud.hasOwnProperty("target_txt") && hud.target_txt) hud.target_txt.text = String(aliveN);
+                                          if(aliveN <= 0 && !finishedSent && out.length > 0)
+                                          {
+                                             finishedSent = true;
+                                             if(cand.hasOwnProperty("__mesh3dFinishTargetTest") && cand["__mesh3dFinishTargetTest"] is Function)
+                                             {
+                                                cand["__mesh3dFinishTargetTest"](true, stageIdForFinish, int(s3dSd.ElapsedPlayableFrames));
+                                             }
+                                          }
+                                       }
+                                       catch(eBk:*) {}
+                                    };
+                                    for(var ti:int = 0; ti < tList.length; ti++)
+                                    {
+                                       var td:Object = tList[ti];
+                                       var tx:Number = Number(td.x || 0);
+                                       var ty:Number = Number(td.y || 0);
+                                       var r:Number = Math.max(12, Number(td.r || 18));
+                                       var tgt:TargetTestTarget = null;
+                                       try
+                                       {
+                                          var tmc:MovieClip = ResourceManager.getLibraryMC(prefSym);
+                                          if(!tmc) tmc = ResourceManager.getLibraryMC("targettest_fla.Target5MC_17");
+                                          if(!tmc) tmc = ResourceManager.getLibraryMC("targettest2_fla.Target5MC_15");
+                                          if(!tmc) tmc = ResourceManager.getLibraryMC("targettest3_fla.Target_5_19");
+                                          if(tmc)
+                                          {
+                                             tmc.x = tx;
+                                             tmc.y = ty;
+                                             var sc:Number = r / 18.0;
+                                             if(Math.abs(sc - 1.0) > 0.05) { tmc.scaleX = sc; tmc.scaleY = sc; }
+                                             s3dSd.StageRef.addChild(tmc);
+                                             tgt = new TargetTestTarget(tmc, s3dSd);
+                                             if(tgt && tgt.MC)
+                                             {
+                                                try { tgt.addEventListener(SSF2Event.TARGET_BROKEN, onOneBroken); } catch(eL:*) {}
+                                                s3dSd.Targets.push(tgt);
+                                                vanillaTargetsOk = true;
+                                                out.push({
+                                                   tgt: tgt, mc: tgt.MC,
+                                                   bx: tx, by: ty, x: tx, y: ty, r: r,
+                                                   mode: String(td.moveMode || "off"),
+                                                   amp: Number(td.moveAmp || 65),
+                                                   speed: Number(td.moveSpeed || 1.2),
+                                                   phase: Number(td.phase || (ti * 0.8))
+                                                });
+                                             }
+                                          }
+                                       }
+                                       catch(eT1:*)
+                                       {
+                                          GameLog.write("[TargetTest] spawn vanilla target err: " + eT1);
+                                       }
+                                    }
+                                    // Attach real vanilla SSF2 target_hud_display to StageData.HudForegroundRef (auto-disposed on match end!)
+                                    if(s3dSd.HudForegroundRef)
+                                    {
+                                       try
+                                       {
+                                          hud = ResourceManager.getLibraryMC("target_hud_display");
+                                          if(hud)
+                                          {
+                                             s3dSd.HudForegroundRef.addChild(hud);
+                                             hud.x = -315.15;
+                                             hud.y = -168.6;
+                                             hud.scaleX = 1;
+                                             hud.scaleY = 1;
+                                             try
+                                             {
+                                                var iconMc:MovieClip = ResourceManager.getLibraryMC("target_hud_stage1");
+                                                if(!iconMc) iconMc = ResourceManager.getLibraryMC("characterbtt_targeticon");
+                                                if(iconMc) hud.addChild(iconMc);
+                                             }
+                                             catch(eIco:*) {}
+                                             if(hud.hasOwnProperty("target_txt") && hud.target_txt) hud.target_txt.text = String(out.length > 0 ? out.length : tList.length);
+                                             vanillaHudOk = true;
+                                          }
+                                       }
+                                       catch(eHud:*) { GameLog.write("[TargetTest] vanilla HUD err: " + eHud); }
+                                    }
+                                    GameLog.write("[TargetTest] spawned count=" + out.length + " style=" + targetStyle + " vanillaTargets=" + vanillaTargetsOk + " vanillaHud=" + vanillaHudOk);
+                                 }
+                                 catch(eSp:*) { GameLog.write("[TargetTest] spawn err: " + eSp); }
+                                 return { targets: out, hud: hud, vanillaTargets: vanillaTargetsOk, vanillaHud: vanillaHudOk };
+                              };
                               cand["__mesh3dMoveCustomShape"] = function(shapeId:int, dx:Number, dy:Number):void
                               {
                                  try
                                  {
                                     if(!s3dSd) return;
                                     var i:int = 0;
+                                    var plat:Platform = null;
                                     var mc:MovieClip = null;
-                                    for(i = 0; i < s3dSd.Terrains.length; i++)
+                                    var moveOne:Function = function(p:Platform):void
                                     {
-                                       mc = s3dSd.Terrains[i].Container;
-                                       if(mc && mc.hasOwnProperty("__sbShapeId") && int(mc.__sbShapeId) == shapeId) { mc.x = dx; mc.y = dy; }
-                                    }
-                                    for(i = 0; i < s3dSd.Platforms.length; i++)
-                                    {
-                                       mc = s3dSd.Platforms[i].Container;
-                                       if(mc && mc.hasOwnProperty("__sbShapeId") && int(mc.__sbShapeId) == shapeId) { mc.x = dx; mc.y = dy; }
-                                    }
+                                       if(!p) return;
+                                       mc = p.Container;
+                                       if(!mc || !mc.hasOwnProperty("__sbShapeId") || int(mc.__sbShapeId) != shapeId) return;
+                                       var oldX:Number = mc.x;
+                                       var oldY:Number = mc.y;
+                                       var ddx:Number = dx - oldX;
+                                       var ddy:Number = dy - oldY;
+                                       p.storeOldLocation();
+                                       mc.x = dx;
+                                       mc.y = dy;
+                                       if(p is MovingPlatform)
+                                       {
+                                          MovingPlatform(p).syncPlayers();
+                                       }
+                                       else if(Math.abs(ddx) > 0.0001 || Math.abs(ddy) > 0.0001)
+                                       {
+                                          var ci2:int = 0;
+                                          for(ci2 = 0; ci2 < s3dSd.Characters.length; ci2++)
+                                          {
+                                             var ch2:Character = s3dSd.Characters[ci2];
+                                             if(ch2 && ch2.CurrentPlatform == p && ch2.MC)
+                                             {
+                                                ch2.MC.x += ddx;
+                                                ch2.MC.y += ddy;
+                                             }
+                                          }
+                                       }
+                                    };
+                                    for(i = 0; i < s3dSd.Terrains.length; i++) moveOne(s3dSd.Terrains[i]);
+                                    for(i = 0; i < s3dSd.Platforms.length; i++) moveOne(s3dSd.Platforms[i]);
                                  }
                                  catch(eMv:*) {}
                               };
@@ -962,8 +1173,9 @@ package com.mcleodgaming.ssf2.modhost
       }
       
       private static var m_sbTargetReturnMenu:* = null;
+      private static var m_activeMesh3dCand:* = null;
 
-      public static function startStageBuilderTargetTest(game:Game, entry:Object, prevMenu:*) : Boolean
+      public static function startStageBuilderTargetTest(game:Game, entry:Object, prevMenu:*, onEndCb:Function = null) : Boolean
       {
          try
          {
@@ -976,6 +1188,7 @@ package com.mcleodgaming.ssf2.modhost
             {
                var res:Resource = new Resource(stageId, relSwf, relSwf, "", Resource.STAGE_EXPANSION);
                res.SoftFail = true;
+               res.UrlOverride = relSwf;
                ResourceManager.addResource(res);
                if(ResourceManager.manifestJSONData)
                {
@@ -986,6 +1199,7 @@ package com.mcleodgaming.ssf2.modhost
             if(stockBg && stockBg != "None") setSessionFlag("backgroundStage", stockBg);
             else setSessionFlag("backgroundStage", null);
 
+            // Real vanilla Mode.TARGET_TEST: READY? GO! countdown (type 3), Target Test HUD/stopwatch, COMPLETE!/NEW RECORD!/FAILURE! + Retry/Back!
             game.GameMode = Mode.TARGET_TEST;
             game.UsingLives = true;
             game.UsingTime = true;
@@ -1003,8 +1217,18 @@ package com.mcleodgaming.ssf2.modhost
             game.LevelData.pauseEnabled = true;
             game.LevelData.showEntrances = false;
             game.LevelData.showCountdown = true;
+            game.LevelData.showCountdownType = 3;
             game.LevelData.hazards = true;
             game.ItemFrequency = 0;
+
+            var ttMode:TargetTestMode = new TargetTestMode(game, {
+               "targetMatchID": game.LevelData.customModeID,
+               "isStageBuilderTargetTest": true,
+               "sbEntry": entry,
+               "onEndCallback": onEndCb
+            }, null, true);
+            ttMode.PreviousMenu = prevMenu;
+            game.CustomModeObj = ttMode;
 
             if(game.PlayerSettings && game.PlayerSettings.length > 0 && game.PlayerSettings[0])
             {
@@ -1019,11 +1243,14 @@ package com.mcleodgaming.ssf2.modhost
                if(game.PlayerSettings[pi]) game.PlayerSettings[pi].exist = false;
             }
             var toLoad:Array = [stageId];
+            var ttStyleRes:String = String(entry.targetStyle || "targettest");
+            if(ResourceManager.getResourceByID(ttStyleRes)) toLoad.push(ttStyleRes);
+            if(ttStyleRes != "targettest" && ResourceManager.getResourceByID("targettest")) toLoad.push("targettest");
             if(game.LevelData.musicOverride && ResourceManager.getResourceByID(game.LevelData.musicOverride)) toLoad.push(game.LevelData.musicOverride);
             if(stockBg && stockBg != "None" && ResourceManager.getResourceByID(stockBg)) toLoad.push(stockBg);
             ResourceManager.queueResources(toLoad);
 
-            m_sbTargetReturnMenu = prevMenu;
+            m_sbTargetReturnMenu = null;
             GameController.isStarted = true;
             ResourceManager.load({
                "oncomplete": function(e:* = null):void
@@ -1054,6 +1281,18 @@ package com.mcleodgaming.ssf2.modhost
       {
          var _loc1_:String = null;
          var _loc2_:* = undefined;
+         if(m_activeMesh3dCand != null)
+         {
+            try
+            {
+               if(m_activeMesh3dCand.hasOwnProperty("__mesh3dDispose") && m_activeMesh3dCand["__mesh3dDispose"] is Function)
+               {
+                  m_activeMesh3dCand["__mesh3dDispose"]();
+               }
+            }
+            catch(eM3d:*) {}
+            m_activeMesh3dCand = null;
+         }
          for(_loc1_ in m_matchInstances)
          {
             _loc2_ = m_matchInstances[_loc1_];

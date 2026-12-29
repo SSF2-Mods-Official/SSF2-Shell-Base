@@ -267,9 +267,9 @@ package
 				rect(-210, -24, -92, -8, "play", "plat", "glass", 0x7C3AED, true, "vert", 36, 0.9),
 				rect(92, -24, 210, -8, "play", "plat", "glass", 0x7C3AED, true, "vert", 36, 1.1),
 				rect(-72, -108, 72, -92, "play", "plat", "glass", 0xF1F5F9),
-				// Foreground floating prism shards
-				poly([{ x: -270, y: 120 }, { x: -245, y: 92 }, { x: -225, y: 132 }], "fg", "solid", "glass", 0x06B6D4),
-				poly([{ x: 225, y: 132 }, { x: 245, y: 92 }, { x: 270, y: 120 }], "fg", "solid", "glass", 0x06B6D4)
+				// Distant background floating prism shards (kept in BG so players never mistake them for ledges)
+				poly([{ x: -270, y: 120 }, { x: -245, y: 92 }, { x: -225, y: 132 }], "bg", "solid", "glass", 0x06B6D4),
+				poly([{ x: 225, y: 132 }, { x: 245, y: 92 }, { x: 270, y: 120 }], "bg", "solid", "glass", 0x06B6D4)
 			], [{ x: -244, y: 60, right: false }, { x: 244, y: 60, right: true }],
 			[{ x: -130, y: 56 }, { x: 130, y: 56 }, { x: -50, y: 56 }, { x: 50, y: 56 }],
 			[{ x: -210, y: 38 }, { x: 0, y: 38 }, { x: 210, y: 38 }, { x: -150, y: -44 }, { x: 150, y: -44 }, { x: 0, y: -128 }]);

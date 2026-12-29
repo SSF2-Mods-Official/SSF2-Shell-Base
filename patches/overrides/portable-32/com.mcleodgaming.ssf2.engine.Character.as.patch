@@ -31,7 +31,7 @@
 +      private var m_cachedInheritProjectilePaint:Object;
 @@ 406 0 da39a3ee5e6b4b0d 4
 +      private var m_attachedFPSHolders:Object;
-+
+=17502
 +      private var m_fsCutsceneTarget:Character = null;
 =27
 @@ 570 0 da39a3ee5e6b4b0d 16
@@ -8205,7 +8205,7 @@
 =612
 =1976
 =1056
-+
+=17502
 +      private function v9bTickHeldItemAttack() : void
 =607
 +         var _loc1_:AttackObject = null;
@@ -8914,8 +8914,10 @@
 @@ 15821 1 f113c31778d7a2e4 2
 +         var _loc1_:Boolean = false;
 +         _loc1_ = false;
-@@ 15824 2 18e9699304b3281d 2
-+            _loc1_ = m_collision.ground && m_xSpeed == 0 && checkLinearPathBetweenPoints(new Point(m_facingForward ? m_sprite.x + 5 : m_sprite.x - 5,m_sprite.y + 2),new Point(m_facingForward ? m_sprite.x + 5 : m_sprite.x - 5,m_sprite.y + 20),true,m_currentPlatform);
+@@ 15824 2 18e9699304b3281d 4
++            var _is3dLean:Boolean = Boolean((STAGEDATA && STAGEDATA.StageRef && STAGEDATA.StageRef.hasOwnProperty("__mesh3d")) || (STAGEDATA && STAGEDATA.StageParentRef && STAGEDATA.StageParentRef.hasOwnProperty("__mesh3d")));
++            var _leanDx:Number = _is3dLean ? 9 : 5;
++            _loc1_ = m_collision.ground && m_xSpeed == 0 && checkLinearPathBetweenPoints(new Point(m_facingForward ? m_sprite.x + _leanDx : m_sprite.x - _leanDx,m_sprite.y + 2),new Point(m_facingForward ? m_sprite.x + _leanDx : m_sprite.x - _leanDx,m_sprite.y + 20),true,m_currentPlatform);
 +            if(_loc1_ && Boolean(Utils.hasLabel(m_sprite,"edgelean",true)))
 ## private function checkFatKirby() : void
 ## why: private function checkFatKirby() : void
@@ -9882,3 +9884,6 @@
 =607
 +         return this.m_grabbed.length == 0 ? null : this.m_grabbed[0];
 =1056
+## class footer
+## why: TODO
+@@ 17502 1 adc83b19e793491b 0

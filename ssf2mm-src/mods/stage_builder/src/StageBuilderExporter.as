@@ -227,8 +227,11 @@ package
 				renames["stage_" + TPL_PLACEHOLDER] = "stage_" + stageId;
 				renames[TPL_PLACEHOLDER + "_StageScript"] = stageId + "_StageScript";
 				renames["StagePackRuntime"] = stageId + "_PackRuntime";
+				renames[TPL_PLACEHOLDER + "_PackRuntime"] = stageId + "_PackRuntime";
 				renames["StageCameraBgBase"] = stageId + "_CamBgBase";
+				renames[TPL_PLACEHOLDER + "_CamBgBase"] = stageId + "_CamBgBase";
 				renames["RoaGmlVm"] = stageId + "_RoaGmlVm";
+				renames[TPL_PLACEHOLDER + "_RoaGmlVm"] = stageId + "_RoaGmlVm";
 				for (var bi:int = 0; bi < 8; bi++)
 				{
 					renames[TPL_PLACEHOLDER + "_bg" + bi] = stageId + "_bg" + bi;
@@ -311,6 +314,8 @@ package
 
 				var cfg:Object = JSON.parse(jStr);
 				cfg.id = stageId;
+				cfg.guid = "sb_" + stageId;
+				cfg.movieclips = ["stage_" + stageId];
 				if (bgmId) cfg.music = [{ id: bgmId }];
 				var newJBytes:ByteArray = new ByteArray();
 				newJBytes.writeUTFBytes(JSON.stringify(cfg));

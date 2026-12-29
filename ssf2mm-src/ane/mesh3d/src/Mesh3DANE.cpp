@@ -417,6 +417,19 @@ float4 PSMain(PSIn i) : SV_TARGET {
         }
     } else {
         lit = baseCol.rgb * (0.34f + 0.18f * hemi + 0.36f * ndl1 + 0.14f * ndl2);
+        // Play-plane vs background visual readability:
+        // 1) Crisp top-edge highlight on walkable play-plane floors (|z| < 2.2) so standable ledges pop immediately
+        float playMask = 1.0f - smoothstep(2.0f, 3.0f, abs(i.wpos.z));
+        float topRim = saturate((N.y - 0.70f) / 0.30f) * playMask;
+        lit += (baseCol.rgb * 0.14f + float3(0.08f, 0.09f, 0.11f)) * topRim;
+        // 2) Atmospheric depth separation on deep background 3D props (z < -2.8) so scenery clearly recedes behind play plane
+        float bgFade = smoothstep(-2.6f, -5.2f, i.wpos.z);
+        if (bgFade > 0.001f) {
+            float lumBg = dot(lit, float3(0.299f, 0.587f, 0.114f));
+            float3 mutedBg = lerp(lit, float3(lumBg, lumBg, lumBg), 0.38f * bgFade);
+            mutedBg *= (1.0f - 0.32f * bgFade);
+            lit = lerp(mutedBg, float3(0.16f, 0.21f, 0.31f), 0.24f * bgFade);
+        }
     }
 
     float3 em = gEmissive.rgb;
@@ -1374,14 +1387,16 @@ static bool renderSceneInternal(
         return false;
 
     int writeIdx = scene.stagingWriteIdx & 1;
-    // Ping-pong read: on frame 0 read writeIdx so first frame is immediately populated;
-    // afterwards read the previous frame's already-completed staging buffer (0 ms GPU stall).
-    int readIdx = scene.hasPrevStaging ? (1 - writeIdx) : writeIdx;
+    // Always read back the CURRENT frame's staging buffer synchronously (zero-frame camera lag!).
+    // Ping-ponging (1 - writeIdx) or D3D11_MAP_FLAG_DO_NOT_WAIT causes the 3D stage projection
+    // to lag or freeze behind Flash's camera, making 3D stages detach/slide like a 2D background.
+    int readIdx = writeIdx;
     scene.stagingWriteIdx = 1 - writeIdx;
     scene.hasPrevStaging = true;
 
     D3D11_MAPPED_SUBRESOURCE mapped = {};
-    if (FAILED(gContext->Map(scene.stagingTex[readIdx].Get(), 0, D3D11_MAP_READ, 0, &mapped)))
+    HRESULT hrMap = gContext->Map(scene.stagingTex[readIdx].Get(), 0, D3D11_MAP_READ, 0u, &mapped);
+    if (FAILED(hrMap))
         return false;
 
     FREBitmapData2 bmp = {};
@@ -2178,32 +2193,66 @@ static FREObject fnSetCustomScene(FREContext, void*, uint32_t argc, FREObject ar
         auto tris = earClipTriangulate(poly);
         if (tris.empty()) continue;
 
-        std::vector<Vertex3D> verts;
-        std::vector<uint32_t> inds;
+        // Optional columns: [6]=texFaces (all|front|top|top_front), [7]=texFit (stretch|tile), [8]=baseMat
+        std::string texFaces = (cols.size() >= 7 && !cols[6].empty()) ? cols[6] : "all";
+        std::string texFit   = (cols.size() >= 8 && !cols[7].empty()) ? cols[7] : "tile";
+        std::string baseMat  = (cols.size() >= 9 && !cols[8].empty()) ? cols[8] : "solid";
+        bool stretchUv = (texFit == "stretch");
+        bool isCustomTex = (matName.rfind("file:", 0) == 0);
+        bool splitFaces = isCustomTex && (texFaces == "front" || texFaces == "top" || texFaces == "top_front");
+
+        float minPx = poly[0].x, maxPx = poly[0].x, minPy = poly[0].y, maxPy = poly[0].y;
+        for (const auto& p : poly) {
+            minPx = std::min(minPx, p.x); maxPx = std::max(maxPx, p.x);
+            minPy = std::min(minPy, p.y); maxPy = std::max(maxPy, p.y);
+        }
+        float spanX = std::max(1e-3f, maxPx - minPx);
+        float spanY = std::max(1e-3f, maxPy - minPy);
+
+        std::vector<Vertex3D> verts, altVerts;
+        std::vector<uint32_t> inds, altInds;
+        auto pickBuf = [&](bool useTex, std::vector<Vertex3D>*& ov, std::vector<uint32_t>*& oi) {
+            if (!splitFaces || useTex) { ov = &verts; oi = &inds; }
+            else { ov = &altVerts; oi = &altInds; }
+        };
 
         // Front (+Z) face
-        uint32_t fBase = static_cast<uint32_t>(verts.size());
-        for (const auto& p : poly) {
-            verts.push_back({ p.x, p.y, wz1, 0, 0, 1, p.x * uvScale, -p.y * uvScale, 1, 1, 1, 1 });
-        }
-        for (size_t i = 0; i + 2 < tris.size(); i += 3) {
-            inds.push_back(fBase + tris[i]);
-            inds.push_back(fBase + tris[i + 1]);
-            inds.push_back(fBase + tris[i + 2]);
+        {
+            bool frontTex = !splitFaces || (texFaces == "front" || texFaces == "top_front");
+            std::vector<Vertex3D>* tv; std::vector<uint32_t>* ti;
+            pickBuf(frontTex, tv, ti);
+            uint32_t fBase = static_cast<uint32_t>(tv->size());
+            for (const auto& p : poly) {
+                float u = (frontTex && stretchUv) ? ((p.x - minPx) / spanX) : (p.x * uvScale);
+                float v = (frontTex && stretchUv) ? ((maxPy - p.y) / spanY) : (-p.y * uvScale);
+                tv->push_back({ p.x, p.y, wz1, 0, 0, 1, u, v, 1, 1, 1, 1 });
+            }
+            for (size_t i = 0; i + 2 < tris.size(); i += 3) {
+                ti->push_back(fBase + tris[i]);
+                ti->push_back(fBase + tris[i + 1]);
+                ti->push_back(fBase + tris[i + 2]);
+            }
         }
 
         // Back (-Z) face
-        uint32_t bBase = static_cast<uint32_t>(verts.size());
-        for (const auto& p : poly) {
-            verts.push_back({ p.x, p.y, wz0, 0, 0, -1, p.x * uvScale, -p.y * uvScale, 1, 1, 1, 1 });
-        }
-        for (size_t i = 0; i + 2 < tris.size(); i += 3) {
-            inds.push_back(bBase + tris[i]);
-            inds.push_back(bBase + tris[i + 2]);
-            inds.push_back(bBase + tris[i + 1]);
+        {
+            bool backTex = !splitFaces;
+            std::vector<Vertex3D>* tv; std::vector<uint32_t>* ti;
+            pickBuf(backTex, tv, ti);
+            uint32_t bBase = static_cast<uint32_t>(tv->size());
+            for (const auto& p : poly) {
+                float u = (backTex && stretchUv) ? ((p.x - minPx) / spanX) : (p.x * uvScale);
+                float v = (backTex && stretchUv) ? ((maxPy - p.y) / spanY) : (-p.y * uvScale);
+                tv->push_back({ p.x, p.y, wz0, 0, 0, -1, u, v, 1, 1, 1, 1 });
+            }
+            for (size_t i = 0; i + 2 < tris.size(); i += 3) {
+                ti->push_back(bBase + tris[i]);
+                ti->push_back(bBase + tris[i + 2]);
+                ti->push_back(bBase + tris[i + 1]);
+            }
         }
 
-        // Side walls around polygon perimeter
+        // Side & top walls around polygon perimeter
         size_t pn = poly.size();
         for (size_t i = 0; i < pn; ++i) {
             XMFLOAT2 a = poly[i];
@@ -2211,15 +2260,19 @@ static FREObject fnSetCustomScene(FREContext, void*, uint32_t argc, FREObject ar
             float dx = b.x - a.x, dy = b.y - a.y;
             float len = std::max(1e-4f, std::sqrt(dx * dx + dy * dy));
             float nx = dy / len, ny = -dx / len;
-            uint32_t sBase = static_cast<uint32_t>(verts.size());
-            float u1 = len * uvScale;
-            float v1 = (wz1 - wz0) * uvScale;
-            verts.push_back({ a.x, a.y, wz1, nx, ny, 0, 0, 0, 1, 1, 1, 1 });
-            verts.push_back({ b.x, b.y, wz1, nx, ny, 0, u1, 0, 1, 1, 1, 1 });
-            verts.push_back({ b.x, b.y, wz0, nx, ny, 0, u1, v1, 1, 1, 1, 1 });
-            verts.push_back({ a.x, a.y, wz0, nx, ny, 0, 0, v1, 1, 1, 1, 1 });
-            inds.push_back(sBase + 0); inds.push_back(sBase + 1); inds.push_back(sBase + 2);
-            inds.push_back(sBase + 0); inds.push_back(sBase + 2); inds.push_back(sBase + 3);
+            bool isTopFace = (ny > 0.55f);
+            bool wallTex = !splitFaces || (isTopFace && (texFaces == "top" || texFaces == "top_front"));
+            std::vector<Vertex3D>* tv; std::vector<uint32_t>* ti;
+            pickBuf(wallTex, tv, ti);
+            uint32_t sBase = static_cast<uint32_t>(tv->size());
+            float u1 = (wallTex && stretchUv) ? 1.0f : (len * uvScale);
+            float v1 = (wallTex && stretchUv) ? 1.0f : ((wz1 - wz0) * uvScale);
+            tv->push_back({ a.x, a.y, wz1, nx, ny, 0, 0, 0, 1, 1, 1, 1 });
+            tv->push_back({ b.x, b.y, wz1, nx, ny, 0, u1, 0, 1, 1, 1, 1 });
+            tv->push_back({ b.x, b.y, wz0, nx, ny, 0, u1, v1, 1, 1, 1, 1 });
+            tv->push_back({ a.x, a.y, wz0, nx, ny, 0, 0, v1, 1, 1, 1, 1 });
+            ti->push_back(sBase + 0); ti->push_back(sBase + 1); ti->push_back(sBase + 2);
+            ti->push_back(sBase + 0); ti->push_back(sBase + 2); ti->push_back(sBase + 3);
 
             if (outline != 0 || matName == "squiggle") {
                 float t = 0.052f;
@@ -2230,16 +2283,29 @@ static FREObject fnSetCustomScene(FREContext, void*, uint32_t argc, FREObject ar
             }
         }
 
-        CustomDrawBatch batch;
-        if (uploadPrim(batch.prim, verts, inds)) {
-            batch.tex = getMaterialTexture(matName);
-            batch.baseColor = { cr, cg, cb, 1.0f };
-            if (matName == "lava") batch.emissive = { 0.55f, 0.18f, 0.02f };
-            else if (matName == "squiggle") batch.emissive = { cr * 0.25f, cg * 0.25f, cb * 0.25f };
-            else batch.emissive = { 0.05f, 0.05f, 0.05f };
-            batch.fxType = 0;
-            batch.shapeId = curShapeId;
-            scene.customBatches.push_back(std::move(batch));
+        if (!verts.empty()) {
+            CustomDrawBatch batch;
+            if (uploadPrim(batch.prim, verts, inds)) {
+                batch.tex = getMaterialTexture(matName);
+                batch.baseColor = { cr, cg, cb, 1.0f };
+                if (matName == "lava") batch.emissive = { 0.55f, 0.18f, 0.02f };
+                else if (matName == "squiggle") batch.emissive = { cr * 0.25f, cg * 0.25f, cb * 0.25f };
+                else batch.emissive = { 0.05f, 0.05f, 0.05f };
+                batch.fxType = 0;
+                batch.shapeId = curShapeId;
+                scene.customBatches.push_back(std::move(batch));
+            }
+        }
+        if (!altVerts.empty()) {
+            CustomDrawBatch altBatch;
+            if (uploadPrim(altBatch.prim, altVerts, altInds)) {
+                altBatch.tex = getMaterialTexture(baseMat);
+                altBatch.baseColor = { cr, cg, cb, 1.0f };
+                altBatch.emissive = { 0.04f, 0.04f, 0.04f };
+                altBatch.fxType = 0;
+                altBatch.shapeId = curShapeId;
+                scene.customBatches.push_back(std::move(altBatch));
+            }
         }
         if (!shapeInkV.empty()) {
             CustomDrawBatch inkBatch;

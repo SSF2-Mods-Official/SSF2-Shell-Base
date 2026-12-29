@@ -1,20 +1,124 @@
 # com/mcleodgaming/ssf2/modes/CustomMode.as
 ## class header
 ## why: TODO
-@@ 12 0 da39a3ee5e6b4b0d 1
+@@ 0 176 987a361e0c054ad2 204
++package com.mcleodgaming.ssf2.modes
++{
++   import com.mcleodgaming.ssf2.Main;
++   import com.mcleodgaming.ssf2.api.SSF2CustomMode;
++   import com.mcleodgaming.ssf2.controllers.Game;
++   import com.mcleodgaming.ssf2.controllers.GameController;
++   import com.mcleodgaming.ssf2.controllers.MenuController;
++   import com.mcleodgaming.ssf2.controllers.UnlockController;
++   import com.mcleodgaming.ssf2.engine.CustomMatch;
++   import com.mcleodgaming.ssf2.menus.Menu;
++   import com.mcleodgaming.ssf2.menus.VaultMenu;
++   import com.mcleodgaming.ssf2.net.MultiplayerManager;
 +   import com.mcleodgaming.ssf2.util.Resource;
-## public function startMatch(_:CustomMatch) : void
-## why: TODO
-@@ 100 0 da39a3ee5e6b4b0d 21
++   import com.mcleodgaming.ssf2.util.ResourceManager;
++   import com.mcleodgaming.ssf2.util.Utils;
++   
++   public class CustomMode
++   {
++      
++      protected var m_initialGameSettings:Game;
++      
++      protected var m_currentGame:Game;
++      
++      protected var m_apiInstance:SSF2CustomMode;
++      
++      protected var m_previousMenu:Menu;
++      
++      protected var m_modeSettings:Object;
++      
++      protected var m_stats:Object;
++      
++      protected var m_stub:Boolean;
++      
++      public function CustomMode(game:Game, modeSettings:Object, stats:Object = null, stub:Boolean = false)
++      {
++         super();
++         this.m_initialGameSettings = game;
++         this.m_modeSettings = modeSettings;
++         this.m_stats = stats;
++         this.m_stub = stub;
++         if(!this.m_stats)
++         {
++            this.m_stats = {};
++         }
++         if(Boolean(this.m_modeSettings) && Boolean(this.m_modeSettings.isStageBuilderTargetTest))
++         {
++            this.m_apiInstance = null;
++         }
++         else
++         {
++            this.m_apiInstance = new SSF2CustomMode(this.m_stats.classAPI,this);
++            this.m_apiInstance.initialize();
++         }
++      }
++      
++      public function get APIInstance() : SSF2CustomMode
++      {
++         return this.m_apiInstance;
++      }
++      
++      public function get ModeSettings() : Object
++      {
++         return this.m_modeSettings;
++      }
++      
++      public function get InitialGameSettings() : Game
++      {
++         return this.m_initialGameSettings;
++      }
++      
++      public function get GameInstance() : Game
++      {
++         return this.m_currentGame;
++      }
++      
++      public function get PreviousMenu() : Menu
++      {
++         return this.m_previousMenu;
++      }
++      
++      public function set PreviousMenu(menu:Menu) : void
++      {
++         this.m_previousMenu = menu;
++      }
++      
++      public function retry() : void
++      {
++         this.m_apiInstance = new SSF2CustomMode(this.m_stats.classAPI,this);
++         this.m_apiInstance.initialize();
++      }
++      
++      public function startMatch(match:CustomMatch) : void
++      {
++         this.m_currentGame = match.getGameSettings();
++         this.m_currentGame.GameMode = this.m_initialGameSettings.GameMode;
++         if(this.m_stub)
++         {
++            return;
++         }
++         if(MultiplayerManager.Connected)
++         {
++            return;
++         }
++         GameController.isStarted = true;
++         this.m_currentGame.LevelData.randSeed = Boolean(this.m_currentGame.ReplayDataObj) ? Number(this.m_currentGame.ReplayDataObj.MatchSettings.randSeed) : Utils.randomInteger(1,1000);
++         Utils.setRandSeed(this.m_currentGame.LevelData.randSeed);
++         Utils.shuffleRandom();
++         Main.prepRandomCharacters(this.m_currentGame.PlayerSettings.length);
 +         var _stageId:String = this.m_currentGame.LevelData.stage;
 +         if(!_stageId || !ResourceManager.poolHash[_stageId])
-=40
++         {
 +            var _needle:String = _stageId ? String(_stageId).toLowerCase() : "";
 +            var _resolvedStage:String = null;
 +            for each(var _res:Resource in ResourceManager.pool)
-=108
++            {
 +               if(_res && _res.Type == Resource.STAGE)
-=136
++               {
 +                  var _rid:String = String(_res.ID || "").toLowerCase();
 +                  var _rname:String = "";
 +                  try { _rname = String(_res.getProp("name") || _res.getProp("displayName") || "").toLowerCase(); } catch(_rnErr:*){}
@@ -23,7 +127,82 @@
 +                     _resolvedStage = _res.ID;
 +                     break;
 +                  }
-=138
-=110
++               }
++            }
 +            this.m_currentGame.LevelData.stage = _resolvedStage || "battlefield";
-=42
++         }
++         ResourceManager.queueResources([this.m_currentGame.LevelData.stage]);
++         if(Boolean(match.getGameSettings().LevelData.musicOverride))
++         {
++            ResourceManager.queueResources([match.getGameSettings().LevelData.musicOverride]);
++         }
++         for(var i:int = 0; i < this.m_currentGame.PlayerSettings.length; i++)
++         {
++            if(Boolean(this.m_currentGame.PlayerSettings[i] && this.m_currentGame.PlayerSettings[i].exist) && Boolean(this.m_currentGame.PlayerSettings[i].character != null) && this.m_currentGame.PlayerSettings[i].character != "xp")
++            {
++               ResourceManager.queueResources([this.m_currentGame.PlayerSettings[i].character == "random" ? Main.RandCharList[i].StatsName : this.m_currentGame.PlayerSettings[i].character]);
++            }
++         }
++         MenuController.loadingMenu.show();
++         ResourceManager.load({"oncomplete":this.startCustomMatch});
++      }
++      
++      public function startCustomMatch(e:* = null) : void
++      {
++         MenuController.disposeAllMenus();
++         GameController.startMatch(this.m_currentGame);
++      }
++      
++      public function saveModeData(data:Object) : Boolean
++      {
++         return false;
++      }
++      
++      public function endMode(data:Object) : void
++      {
++         MenuController.removeAllMenus();
++         UnlockController.checkUnlocks();
++         UnlockController.nextMenuFunc = function():void
++         {
++            if(Boolean(m_previousMenu))
++            {
++               if(m_previousMenu is VaultMenu)
++               {
++                  MenuController.vaultMenu.show();
++               }
++               else
++               {
++                  m_previousMenu.show();
++               }
++            }
++            else
++            {
++               MenuController.titleMenu.show();
++            }
++         };
++         if(UnlockController.pendingUnlockFights.length > 0)
++         {
++            MenuController.preUnlockMenu.show();
++         }
++         else if(UnlockController.pendingUnlockScreens.length > 0)
++         {
++            MenuController.postUnlockMenu.show();
++         }
++         else if(Boolean(this.m_previousMenu))
++         {
++            if(this.m_previousMenu is VaultMenu)
++            {
++               MenuController.vaultMenu.show();
++            }
++            else
++            {
++               this.m_previousMenu.show();
++            }
++         }
++         else
++         {
++            MenuController.titleMenu.show();
++         }
++      }
++   }
++}
