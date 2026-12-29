@@ -75,7 +75,8 @@ package com.mcleodgaming.ssf2.modhost
       private static var s_booted:Boolean = false;
       private static var s_initOk:Boolean = false;
       private static var s_attached:Boolean = false;
-      private static var s_enabled:Boolean = true;
+      private static var s_enabled:Boolean = false; // Hybrid default: sleep in Windowed (0% CPU), auto-wake on Fullscreen!
+      private static var s_fsAutoWoke:Boolean = false;
       private static var s_lightingOn:Boolean = false; // Default OFF for razor-sharp pixel art; F9 toggles Bloom+Lighting!
       private static var s_panelOpen:Boolean = false;
       private static var s_stage:Stage = null;
@@ -490,6 +491,18 @@ package com.mcleodgaming.ssf2.modhost
 
       private static function onKeyDown(ev:KeyboardEvent) : void
       {
+         if (ev.keyCode == Keyboard.ESCAPE)
+         {
+            var isFsNow:Boolean = (s_attached && DxgiCompositor.isFullscreen())
+               || (s_stage != null && s_stage.displayState != StageDisplayState.NORMAL);
+            if (isFsNow)
+            {
+               ev.stopImmediatePropagation();
+               ev.preventDefault();
+               toggleFullscreen();
+               return;
+            }
+         }
          if (ev.ctrlKey && (ev.keyCode == 70 || ev.keyCode == Keyboard.F))
          {
             // Intercept SSF2's Ctrl+F before Main.as calls AIR fullscreen on the off-screen HWND!
@@ -498,7 +511,7 @@ package com.mcleodgaming.ssf2.modhost
             toggleFullscreen();
             return;
          }
-         if (ev.keyCode == Keyboard.F8) setDxgiEnabled(!s_enabled);
+         if (ev.keyCode == Keyboard.F8) { s_fsAutoWoke = false; setDxgiEnabled(!s_enabled); }
          else if (ev.keyCode == Keyboard.F9) { s_lightingOn = !s_lightingOn; updateButtonStyles(); }
          else if (ev.keyCode == Keyboard.F10) setPanelOpen(!s_panelOpen);
          else if (ev.keyCode == Keyboard.F11) toggleFullscreen();
@@ -536,13 +549,14 @@ package com.mcleodgaming.ssf2.modhost
                if (wantFs)
                {
                   // Auto-wake DXGI GPU scaling in Fullscreen (0ms CPU upscale to 1440p/4K!)
-                  if (!s_enabled) setDxgiEnabled(true);
+                  if (!s_enabled) { s_fsAutoWoke = true; setDxgiEnabled(true); }
                   DxgiCompositor.setFullscreen(true);
                }
                else
                {
                   DxgiCompositor.setFullscreen(false);
                   // Sleep DXGI in Windowed mode for 0% background CPU overhead!
+                  s_fsAutoWoke = false;
                   if (s_enabled) setDxgiEnabled(false);
                }
                updateButtonStyles();
@@ -978,6 +992,12 @@ package com.mcleodgaming.ssf2.modhost
       private static function onEnterFrame(ev:Event) : void
       {
          if (!s_attached) tryAttach();
+         // If native DisplayWndProc exited fullscreen (e.g. ESC/F11/Ctrl+F) and hid the DXGI overlay, sync AS3 state!
+         if (s_attached && s_enabled && s_fsAutoWoke && !DxgiCompositor.isFullscreen())
+         {
+            s_fsAutoWoke = false;
+            setDxgiEnabled(false);
+         }
 
          var now:int = getTimer();
          if (s_lastFrameEndMs > 0)

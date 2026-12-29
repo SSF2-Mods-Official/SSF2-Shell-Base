@@ -645,7 +645,7 @@
     "com/mcleodgaming/ssf2/modes/MultiManMode.as": "e24d113dc401a824f19372d7c29fed68aca509f2d293d82c8807890c44bb1a44",
     "com/mcleodgaming/ssf2/modes/RaceToTheFinishMode.as": "d3e23c916240e7684989a6a100076021f053862330f3560e1e839b98a8d29eb2",
     "com/mcleodgaming/ssf2/modes/TargetTestMode.as": "acf98825f6d08ee4b0e9f5489f30f0f096bd07409aa4ff6308e9069161578791",
-    "com/mcleodgaming/ssf2/modhost/DxgiCompositorHost.as": "1282b4d4f3df5063b223d0485a52887cf70a5a46032cae2afa6f8790ed5a8c37",
+    "com/mcleodgaming/ssf2/modhost/DxgiCompositorHost.as": "8a21611474815f6c59f05e3ddda099ed5f9c465c8bbc8e100b87d143a2152b8e",
     "com/mcleodgaming/ssf2/modhost/HookGate.as": "035c2cb8203c5b9b99645d18f968bc5b8f95f0c6342d8590469d30854854b22e",
     "com/mcleodgaming/ssf2/modhost/ModHooks.as": "120d4f389782e91c1585fa1b7d4224a8d2c7999b8ad98d5db21031454d0acc87",
     "com/mcleodgaming/ssf2/modhost/ModHost.as": "267b423c94daa98dc4a571ce3cb3c4a4bd197f734896c7fa4340cdae2128e1b9",

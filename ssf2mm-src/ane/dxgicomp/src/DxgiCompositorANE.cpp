@@ -627,9 +627,18 @@ static LRESULT CALLBACK DisplayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         case WM_KEYDOWN:
         case WM_SYSKEYDOWN: {
             bool ctrlDown = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
-            // Intercept F11, Alt+Enter, AND SSF2's Ctrl+F so AIR never tries to fullscreen its off-screen HWND!
-            if (wParam == VK_F11 || (msg == WM_SYSKEYDOWN && wParam == VK_RETURN) || (ctrlDown && wParam == 'F')) {
-                applyNativeFullscreen(hwnd, !gIsFullscreen.load());
+            bool exitOnEsc = (wParam == VK_ESCAPE && gIsFullscreen.load());
+            // Intercept ESC (while fullscreen), F11, Alt+Enter, AND SSF2's Ctrl+F so AIR never fullscreens its hidden HWND!
+            if (exitOnEsc || wParam == VK_F11 || (msg == WM_SYSKEYDOWN && wParam == VK_RETURN) || (ctrlDown && wParam == 'F')) {
+                bool wantFs = exitOnEsc ? false : !gIsFullscreen.load();
+                applyNativeFullscreen(hwnd, wantFs);
+                if (!wantFs) {
+                    // Sleep DXGI in Windowed mode for 0% background CPU overhead and restore AIR window focus.
+                    gOverlayVisible.store(false);
+                    ShowWindowAsync(hwnd, SW_HIDE);
+                    parkAirWindow(false);
+                    if (gParentHwnd && IsWindow(gParentHwnd)) SetForegroundWindow(gParentHwnd);
+                }
                 return 0;
             }
             if (gParentHwnd && IsWindow(gParentHwnd)) PostMessageW(gParentHwnd, msg, wParam, lParam);
