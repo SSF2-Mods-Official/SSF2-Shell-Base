@@ -1,16 +1,15 @@
 # com/mcleodgaming/ssf2/menus/TargetTestMenu.as
 ## class header
 ## why: target test: m_stage_id public; display import for greying out icons
-@@ 12 0 da39a3ee5e6b4b0d 5
+@@ 12 0 da39a3ee5e6b4b0d 6
 +   import com.mcleodgaming.ssf2.enums.*;
++   import com.mcleodgaming.ssf2.modhost.ModHost;
 +   import com.mcleodgaming.ssf2.modes.*;
 +   import com.mcleodgaming.ssf2.util.*;
 +   import flash.display.*;
 +   import flash.events.*;
-@@ 16 1 4212976880e47266 1
+@@ 16 1 b7463e25057ddf44 1
 +      public var m_stage_id:int = 0;
-## override public function setPlayer(_:int, _:String, _:Number = -1) : void
-## why: target test: Character BTT with an expansion char picks/cycles only expansions that ship a target test
 @@ 59 0 da39a3ee5e6b4b0d 46
 +      override public function setPlayer(param1:int, param2:String, param3:Number = -1) : void
 =19
@@ -58,9 +57,7 @@
 +         super.incrementExpansion(param1);
 =23
 =15
-## override public function initMatch() : void
-## why: target test: refuse expansion chars without a target test; null-safe icon lookup (xp->cxp)
-@@ 61 1 072f665200870580 14
+@@ 61 1 e208f9d18333bce5 14
 +         var _loc0_:String = m_game.PlayerSettings[0].character;
 +         var _loc1_:String = _loc0_ == "xp" ? "cxp" : _loc0_;
 +         var _loc2_:MovieClip = m_charMCHash[_loc1_] as MovieClip;
@@ -75,7 +72,17 @@
 =68
 =31
 +         if(Boolean(_loc2_) && Boolean(_loc2_.__blocked))
-@@ 73 1 4d221efdae0e72ac 1
+@@ 72 0 da39a3ee5e6b4b0d 9
++         var _sbEntry:Object = ResourceManager.getResourceByID("targets_mode").getProp("targetStageList")[this.m_stage_id];
++         if(Boolean(_sbEntry) && Boolean(_sbEntry.isStageBuilderTargetTest))
+=28
++            removeSelf();
++            m_game.LevelData.customModeID = _loc3_;
++            m_game.LevelData.scoreDisplay = false;
++            ModHost.startStageBuilderTargetTest(m_game, _sbEntry, MenuController.targetTestMenu);
++            return;
+=31
+@@ 73 1 c131e0eaf99309b2 1
 +         m_game.LevelData.customModeID = _loc3_;
 @@ 77 0 da39a3ee5e6b4b0d 26
 =23
@@ -104,31 +111,27 @@
 +            "saturation":-100,
 +            "brightness":-75
 =85
-## override public function show() : void
-## why: unclear - calls super.show() before updateTargetTestDisplay instead of after
 @@ 100 0 da39a3ee5e6b4b0d 1
 =101
-@@ 101 1 31f805888e850918 0
-## public function updateTargetTestDisplay() : void
-## why: target test: grey out chars/expansions with no target test; totals over Stats.getCharacterList
+@@ 101 1 0679da1b72d01fb4 0
 @@ 158 0 da39a3ee5e6b4b0d 1
 +         var _loc1_:MovieClip = null;
-@@ 159 1 fe16067ba5cc574b 0
+@@ 159 1 d92f45c098cb440f 0
 @@ 164 0 da39a3ee5e6b4b0d 1
 +         var _loc0_:Boolean = stageID === "Character" || stageID === "character";
-@@ 168 1 98ee673db3e8fdc7 1
+@@ 168 1 561d66e5210d2f1f 1
 +            if(m_charMCHash[ct].__oldFilters != undefined)
 @@ 172 0 da39a3ee5e6b4b0d 1
 +               m_charMCHash[ct].__oldFilters = undefined;
-@@ 174 1 4028866891af706d 1
+@@ 174 1 0ddf9cc30f7b06a7 1
 +         if(_loc0_)
-@@ 179 1 bc15a32007de40b7 1
+@@ 179 1 4b62d73fd6c99741 1
 +               if(!(ct === "cxp" || ct === "xp"))
-@@ 181 2 5bebe27188cbb1d8 1
+@@ 181 2 f224281ccbe8acf3 1
 +                  if(ct === "random" || !(Boolean(ResourceManager.getResourceByID("targettest_" + ct)) && Boolean(mappings_original.stage["targettest_" + ct]) && (Boolean(ResourceManager.getResourceByID("targettest_" + ct).EncryptedFileName) || Boolean(ResourceManager.getResourceByID("targettest_" + ct).FileName))))
-@@ 184 5 d74e306b19c2550d 1
+@@ 184 5 8642934b374df4df 1
 +                     this.blockCharSelectIcon(m_charMCHash[ct]);
-@@ 190 6 9c37f64bc3b7f464 20
+@@ 190 6 a072309dfa3c319c 20
 =196
 =68
 +            _loc1_ = m_charMCHash["cxp"] as MovieClip;
@@ -149,3 +152,4 @@
 =183
 +                     m_playerChips[0].ExpansionNum = m_game.PlayerSettings[0].expansion;
 =189
+@@ 251 1 ba8ab5a0280b953a 0

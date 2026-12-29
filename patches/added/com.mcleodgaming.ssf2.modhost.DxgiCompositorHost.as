@@ -76,7 +76,7 @@ package com.mcleodgaming.ssf2.modhost
       private static var s_booted:Boolean = false;
       private static var s_initOk:Boolean = false;
       private static var s_attached:Boolean = false;
-      private static var s_enabled:Boolean = false; // Hybrid default: sleep in Windowed (0% CPU), auto-wake on Fullscreen!
+      private static var s_enabled:Boolean = true; // Always ON: unified DXGI native window in Windowed & Fullscreen!
       private static var s_fsAutoWoke:Boolean = false;
       private static var s_lastFsToggleMs:int = 0;
       private static var s_lightingOn:Boolean = false; // Default OFF for razor-sharp pixel art; F9 toggles Bloom+Lighting!
@@ -452,7 +452,7 @@ package com.mcleodgaming.ssf2.modhost
                s_stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyDown, true, 99999);
                s_stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyDown, false, 99999);
                s_lastTickMs = getTimer();
-               buildUiOverlay();
+               // Floating DXGI menu pill intentionally disabled for clean always-on presentation
                GameLog.write("[DXGI] Stage hooked (" + s_stage.stageWidth + "x" + s_stage.stageHeight + ")");
                tryAttach();
             }
@@ -522,7 +522,7 @@ package com.mcleodgaming.ssf2.modhost
             DxgiCompositor.setFullscreen(false);
          }
          s_fsAutoWoke = false;
-         s_enabled = false;
+         s_enabled = true; // Keep unified DXGI compositor always ON in windowed mode!
          if (Main.Root != null)
          {
             Main.Root.alpha = 1.0;
@@ -559,10 +559,7 @@ package com.mcleodgaming.ssf2.modhost
             toggleFullscreen();
             return;
          }
-         if (ev.keyCode == Keyboard.F8) { ev.stopImmediatePropagation(); s_fsAutoWoke = false; setDxgiEnabled(!s_enabled); }
-         else if (ev.keyCode == Keyboard.F9) { ev.stopImmediatePropagation(); s_lightingOn = !s_lightingOn; updateButtonStyles(); }
-         else if (ev.keyCode == Keyboard.F10) { ev.stopImmediatePropagation(); setPanelOpen(!s_panelOpen); }
-         else if (ev.keyCode == Keyboard.F11) { ev.stopImmediatePropagation(); ev.preventDefault(); toggleFullscreen(); }
+         if (ev.keyCode == Keyboard.F11) { ev.stopImmediatePropagation(); ev.preventDefault(); toggleFullscreen(); }
       }
 
       public static function setDxgiEnabled(val:Boolean) : void

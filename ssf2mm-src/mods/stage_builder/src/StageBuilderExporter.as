@@ -135,11 +135,13 @@ package
 				}
 			}
 
-			// 3. Write info.json (real SSF2 expansion stage manifest)
+			// 3. Write info.json (real SSF2 expansion stage manifest; Target Test stages use type "TargetTest" so they appear in Target Test mode!)
+			var isTt:Boolean = Boolean(doc.targetTest);
 			var info:Object = {
 				name: displayName,
 				id: stageId,
-				type: "Stage",
+				type: isTt ? "TargetTest" : "Stage",
+				targetTest: isTt,
 				enabled: true,
 				portedFrom: "StageBuilder",
 				creator: String(doc.author || "Stage Builder"),

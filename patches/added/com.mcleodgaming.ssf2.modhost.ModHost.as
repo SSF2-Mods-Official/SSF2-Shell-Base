@@ -3,7 +3,9 @@ package com.mcleodgaming.ssf2.modhost
    import com.masterwex.ane.upscaler.Upscaler;
    import com.masterwex.ane.mesh3d.Mesh3DRenderer;
    import com.mcleodgaming.ssf2.*;
+   import com.mcleodgaming.ssf2.controllers.*;
    import com.mcleodgaming.ssf2.engine.*;
+   import com.mcleodgaming.ssf2.enums.*;
    import com.mcleodgaming.ssf2.platforms.*;
    import com.mcleodgaming.ssf2.modapi.*;
    import com.mcleodgaming.ssf2.net.*;
@@ -763,11 +765,117 @@ package com.mcleodgaming.ssf2.modhost
                                           else if(!lg.right && lsL) lsL.push(lmc);
                                        }
                                     }
+                                    // Rebuild WarningBounds dynamically so CPUs recover cleanly on ALL Stage Builder sizes!
+                                    try
+                                    {
+                                       var sL:Number = 1e9; var sR:Number = -1e9; var fY:Number = 62;
+                                       if(ledges && ledges.length >= 2)
+                                       {
+                                          for(var liW:int = 0; liW < ledges.length; liW++)
+                                          {
+                                             var lwx:Number = Number(ledges[liW].x);
+                                             var lwy:Number = Number(ledges[liW].y);
+                                             if(lwx < sL) sL = lwx; if(lwx > sR) sR = lwx;
+                                             if(lwy > fY) fY = lwy;
+                                          }
+                                       }
+                                       else if(solids && solids.length > 0)
+                                       {
+                                          for(var siW:int = 0; siW < solids.length; siW++)
+                                          {
+                                             var ptsW:Array = solids[siW].pts as Array;
+                                             for(var piW:int = 0; ptsW && piW < ptsW.length; piW++)
+                                             {
+                                                var pwx:Number = Number(ptsW[piW].x);
+                                                var pwy:Number = Number(ptsW[piW].y);
+                                                if(pwx < sL) sL = pwx; if(pwx > sR) sR = pwx;
+                                                if(pwy < fY) fY = pwy;
+                                             }
+                                          }
+                                       }
+                                       if(sL < sR && sR - sL >= 40)
+                                       {
+                                          var wbUL:Vector.<BitmapCollisionBoundary> = s3dSd.getWarningBounds_UL();
+                                          var wbUR:Vector.<BitmapCollisionBoundary> = s3dSd.getWarningBounds_UR();
+                                          var wbLL:Vector.<BitmapCollisionBoundary> = s3dSd.getWarningBounds_LL();
+                                          var wbLR:Vector.<BitmapCollisionBoundary> = s3dSd.getWarningBounds_LR();
+                                          var clearWb:Function = function(vec:Vector.<BitmapCollisionBoundary>):void {
+                                             if(!vec) return;
+                                             while(vec.length > 0) {
+                                                var b0:BitmapCollisionBoundary = vec.pop();
+                                                if(b0 && b0.Container && b0.Container.parent) b0.Container.parent.removeChild(b0.Container);
+                                             }
+                                          };
+                                          clearWb(wbUL); clearWb(wbUR); clearWb(wbLL); clearWb(wbLR);
+                                          var dbW:Object = (boundsObj && boundsObj.deathBounds) ? boundsObj.deathBounds : {x: sL - 500, y: fY - 500, w: (sR - sL) + 1000, h: 900};
+                                          var dL:Number = Math.min(Number(dbW.x) - 500, sL - 800);
+                                          var dR:Number = Math.max(Number(dbW.x) + Number(dbW.w) + 500, sR + 800);
+                                          var dT:Number = Math.min(Number(dbW.y) - 500, fY - 800);
+                                          var dB:Number = Math.max(Number(dbW.y) + Number(dbW.h) + 500, fY + 800);
+                                          var addWb:Function = function(vec:Vector.<BitmapCollisionBoundary>, t:String, x0:Number, y0:Number, x1:Number, y1:Number):void {
+                                             if(!vec) return;
+                                             var wm:MovieClip = new MovieClip();
+                                             wm.__studioCustom = true; wm.type = t; wm.x = x0; wm.y = y0; wm.visible = false;
+                                             wm.graphics.beginFill(0xFF8800, 1);
+                                             wm.graphics.drawRect(0, 0, Math.max(32, x1 - x0), Math.max(32, y1 - y0));
+                                             wm.graphics.endFill();
+                                             s3dSd.StageRef.addChild(wm);
+                                             vec.push(new BitmapCollisionBoundary(wm, s3dSd, "ground", true));
+                                          };
+                                          var midW:Number = (sL + sR) * 0.5;
+                                          var splitW:Number = fY - 10;
+                                          var underW:Number = fY + 52;
+                                          addWb(wbUL, "l_bound_upper", dL, dT, sL - 2, splitW);
+                                          addWb(wbUR, "r_bound_upper", sR + 2, dT, dR, splitW);
+                                          addWb(wbLL, "l_bound_lower", dL, splitW, sL - 2, dB);
+                                          addWb(wbLR, "r_bound_lower", sR + 2, splitW, dR, dB);
+                                          addWb(wbLR, "r_bound_lower", sL - 2, underW, midW, dB);
+                                          addWb(wbLL, "l_bound_lower", midW, underW, sR + 2, dB);
+                                       }
+                                    }
+                                    catch(eWb:*) {}
                                  }
                                  catch(ePoly:*)
                                  {
                                     GameLog.write("[Mesh3D] setPolyCollision err: " + ePoly);
                                  }
+                              };
+                              cand["__mesh3dSaveTargetRecord"] = function(stageId:String, frames:int):Boolean
+                              {
+                                 try
+                                 {
+                                    if(!stageId || frames <= 0) return false;
+                                    var key:String = "sbtt_" + stageId;
+                                    var charId:String = "mario";
+                                    if(s3dSd && s3dSd.GameRef && s3dSd.GameRef.PlayerSettings && s3dSd.GameRef.PlayerSettings.length > 0 && s3dSd.GameRef.PlayerSettings[0])
+                                    {
+                                       charId = String(s3dSd.GameRef.PlayerSettings[0].character || "mario");
+                                    }
+                                    var oldRec:Object = SaveData.getTargetTestData(key, charId);
+                                    if(!oldRec || oldRec.score <= 0 || frames < int(oldRec.score))
+                                    {
+                                       SaveData.setTargetTestData(key, charId, { "score": frames, "score_fps": 30 });
+                                       SaveData.saveGame();
+                                       return true;
+                                    }
+                                 }
+                                 catch(eRec:*) {}
+                                 return false;
+                              };
+                              cand["__mesh3dEndTargetTest"] = function():void
+                              {
+                                 try
+                                 {
+                                    var retMenu:* = m_sbTargetReturnMenu;
+                                    m_sbTargetReturnMenu = null;
+                                    if(GameController.endMatch is Function) GameController.endMatch();
+                                    if(retMenu)
+                                    {
+                                       try { MenuController.disposeAllMenus(); } catch(eD:*) {}
+                                       try { retMenu.show(); } catch(eS:*) {}
+                                    }
+                                 }
+                                 catch(eEnd:*) {}
                               };
                               cand["__mesh3dMoveCustomShape"] = function(shapeId:int, dx:Number, dy:Number):void
                               {
@@ -853,6 +961,95 @@ package com.mcleodgaming.ssf2.modhost
          }
       }
       
+      private static var m_sbTargetReturnMenu:* = null;
+
+      public static function startStageBuilderTargetTest(game:Game, entry:Object, prevMenu:*) : Boolean
+      {
+         try
+         {
+            if(!game || !entry || !entry.stageBuilderId) return false;
+            var stageId:String = String(entry.stageBuilderId);
+            var bgmId:String = String(entry.bgm || "bgm_breakthetargets");
+            var stockBg:String = String(entry.stockBg || "");
+            var relSwf:String = "expansions/stages/" + stageId + "/" + stageId + ".swf";
+            if(!ResourceManager.getResourceByID(stageId))
+            {
+               var res:Resource = new Resource(stageId, relSwf, relSwf, "", Resource.STAGE_EXPANSION);
+               res.SoftFail = true;
+               ResourceManager.addResource(res);
+               if(ResourceManager.manifestJSONData)
+               {
+                  if(!ResourceManager.manifestJSONData.stage) ResourceManager.manifestJSONData.stage = {};
+                  ResourceManager.manifestJSONData.stage[stageId] = { "id": stageId, "name": stageId, "file": relSwf, "file_pub": relSwf };
+               }
+            }
+            if(stockBg && stockBg != "None") setSessionFlag("backgroundStage", stockBg);
+            else setSessionFlag("backgroundStage", null);
+
+            game.GameMode = Mode.TARGET_TEST;
+            game.UsingLives = true;
+            game.UsingTime = true;
+            game.CountDown = false;
+            game.UsingStamina = false;
+            game.StartDamage = 0;
+            game.DamageRatio = 1;
+            game.FinalSmashMeter = false;
+            game.ScoreDisplay = false;
+            game.HudDisplay = true;
+            game.PauseEnabled = true;
+            game.LevelData.stage = stageId;
+            game.LevelData.customModeID = String(entry.id || ("sbtt_" + stageId));
+            game.LevelData.musicOverride = (bgmId && ResourceManager.getResourceByID(bgmId)) ? bgmId : "bgm_breakthetargets";
+            game.LevelData.pauseEnabled = true;
+            game.LevelData.showEntrances = false;
+            game.LevelData.showCountdown = true;
+            game.LevelData.hazards = true;
+            game.ItemFrequency = 0;
+
+            if(game.PlayerSettings && game.PlayerSettings.length > 0 && game.PlayerSettings[0])
+            {
+               game.PlayerSettings[0].exist = true;
+               game.PlayerSettings[0].human = true;
+               game.PlayerSettings[0].lives = 1;
+               game.PlayerSettings[0].team = 1;
+               ResourceManager.queuePlayerCharacterResource(game.PlayerSettings[0], 0);
+            }
+            for(var pi:int = 1; game.PlayerSettings && pi < game.PlayerSettings.length; pi++)
+            {
+               if(game.PlayerSettings[pi]) game.PlayerSettings[pi].exist = false;
+            }
+            var toLoad:Array = [stageId];
+            if(game.LevelData.musicOverride && ResourceManager.getResourceByID(game.LevelData.musicOverride)) toLoad.push(game.LevelData.musicOverride);
+            if(stockBg && stockBg != "None" && ResourceManager.getResourceByID(stockBg)) toLoad.push(stockBg);
+            ResourceManager.queueResources(toLoad);
+
+            m_sbTargetReturnMenu = prevMenu;
+            GameController.isStarted = true;
+            ResourceManager.load({
+               "oncomplete": function(e:* = null):void
+               {
+                  try
+                  {
+                     MenuController.disposeAllMenus();
+                     GameController.startMatch(game);
+                  }
+                  catch(eGo:*)
+                  {
+                     GameController.isStarted = false;
+                     GameLog.write("[TargetTest] start SB stage err: " + eGo);
+                     if(prevMenu && prevMenu.show is Function) prevMenu.show();
+                  }
+               }
+            });
+            return true;
+         }
+         catch(eTt:*)
+         {
+            GameLog.write("[TargetTest] startStageBuilderTargetTest err: " + eTt);
+         }
+         return false;
+      }
+
       public static function matchDeinit() : void
       {
          var _loc1_:String = null;
@@ -864,6 +1061,24 @@ package com.mcleodgaming.ssf2.modhost
             tryCall(_loc2_,"onMatchDeinit",null);
          }
          m_matchInstances = {};
+         if(m_sbTargetReturnMenu != null)
+         {
+            var rm:* = m_sbTargetReturnMenu;
+            m_sbTargetReturnMenu = null;
+            var t:Timer = new Timer(120, 1);
+            t.addEventListener(TimerEvent.TIMER_COMPLETE, function(ev:TimerEvent):void {
+               try
+               {
+                  if(!GameController.stageData && rm && rm.show is Function)
+                  {
+                     MenuController.disposeAllMenus();
+                     rm.show();
+                  }
+               }
+               catch(eRet:*) {}
+            });
+            t.start();
+         }
       }
       
       public static function getModList() : Array

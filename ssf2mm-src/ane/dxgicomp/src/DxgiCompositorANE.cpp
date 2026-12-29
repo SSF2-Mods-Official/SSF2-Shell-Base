@@ -385,7 +385,7 @@ static float                            gBloomStrength = 0.34f;
 static std::chrono::steady_clock::time_point gLastTickTime;
 
 static std::atomic<bool> gRunning{ false };
-static std::atomic<bool> gOverlayVisible{ false };
+static std::atomic<bool> gOverlayVisible{ true };
 static std::atomic<bool> gResizeNeeded{ false };
 static std::atomic<int>  gTargetW{ 1280 }, gTargetH{ 720 };
 static std::atomic<bool> gIsFullscreen{ false };
@@ -449,8 +449,14 @@ static void parkAirWindow(bool parkBehind) {
         }
         SetWindowLongPtrW(gParentHwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
         POINT pt = { 0, 0 };
-        if (gOverlayHwnd && IsWindow(gOverlayHwnd)) ClientToScreen(gOverlayHwnd, &pt);
-        SetWindowPos(gParentHwnd, gOverlayHwnd ? gOverlayHwnd : HWND_BOTTOM, pt.x, pt.y, 1280, 720,
+        int cw = 1280, ch = 720;
+        if (gOverlayHwnd && IsWindow(gOverlayHwnd)) {
+            ClientToScreen(gOverlayHwnd, &pt);
+            RECT cr{}; GetClientRect(gOverlayHwnd, &cr);
+            cw = std::clamp(static_cast<int>(cr.right - cr.left), 320, 1280);
+            ch = std::clamp(static_cast<int>(cr.bottom - cr.top), 180, 720);
+        }
+        SetWindowPos(gParentHwnd, gOverlayHwnd ? gOverlayHwnd : HWND_BOTTOM, pt.x, pt.y, cw, ch,
             SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
         setAirTaskbarVisible(false);
     } else {
@@ -573,8 +579,14 @@ static void applyNativeFullscreen(HWND hwnd, bool fs) {
     if (!hwnd || !IsWindow(hwnd)) return;
     if (fs == gIsFullscreen.load()) return;
     if (fs) {
-        HWND refHwnd = (gParentHwnd && IsWindow(gParentHwnd)) ? gParentHwnd : hwnd;
-        HMONITOR mon = MonitorFromWindow(refHwnd, MONITOR_DEFAULTTONEAREST);
+        // Save current windowed rect so exiting fullscreen returns cleanly to the exact same window!
+        if (IsWindowVisible(hwnd) && !IsIconic(hwnd)) {
+            RECT cur{};
+            if (GetWindowRect(hwnd, &cur) && (cur.right - cur.left) >= 320 && (cur.bottom - cur.top) >= 180) {
+                gSavedWinRect = cur;
+            }
+        }
+        HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         MONITORINFO mi = { sizeof(mi) };
         GetMonitorInfoW(mon, &mi);
         int mw = std::max(128, static_cast<int>(mi.rcMonitor.right - mi.rcMonitor.left));
@@ -590,16 +602,40 @@ static void applyNativeFullscreen(HWND hwnd, bool fs) {
         syncAirBehindDisplay();
         SetForegroundWindow(hwnd);
     } else {
+        // Stay ALWAYS ON in DXGI — seamlessly switch our single DXGI window back to WS_OVERLAPPEDWINDOW!
         gIsFullscreen.store(false);
-        gOverlayVisible.store(false);
-        // Hide our own DXGI window immediately (same thread, zero block!), then restore AIR asynchronously!
-        ShowWindow(hwnd, SW_HIDE);
-        parkAirWindow(false);
+        gOverlayVisible.store(true);
+        int wx = gSavedWinRect.left;
+        int wy = gSavedWinRect.top;
+        int ww = static_cast<int>(gSavedWinRect.right - gSavedWinRect.left);
+        int wh = static_cast<int>(gSavedWinRect.bottom - gSavedWinRect.top);
+        if (ww < 400 || wh < 260) {
+            RECT wr = { 0, 0, 1280, 720 };
+            AdjustWindowRectEx(&wr, WS_OVERLAPPEDWINDOW, FALSE, 0);
+            ww = wr.right - wr.left; wh = wr.bottom - wr.top;
+            int scrW = GetSystemMetrics(SM_CXSCREEN), scrH = GetSystemMetrics(SM_CYSCREEN);
+            wx = std::max(0, (scrW - ww) / 2); wy = std::max(0, (scrH - wh) / 2);
+        }
+        SetWindowLongPtrW(hwnd, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
+        SetWindowPos(hwnd, HWND_TOP, wx, wy, ww, wh, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        RECT cr{}; GetClientRect(hwnd, &cr);
+        int cw = std::max(128, static_cast<int>(cr.right - cr.left));
+        int ch = std::max(128, static_cast<int>(cr.bottom - cr.top));
+        gTargetW.store(cw); gTargetH.store(ch); gResizeNeeded.store(true);
+        parkAirWindow(true);
+        syncAirBehindDisplay();
+        SetForegroundWindow(hwnd);
     }
 }
 
 static LRESULT CALLBACK DisplayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
+        case WM_ACTIVATE: {
+            if (LOWORD(wParam) != WA_INACTIVE) {
+                syncAirBehindDisplay();
+            }
+            return 0;
+        }
         case WM_MOVE: {
             syncAirBehindDisplay();
             return 0;
@@ -855,17 +891,18 @@ static void renderLoopThread() {
     int scrW = GetSystemMetrics(SM_CXSCREEN), scrH = GetSystemMetrics(SM_CYSCREEN);
     int winX = std::max(0, (scrW - winW) / 2), winY = std::max(0, (scrH - winH) / 2);
 
-    // Create hidden until Fullscreen (or explicit F8) is requested — zero second window or border flash in Windowed mode!
+    // Create ONE unified visible DXGI window from boot (Windowed WS_OVERLAPPEDWINDOW) and silently park AIR behind it!
     gOverlayHwnd = CreateWindowExW(
-        0, L"SSF2DxgiNativeWindow", L"Super Smash Flash 2 Beta [DXGI Hardware]",
-        WS_POPUP,
-        winX, winY, initW, initH, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        0, L"SSF2DxgiNativeWindow", L"Super Smash Flash 2 Beta",
+        WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        winX, winY, winW, winH, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!gOverlayHwnd) {
         gLastError = "CreateWindowExW failed";
         logAne("[attach] FAIL: " + gLastError);
         gInitState.store(-1);
         return;
     }
+    GetWindowRect(gOverlayHwnd, &gSavedWinRect);
     RECT cr{}; GetClientRect(gOverlayHwnd, &cr);
     gPhysW = std::max(128, static_cast<int>(cr.right - cr.left));
     gPhysH = std::max(128, static_cast<int>(cr.bottom - cr.top));
@@ -878,8 +915,13 @@ static void renderLoopThread() {
         return;
     }
 
+    // CRITICAL: Start WGC GPU capture BEFORE parkAirWindow(true) modifies AIR's style/taskbar tab!
     initWgcCapture();
-    logAne("[attach] OK Hidden NativeWindow " + std::to_string(gPhysW) + "x" + std::to_string(gPhysH) + (gIsWarp ? " (WARP)" : " (HW)") + (gWgcActive.load() ? " [WGC-GPU]" : " [BMD-CPU]"));
+    gOverlayVisible.store(true);
+    parkAirWindow(true);
+    syncAirBehindDisplay();
+    SetForegroundWindow(gOverlayHwnd);
+    logAne("[attach] OK Always-On Unified DXGI Window " + std::to_string(gPhysW) + "x" + std::to_string(gPhysH) + (gIsWarp ? " (WARP)" : " (HW)") + (gWgcActive.load() ? " [WGC-GPU]" : " [BMD-CPU]"));
     gInitState.store(1);
 
     auto startClock = std::chrono::steady_clock::now();

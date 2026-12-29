@@ -7,6 +7,7 @@ package
 	import flash.events.MouseEvent;
 	import flash.filesystem.File;
 	import flash.net.FileFilter;
+	import flash.system.System;
 	import flash.text.TextField;
 	import flash.text.TextFieldType;
 	import flash.text.TextFormat;
@@ -31,7 +32,7 @@ package
 		private static const COL_TEXT:uint = 0xF1F5F9;
 		private static const COL_MUTED:uint = 0x94A3B8;
 
-		private static const TOOLS:Array = ["Select", "Box", "Poly", "Circle", "Plat", "Ledge L", "Ledge R", "Spawn", "Beacon"];
+		private static const TOOLS:Array = ["Select", "Box", "Poly", "Circle", "Plat", "Ledge L", "Ledge R", "Spawn", "Beacon", "Target"];
 		private static const LAYERS:Array = ["bg", "play", "fg"];
 		private static const LAYER_LABELS:Array = ["BG", "Play", "FG"];
 		private static const MATS:Array = ["squiggle", "grass", "wood", "stone", "metal", "ice", "lava", "glass"];
@@ -42,7 +43,7 @@ package
 		private static const FX_NAMES:Array = ["Shadow", "Glass", "Both", "Off"];
 		private static const MOVE_MODES:Array = ["off", "horiz", "vert", "circle"];
 		private static const MOVE_LABELS:Array = ["Static", "Horiz", "Vert", "Circle"];
-		private static const SIZE_NAMES:Array = ["Small", "Normal", "Large"];
+		private static const SIZE_NAMES:Array = ["Small", "Normal", "Large", "Small Town", "Big City", "Metropolis"];
 		private static const BOUND_KEYS:Array = ["camBounds", "deathBounds", "smashBallBounds", "itemBounds"];
 		private static const BOUND_LABELS:Array = ["Camera", "Death", "SmashBall", "Items"];
 
@@ -55,6 +56,7 @@ package
 		private var m_onTest:Function;
 		private var m_onPickBgm:Function;
 		private var m_onPickStageBg:Function;
+		private var m_onSaved:Function;
 
 		// Project state
 		private var m_doc:Object;
@@ -66,6 +68,8 @@ package
 		private var m_customTexFile:String = "";
 		private var m_preview3D:Boolean = false;
 		private var m_stagesOpen:Boolean = false;
+		private var m_presetsOpen:Boolean = false;
+		private var m_codeOpen:Boolean = false;
 		private var m_rightTab:int = 0; // 0=Style, 1=Props, 2=Bounds
 		private var m_showBounds:Boolean = true;
 		private var m_activeBoundIdx:int = 0;
@@ -121,6 +125,10 @@ package
 		private var m_closePolyBtn:Sprite;
 		private var m_2dUploadsBox:Sprite;
 		private var m_stagesDrawer:Sprite;
+		private var m_presetsDrawer:Sprite;
+		private var m_codeModal:Sprite;
+		private var m_codeInput:TextField;
+		private var m_worldInfoTf:TextField;
 
 		// Props tab refs
 		private var m_propTitleTf:TextField;
@@ -138,14 +146,16 @@ package
 		private var m_boundInfoTf:TextField;
 		private var m_showBoundsTf:TextField;
 		private var m_beaconCntTf:TextField;
+		private var m_targetModeTf:TextField;
 
-		public function StageBuilderUi(onClose:Function, onTest:Function, onPickBgm:Function = null, onPickStageBg:Function = null)
+		public function StageBuilderUi(onClose:Function, onTest:Function, onPickBgm:Function = null, onPickStageBg:Function = null, onSaved:Function = null)
 		{
 			super();
 			m_onClose = onClose;
 			m_onTest = onTest;
 			m_onPickBgm = onPickBgm;
 			m_onPickStageBg = onPickStageBg;
+			m_onSaved = onSaved;
 			try { m_m3dCls = getDefinitionByName("com.masterwex.ane.mesh3d.Mesh3DRenderer"); }
 			catch (e:*) { m_m3dCls = null; }
 
@@ -205,7 +215,7 @@ package
 
 		private function ensureDocDefaults(d:Object) : Object
 		{
-			if (!d.size) d.size = 1;
+			if (d.size === undefined || isNaN(Number(d.size))) d.size = 1;
 			if (!d.camBounds) d.camBounds = { x: -450, y: -290, w: 900, h: 510 };
 			if (!d.deathBounds) d.deathBounds = { x: -660, y: -520, w: 1320, h: 920 };
 			if (!d.smashBallBounds) d.smashBallBounds = { x: -260, y: -150, w: 520, h: 190 };
@@ -214,6 +224,8 @@ package
 			if (!(d.shapes is Array)) d.shapes = [];
 			if (!(d.ledges is Array)) d.ledges = [];
 			if (!(d.spawns is Array)) d.spawns = [];
+			if (!(d.targets is Array)) d.targets = [];
+			if (d.targetTest === undefined) d.targetTest = (d.targets.length > 0);
 			return d;
 		}
 
@@ -286,54 +298,55 @@ package
 			graphics.lineStyle(1, COL_BORDER, 1);
 			graphics.moveTo(0, 32); graphics.lineTo(640, 32);
 
-			addChild(makePill("< Back", 6, 5, 50, 22, COL_CARD_HI, function():void { if (m_onClose != null) m_onClose(); }));
-			var titleTf:TextField = makeTf("STAGE BUILDER", 11, COL_ACCENT_HI, 100, 18, true);
-			titleTf.x = 60; titleTf.y = 7; addChild(titleTf);
+			addChild(makePill("< Back", 4, 5, 44, 22, COL_CARD_HI, function():void { if (m_onClose != null) m_onClose(); }));
+			var titleTf:TextField = makeTf("STAGE BUILDER", 10, COL_ACCENT_HI, 86, 18, true);
+			titleTf.x = 52; titleTf.y = 8; addChild(titleTf);
 
 			var nameBg:Sprite = new Sprite();
-			nameBg.x = 162; nameBg.y = 5;
+			nameBg.x = 138; nameBg.y = 5;
 			nameBg.graphics.beginFill(0x090D16, 1);
 			nameBg.graphics.lineStyle(1, COL_BORDER, 1);
-			nameBg.graphics.drawRoundRect(0, 0, 130, 22, 5, 5);
+			nameBg.graphics.drawRoundRect(0, 0, 114, 22, 5, 5);
 			nameBg.graphics.endFill();
 			addChild(nameBg);
 
 			m_nameInput = new TextField();
 			m_nameInput.type = TextFieldType.INPUT;
 			m_nameInput.defaultTextFormat = new TextFormat("_sans", 10, COL_TEXT, true);
-			m_nameInput.x = 167; m_nameInput.y = 8; m_nameInput.width = 120; m_nameInput.height = 17;
+			m_nameInput.x = 142; m_nameInput.y = 8; m_nameInput.width = 106; m_nameInput.height = 17;
 			m_nameInput.maxChars = 28;
 			m_nameInput.text = String(m_doc.name);
 			addChild(m_nameInput);
 
-			var modeBtn:Sprite = makePill("Mode: 3D", 296, 5, 62, 22, COL_ACCENT, onToggleMode);
+			var modeBtn:Sprite = makePill("Mode: 3D", 256, 5, 56, 22, COL_ACCENT, onToggleMode);
 			m_modeBtnTf = modeBtn.getChildAt(0) as TextField;
 			addChild(modeBtn);
 
-			var prevBtn:Sprite = makePill("3D View", 362, 5, 58, 22, COL_CARD_HI, onTogglePreview3D);
+			var prevBtn:Sprite = makePill("3D View", 315, 5, 52, 22, COL_CARD_HI, onTogglePreview3D);
 			m_prevBtnTf = prevBtn.getChildAt(0) as TextField;
 			addChild(prevBtn);
 
-			addChild(makePill("Stages", 424, 5, 52, 22, COL_CARD_HI, onToggleStagesDrawer));
-			addChild(makePill("Save", 480, 5, 68, 22, COL_GREEN, onSaveClicked));
-			addChild(makePill("Test >", 552, 5, 82, 22, 0x2563EB, onTestClicked));
+			addChild(makePill("Presets", 370, 5, 52, 22, 0x6D28D9, onTogglePresetsDrawer));
+			addChild(makePill("Stages", 425, 5, 48, 22, COL_CARD_HI, onToggleStagesDrawer));
+			addChild(makePill("Save", 476, 5, 56, 22, COL_GREEN, onSaveClicked));
+			addChild(makePill("Test >", 535, 5, 99, 22, 0x2563EB, onTestClicked));
 
 			// Left Tool Rail Card
 			drawCard(6, 36, 66, 294);
 			for (var ti:int = 0; ti < TOOLS.length; ti++)
 			{
-				var tb:Sprite = makeIndexedBtn(TOOLS[ti], 10, 41 + ti * 22, 58, 19, ti, onToolPick);
+				var tb:Sprite = makeIndexedBtn(TOOLS[ti], 10, 40 + ti * 20, 58, 18, ti, onToolPick);
 				addChild(tb);
 				m_toolBtns.push(tb);
 			}
-			m_closePolyBtn = makePill("Close Poly", 10, 240, 58, 19, COL_GREEN, onClosePoly);
+			m_closePolyBtn = makePill("Close Poly", 10, 242, 58, 18, COL_GREEN, onClosePoly);
 			m_closePolyBtn.visible = false;
 			addChild(m_closePolyBtn);
 
-			addChild(makePill("Copy", 10, 262, 58, 19, 0x0F766E, onCopySelected));
-			addChild(makePill("Delete", 10, 284, 58, 19, COL_RED, onDeleteSelected));
-			addChild(makePill("Undo", 10, 306, 28, 19, COL_CARD_HI, onUndo));
-			addChild(makePill("Clr", 40, 306, 28, 19, COL_CARD_HI, onClear));
+			addChild(makePill("Copy", 10, 263, 58, 18, 0x0F766E, onCopySelected));
+			addChild(makePill("Delete", 10, 284, 58, 18, COL_RED, onDeleteSelected));
+			addChild(makePill("Undo", 10, 305, 28, 18, COL_CARD_HI, onUndo));
+			addChild(makePill("Clr", 40, 305, 28, 18, COL_CARD_HI, onClear));
 
 			// Center Blueprint / 3D Canvas + Text Badge overlay (L / R / P1-P4 / B)
 			m_canvas = new Sprite();
@@ -348,6 +361,10 @@ package
 			m_badgeLayer.mouseEnabled = false;
 			m_badgeLayer.mouseChildren = false;
 			addChild(m_badgeLayer);
+
+			m_worldInfoTf = makeTf("", 8, 0x93C5FD, 280, 15, true);
+			m_worldInfoTf.x = CANV_X + 6; m_worldInfoTf.y = CANV_Y + 4;
+			addChild(m_worldInfoTf);
 
 			// Right Inspector Panel with 3 Tabs: Style | Props | Bounds
 			drawCard(488, 36, 146, 294);
@@ -370,14 +387,27 @@ package
 			graphics.lineStyle(1, COL_BORDER, 1);
 			graphics.moveTo(0, 334); graphics.lineTo(640, 334);
 
-			m_statusTf = makeTf("Select: click & drag objects | Copy/Delete on left | Props & Bounds tabs on right!", 9, COL_MUTED, 624, 18, false);
+			m_statusTf = makeTf("Select & drag objects | Presets & Share Codes | Target tool -> Target Test mode!", 9, COL_MUTED, 452, 18, false);
 			m_statusTf.x = 8; m_statusTf.y = 339;
 			addChild(m_statusTf);
 
+			addChild(makePill("Copy Code", 468, 338, 78, 19, 0x0369A1, onCopyShareCode));
+			addChild(makePill("Paste Code", 552, 338, 82, 19, 0x7C3AED, onOpenPasteModal));
+
 			m_stagesDrawer = new Sprite();
-			m_stagesDrawer.x = 120; m_stagesDrawer.y = 52;
+			m_stagesDrawer.x = 120; m_stagesDrawer.y = 44;
 			m_stagesDrawer.visible = false;
 			addChild(m_stagesDrawer);
+
+			m_presetsDrawer = new Sprite();
+			m_presetsDrawer.x = 80; m_presetsDrawer.y = 40;
+			m_presetsDrawer.visible = false;
+			addChild(m_presetsDrawer);
+
+			m_codeModal = new Sprite();
+			m_codeModal.x = 90; m_codeModal.y = 66;
+			m_codeModal.visible = false;
+			addChild(m_codeModal);
 		}
 
 		private function buildStyleTab() : void
@@ -518,38 +548,58 @@ package
 			var visB:Sprite = makePill("Show Bounds: On", 0, 174, 134, 18, COL_CARD_HI, onToggleShowBounds);
 			m_showBoundsTf = visB.getChildAt(0) as TextField; m_tabBoundsBox.addChild(visB);
 
-			var rHdr:TextField = makeTf("CPU RECOVERY BEACONS", 8, COL_MUTED, 134, 13, true);
-			rHdr.y = 200; m_tabBoundsBox.addChild(rHdr);
-			m_beaconCntTf = makeTf("Beacons: 3", 9, COL_TEXT, 134, 16, true);
-			m_beaconCntTf.y = 214; m_tabBoundsBox.addChild(m_beaconCntTf);
-			m_tabBoundsBox.addChild(makePill("Auto-Gen Beacons", 0, 232, 134, 20, COL_GREEN, onAutoGenBeacons));
+			var rHdr:TextField = makeTf("TARGET TEST & BEACONS", 8, COL_MUTED, 134, 13, true);
+			rHdr.y = 196; m_tabBoundsBox.addChild(rHdr);
+			var ttBtn:Sprite = makePill("Target Test: Off", 0, 210, 134, 18, COL_RED, onToggleTargetTestMode);
+			m_targetModeTf = ttBtn.getChildAt(0) as TextField; m_tabBoundsBox.addChild(ttBtn);
+			m_beaconCntTf = makeTf("Beacons: 3 | Targets: 0", 8, COL_TEXT, 134, 14, true);
+			m_beaconCntTf.y = 231; m_tabBoundsBox.addChild(m_beaconCntTf);
+			m_tabBoundsBox.addChild(makePill("Auto-Gen Beacons", 0, 246, 134, 18, COL_GREEN, onAutoGenBeacons));
 		}
 
 		// =========================================================================
-		// Coordinate Mapping
+		// Coordinate Mapping (Dynamic Zoom scales visually with Stage Size!)
 		// =========================================================================
-		private function c2sx(cx:Number) : Number { return Math.round(((cx - CANV_W * 0.5) * (640.0 / CANV_W)) / 4) * 4; }
-		private function c2sy(cy:Number) : Number { return Math.round(((cy - CANV_H * 0.56) * (380.0 / CANV_H)) / 4) * 4; }
-		private function s2cx(sx:Number) : Number { return CANV_W * 0.5 + sx * (CANV_W / 640.0); }
-		private function s2cy(sy:Number) : Number { return CANV_H * 0.56 + sy * (CANV_H / 380.0); }
+		private function viewWorldW() : Number
+		{
+			var cb:Object = m_doc ? m_doc.camBounds : null;
+			var cw:Number = (cb && Number(cb.w) > 200) ? Number(cb.w) : 900;
+			return Math.max(580, cw * 0.98);
+		}
+		private function viewWorldH() : Number
+		{
+			var cb:Object = m_doc ? m_doc.camBounds : null;
+			var ch:Number = (cb && Number(cb.h) > 150) ? Number(cb.h) : 510;
+			return Math.max(360, ch * 0.98);
+		}
+		private function c2sx(cx:Number) : Number { return Math.round(((cx - CANV_W * 0.5) * (viewWorldW() / CANV_W)) / 4) * 4; }
+		private function c2sy(cy:Number) : Number { return Math.round(((cy - CANV_H * 0.56) * (viewWorldH() / CANV_H)) / 4) * 4; }
+		private function s2cx(sx:Number) : Number { return CANV_W * 0.5 + sx * (CANV_W / viewWorldW()); }
+		private function s2cy(sy:Number) : Number { return CANV_H * 0.56 + sy * (CANV_H / viewWorldH()); }
 
 		private function pickObjectAt(sx:Number, sy:Number) : Boolean
 		{
 			var i:int;
+			var hitTol:Number = Math.max(16, viewWorldW() * 0.025);
+			var tgs:Array = m_doc.targets as Array;
+			for (i = (tgs ? tgs.length - 1 : -1); i >= 0; i--)
+			{
+				if (Math.abs(tgs[i].x - sx) < hitTol + 6 && Math.abs(tgs[i].y - sy) < hitTol + 6) { m_selKind = "target"; m_selIdx = i; return true; }
+			}
 			var ls:Array = m_doc.ledges as Array;
 			for (i = ls.length - 1; i >= 0; i--)
 			{
-				if (Math.abs(ls[i].x - sx) < 16 && Math.abs(ls[i].y - sy) < 16) { m_selKind = "ledge"; m_selIdx = i; return true; }
+				if (Math.abs(ls[i].x - sx) < hitTol && Math.abs(ls[i].y - sy) < hitTol) { m_selKind = "ledge"; m_selIdx = i; return true; }
 			}
 			var sps:Array = m_doc.spawns as Array;
 			for (i = sps.length - 1; i >= 0; i--)
 			{
-				if (Math.abs(sps[i].x - sx) < 16 && Math.abs(sps[i].y - sy) < 16) { m_selKind = "spawn"; m_selIdx = i; return true; }
+				if (Math.abs(sps[i].x - sx) < hitTol && Math.abs(sps[i].y - sy) < hitTol) { m_selKind = "spawn"; m_selIdx = i; return true; }
 			}
 			var bcs:Array = m_doc.beacons as Array;
 			for (i = bcs.length - 1; i >= 0; i--)
 			{
-				if (Math.abs(bcs[i].x - sx) < 16 && Math.abs(bcs[i].y - sy) < 16) { m_selKind = "beacon"; m_selIdx = i; return true; }
+				if (Math.abs(bcs[i].x - sx) < hitTol && Math.abs(bcs[i].y - sy) < hitTol) { m_selKind = "beacon"; m_selIdx = i; return true; }
 			}
 			var shs:Array = m_doc.shapes as Array;
 			for (i = shs.length - 1; i >= 0; i--)
@@ -588,7 +638,7 @@ package
 				{
 					m_moveDrag = true;
 					m_moveLastSx = sx; m_moveLastSy = sy;
-					if (m_selKind == "shape") m_rightTab = 1; // Auto-focus Props tab!
+					if (m_selKind == "shape" || m_selKind == "target") m_rightTab = 1; // Auto-focus Props tab!
 					setStatus("Selected " + m_selKind + " #" + (m_selIdx + 1) + " — drag to move, or edit in Props!");
 				}
 				else
@@ -638,6 +688,15 @@ package
 				setStatus("Placed CPU Recovery Beacon at (" + sx + ", " + sy + ")");
 				refreshAll();
 			}
+			else if (m_tool == 9) // Break-the-Targets Bullseye!
+			{
+				if (!(m_doc.targets is Array)) m_doc.targets = [];
+				m_doc.targetTest = true;
+				(m_doc.targets as Array).push({ x: sx, y: sy, r: 18, moveMode: "off", moveAmp: 65, moveSpeed: 1.2 });
+				m_selKind = "target"; m_selIdx = (m_doc.targets as Array).length - 1;
+				setStatus("Placed Target #" + (m_selIdx + 1) + " (Target Test Mode ON — shows up in Target Test!)");
+				refreshAll();
+			}
 		}
 
 		private function onCanvasMove(e:MouseEvent) : void
@@ -680,6 +739,10 @@ package
 					else if (m_selKind == "beacon" && m_selIdx < (m_doc.beacons as Array).length)
 					{
 						m_doc.beacons[m_selIdx].x += mx; m_doc.beacons[m_selIdx].y += my;
+					}
+					else if (m_selKind == "target" && m_doc.targets && m_selIdx < (m_doc.targets as Array).length)
+					{
+						m_doc.targets[m_selIdx].x += mx; m_doc.targets[m_selIdx].y += my;
 					}
 					redrawCanvas();
 				}
@@ -772,6 +835,15 @@ package
 				setStatus("Copied ledge!");
 				refreshAll();
 			}
+			else if (m_selKind == "target" && m_doc.targets && m_selIdx >= 0 && m_selIdx < (m_doc.targets as Array).length)
+			{
+				var tgC:Object = JSON.parse(JSON.stringify(m_doc.targets[m_selIdx]));
+				tgC.x = Number(tgC.x) + 32; tgC.y = Number(tgC.y) - 24;
+				(m_doc.targets as Array).push(tgC);
+				m_selIdx = (m_doc.targets as Array).length - 1;
+				setStatus("Copied target #" + (m_selIdx + 1) + "!");
+				refreshAll();
+			}
 			else
 			{
 				setStatus("Select a shape or ledge first to Copy!");
@@ -785,6 +857,7 @@ package
 			else if (m_selKind == "ledge" && m_selIdx < (m_doc.ledges as Array).length) (m_doc.ledges as Array).splice(m_selIdx, 1);
 			else if (m_selKind == "spawn" && m_selIdx < (m_doc.spawns as Array).length) (m_doc.spawns as Array).splice(m_selIdx, 1);
 			else if (m_selKind == "beacon" && m_selIdx < (m_doc.beacons as Array).length) (m_doc.beacons as Array).splice(m_selIdx, 1);
+			else if (m_selKind == "target" && m_doc.targets && m_selIdx < (m_doc.targets as Array).length) (m_doc.targets as Array).splice(m_selIdx, 1);
 			clearSelection();
 			setStatus("Deleted selected object.");
 			refreshAll();
@@ -824,50 +897,60 @@ package
 			sh.outline = (sh.outline === false);
 			refreshAll();
 		}
+		private function selectedTarget() : Object
+		{
+			if (m_selKind == "target" && m_doc.targets && m_selIdx >= 0 && m_selIdx < (m_doc.targets as Array).length) return m_doc.targets[m_selIdx];
+			return null;
+		}
 		private function onPropCycleMove() : void
 		{
-			var sh:Object = selectedShape(); if (!sh) return;
+			var sh:Object = selectedShape() || selectedTarget(); if (!sh) return;
 			var i:int = MOVE_MODES.indexOf(String(sh.moveMode || "off"));
 			sh.moveMode = MOVE_MODES[(i + 1) % MOVE_MODES.length];
-			if (!sh.moveAmp) sh.moveAmp = 90;
-			if (!sh.moveSpeed) sh.moveSpeed = 0.9;
+			if (!sh.moveAmp) sh.moveAmp = 75;
+			if (!sh.moveSpeed) sh.moveSpeed = 1.0;
 			refreshAll();
 		}
 		private function adjustPropAmp(delta:Number) : void
 		{
-			var sh:Object = selectedShape(); if (!sh) return;
-			sh.moveAmp = Math.max(20, Math.min(260, Number(sh.moveAmp || 90) + delta));
+			var sh:Object = selectedShape() || selectedTarget(); if (!sh) return;
+			sh.moveAmp = Math.max(20, Math.min(340, Number(sh.moveAmp || 90) + delta));
 			refreshAll();
 		}
 		private function adjustPropSpd(delta:Number) : void
 		{
-			var sh:Object = selectedShape(); if (!sh) return;
+			var sh:Object = selectedShape() || selectedTarget(); if (!sh) return;
 			sh.moveSpeed = Math.round(Math.max(0.2, Math.min(3.0, Number(sh.moveSpeed || 0.9) + delta)) * 10) / 10;
 			refreshAll();
 		}
 
 		// =========================================================================
-		// Stage Size & Bounds Tab Actions
+		// Stage Size & Bounds Tab Actions (6 Sizes incl. Small Town / Big City / Metropolis!)
 		// =========================================================================
 		private function onCycleStageSize() : void
 		{
-			m_doc.size = (int(m_doc.size) + 1) % 3;
-			if (m_doc.size == 0) // Small
+			m_doc.size = (int(m_doc.size) + 1) % SIZE_NAMES.length;
+			var b:Object = StageBuilderPresets.sizeBounds(int(m_doc.size));
+			m_doc.camBounds = b.camBounds;
+			m_doc.deathBounds = b.deathBounds;
+			m_doc.smashBallBounds = b.smashBallBounds;
+			m_doc.itemBounds = b.itemBounds;
+			setStatus("Stage Size -> " + b.name + " (" + b.camBounds.w + "x" + b.camBounds.h + ") — canvas zoomed to fit!");
+			refreshAll();
+		}
+
+		private function onToggleTargetTestMode() : void
+		{
+			m_doc.targetTest = !Boolean(m_doc.targetTest);
+			if (m_doc.targetTest && (!m_doc.targets || (m_doc.targets as Array).length == 0))
 			{
-				m_doc.camBounds = { x: -340, y: -230, w: 680, h: 410 };
-				m_doc.deathBounds = { x: -500, y: -400, w: 1000, h: 740 };
+				m_doc.targets = [
+					{ x: -160, y: -40, r: 18, moveMode: "off", moveAmp: 60, moveSpeed: 1.0 },
+					{ x: 0, y: -120, r: 18, moveMode: "horiz", moveAmp: 70, moveSpeed: 1.2 },
+					{ x: 160, y: -40, r: 18, moveMode: "off", moveAmp: 60, moveSpeed: 1.0 }
+				];
 			}
-			else if (m_doc.size == 1) // Normal
-			{
-				m_doc.camBounds = { x: -450, y: -290, w: 900, h: 510 };
-				m_doc.deathBounds = { x: -660, y: -520, w: 1320, h: 920 };
-			}
-			else // Large
-			{
-				m_doc.camBounds = { x: -600, y: -360, w: 1200, h: 660 };
-				m_doc.deathBounds = { x: -860, y: -640, w: 1720, h: 1160 };
-			}
-			setStatus("Stage Size set to " + SIZE_NAMES[int(m_doc.size)]);
+			setStatus(m_doc.targetTest ? "Target Test ON — Save to show up in Single Player -> Target Test!" : "Target Test OFF (standard VS stage)");
 			refreshAll();
 		}
 
@@ -988,7 +1071,7 @@ package
 				var cr:Number = ((col >> 16) & 0xFF) / 255.0;
 				var cg:Number = ((col >> 8) & 0xFF) / 255.0;
 				var cb:Number = (col & 0xFF) / 255.0;
-				if (mat != "squiggle" && mat != "solid") { cr = 1; cg = 1; cb = 1; }
+				if (mat != "squiggle" && mat != "solid" && mat != "glass" && mat != "ice") { cr = 1; cg = 1; cb = 1; }
 				var tok:Array = [];
 				for (var pi:int = 0; pi < pts.length; pi++) tok.push(Number(pts[pi].x).toFixed(1) + "," + Number(pts[pi].y).toFixed(1));
 				lines.push(matSpec + "|" + z0 + "|" + z1 + "|" + outline + "|" + cr.toFixed(3) + "," + cg.toFixed(3) + "," + cb.toFixed(3) + "|" + tok.join(";"));
@@ -1012,7 +1095,9 @@ package
 			{
 				m_m3dCls.setAnimTime(m_m3dHandle, m_animTime);
 				m_m3dCls.setOrbit(m_m3dHandle, m_orbYaw, m_orbPitch);
-				m_m3dCls.render(m_m3dHandle, m_m3dBmd, 0, -56, -469, 540, 388, 0.42, 28.0, 0.001, 0.001, 0.001, 1, 1, 1);
+				var vw3:Number = Math.max(540, viewWorldW() * 0.86);
+				var vh3:Number = vw3 * (388.0 / 540.0);
+				m_m3dCls.render(m_m3dHandle, m_m3dBmd, 0, -56, -469, vw3, vh3, 0.42, 28.0, 0.001, 0.001, 0.001, 1, 1, 1);
 			}
 			catch (err:*) {}
 		}
@@ -1080,9 +1165,138 @@ package
 			m_doc.name = m_nameInput.text || "Custom Stage";
 			m_doc.id = StageBuilderExporter.sanitizeId(m_doc.name);
 			var res:Object = StageBuilderExporter.exportStage(m_doc);
+			if (m_onSaved != null) m_onSaved();
 			setStatus((res && res.ok)
-				? ("SAVED -> expansions/stages/" + res.id + "/ (SWF + stage.json + src/StageScript.as)")
+				? ("SAVED -> expansions/stages/" + res.id + "/" + (m_doc.targetTest ? " [Added to Target Test!]" : " [Ready on SSS!]"))
 				: "Saved stage.json (template SWF missing)");
+		}
+
+		private function closeAllModals() : void
+		{
+			m_stagesOpen = false; if (m_stagesDrawer) m_stagesDrawer.visible = false;
+			m_presetsOpen = false; if (m_presetsDrawer) m_presetsDrawer.visible = false;
+			m_codeOpen = false; if (m_codeModal) m_codeModal.visible = false;
+		}
+
+		private function onTogglePresetsDrawer() : void
+		{
+			var next:Boolean = !m_presetsOpen;
+			closeAllModals();
+			m_presetsOpen = next;
+			m_presetsDrawer.visible = m_presetsOpen;
+			if (!m_presetsOpen) return;
+			while (m_presetsDrawer.numChildren > 0) m_presetsDrawer.removeChildAt(0);
+			m_presetsDrawer.graphics.clear();
+			m_presetsDrawer.graphics.beginFill(COL_CARD, 0.97);
+			m_presetsDrawer.graphics.lineStyle(2, 0x8B5CF6, 0.95);
+			m_presetsDrawer.graphics.drawRoundRect(0, 0, 480, 276, 10, 10);
+			m_presetsDrawer.graphics.endFill();
+
+			var hdr:TextField = makeTf("STAGE PRESETS (STARTERS + 10 SHOWCASE 3D + EXTRA LARGE)", 10, 0xC4B5FD, 390, 18, true);
+			hdr.x = 12; hdr.y = 8; m_presetsDrawer.addChild(hdr);
+			m_presetsDrawer.addChild(makePill("Close", 418, 6, 52, 20, COL_CARD_HI, closeAllModals));
+
+			var presets:Array = StageBuilderPresets.getPresetList();
+			for (var i:int = 0; i < presets.length; i++)
+			{
+				var pr:Object = presets[i];
+				var col:int = i % 2;
+				var row:int = int(i / 2);
+				var px:Number = 12 + col * 232;
+				var py:Number = 34 + row * 33;
+				var pCol:uint = (pr.tag == "Target Test") ? 0x991B1B : ((pr.tag == "Small Town" || pr.tag == "Big City" || pr.tag == "Metropolis") ? 0x1E40AF : COL_CARD_HI);
+				m_presetsDrawer.addChild(makePill(pr.name + "  [" + pr.tag + "]", px, py, 224, 26, pCol, makePresetCb(pr)));
+			}
+		}
+
+		private function makePresetCb(pr:Object) : Function
+		{
+			return function():void
+			{
+				m_doc = ensureDocDefaults(pr.build());
+				m_nameInput.text = String(m_doc.name || "Custom Stage");
+				clearSelection();
+				closeAllModals();
+				if (m_preview3D) uploadPreviewScene();
+				setStatus("Loaded Preset: " + m_doc.name + " (" + SIZE_NAMES[int(m_doc.size) % SIZE_NAMES.length] + ")");
+				refreshAll();
+			};
+		}
+
+		private function onCopyShareCode() : void
+		{
+			var code:String = StageBuilderPresets.encodeStageCode(getCurrentDoc());
+			if (!code) { setStatus("Could not encode stage share code!"); return; }
+			try { System.setClipboard(code); } catch (eC:*) {}
+			openCodeModal("STAGE SHARE CODE COPIED TO CLIPBOARD!", code, false);
+			setStatus("Copied Stage Share Code (" + code.length + " chars) to clipboard!");
+		}
+
+		private function onOpenPasteModal() : void
+		{
+			openCodeModal("PASTE STAGE SHARE CODE (Ctrl+V) & IMPORT", "", true);
+		}
+
+		private function openCodeModal(title:String, initialText:String, allowImport:Boolean) : void
+		{
+			closeAllModals();
+			m_codeOpen = true;
+			m_codeModal.visible = true;
+			while (m_codeModal.numChildren > 0) m_codeModal.removeChildAt(0);
+			m_codeModal.graphics.clear();
+			m_codeModal.graphics.beginFill(COL_CARD, 0.98);
+			m_codeModal.graphics.lineStyle(2, COL_ACCENT, 0.95);
+			m_codeModal.graphics.drawRoundRect(0, 0, 460, 210, 10, 10);
+			m_codeModal.graphics.endFill();
+
+			var hdr:TextField = makeTf(title, 10, COL_ACCENT_HI, 385, 18, true);
+			hdr.x = 12; hdr.y = 10; m_codeModal.addChild(hdr);
+			m_codeModal.addChild(makePill("Close", 398, 7, 50, 20, COL_CARD_HI, closeAllModals));
+
+			var box:Sprite = new Sprite();
+			box.x = 12; box.y = 34;
+			box.graphics.beginFill(0x070B14, 1);
+			box.graphics.lineStyle(1, COL_BORDER, 1);
+			box.graphics.drawRoundRect(0, 0, 436, 132, 6, 6);
+			box.graphics.endFill();
+			m_codeModal.addChild(box);
+
+			m_codeInput = new TextField();
+			m_codeInput.type = TextFieldType.INPUT;
+			m_codeInput.multiline = true;
+			m_codeInput.wordWrap = true;
+			m_codeInput.defaultTextFormat = new TextFormat("_typewriter", 9, COL_TEXT, false);
+			m_codeInput.x = 16; m_codeInput.y = 38; m_codeInput.width = 428; m_codeInput.height = 124;
+			m_codeInput.text = initialText;
+			m_codeModal.addChild(m_codeInput);
+
+			if (allowImport)
+			{
+				m_codeModal.addChild(makePill("Import Stage Code", 140, 174, 180, 26, COL_GREEN, function():void
+				{
+					var decoded:Object = StageBuilderPresets.decodeStageCode(m_codeInput.text);
+					if (!decoded)
+					{
+						setStatus("Invalid stage code! Make sure you pasted the full SSF2STAGE1:... string.");
+						return;
+					}
+					m_doc = ensureDocDefaults(decoded);
+					m_nameInput.text = String(m_doc.name || "Imported Stage");
+					clearSelection();
+					closeAllModals();
+					if (m_preview3D) uploadPreviewScene();
+					setStatus("Imported stage '" + m_doc.name + "' from share code!");
+					refreshAll();
+				}));
+			}
+			else
+			{
+				m_codeModal.addChild(makePill("Copy Again to Clipboard", 140, 174, 180, 26, COL_ACCENT, function():void
+				{
+					try { System.setClipboard(m_codeInput.text); } catch (eC2:*) {}
+					setStatus("Copied Stage Share Code to clipboard!");
+				}));
+			}
 		}
 
 		private function onTestClicked() : void
@@ -1093,7 +1307,9 @@ package
 
 		private function onToggleStagesDrawer() : void
 		{
-			m_stagesOpen = !m_stagesOpen;
+			var next:Boolean = !m_stagesOpen;
+			closeAllModals();
+			m_stagesOpen = next;
 			m_stagesDrawer.visible = m_stagesOpen;
 			if (!m_stagesOpen) return;
 			while (m_stagesDrawer.numChildren > 0) m_stagesDrawer.removeChildAt(0);
@@ -1119,7 +1335,8 @@ package
 			{
 				var item:Object = list[i];
 				var ry:Number = 36 + i * 28;
-				m_stagesDrawer.addChild(makePill(item.name + "  [" + String(item.mode).toUpperCase() + "]", 12, ry, 310, 22, COL_CARD_HI, makeLoadCb(item.doc)));
+				var tagStr:String = (item.doc && item.doc.targetTest) ? " [TARGET]" : (" [" + String(item.mode).toUpperCase() + "]");
+				m_stagesDrawer.addChild(makePill(item.name + tagStr, 12, ry, 310, 22, COL_CARD_HI, makeLoadCb(item.doc)));
 				m_stagesDrawer.addChild(makePill("Del", 328, ry, 60, 22, COL_RED, makeDelCb(item.id)));
 			}
 		}
@@ -1153,8 +1370,7 @@ package
 
 		private function onClear() : void
 		{
-			m_doc.shapes = []; m_doc.ledges = []; m_doc.spawns = []; m_doc.beacons = []; m_polyPts = [];
-			m_closePolyBtn.visible = false;
+			m_doc.shapes = []; m_doc.ledges = []; m_doc.spawns = []; m_doc.beacons = []; m_doc.targets = []; m_polyPts = [];
 			clearSelection();
 			refreshAll();
 		}
@@ -1195,7 +1411,7 @@ package
 			m_tabPropsBox.visible = (m_rightTab == 1);
 			m_tabBoundsBox.visible = (m_rightTab == 2);
 
-			for (var ti:int = 0; ti < m_toolBtns.length; ti++) paintBtn(m_toolBtns[ti], 58, 19, ti == m_tool ? COL_ACCENT : COL_CARD_HI, ti == m_tool);
+			for (var ti:int = 0; ti < m_toolBtns.length; ti++) paintBtn(m_toolBtns[ti], 58, 18, ti == m_tool ? (ti == 9 ? COL_RED : COL_ACCENT) : COL_CARD_HI, ti == m_tool);
 			for (var rt:int = 0; rt < m_tabBtns.length; rt++) paintBtn(m_tabBtns[rt], 44, 19, rt == m_rightTab ? COL_ACCENT : COL_CARD_HI, rt == m_rightTab);
 			for (var li:int = 0; li < m_layerBtns.length; li++) paintBtn(m_layerBtns[li], 42, 18, li == m_layerIdx ? COL_ACCENT : COL_CARD_HI, li == m_layerIdx);
 			for (var mi:int = 0; mi < m_matBtns.length; mi++) paintBtn(m_matBtns[mi], 32, 17, mi == m_matIdx ? COL_ACCENT : COL_CARD_HI, mi == m_matIdx);
@@ -1204,6 +1420,7 @@ package
 
 			// Props tab text
 			var sh:Object = selectedShape();
+			var tgSel:Object = selectedTarget();
 			if (sh)
 			{
 				m_propTitleTf.text = "Shape #" + (m_selIdx + 1) + " Selected";
@@ -1216,6 +1433,18 @@ package
 				m_propAmpTf.text = "Dist: " + Math.round(Number(sh.moveAmp || 90)) + " px";
 				m_propSpdTf.text = "Speed: " + Number(sh.moveSpeed || 0.9).toFixed(1);
 			}
+			else if (tgSel)
+			{
+				m_propTitleTf.text = "Target #" + (m_selIdx + 1) + " (Break!)";
+				m_propKindTf.text = "Type: Target Bullseye";
+				m_propLayerTf.text = "Layer: PLAY";
+				m_propMatTf.text = "Radius: " + Math.round(Number(tgSel.r || 18));
+				m_propOutTf.text = "Breakable";
+				var mvT:int = Math.max(0, MOVE_MODES.indexOf(String(tgSel.moveMode || "off")));
+				m_propMoveTf.text = "Move: " + MOVE_LABELS[mvT];
+				m_propAmpTf.text = "Dist: " + Math.round(Number(tgSel.moveAmp || 65)) + " px";
+				m_propSpdTf.text = "Speed: " + Number(tgSel.moveSpeed || 1.2).toFixed(1);
+			}
 			else if (m_selKind != "" && m_selIdx >= 0)
 			{
 				m_propTitleTf.text = m_selKind.toUpperCase() + " #" + (m_selIdx + 1) + " Selected";
@@ -1226,12 +1455,20 @@ package
 			}
 
 			// Bounds tab text
-			m_sizeBtnTf.text = "Size: " + SIZE_NAMES[int(m_doc.size) % 3];
+			var szIdx:int = int(m_doc.size) % SIZE_NAMES.length;
+			m_sizeBtnTf.text = "Size: " + SIZE_NAMES[szIdx];
 			m_boundSelTf.text = "Zone: " + BOUND_LABELS[m_activeBoundIdx];
 			var br:Object = m_doc[BOUND_KEYS[m_activeBoundIdx]];
 			if (br) m_boundInfoTf.text = "x:" + Math.round(br.x) + " y:" + Math.round(br.y) + "\nw:" + Math.round(br.w) + " h:" + Math.round(br.h);
 			m_showBoundsTf.text = "Show Bounds: " + (m_showBounds ? "On" : "Off");
-			m_beaconCntTf.text = "Beacons: " + (m_doc.beacons ? (m_doc.beacons as Array).length : 0);
+			var tCnt:int = (m_doc.targets is Array) ? (m_doc.targets as Array).length : 0;
+			if (m_targetModeTf) m_targetModeTf.text = "Target Test: " + (m_doc.targetTest ? "ON" : "Off");
+			m_beaconCntTf.text = "Beacons: " + (m_doc.beacons ? (m_doc.beacons as Array).length : 0) + " | Targets: " + tCnt;
+			if (m_worldInfoTf)
+			{
+				var cbInfo:Object = m_doc.camBounds;
+				m_worldInfoTf.text = SIZE_NAMES[szIdx].toUpperCase() + "  (" + Math.round(cbInfo.w) + "x" + Math.round(cbInfo.h) + ")" + (m_doc.targetTest ? ("  |  TARGET TEST (" + tCnt + ")") : "");
+			}
 
 			if (m_preview3D) uploadPreviewScene();
 			redrawCanvas();
@@ -1249,11 +1486,22 @@ package
 			g.endFill();
 			if (m_preview3D) return;
 
-			// Snap grid
-			g.lineStyle(1, 0x1A253D, 0.75);
-			for (var gx:Number = 24; gx < CANV_W; gx += 24) { g.moveTo(gx, 0); g.lineTo(gx, CANV_H); }
-			for (var gy:Number = 24; gy < CANV_H; gy += 24) { g.moveTo(0, gy); g.lineTo(CANV_W, gy); }
-			g.lineStyle(1, COL_ACCENT, 0.35);
+			// World-scaled snap grid (visually shrinks grid spacing as stage size grows!)
+			var vw:Number = viewWorldW();
+			var vh:Number = viewWorldH();
+			var gridStep:Number = (vw > 1300) ? 100 : ((vw > 950) ? 80 : 60);
+			g.lineStyle(1, 0x1A253D, 0.78);
+			for (var wgx:Number = -Math.ceil(vw * 0.6 / gridStep) * gridStep; wgx <= vw * 0.6; wgx += gridStep)
+			{
+				var gcx:Number = s2cx(wgx);
+				if (gcx > 0 && gcx < CANV_W) { g.moveTo(gcx, 0); g.lineTo(gcx, CANV_H); }
+			}
+			for (var wgy:Number = -Math.ceil(vh * 0.6 / gridStep) * gridStep; wgy <= vh * 0.6; wgy += gridStep)
+			{
+				var gcy:Number = s2cy(wgy);
+				if (gcy > 0 && gcy < CANV_H) { g.moveTo(0, gcy); g.lineTo(CANV_W, gcy); }
+			}
+			g.lineStyle(1, COL_ACCENT, 0.42);
 			g.moveTo(s2cx(0), 0); g.lineTo(s2cx(0), CANV_H);
 			g.moveTo(0, s2cy(62)); g.lineTo(CANV_W, s2cy(62));
 
@@ -1351,6 +1599,26 @@ package
 			{
 				var selB:Boolean = (m_selKind == "beacon" && m_selIdx == i);
 				addBadge("B", s2cx(bcs[i].x), s2cy(bcs[i].y), 0x06B6D4, selB);
+			}
+			// Break-the-Targets Bullseye Badges!
+			var tgs:Array = m_doc.targets as Array;
+			if (tgs)
+			{
+				for (i = 0; i < tgs.length; i++)
+				{
+					var selT:Boolean = (m_selKind == "target" && m_selIdx == i);
+					var tx:Number = s2cx(tgs[i].x);
+					var ty:Number = s2cy(tgs[i].y);
+					g.lineStyle(selT ? 2 : 1.5, selT ? 0xFFFFFF : 0xEF4444, 1);
+					g.beginFill(0xEF4444, 0.95); g.drawCircle(tx, ty, 8); g.endFill();
+					g.lineStyle();
+					g.beginFill(0xFFFFFF, 1); g.drawCircle(tx, ty, 5); g.endFill();
+					g.beginFill(0xEF4444, 1); g.drawCircle(tx, ty, 2.5); g.endFill();
+					if (tgs[i].moveMode && tgs[i].moveMode != "off")
+					{
+						addBadge(tgs[i].moveMode == "horiz" ? "<->" : (tgs[i].moveMode == "vert" ? "^v" : "O"), tx, ty - 11, 0xEF4444, selT);
+					}
+				}
 			}
 		}
 

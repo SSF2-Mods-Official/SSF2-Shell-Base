@@ -26,6 +26,8 @@ package
 		private var m_prevStudioSong:String = "";
 		private var m_pickingBg:Boolean = false;
 		private var m_prevBgFlag:String = "";
+		private var m_autoStockBgApplied:Boolean = false;
+		private var m_savedBgBeforeMatch:String = "";
 
 		public function StageBuilderMod()
 		{
@@ -36,13 +38,113 @@ package
 		{
 			m_host = host;
 			if (!m_host) return;
+			m_host.addHook("RESOURCE_POOL_READY", onResourcePoolReady);
 			m_host.addHook("MENU_SHOW", onMenuShow);
 			m_host.addHook("MENU_HIDE", onMenuHide);
 			m_host.addHook("STAGE_SELECT", onStageSelectDuringPick);
+			m_host.addHook("QUEUE_MATCH_RESOURCES", onQueueMatchResources);
 			m_host.addHook("MATCH_PAUSE", onMatchPause);
 			m_host.addHook("MATCH_RESUME", onMatchResume);
 			m_host.addHook("MATCH_END", onMatchEnd);
 			EngineRefs.gameLog("[StageBuilder] booted");
+			syncTargetTestStages();
+		}
+
+		private function onResourcePoolReady(ctx:Object = null) : void
+		{
+			syncTargetTestStages();
+		}
+
+		public function syncTargetTestStages() : void
+		{
+			try
+			{
+				var RM:* = EngineRefs.ResourceManager;
+				var ResCls:Class = EngineRefs.ssf2("util.Resource") as Class;
+				if (!RM) return;
+				var tm:* = RM["getResourceByID"]("targets_mode");
+				var list:Array = (tm && tm["getProp"] is Function) ? (tm["getProp"]("targetStageList") as Array) : null;
+				var saved:Array = StageBuilderExporter.listSavedStages();
+				for (var i:int = 0; i < saved.length; i++)
+				{
+					var item:Object = saved[i];
+					var doc:Object = item ? item.doc : null;
+					if (!doc || !doc.targetTest) continue;
+					var sid:String = String(item.id);
+					var relSwf:String = "expansions/stages/" + sid + "/" + sid + ".swf";
+					if (ResCls && !RM["getResourceByID"](sid))
+					{
+						var res:* = new ResCls(sid, relSwf, relSwf, "", ResCls["STAGE_EXPANSION"]);
+						res["SoftFail"] = true;
+						RM["addResource"](res);
+						if (RM["manifestJSONData"])
+						{
+							if (!RM["manifestJSONData"]["stage"]) RM["manifestJSONData"]["stage"] = {};
+							RM["manifestJSONData"]["stage"][sid] = { "id": sid, "name": String(doc.name || sid), "file": relSwf, "file_pub": relSwf };
+						}
+					}
+					if (list)
+					{
+						var ttId:String = "sbtt_" + sid;
+						var found:Boolean = false;
+						for (var li:int = 0; li < list.length; li++)
+						{
+							if (list[li] && String(list[li].id) == ttId)
+							{
+								list[li].name = String(doc.name || sid);
+								list[li].bgm = String(doc.bgm || "bgm_breakthetargets");
+								list[li].stockBg = String(doc.stockBg || "");
+								found = true;
+								break;
+							}
+						}
+						if (!found)
+						{
+							list.push({
+								id: ttId,
+								name: String(doc.name || sid),
+								stageBuilderId: sid,
+								bgm: String(doc.bgm || "bgm_breakthetargets"),
+								stockBg: String(doc.stockBg || ""),
+								isStageBuilderTargetTest: true
+							});
+						}
+					}
+				}
+			}
+			catch (eTt:*) { EngineRefs.gameLog("[StageBuilder] syncTargetTest err: " + eTt); }
+		}
+
+		private function onQueueMatchResources(ctx:Object = null) : void
+		{
+			try
+			{
+				if (!ctx || !m_host) return;
+				var game:* = ctx["game"];
+				var stId:String = (game && game["LevelData"] && game["LevelData"]["stage"]) ? String(game["LevelData"]["stage"]) : "";
+				if (!stId) return;
+				var saved:Array = StageBuilderExporter.listSavedStages();
+				for (var i:int = 0; i < saved.length; i++)
+				{
+					if (String(saved[i].id) == stId && saved[i].doc)
+					{
+						var sbg:String = String(saved[i].doc.stockBg || "");
+						if (sbg && sbg != "None")
+						{
+							var curBg:String = String(m_host.getSessionFlag("backgroundStage", "") || "");
+							if (!curBg || curBg.length == 0)
+							{
+								m_savedBgBeforeMatch = curBg;
+								m_autoStockBgApplied = true;
+								m_host.setSessionFlag("backgroundStage", sbg);
+								if (ctx["queue"] is Function) ctx["queue"](sbg);
+							}
+						}
+						break;
+					}
+				}
+			}
+			catch (eQ:*) {}
 		}
 
 		public function onBootEnd() : void
@@ -58,6 +160,10 @@ package
 			if (MC && menu == MC["optionsMenu"])
 			{
 				attachOptionsButton(menu);
+			}
+			if (MC && menu == MC["targetTestMenu"])
+			{
+				syncTargetTestStages();
 			}
 		}
 
@@ -187,7 +293,7 @@ package
 			if (!root) return;
 			try { if (m_optionsMenu && m_optionsMenu.removeSelf is Function) m_optionsMenu.removeSelf(); } catch (e0:*) {}
 			closeUi(false);
-			m_ui = new StageBuilderUi(function():void { closeUi(true); }, onTestStage, onPickBgmViaJukebox, onPickBgViaStageSelect);
+			m_ui = new StageBuilderUi(function():void { closeUi(true); }, onTestStage, onPickBgmViaJukebox, onPickBgViaStageSelect, syncTargetTestStages);
 			root.addChild(m_ui);
 		}
 
@@ -399,6 +505,12 @@ package
 		private function onMatchEnd(ctx:Object = null) : void
 		{
 			hidePauseExitBtn();
+			if (m_autoStockBgApplied && m_host)
+			{
+				m_autoStockBgApplied = false;
+				m_host.setSessionFlag("backgroundStage", m_savedBgBeforeMatch ? m_savedBgBeforeMatch : null);
+				m_savedBgBeforeMatch = "";
+			}
 		}
 
 		private function startTestWatcher() : void
@@ -510,12 +622,14 @@ package
 					m_host["applyPatch"]("applyStudioSong", [bgmId], null);
 				}
 
-				// Match Custom Colors' Training Mode test configuration (instant entry + built-in Quit!)
-				var game:* = new GameCls(2, ModeCls["TRAINING"]);
+				// Match Custom Colors' Training Mode (or 1P Target Test mode when testing a Target Test stage!)
+				var isTtTest:Boolean = Boolean(doc && doc.targetTest);
+				var game:* = new GameCls(isTtTest ? 1 : 2, isTtTest ? ModeCls["TARGET_TEST"] : ModeCls["TRAINING"]);
 				game["LevelData"]["stage"] = stageId;
 				game["LevelData"]["musicOverride"] = (bgmId && RM["getResourceByID"](bgmId)) ? bgmId : "";
-				game["UsingLives"] = false;
-				game["UsingTime"] = false;
+				game["UsingLives"] = isTtTest;
+				game["UsingTime"] = isTtTest;
+				game["CountDown"] = false;
 				game["UsingStamina"] = false;
 				game["DamageRatio"] = 1;
 				game["StartDamage"] = 0;
@@ -536,20 +650,24 @@ package
 				}
 
 				var ps:* = game["PlayerSettings"];
-				if (ps && ps["length"] >= 2)
+				if (ps && ps["length"] >= 1)
 				{
 					ps[0]["exist"] = true;
 					ps[0]["character"] = "mario";
 					ps[0]["costume"] = -1;
 					ps[0]["human"] = true;
+					ps[0]["lives"] = 1;
 					ps[0]["team"] = 1;
-					ps[1]["exist"] = true;
-					ps[1]["character"] = "sandbag";
-					ps[1]["costume"] = -1;
-					ps[1]["human"] = false;
-					ps[1]["team"] = 2;
 					RM["queuePlayerCharacterResource"](ps[0], 0);
-					RM["queuePlayerCharacterResource"](ps[1], 1);
+					if (!isTtTest && ps["length"] >= 2)
+					{
+						ps[1]["exist"] = true;
+						ps[1]["character"] = "sandbag";
+						ps[1]["costume"] = -1;
+						ps[1]["human"] = false;
+						ps[1]["team"] = 2;
+						RM["queuePlayerCharacterResource"](ps[1], 1);
+					}
 				}
 
 				var toLoad:Array = [stageId];
