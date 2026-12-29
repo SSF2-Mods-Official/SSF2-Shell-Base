@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding ="utf-8"?>
+<swc xmlns="http://www.adobe.com/flash/swccatalog/9">
+  <versions>
+    <swc version="1.2" />
+    <flex version="4.16.1" build="20171115" minimumSupportedVersion="3.0.0" />
+  </versions>
+  <features>
+    <feature-script-deps />
+    <feature-files />
+  </features>
+  <libraries>
+    <library path="library.swf">
+      <script name="_be6f5f1f2c95ed046e1fd9dc305758be81292e8785e5bcd9c686431924f905a9_flash_display_Sprite" mod="1798508232992" signatureChecksum="3037624965" >
+        <def id="_be6f5f1f2c95ed046e1fd9dc305758be81292e8785e5bcd9c686431924f905a9_flash_display_Sprite" /> 
+        <dep id="flash.system:Security" type="e" /> 
+        <dep id="flash.display:Sprite" type="i" /> 
+        <dep id="AS3" type="n" /> 
+      </script>
+      <script name="com/masterwex/ane/dxgicomp/DxgiCompositor" mod="1798484039707" signatureChecksum="824417086" >
+        <def id="com.masterwex.ane.dxgicomp:DxgiCompositor" /> 
+        <dep id="flash.display:BitmapData" type="s" /> 
+        <dep id="Error" type="s" /> 
+        <dep id="flash.utils:ByteArray" type="s" /> 
+        <dep id="flash.external:ExtensionContext" type="s" /> 
+        <dep id="Error" type="e" /> 
+        <dep id="flash.external:ExtensionContext" type="e" /> 
+        <dep id="Object" type="i" /> 
+        <dep id="AS3" type="n" /> 
+      </script>
+      <digests>
+        <digest type="SHA-256" signed="false" value="f5417111e9740a69801eff98427e79dad870c18747290d8a0f51e33debb037bc"   />
+      </digests>
+    </library>
+  </libraries>
+  <files>
+  </files>
+</swc>

@@ -1,8 +1,10 @@
 package com.mcleodgaming.ssf2.modhost
 {
    import com.masterwex.ane.upscaler.Upscaler;
+   import com.masterwex.ane.mesh3d.Mesh3DRenderer;
    import com.mcleodgaming.ssf2.*;
    import com.mcleodgaming.ssf2.engine.*;
+   import com.mcleodgaming.ssf2.platforms.*;
    import com.mcleodgaming.ssf2.modapi.*;
    import com.mcleodgaming.ssf2.net.*;
    import com.mcleodgaming.ssf2.util.*;
@@ -398,6 +400,9 @@ package com.mcleodgaming.ssf2.modhost
          }
          GameLog.write("[ModHost] boot() ABI " + getAPIVersion());
          Upscaler.initialize();
+         var m3dOk:Boolean = Mesh3DRenderer.initialize();
+         GameLog.write("[Mesh3D] init ok=" + m3dOk + (m3dOk ? "" : (" err=" + Mesh3DRenderer.getLastError())));
+         DxgiCompositorHost.boot();
          ensureModsOption();
          hydrateSaveExtFromDisk();
          discoverMods();
@@ -412,6 +417,423 @@ package com.mcleodgaming.ssf2.modhost
          var _loc3_:String = null;
          var _loc4_:ModInfo = null;
          var _loc5_:* = undefined;
+         try
+         {
+            if(Boolean(Main.Root))
+            {
+               var s3dTries:int = 0;
+               var s3dSd:StageData = param1;
+               var s3dOnTick:Function = function(ev:Event):void
+               {
+                  s3dTries++;
+                  var arr:Array = [s3dSd.StageParentRef, s3dSd.StageRef, s3dSd.StageBG];
+                  var found:Boolean = false;
+                  var k:int = 0;
+                  for(k = 0; k < arr.length; k++)
+                  {
+                     var sr:* = arr[k];
+                     if(!sr) continue;
+                     var cands:Array = [sr, sr.parent];
+                     var ci:int = 0;
+                     for(ci = 0; ci < cands.length; ci++)
+                     {
+                        var cand:* = cands[ci];
+                        if(Boolean(cand) && (cand.hasOwnProperty("onMesh3DReady") || cand.hasOwnProperty("onStage3DReady")))
+                        {
+                           var cbName:String = cand.hasOwnProperty("onMesh3DReady") ? "onMesh3DReady" : "onStage3DReady";
+                           if(cand[cbName] is Function)
+                           {
+                              cand["__mesh3d"] = Mesh3DRenderer;
+                              cand["__mesh3dLog"] = GameLog.write;
+                              cand["__mesh3dStageData"] = s3dSd;
+                              cand["__mesh3dOverlayRoot"] = Main.Root;
+                              cand["__mesh3dSetStudioCollision"] = function(customActive:Boolean, solids:Array, plats:Array, ledges:Array, activeBuiltIn:Array):void
+                              {
+                                 try
+                                 {
+                                    if(!s3dSd || !s3dSd.StageRef) return;
+                                    var i:int = 0;
+                                    var mc:MovieClip = null;
+                                    // 1. Terrains (solid blocks)
+                                    var ts:Vector.<Platform> = s3dSd.Terrains;
+                                    for(i = ts.length - 1; i >= 0; i--)
+                                    {
+                                       mc = ts[i].Container;
+                                       if(mc && mc.hasOwnProperty("__studioCustom") && mc.__studioCustom)
+                                       {
+                                          if(mc.parent) mc.parent.removeChild(mc);
+                                          ts.splice(i, 1);
+                                       }
+                                       else if(mc)
+                                       {
+                                          if(!mc.hasOwnProperty("__studioOrigY")) mc.__studioOrigY = mc.y;
+                                          mc.y = customActive ? 30000 : Number(mc.__studioOrigY);
+                                       }
+                                    }
+                                    if(customActive && solids)
+                                    {
+                                       for(i = 0; i < solids.length; i++)
+                                       {
+                                          var sb:Object = solids[i];
+                                          var sx0:Number = Math.min(Number(sb.x0), Number(sb.x1));
+                                          var sy0:Number = Math.min(Number(sb.y0), Number(sb.y1));
+                                          var sw:Number = Math.max(16, Math.abs(Number(sb.x1) - Number(sb.x0)));
+                                          var sh:Number = Math.max(16, Math.abs(Number(sb.y1) - Number(sb.y0)));
+                                          var smc:MovieClip = new MovieClip();
+                                          smc.__studioCustom = true;
+                                          smc.type = "terrain";
+                                          smc.x = sx0;
+                                          smc.y = sy0;
+                                          smc.graphics.beginFill(0xFFFFFF, 1);
+                                          smc.graphics.drawRect(0, 0, sw, sh);
+                                          smc.graphics.endFill();
+                                          smc.visible = false;
+                                          s3dSd.StageRef.addChild(smc);
+                                          ts.push(new Platform(smc, s3dSd, "ground", true));
+                                       }
+                                    }
+                                    // 2. Soft Platforms
+                                    var ps:Vector.<Platform> = s3dSd.Platforms;
+                                    for(i = ps.length - 1; i >= 0; i--)
+                                    {
+                                       mc = ps[i].Container;
+                                       if(mc && mc.hasOwnProperty("__studioCustom") && mc.__studioCustom)
+                                       {
+                                          if(mc.parent) mc.parent.removeChild(mc);
+                                          ps.splice(i, 1);
+                                       }
+                                       else if(mc)
+                                       {
+                                          if(!mc.hasOwnProperty("__studioOrigX")) mc.__studioOrigX = mc.x;
+                                          if(!mc.hasOwnProperty("__studioOrigY")) mc.__studioOrigY = mc.y;
+                                          if(customActive)
+                                          {
+                                             mc.y = 30000;
+                                          }
+                                          else
+                                          {
+                                             var gIdx:int = mc.hasOwnProperty("glbPlatIdx") ? int(mc.glbPlatIdx) : -1;
+                                             var isOn:Boolean = false;
+                                             if(activeBuiltIn)
+                                             {
+                                                for(var ai:int = 0; ai < activeBuiltIn.length; ai++)
+                                                {
+                                                   if(int(activeBuiltIn[ai]) == gIdx) { isOn = true; break; }
+                                                }
+                                             }
+                                             mc.x = Number(mc.__studioOrigX);
+                                             mc.y = isOn ? Number(mc.__studioOrigY) : 30000;
+                                          }
+                                       }
+                                    }
+                                    if(customActive && plats)
+                                    {
+                                       for(i = 0; i < plats.length; i++)
+                                       {
+                                          var pb:Object = plats[i];
+                                          var px0:Number = Math.min(Number(pb.x0), Number(pb.x1));
+                                          var py0:Number = Math.min(Number(pb.y0), Number(pb.y1));
+                                          var pw:Number = Math.max(16, Math.abs(Number(pb.x1) - Number(pb.x0)));
+                                          var pmc:MovieClip = new MovieClip();
+                                          pmc.__studioCustom = true;
+                                          pmc.type = "platform";
+                                          pmc.x = px0;
+                                          pmc.y = py0;
+                                          pmc.graphics.beginFill(0xFFFFFF, 1);
+                                          pmc.graphics.drawRect(0, 0, pw, 12);
+                                          pmc.graphics.endFill();
+                                          pmc.visible = false;
+                                          s3dSd.StageRef.addChild(pmc);
+                                          ps.push(new Platform(pmc, s3dSd, "ground", true));
+                                       }
+                                    }
+                                    // 3. Ledges
+                                    var lsL:Vector.<MovieClip> = s3dSd.getLedges_L();
+                                    var lsR:Vector.<MovieClip> = s3dSd.getLedges_R();
+                                    var lVecs:Array = [lsL, lsR];
+                                    for(var vi:int = 0; vi < 2; vi++)
+                                    {
+                                       var lv:Vector.<MovieClip> = lVecs[vi];
+                                       if(!lv) continue;
+                                       for(i = lv.length - 1; i >= 0; i--)
+                                       {
+                                          mc = lv[i];
+                                          if(mc && mc.hasOwnProperty("__studioCustom") && mc.__studioCustom)
+                                          {
+                                             if(mc.parent) mc.parent.removeChild(mc);
+                                             lv.splice(i, 1);
+                                          }
+                                          else if(mc)
+                                          {
+                                             if(!mc.hasOwnProperty("__studioOrigY")) mc.__studioOrigY = mc.y;
+                                             mc.y = customActive ? 30000 : Number(mc.__studioOrigY);
+                                          }
+                                       }
+                                    }
+                                    if(customActive && ledges)
+                                    {
+                                       var tplHitBoxAnimL:* = (lsL && lsL.length > 0 && lsL[0] && lsL[0].hasOwnProperty("hitBoxAnim")) ? lsL[0].hitBoxAnim : null;
+                                       var tplHitBoxAnimR:* = (lsR && lsR.length > 0 && lsR[0] && lsR[0].hasOwnProperty("hitBoxAnim")) ? lsR[0].hitBoxAnim : null;
+                                       for(i = 0; i < ledges.length; i++)
+                                       {
+                                          var lg:Object = ledges[i];
+                                          var hba:* = lg.right ? (tplHitBoxAnimR ? tplHitBoxAnimR : tplHitBoxAnimL) : (tplHitBoxAnimL ? tplHitBoxAnimL : tplHitBoxAnimR);
+                                          if(!hba) continue;
+                                          var lmc:MovieClip = new MovieClip();
+                                          lmc.__studioCustom = true;
+                                          lmc.type = lg.right ? "r_ledge" : "l_ledge";
+                                          lmc.hitBoxAnim = hba;
+                                          lmc.x = Number(lg.x);
+                                          lmc.y = Number(lg.y) + 4;
+                                          lmc.graphics.beginFill(0xFFFFFF, 1);
+                                          lmc.graphics.drawRect(-6, -4, 12, 12);
+                                          lmc.graphics.endFill();
+                                          lmc.visible = false;
+                                          s3dSd.StageRef.addChild(lmc);
+                                          if(lg.right && lsR) lsR.push(lmc);
+                                          else if(!lg.right && lsL) lsL.push(lmc);
+                                       }
+                                    }
+                                 }
+                                 catch(eCol:*)
+                                 {
+                                    GameLog.write("[Mesh3D] setStudioCollision err: " + eCol);
+                                 }
+                              };
+                              cand["__mesh3dSetPolyCollision"] = function(solids:Array, plats:Array, ledges:Array, terrainBmp:BitmapData = null, terrainX:Number = -320, terrainY:Number = -220, boundsObj:Object = null):void
+                              {
+                                 try
+                                 {
+                                    if(!s3dSd || !s3dSd.StageRef) return;
+                                    var i:int = 0;
+                                    var mc:MovieClip = null;
+                                    var ts:Vector.<Platform> = s3dSd.Terrains;
+                                    for(i = ts.length - 1; i >= 0; i--)
+                                    {
+                                       mc = ts[i].Container;
+                                       if(mc && mc.hasOwnProperty("__studioCustom") && mc.__studioCustom)
+                                       {
+                                          if(mc.parent) mc.parent.removeChild(mc);
+                                          ts.splice(i, 1);
+                                       }
+                                       else if(mc)
+                                       {
+                                          if(!mc.hasOwnProperty("__studioOrigY")) mc.__studioOrigY = mc.y;
+                                          mc.y = 30000;
+                                       }
+                                    }
+                                    var ps:Vector.<Platform> = s3dSd.Platforms;
+                                    for(i = ps.length - 1; i >= 0; i--)
+                                    {
+                                       mc = ps[i].Container;
+                                       if(mc && mc.hasOwnProperty("__studioCustom") && mc.__studioCustom)
+                                       {
+                                          if(mc.parent) mc.parent.removeChild(mc);
+                                          ps.splice(i, 1);
+                                       }
+                                       else if(mc)
+                                       {
+                                          if(!mc.hasOwnProperty("__studioOrigY")) mc.__studioOrigY = mc.y;
+                                          mc.y = 30000;
+                                       }
+                                    }
+                                    var drawPolyShape:Function = function(g:Graphics, pts:Array):void
+                                    {
+                                       if(!pts || pts.length < 3) return;
+                                       g.beginFill(0xFFFFFF, 1);
+                                       g.moveTo(Number(pts[0].x), Number(pts[0].y));
+                                       for(var pi:int = 1; pi < pts.length; pi++)
+                                       {
+                                          g.lineTo(Number(pts[pi].x), Number(pts[pi].y));
+                                       }
+                                       g.lineTo(Number(pts[0].x), Number(pts[0].y));
+                                       g.endFill();
+                                    };
+                                    // Each solid gets its own Platform so moving solid blocks work live too!
+                                    if(terrainBmp != null)
+                                    {
+                                       var bmc:MovieClip = new MovieClip();
+                                       bmc.__studioCustom = true;
+                                       bmc.type = "terrain";
+                                       var bgnd:MovieClip = new MovieClip();
+                                       var tb:Bitmap = new Bitmap(terrainBmp);
+                                       tb.x = terrainX; tb.y = terrainY;
+                                       bgnd.addChild(tb);
+                                       bmc.ground = bgnd; bmc.addChild(bgnd); bmc.visible = false;
+                                       s3dSd.StageRef.addChild(bmc);
+                                       ts.push(new Platform(bmc, s3dSd, "ground", false));
+                                    }
+                                    if(solids)
+                                    {
+                                       for(i = 0; i < solids.length; i++)
+                                       {
+                                          var ptsS:Array = solids[i].pts as Array;
+                                          if(!ptsS || ptsS.length < 3) continue;
+                                          var smc:MovieClip = new MovieClip();
+                                          smc.__studioCustom = true;
+                                          smc.__sbShapeId = (solids[i].shapeId !== undefined) ? int(solids[i].shapeId) : -1;
+                                          smc.type = "terrain";
+                                          var gnd:MovieClip = new MovieClip();
+                                          drawPolyShape(gnd.graphics, ptsS);
+                                          smc.ground = gnd; smc.addChild(gnd); smc.visible = false;
+                                          s3dSd.StageRef.addChild(smc);
+                                          ts.push(new Platform(smc, s3dSd, "ground", false));
+                                       }
+                                    }
+                                    if(plats)
+                                    {
+                                       for(i = 0; i < plats.length; i++)
+                                       {
+                                          var ptsP:Array = plats[i].pts as Array;
+                                          if(!ptsP || ptsP.length < 3) continue;
+                                          var pmc:MovieClip = new MovieClip();
+                                          pmc.__studioCustom = true;
+                                          pmc.__sbShapeId = (plats[i].shapeId !== undefined) ? int(plats[i].shapeId) : -1;
+                                          pmc.type = "platform";
+                                          var pgnd:MovieClip = new MovieClip();
+                                          drawPolyShape(pgnd.graphics, ptsP);
+                                          pmc.ground = pgnd; pmc.addChild(pgnd); pmc.visible = false;
+                                          s3dSd.StageRef.addChild(pmc);
+                                          ps.push(new Platform(pmc, s3dSd, "ground", false));
+                                       }
+                                    }
+                                    // Apply custom Camera / Death / SmashBall / Item bounds
+                                    if(boundsObj)
+                                    {
+                                       var applyRect:Function = function(clipName:String, r:Object):void
+                                       {
+                                          if(!r || !s3dSd.StageRef || !s3dSd.StageRef[clipName]) return;
+                                          var bmc2:MovieClip = s3dSd.StageRef[clipName] as MovieClip;
+                                          if(!bmc2) return;
+                                          bmc2.graphics.clear();
+                                          bmc2.graphics.beginFill(0xFFFFFF, 0);
+                                          bmc2.graphics.drawRect(0, 0, Math.max(64, Number(r.w)), Math.max(16, Number(r.h)));
+                                          bmc2.graphics.endFill();
+                                          bmc2.x = Number(r.x);
+                                          bmc2.y = Number(r.y);
+                                       };
+                                       applyRect("camBoundary", boundsObj.camBounds);
+                                       applyRect("deathBoundary", boundsObj.deathBounds);
+                                       applyRect("smashBallBoundary", boundsObj.smashBallBounds);
+                                    }
+                                    // Ledges with inherited hitBoxAnim
+                                    var lsL:Vector.<MovieClip> = s3dSd.getLedges_L();
+                                    var lsR:Vector.<MovieClip> = s3dSd.getLedges_R();
+                                    var lVecs:Array = [lsL, lsR];
+                                    for(var vi:int = 0; vi < 2; vi++)
+                                    {
+                                       var lv:Vector.<MovieClip> = lVecs[vi];
+                                       if(!lv) continue;
+                                       for(i = lv.length - 1; i >= 0; i--)
+                                       {
+                                          mc = lv[i];
+                                          if(mc && mc.hasOwnProperty("__studioCustom") && mc.__studioCustom)
+                                          {
+                                             if(mc.parent) mc.parent.removeChild(mc);
+                                             lv.splice(i, 1);
+                                          }
+                                          else if(mc)
+                                          {
+                                             if(!mc.hasOwnProperty("__studioOrigY")) mc.__studioOrigY = mc.y;
+                                             mc.y = 30000;
+                                          }
+                                       }
+                                    }
+                                    if(ledges)
+                                    {
+                                       var tplL:* = (lsL && lsL.length > 0 && lsL[0] && lsL[0].hasOwnProperty("hitBoxAnim")) ? lsL[0].hitBoxAnim : null;
+                                       var tplR:* = (lsR && lsR.length > 0 && lsR[0] && lsR[0].hasOwnProperty("hitBoxAnim")) ? lsR[0].hitBoxAnim : null;
+                                       for(i = 0; i < ledges.length; i++)
+                                       {
+                                          var lg:Object = ledges[i];
+                                          var hba:* = lg.right ? (tplR ? tplR : tplL) : (tplL ? tplL : tplR);
+                                          if(!hba) continue;
+                                          var lmc:MovieClip = new MovieClip();
+                                          lmc.__studioCustom = true;
+                                          lmc.type = lg.right ? "r_ledge" : "l_ledge";
+                                          lmc.hitBoxAnim = hba;
+                                          lmc.x = Number(lg.x);
+                                          lmc.y = Number(lg.y) + 4;
+                                          lmc.graphics.beginFill(0xFFFFFF, 1);
+                                          lmc.graphics.drawRect(-6, -4, 12, 12);
+                                          lmc.graphics.endFill();
+                                          lmc.visible = false;
+                                          s3dSd.StageRef.addChild(lmc);
+                                          if(lg.right && lsR) lsR.push(lmc);
+                                          else if(!lg.right && lsL) lsL.push(lmc);
+                                       }
+                                    }
+                                 }
+                                 catch(ePoly:*)
+                                 {
+                                    GameLog.write("[Mesh3D] setPolyCollision err: " + ePoly);
+                                 }
+                              };
+                              cand["__mesh3dMoveCustomShape"] = function(shapeId:int, dx:Number, dy:Number):void
+                              {
+                                 try
+                                 {
+                                    if(!s3dSd) return;
+                                    var i:int = 0;
+                                    var mc:MovieClip = null;
+                                    for(i = 0; i < s3dSd.Terrains.length; i++)
+                                    {
+                                       mc = s3dSd.Terrains[i].Container;
+                                       if(mc && mc.hasOwnProperty("__sbShapeId") && int(mc.__sbShapeId) == shapeId) { mc.x = dx; mc.y = dy; }
+                                    }
+                                    for(i = 0; i < s3dSd.Platforms.length; i++)
+                                    {
+                                       mc = s3dSd.Platforms[i].Container;
+                                       if(mc && mc.hasOwnProperty("__sbShapeId") && int(mc.__sbShapeId) == shapeId) { mc.x = dx; mc.y = dy; }
+                                    }
+                                 }
+                                 catch(eMv:*) {}
+                              };
+                              cand["__mesh3dPauseInput"] = function():Object
+                              {
+                                 var isP:Boolean = false;
+                                 try { isP = Boolean(s3dSd && s3dSd.Paused); } catch(ep0:*) {}
+                                 if(!isP) return {paused:false, cx:0, cy:0, dx:0, dy:0, ok:false, toggle:false};
+                                 try
+                                 {
+                                    var pid:int = (s3dSd.PausedID > 0) ? int(s3dSd.PausedID) : 1;
+                                    var ctrl:* = s3dSd.getControllerNum(pid);
+                                    if(!ctrl) return {paused:true, cx:0, cy:0, dx:0, dy:0, ok:false, toggle:false};
+                                    var cx:Number = (ctrl.IsDown(ctrl._C_RIGHT) ? 1 : 0) - (ctrl.IsDown(ctrl._C_LEFT) ? 1 : 0);
+                                    var cy:Number = (ctrl.IsDown(ctrl._C_UP) ? 1 : 0) - (ctrl.IsDown(ctrl._C_DOWN) ? 1 : 0);
+                                    var dx:Number = (ctrl.IsDown(ctrl._RIGHT) ? 1 : 0) - (ctrl.IsDown(ctrl._LEFT) ? 1 : 0);
+                                    var dy:Number = (ctrl.IsDown(ctrl._DOWN) ? 1 : 0) - (ctrl.IsDown(ctrl._UP) ? 1 : 0);
+                                    var ok:Boolean = Boolean(ctrl.IsDown(ctrl._BUTTON1) || ctrl.IsDown(ctrl._BUTTON2));
+                                    var toggle:Boolean = Boolean(ctrl.IsDown(ctrl._TAUNT));
+                                    return {paused:true, cx:cx, cy:cy, dx:dx, dy:dy, ok:ok, toggle:toggle};
+                                 }
+                                 catch(ep:*) {}
+                                 return {paused:true, cx:0, cy:0, dx:0, dy:0, ok:false, toggle:false};
+                              };
+                              cand["__stage3d"] = Mesh3DRenderer;
+                              cand["__stage3dLog"] = GameLog.write;
+                              cand[cbName](Mesh3DRenderer);
+                              GameLog.write("[Mesh3D] attached on frame " + s3dTries + " to " + cand);
+                              found = true;
+                              break;
+                           }
+                        }
+                     }
+                     if(found) break;
+                  }
+                  if(found || s3dTries >= 20)
+                  {
+                     if(!found) GameLog.write("[Mesh3D] no onMesh3DReady found after " + s3dTries + " frames (StageRef=" + s3dSd.StageRef + " StageParentRef=" + s3dSd.StageParentRef + ")");
+                     Main.Root.removeEventListener(Event.ENTER_FRAME, s3dOnTick);
+                  }
+               };
+               Main.Root.addEventListener(Event.ENTER_FRAME, s3dOnTick);
+            }
+         }
+         catch(e3d2:*)
+         {
+            GameLog.write("[Mesh3D] matchInit err: " + e3d2);
+         }
          _loc2_ = 0;
          while(_loc2_ < m_matchModOrder.length)
          {
@@ -2335,6 +2757,10 @@ package com.mcleodgaming.ssf2.modhost
             if(!info || !isModEnabled(id))
             {
                GameLog.write("[ModHost] skip disabled " + id);
+            }
+            else if(id == "perf_boost")
+            {
+               GameLog.write("[ModHost] skip perf_boost (replaced by DXGI Compositor ANE)");
             }
             else if(!info.swfPath)
             {

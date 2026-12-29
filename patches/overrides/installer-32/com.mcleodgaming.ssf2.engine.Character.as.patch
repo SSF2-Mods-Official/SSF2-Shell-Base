@@ -925,7 +925,9 @@
 +         this.m_recoveryAmount += param1;
 ## private function checkOffScreenBubble() : void
 ## why: private function checkOffScreenBubble() : void
-@@ 2725 10 dee2631d38837680 10
+@@ 2725 10 dee2631d38837680 12
++         if(!this.m_outsideCameraBounds && (!this.m_pidHolderMC || !this.m_pidHolderMC.offScreenBubble || !this.m_pidHolderMC.offScreenBubble.visible)) { return; }
++         if(Boolean(this.m_outsideCameraBounds) && Boolean(STAGEDATA) && (STAGEDATA.Characters.length > 8 ? ((STAGEDATA.ElapsedFrames & 15) != (m_uid & 15)) : ((STAGEDATA.ElapsedFrames & 3) != (m_uid & 3)))) { return; }
 +         var _loc1_:Rectangle = null;
 +         var _loc2_:Rectangle = null;
 +         var _loc3_:BitmapData = null;
@@ -1015,18 +1017,40 @@
 ## why: menu preview: no pushing between preview fighters; null-guard opponent CollisionObj
 @@ 2880 3 dc65d5e851de7ae3 1
 +         if(Boolean(STAGEDATA) && STAGEDATA.IsMenuPreview)
-@@ 2884 3 8f1e1cf0cd2fa73d 10
+@@ 2884 3 8f1e1cf0cd2fa73d 13
 =2046
 =612
 +         var _loc1_:Vector.<HitBoxCollisionResult> = null;
 +         var _loc2_:Character = null;
++         if(!m_collision || !m_collision.ground) return;
++         var _myX:Number = m_sprite.x;
++         var _myY:Number = m_sprite.y;
 +         var _loc3_:int = 0;
-+         while(_loc3_ < STAGEDATA.Characters.length)
++         var _nCh:int = STAGEDATA.Characters.length;
++         while(_loc3_ < _nCh)
 =610
-+            _loc1_ = null;
 +            _loc2_ = STAGEDATA.Characters[_loc3_];
-+            if(!(!_loc2_ || !_loc2_.CollisionObj || _loc2_ === this || !m_collision.ground || !_loc2_.CollisionObj.ground || !InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.MASTER,HitBoxSprite.MASTER,reactionMaster,null,true).length))
-@@ 2888 1 8fb518a6e6389840 1
++            if(_loc2_ && _loc2_ !== this && _loc2_.CollisionObj && _loc2_.CollisionObj.ground)
+@@ 2888 1 8fb518a6e6389840 20
++               var _dxP:Number = _myX - _loc2_.X;
++               if(_dxP > -26 && _dxP < 26)
+=1112
++                  var _dyP:Number = _myY - _loc2_.Y;
++                  if(_dyP > -44 && _dyP < 44)
+=1114
++                     if(inState(CState.LEDGE_ROLL) || inState(CState.LEDGE_CLIMB) || inState(CState.ATTACKING) && m_attack.Frame == "ledge_attack") { _loc2_.pushAway(m_facingForward); }
++                     else if(_myX < _loc2_.X) { _loc2_.pushAway(true); }
++                     else { _loc2_.pushAway(false); }
+=1118
+=1127
+=989
++            _loc3_++;
+=612
++         return;
++         while(false)
+=610
++            if(false)
+=987
 +               if(InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.HIT,HitBoxSprite.HIT,reactionMaster,null,true).length > 0)
 @@ 2892 1 a995be040dd9bb53 1
 +                     _loc2_.pushAway(m_facingForward);
@@ -1525,7 +1549,7 @@
 +         var _loc1_:Object = {};
 ## private function m_getKey() : void
 ## why: menu preview: strip attack/jump/shield/up inputs from preview fighters; BEFORE_INPUT_APPLY hook for mods
-@@ 3966 0 da39a3ee5e6b4b0d 14
+@@ 3966 0 da39a3ee5e6b4b0d 16
 +         var _loc1_:Object = null;
 +         if(ModHost.hasHook(ModHooks.BEFORE_INPUT_APPLY))
 =610
@@ -1540,6 +1564,10 @@
 =1223
 =989
 =612
++         if(this.m_human && !this.m_key) { this.m_human = false; }
++         if(!this.m_human && !this.CPU) { this.CPU = new AI(7, this, STAGEDATA); }
+@@ 3990 1 2e56d67b67b2d957 1
++               if(STAGEDATA.Characters.length <= 8 || ((STAGEDATA.ElapsedFrames & 1) == (m_uid & 1))) { this.CPU.getAction(); }
 @@ 4009 1 56eb258e106f5d03 1
 +            this.m_pressedControls.START = Boolean(this.m_human) && Boolean(this.m_key) ? (this.m_key.IsDown(this.m_key._START) ? true : false) : false;
 @@ 4027 1 a6fbe58f850796e1 1
@@ -1667,7 +1695,7 @@
 @@ 4326 1 f7997299c626974f 1
 +               if(_loc5_ && Boolean(this.m_runningSpeedLevel) && this.m_heldControls.LEFT != this.m_heldControls.RIGHT && (Boolean(this.m_heldControls.LEFT) && !m_facingForward || Boolean(this.m_heldControls.RIGHT) && m_facingForward))
 @@ 4343 1 162f97a4bb49eeca 1
-+            if(Boolean(this.m_heldControls.RIGHT) && (!this.m_heldControls.LEFT || Boolean(this.m_heldControls.LEFT) && m_facingForward) && this.inFreeState(CFreeState.SWALLOWING | CFreeState.DISABLED | CFreeState.TOSSING | (!(STAGEDATA.AirDodge.match(/melee|solo|vsolo|double|vdouble/) && inState(CState.AIR_DODGE)) ? CFreeState.DODGING : 0)) && !inState(CState.DASH_INIT) && !inState(CState.DODGE_ROLL) && !inState(CState.SIDESTEP_DODGE) && (!inState(CState.CROUCH) || inState(CState.CROUCH) && this.m_characterStats.CrouchWalkSpeed > 0) && !inState(CState.TURN) && !(inState(CState.ITEM_TOSS) && m_collision.ground))
++            if(Boolean(this.m_heldControls.RIGHT) && (!this.m_heldControls.LEFT || Boolean(this.m_heldControls.LEFT) && m_facingForward) && this.inFreeState(CFreeState.SWALLOWING | CFreeState.DISABLED | CFreeState.TOSSING | (!((STAGEDATA.AirDodge == "melee" || STAGEDATA.AirDodge == "solo" || STAGEDATA.AirDodge == "vsolo" || STAGEDATA.AirDodge == "double" || STAGEDATA.AirDodge == "vdouble") && inState(CState.AIR_DODGE)) ? CFreeState.DODGING : 0)) && !inState(CState.DASH_INIT) && !inState(CState.DODGE_ROLL) && !inState(CState.SIDESTEP_DODGE) && (!inState(CState.CROUCH) || inState(CState.CROUCH) && this.m_characterStats.CrouchWalkSpeed > 0) && !inState(CState.TURN) && !(inState(CState.ITEM_TOSS) && m_collision.ground))
 @@ 4355 1 d5bc9f57fabf41cf 1
 +                  else if(m_xSpeed !== _loc10_ && m_xSpeed > this.m_characterStats.MaxJumpSpeed)
 @@ 4396 1 c61179593f8ec4af 1
@@ -1679,7 +1707,7 @@
 @@ 4452 1 ec6ce04b0ca35f11 1
 +                     this.setState(!this.m_runningSpeedLevel ? uint(CState.WALK) : uint(CState.RUN));
 @@ 4457 1 f8516a936b5e54c1 1
-+            else if(Boolean(this.m_heldControls.LEFT) && (!this.m_heldControls.RIGHT || Boolean(this.m_heldControls.RIGHT) && !m_facingForward) && this.inFreeState(CFreeState.SWALLOWING | CFreeState.DISABLED | CFreeState.TOSSING | (!(STAGEDATA.AirDodge.match(/melee|solo|vsolo|double|vdouble/) && inState(CState.AIR_DODGE)) ? CFreeState.DODGING : 0)) && !inState(CState.DASH_INIT) && !inState(CState.DODGE_ROLL) && !inState(CState.SIDESTEP_DODGE) && (!inState(CState.CROUCH) || inState(CState.CROUCH) && this.m_characterStats.CrouchWalkSpeed > 0) && !inState(CState.TURN) && !(inState(CState.ITEM_TOSS) && m_collision.ground))
++            else if(Boolean(this.m_heldControls.LEFT) && (!this.m_heldControls.RIGHT || Boolean(this.m_heldControls.RIGHT) && !m_facingForward) && this.inFreeState(CFreeState.SWALLOWING | CFreeState.DISABLED | CFreeState.TOSSING | (!((STAGEDATA.AirDodge == "melee" || STAGEDATA.AirDodge == "solo" || STAGEDATA.AirDodge == "vsolo" || STAGEDATA.AirDodge == "double" || STAGEDATA.AirDodge == "vdouble") && inState(CState.AIR_DODGE)) ? CFreeState.DODGING : 0)) && !inState(CState.DASH_INIT) && !inState(CState.DODGE_ROLL) && !inState(CState.SIDESTEP_DODGE) && (!inState(CState.CROUCH) || inState(CState.CROUCH) && this.m_characterStats.CrouchWalkSpeed > 0) && !inState(CState.TURN) && !(inState(CState.ITEM_TOSS) && m_collision.ground))
 @@ 4461 1 3ce728da28012ded 1
 +                  if(!inState(CState.DISABLED) && Boolean(this.m_runningSpeedLevel))
 @@ 4476 1 f7f2450ce45ec900 1
@@ -2090,7 +2118,7 @@
 +         _loc1_ = Number(NaN);
 @@ 5525 0 da39a3ee5e6b4b0d 42
 +         _loc1_ = 1;
-+         if(Boolean(STAGEDATA.AirDodge.match(/melee|solo|vsolo|double|vdouble/)))
++         if(Boolean((STAGEDATA.AirDodge == "melee" || STAGEDATA.AirDodge == "solo" || STAGEDATA.AirDodge == "vsolo" || STAGEDATA.AirDodge == "double" || STAGEDATA.AirDodge == "vdouble")))
 =610
 +            ++this.m_airDodgeCount;
 +            this.m_initialAirDodgeAngle = Utils.getControlsAngle(this.getControls());
@@ -2567,7 +2595,7 @@
 @@ 6466 2 cd7a5bfd707f693e 3
 +         var _loc1_:Number = NaN;
 +         _loc1_ = Number(NaN);
-+         if(!m_collision.ground && !isHitStunOrParalysis() && !inState(CState.LEDGE_HANG) && !inState(CState.CAUGHT) && !inState(CState.BARREL) && !inState(CState.LEDGE_ROLL) && !inState(CState.ROLL) && !inState(CState.REVIVAL) && !inState(CState.KIRBY_STAR) && !inState(CState.GLIDING) && !(inState(CState.ATTACKING) && m_attack.Rocket) && Boolean(this.m_starKOTimer.IsComplete) && !inState(CState.WALL_CLING) && !inState(CState.REVIVAL) && !inState(CState.DEAD) && !(STAGEDATA.AirDodge.match(/melee|solo|vsolo|double|vdouble/) && inState(CState.AIR_DODGE)))
++         if(!m_collision.ground && !isHitStunOrParalysis() && !inState(CState.LEDGE_HANG) && !inState(CState.CAUGHT) && !inState(CState.BARREL) && !inState(CState.LEDGE_ROLL) && !inState(CState.ROLL) && !inState(CState.REVIVAL) && !inState(CState.KIRBY_STAR) && !inState(CState.GLIDING) && !(inState(CState.ATTACKING) && m_attack.Rocket) && Boolean(this.m_starKOTimer.IsComplete) && !inState(CState.WALL_CLING) && !inState(CState.REVIVAL) && !inState(CState.DEAD) && !((STAGEDATA.AirDodge == "melee" || STAGEDATA.AirDodge == "solo" || STAGEDATA.AirDodge == "vsolo" || STAGEDATA.AirDodge == "double" || STAGEDATA.AirDodge == "vdouble") && inState(CState.AIR_DODGE)))
 @@ 6469 1 bc79e7eeef50822e 1
 +            _loc1_ = m_ySpeed;
 @@ 6474 1 290f308a4e60677e 1
@@ -3131,7 +3159,7 @@
 +                  this.repositionGrabbedCharacter(_loc2_);
 +                  _loc2_++;
 ## public function killFSCutscene() : void
-## why: TODO
+## why: Pass 1-6 perf: fast collision/shadow/hitbox/AI hot-path optimizations
 @@ 7679 0 da39a3ee5e6b4b0d 2
 +            this.m_attachedFPSHolders = null;
 +            this.m_fsCutsceneTarget = null;
@@ -3787,8 +3815,9 @@
 @@ 8869 2 151550b3ab89de7f 2
 +         _loc1_ = null;
 +         if(!(m_bypassCollisionTesting || !m_hitBoxManager.HasHitBoxes || Boolean(this.m_standby)))
-@@ 8872 1 215f133f140364cc 2
+@@ 8872 1 215f133f140364cc 3
 +            _loc2_ = 0;
++            if(STAGEDATA.ItemsRef.ItemsInUse.length > 0)
 +            while(_loc2_ < STAGEDATA.ItemsRef.MAXITEMS)
 @@ 8874 2 b149d23ef6bbaf1d 2
 +               _loc1_ = STAGEDATA.ItemsRef.getItemData(_loc2_);
@@ -3987,7 +4016,8 @@
 +            if(_loc2_)
 ## override public function updatePaletteSwap() : void
 ## why: custom costumes: stance paint hooks, combined form palettes, deeper recursive recolor of stance/KO clips
-@@ 9331 1 6c51f866cf7c9109 34
+@@ 9331 1 6c51f866cf7c9109 35
++         if(this.m_costume < 0 && !m_paletteSwapData && !m_paletteSwapPAData) { return; }
 +         var _loc1_:Object = null;
 +         var _loc2_:Boolean = false;
 +         var _loc3_:Object = null;
@@ -5650,8 +5680,9 @@
 +         var _loc9_:Boolean = false;
 +         var _loc10_:Array = null;
 +         _loc6_ = null;
-@@ 10906 1 9c4c409806f6a9be 2
+@@ 10906 1 9c4c409806f6a9be 3
 +         _loc1_ = 0;
++         if(STAGEDATA.ItemsRef.ItemsInUse.length > 0)
 +         while(_loc1_ < STAGEDATA.ItemsRef.MAXITEMS)
 @@ 10908 2 8052dd4eed265dad 2
 +            _loc4_ = STAGEDATA.ItemsRef.getItemData(_loc1_);
@@ -5668,25 +5699,41 @@
 +                  InteractiveSprite.hitTest(this,_loc4_,HitBoxSprite.CATCH,HitBoxSprite.CATCH,this.reactionCatch,STAGEDATA.HitBoxProcessorInstance);
 @@ 10922 0 da39a3ee5e6b4b0d 1
 +            _loc1_++;
-@@ 10923 1 42e35aba9feee6de 2
+@@ 10923 1 42e35aba9feee6de 9
++         var _curAnim:HitBoxAnimation = (this.HasStance && this.hitboxManager && this.hitboxManager.HasHitBoxes) ? this.CurrentAnimation : null;
++         var _curFr:int = _curAnim ? this.CurrentFrameNum : 0;
++         var _hbA:Array = _curAnim ? _curAnim.getHitBoxes(_curFr, HitBoxSprite.ATTACK) : null;
++         var _hbG:Array = _curAnim ? _curAnim.getHitBoxes(_curFr, HitBoxSprite.GRAB) : null;
++         var _hbC:Array = _curAnim ? _curAnim.getHitBoxes(_curFr, HitBoxSprite.COUNTER) : null;
++         var _hasOffense:Boolean = (_hbA != null && _hbA.length > 0) || (_hbG != null && _hbG.length > 0) || (_hbC != null && _hbC.length > 0) || (this.StarHitBoxes != null && this.StarHitBoxes.length > 0);
++         var _nearChars:* = _hasOffense ? DxgiCompositorHost.getCppNearChars(this, STAGEDATA.Characters) : [];
 +         _loc1_ = 0;
-+         while(_loc1_ < STAGEDATA.Characters.length)
++         while(_loc1_ < _nearChars.length)
 @@ 10925 2 a0ab7e0d218aee02 2
-+            _loc2_ = STAGEDATA.Characters[_loc1_];
++            _loc2_ = _nearChars[_loc1_];
 +            if(_loc2_ != null && _loc2_ != this && !_loc2_.StandBy && !_loc2_.Dead && !_loc2_.inState(CState.STAR_KO) && !_loc2_.inState(CState.SCREEN_KO) && !_loc2_.inState(CState.REVIVAL))
-@@ 10928 2 0e7f1a0353f728de 2
-+               InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.SHIELD,this.reactionShield,STAGEDATA.HitBoxProcessorInstance);
+@@ 10928 2 0e7f1a0353f728de 5
++               var _hasA:Boolean = (_hbA != null && _hbA.length > 0);
++               var _hasG:Boolean = (_hbG != null && _hbG.length > 0);
++               var _hasC:Boolean = (_hbC != null && _hbC.length > 0);
++               if(_hasA && _loc2_.inState(CState.SHIELDING)) { InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.SHIELD,this.reactionShield,STAGEDATA.HitBoxProcessorInstance); }
 +               if(InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.MASTER,HitBoxSprite.MASTER).length)
-@@ 10931 9 ef6cac7197a49fc1 9
-+                  InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.COUNTER,HitBoxSprite.ATTACK,this.reactionCounter,STAGEDATA.HitBoxProcessorInstance);
-+                  InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.ATTACK,this.reactionClank,STAGEDATA.HitBoxProcessorInstance);
-+                  InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.GRAB,HitBoxSprite.GRAB,this.reactionGrabClank,STAGEDATA.HitBoxProcessorInstance);
-+                  InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.SHIELDATTACK,this.reactionShieldAttack,STAGEDATA.HitBoxProcessorInstance);
-+                  InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.HIT,this.reactionHit,STAGEDATA.HitBoxProcessorInstance);
-+                  InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.STAR,HitBoxSprite.HIT,this.reactionHit,STAGEDATA.HitBoxProcessorInstance);
-+                  InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.EGG,this.reactionHit,STAGEDATA.HitBoxProcessorInstance);
-+                  InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.FREEZE,this.reactionHit,STAGEDATA.HitBoxProcessorInstance);
-+                  InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.GRAB,HitBoxSprite.HIT,this.reactionGrab,STAGEDATA.HitBoxProcessorInstance);
+@@ 10931 9 ef6cac7197a49fc1 15
++                  if(_hasC) { InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.COUNTER,HitBoxSprite.ATTACK,this.reactionCounter,STAGEDATA.HitBoxProcessorInstance); }
++                  if(_hasA)
+=1114
++                     InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.ATTACK,this.reactionClank,STAGEDATA.HitBoxProcessorInstance);
++                     InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.SHIELDATTACK,this.reactionShieldAttack,STAGEDATA.HitBoxProcessorInstance);
++                     InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.HIT,this.reactionHit,STAGEDATA.HitBoxProcessorInstance);
++                     if(_loc2_.inState(CState.EGG)) { InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.EGG,this.reactionHit,STAGEDATA.HitBoxProcessorInstance); }
++                     if(_loc2_.inState(CState.FROZEN)) { InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.ATTACK,HitBoxSprite.FREEZE,this.reactionHit,STAGEDATA.HitBoxProcessorInstance); }
+=1118
++                  if(_hasG)
+=1114
++                     InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.GRAB,HitBoxSprite.GRAB,this.reactionGrabClank,STAGEDATA.HitBoxProcessorInstance);
++                     InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.GRAB,HitBoxSprite.HIT,this.reactionGrab,STAGEDATA.HitBoxProcessorInstance);
+=1118
++                  if(inState(CState.KIRBY_STAR)) { InteractiveSprite.hitTest(this,_loc2_,HitBoxSprite.STAR,HitBoxSprite.HIT,this.reactionHit,STAGEDATA.HitBoxProcessorInstance); }
 @@ 10942 0 da39a3ee5e6b4b0d 1
 +            _loc1_++;
 @@ 10943 1 4073353143576359 2
@@ -5713,12 +5760,14 @@
 +               InteractiveSprite.hitTest(this,_loc5_,HitBoxSprite.ATTACK,HitBoxSprite.HIT,this.reactionHit,STAGEDATA.HitBoxProcessorInstance);
 @@ 10963 0 da39a3ee5e6b4b0d 1
 +            _loc1_++;
-@@ 10964 1 cb8b6f1c92bff0d4 2
+@@ 10964 1 cb8b6f1c92bff0d4 4
++         var _cpx:Number = m_sprite ? m_sprite.x : 0;
++         var _cpy:Number = m_sprite ? m_sprite.y : 0;
 +         _loc1_ = 0;
 +         while(_loc1_ < STAGEDATA.Projectiles.length)
 @@ 10966 2 c6c885d40f8a3140 2
 +            _loc6_ = STAGEDATA.Projectiles[_loc1_];
-+            if(_loc6_ != null)
++            if(_loc6_ != null && (_cpx - _loc6_.X > -140 && _cpx - _loc6_.X < 140) && (_cpy - _loc6_.Y > -140 && _cpy - _loc6_.Y < 140))
 @@ 10969 1 4e1c3b4416b2ae7f 1
 +               if(InteractiveSprite.hitTest(this,_loc6_,HitBoxSprite.MASTER,HitBoxSprite.MASTER,reactionMaster).length)
 @@ 10971 7 12d2ff36abe284ed 7
@@ -8093,7 +8142,7 @@
 @@ 14658 1 15a5bd369bcc28f9 1
 +            if(!_loc3_ || Boolean(this.m_standby) || inState(CState.STAR_KO) || inState(CState.SCREEN_KO) || inState(CState.DEAD))
 ## private function setVar(_:String, _:*) : void
-## why: TODO
+## why: Pass 1-6 perf: fast collision/shadow/hitbox/AI hot-path optimizations
 @@ 14672 1 fa57c1a64e55e8ed 1
 +      private function setVar(param1:String, param2:*) : void
 @@ 14674 1 0f8bb1d3dcb15d8a 1
@@ -9644,11 +9693,10 @@
 =989
 ## override protected function POSTPERFORM() : void
 ## why: time stop freeze + form-costume inject ticks; no replay recording in menu preview/without replay data
-@@ 17479 3 8eeaaaa9407f8368 9
+@@ 17479 3 8eeaaaa9407f8368 8
 +               if(!this.IsFrozenInTime)
 =1112
-+                  m_sprite.stance.stop();
-+                  Utils.recursiveMovieClipPlay(m_sprite.stance,false);
++                  if(m_sprite.stance.numChildren > 1) { Utils.recursiveMovieClipPlay(m_sprite.stance,false); }
 =1127
 +               if(this.m_formCostumeInjectTicks <= 0)
 =1112

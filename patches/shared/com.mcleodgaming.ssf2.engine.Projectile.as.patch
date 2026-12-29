@@ -187,7 +187,7 @@
 =210
 =18
 ## public function destroy(_:SSF2Event = null) : void
-## why: TODO
+## why: Pass 1-6 perf: fast projectile bounds/collision check
 @@ 687 1 5dc15d259f07fabf 1
 +            if(Boolean(m_sprite) && Boolean(m_sprite.parent))
 ## private function projectileMove() : void
@@ -255,6 +255,16 @@
 =332
 =106
 @@ 1827 2 2f1afea7317f43dd 0
+@@ 1842 1 f5ee66721120f047 4
++            var _px:Number = m_sprite ? m_sprite.x : 0;
++            var _py:Number = m_sprite ? m_sprite.y : 0;
++            var _pn:int = STAGEDATA.Characters.length;
++            for(i = 0; i < _pn; i++)
+@@ 1847 0 da39a3ee5e6b4b0d 4
++                  var _pdx:Number = _px - opponent.X;
++                  if(_pdx < -140 || _pdx > 140) { continue; }
++                  var _pdy:Number = _py - opponent.Y;
++                  if(_pdy < -140 || _pdy > 140) { continue; }
 ## override public function PERFORMALL() : void
 ## why: time stop: skip the projectile tick while frozen
 @@ 2220 0 da39a3ee5e6b4b0d 8

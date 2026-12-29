@@ -1,6 +1,6 @@
 # com/mcleodgaming/ssf2/util/Utils.as
 ## class header
-## why: TODO
+## why: Pass 1-6 perf: fast inline utility helpers avoiding per-frame allocations
 @@ 11 0 da39a3ee5e6b4b0d 1
 +   import flash.display.DisplayObjectContainer;
 @@ 12 0 da39a3ee5e6b4b0d 3
@@ -15,55 +15,57 @@
 +   import flash.geom.Matrix;
 ## public static function replacePalette(_:MovieClip, _:Object, _:int = 1, _:Boolean = false, _:Boolean = false) : void
 ## why: perf: skip clone/draw/threshold when palette is empty or already applied to this BitmapData
-@@ 600 17 5d260dcc0bd186bf 38
+@@ 600 0 da39a3ee5e6b4b0d 19
 +                  var _hasPairs:Boolean = Boolean(paletteData && paletteData.colors is Array && paletteData.colors.length > 0);
 +                  if(!_hasPairs)
-+                  {
+=181
 +                     if(mc.__cachedPalette && mc.__cachedPalette[bitmap.bitmapData])
-+                     {
+=603
 +                        if(mc.__lastPal && mc.__lastPal[bitmap.bitmapData] !== null)
 +                        {
 +                           bitmap.bitmapData.draw(mc.__cachedPalette[bitmap.bitmapData]);
 +                           mc.__lastPal[bitmap.bitmapData] = null;
 +                        }
-+                     }
+=606
 +                     bitmap.smoothing = smoothing;
 +                     continue;
-+                  }
+=183
 +                  if(cacheOriginal && mc.__lastPal && mc.__lastPal[bitmap.bitmapData] === paletteData)
-+                  {
+=181
 +                     bitmap.smoothing = smoothing;
 +                     continue;
-+                  }
-+                  if(cacheOriginal)
-+                  {
-+                     if(!mc.__cachedPalette || !mc.__cachedPalette[bitmap.bitmapData])
-+                     {
-+                        mc.__cachedPalette = mc.__cachedPalette || new flash.utils.Dictionary(true);
-+                        mc.__cachedPalette[bitmap.bitmapData] = bitmap.bitmapData.clone();
-+                     }
-+                     else
-+                     {
-+                        bitmap.bitmapData.draw(mc.__cachedPalette[bitmap.bitmapData]);
-+                     }
+=183
+@@ 611 0 da39a3ee5e6b4b0d 2
 +                     mc.__lastPal = mc.__lastPal || new flash.utils.Dictionary(true);
 +                     mc.__lastPal[bitmap.bitmapData] = paletteData;
-+                  }
-+                  if(Boolean(paletteData))
-+                  {
-+                     Utils.replacePaletteHelper(bitmap.bitmapData,paletteData);
-+                  }
-+                  bitmap.smoothing = smoothing;
+## public static function recursiveMovieClipPlay(_:MovieClip, _:Boolean, _:Boolean = false) : void
+## why: Pass 1-6 perf: fast inline utility helpers avoiding per-frame allocations
+@@ 772 2 735e154fb0c9c25f 2
++         if(mc == null) { return; }
+=805
+@@ 775 1 58f3fa7bedd0b795 2
++            var _ch:DisplayObject = mc.getChildAt(e);
++            if(_ch is MovieClip)
+@@ 777 1 ec582edc581b4c4f 1
++               recursiveMovieClipPlayChildren(MovieClip(_ch),shouldPlay,pMode);
+@@ 779 1 f77d4cd209659f42 0
 ## private static function recursiveMovieClipPlayChildren(_:MovieClip, _:Boolean, _:Boolean = false) : void
-## why: TODO
+## why: Pass 1-6 perf: fast inline utility helpers avoiding per-frame allocations
 @@ 785 1 146d0d5cbf1eb328 1
 +         if(("bypassTicker" in mc) && Boolean(mc.bypassTicker))
+@@ 807 1 58f3fa7bedd0b795 2
++            var _c2:DisplayObject = mc.getChildAt(e);
++            if(_c2 is MovieClip)
+@@ 809 1 ec582edc581b4c4f 1
++               recursiveMovieClipPlayChildren(MovieClip(_c2),shouldPlay,pMode);
 ## public static function advanceFrame(_:MovieClip) : void
-## why: TODO
-@@ 820 1 146d0d5cbf1eb328 1
+## why: Pass 1-6 perf: fast inline utility helpers avoiding per-frame allocations
+@@ 816 5 ac42d538a5ad97fb 2
++         if(!mc || mc.totalFrames <= 1) { return; }
 +         if(("bypassTicker" in mc) && Boolean(mc.bypassTicker))
-@@ 836 1 b17e15597e173b40 0
-@@ 840 0 da39a3ee5e6b4b0d 55
+@@ 830 1 986c731ee45ae351 18
+=803
+=106
 =81
 =34
 +      public static function advanceEffectFrame(param1:MovieClip) : void
@@ -80,11 +82,13 @@
 =104
 +            param1.stop();
 +            if(Boolean(param1.parent))
-=175
+## public static function advanceEffectFrame(_:MovieClip) : void
+## why: Pass 1-6 perf: fast inline utility helpers avoiding per-frame allocations
+@@ 832 1 3ee3a281e65b729e 1
 +               param1.parent.removeChild(param1);
-=197
+@@ 834 5 c8c58903eed231d4 1
 =391
-=106
+@@ 840 0 da39a3ee5e6b4b0d 34
 +         try
 =104
 +            param1.nextFrame();
@@ -120,7 +124,7 @@
 +      public static function removeActionScriptDeep(param1:MovieClip, param2:int = 8) : void
 =79
 ## public static function getPath(_:Vector.<Beacon>, _:Array, _:Number, _:Number) : Vector.<Beacon>
-## why: TODO
+## why: Pass 1-6 perf: fast inline utility helpers avoiding per-frame allocations
 @@ 1377 0 da39a3ee5e6b4b0d 4
 +         if(!beacons || beacons.length == 0 || isNaN(dst) || dst < 0 || dst >= beacons.length)
 =104
@@ -139,7 +143,7 @@
 +            dst = prev;
 +            steps++;
 ## public static function isCrispQuality() : Boolean
-## why: TODO
+## why: Pass 1-6 perf: fast inline utility helpers avoiding per-frame allocations
 @@ 1848 0 da39a3ee5e6b4b0d 30
 +      public static function isCrispQuality() : Boolean
 =79

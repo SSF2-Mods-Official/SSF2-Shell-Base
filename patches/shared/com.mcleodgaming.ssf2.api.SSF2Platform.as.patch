@@ -1,0 +1,8 @@
+# com/mcleodgaming/ssf2/api/SSF2Platform.as
+## public function extraHitTests(_:Number, _:Number, _:InteractiveSprite) : Boolean
+## why: Pass 1-6 perf: cache platform bounds/fast lookup in collision hot path
+@@ 177 0 da39a3ee5e6b4b0d 1
++      public var hasExtraHitTests:int = -1;
+@@ 179 1 510239228af65d0b 2
++         if(this.hasExtraHitTests == -1) { this.hasExtraHitTests = (Boolean(_api) && ("extraHitTests" in _api)) ? 1 : 0; }
++         if(this.hasExtraHitTests == 1 && Boolean(caller.APIInstance))

@@ -1,0 +1,25 @@
+# com/mcleodgaming/ssf2/platforms/BitmapCollisionBoundary.as
+## class header
+## why: Pass 1-6 perf: cached collision boundary AABB early-out
+@@ 47 0 da39a3ee5e6b4b0d 3
++      private var __bmpW:Number = 0;
++      private var __bmpH:Number = 0;
++      private var __bmpRaw:BitmapData = null;
+## public function BitmapCollisionBoundary(_:MovieClip, _:StageData, _:String = "ground", _:Boolean = false, _:Object = null)
+## why: Pass 1-6 perf: cached collision boundary AABB early-out
+@@ 129 0 da39a3ee5e6b4b0d 3
++            this.__bmpRaw = bmpData;
++            this.__bmpW = bmpData ? bmpData.width : 0;
++            this.__bmpH = bmpData ? bmpData.height : 0;
+## public function hitTestPointAPI(_:Number, _:Number, _:Boolean = true) : Boolean
+## why: Pass 1-6 perf: cached collision boundary AABB early-out
+@@ 238 0 da39a3ee5e6b4b0d 9
++         if(!this.m_useRectangle && this.__bmpRaw != null)
+=63
++            var _ox:Number = this.m_collisionClipContainer.x + this.m_offset.x;
++            if(x < _ox || x > _ox + this.__bmpW) { return false; }
++            var _oy:Number = this.m_collisionClipContainer.y + this.m_offset.y;
++            if(y < _oy || y > _oy + this.__bmpH) { return false; }
++            if(!shapeFlag) { return true; }
++            return (this.__bmpRaw.getPixel32(int(x - _ox), int(y - _oy)) >>> 24) > 0;
+=65

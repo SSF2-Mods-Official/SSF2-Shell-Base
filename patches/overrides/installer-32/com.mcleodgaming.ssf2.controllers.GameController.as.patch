@@ -74,6 +74,8 @@
 =83
 +            matchStarted = false;
 =225
+@@ 176 0 da39a3ee5e6b4b0d 1
++            if (DxgiCompositorHost.expandGameTo30Players(GameController.currentGame)) { return; }
 @@ 188 1 441343e5761b942e 5
 +            stage = ModHost.door(ModPatches.EXPANSION_RM,["ensureStageClip",GameController.currentGame.LevelData.stage],null) as MovieClip;
 +            if(!stage)
@@ -129,14 +131,16 @@
 +            _loc3_++;
 =92
 +         return null;
-## public static function endMatch() : void
-## why: idempotent, crash-safe teardown with game.log lines; MODE_END hook
+## private static function actuallyStartMatch(_:Event) : void
+## why: Match startup perf logging and optional DxgiCompositorHost multi-player test hook
 @@ 282 0 da39a3ee5e6b4b0d 1
 +         var _perfA0_:int = getTimer();
 @@ 284 0 da39a3ee5e6b4b0d 1
 +         var _perfA1_:int = getTimer();
 @@ 285 0 da39a3ee5e6b4b0d 1
 +         GameLog.write("[match_perf] actuallyStartMatch stageDataMs=" + (_perfA1_ - _perfA0_) + " startGameMs=" + (getTimer() - _perfA1_));
+## public static function endMatch() : void
+## why: idempotent, crash-safe teardown with game.log lines; MODE_END hook
 @@ 289 1 4107fc4fd8007f1a 2
 +         var cam:* = undefined;
 =167

@@ -17,3 +17,23 @@
 +               "customData":customData
 +            });
 =121
+## public static function hitTestArray(_:Array, _:Array, _:Point, _:Point, _:Boolean, _:Boolean, _:Point, _:Point, _:Number, _:Number) : Vector.<HitBoxCollisionResult>
+## why: Pass 1-6 perf: cached world-space AABB and fast overlap checks
+@@ 113 0 da39a3ee5e6b4b0d 1
++      private static const EMPTY_HB_RES:Vector.<HitBoxCollisionResult> = new Vector.<HitBoxCollisionResult>();
+@@ 115 0 da39a3ee5e6b4b0d 4
++         if(arr1 == null || arr1.length == 0 || arr2 == null || arr2.length == 0)
+=119
++            return EMPTY_HB_RES;
+=121
+@@ 117 2 1650672430b3f1e1 4
++         var results:Vector.<HitBoxCollisionResult> = null;
++         var n1:int = arr1.length;
++         var n2:int = arr2.length;
++         for(var i:int = 0; i < n1; i++)
+@@ 120 5 2b582443916fcb19 1
++            for(j = 0; j < n2; j++)
+@@ 129 0 da39a3ee5e6b4b0d 1
++                  if(results == null) { results = new Vector.<HitBoxCollisionResult>(); }
+@@ 133 1 d734135bac414eae 1
++         return results != null ? results : EMPTY_HB_RES;

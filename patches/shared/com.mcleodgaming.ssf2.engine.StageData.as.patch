@@ -48,6 +48,8 @@
 +            "stageData":this,
 +            "game":game
 =1330
+@@ 547 1 3279729c6f37d51f 1
++         this.m_entranceZoomTimer = new FrameTimer(15 * Math.min(8, this.GAME.PlayerSettings.length));
 @@ 550 0 da39a3ee5e6b4b0d 1
 +         this.m_skipCountdownAfterEntrance = false;
 @@ 632 0 da39a3ee5e6b4b0d 9
@@ -840,7 +842,7 @@
 +         var character:Character = new _loc1_(characterStats,this.GAME.PlayerSettings[num - 1],this);
 @@ 1338 1 8a16da6e91c1c03e 8
 +         var hudAlt:String = CharacterAlts.hudName(num,playerSettings.character,characterStats.DisplayName);
-+         character.attachHealthBox(Boolean(playerSettings.name) ? playerSettings.name : (hudAlt != null ? hudAlt : characterStats.DisplayName).toUpperCase(),characterStats.Thumbnail,characterStats.SeriesIcon,character.Team,character.CostumeName,character.CostumeID);
++         if(num <= 8) { character.attachHealthBox(Boolean(playerSettings.name) ? playerSettings.name : (hudAlt != null ? hudAlt : characterStats.DisplayName).toUpperCase(),characterStats.Thumbnail,characterStats.SeriesIcon,character.Team,character.CostumeName,character.CostumeID); }
 +         ModHost.runHook(ModHooks.AFTER_CHARACTER_SPAWN,{
 +            "character":character,
 +            "playerId":num,
@@ -1073,6 +1075,8 @@
 +         var _loc2_:Character = null;
 +         var _loc3_:int = 0;
 +         var _loc4_:Character = null;
+@@ 2619 0 da39a3ee5e6b4b0d 1
++               for(var _ei:int = 0; _ei < this.PLAYERS.length; _ei++) { if(this.PLAYERS[_ei]) { this.PLAYERS[_ei].FreezePlayback = false; this.PLAYERS[_ei].setVisibility(true); } }
 @@ 2620 0 da39a3ee5e6b4b0d 53
 =424
 =369
@@ -1129,6 +1133,8 @@
 =436
 ## private function pauseCheck() : void
 ## why: Palette Maker (training, HUD hidden): pause quit combo does not end the session
+@@ 2626 0 da39a3ee5e6b4b0d 1
++         if(!this.GAME || !this.GAME.LevelData || !this.getControllerNum(1) || this.PLAYERS.length > 8) { return; }
 @@ 2660 1 09980d0a1346467a 1
 +                  if(!(this.GAME.GameMode == Mode.TRAINING && !this.GAME.HudDisplay))
 @@ 2662 2 6e9866fcf5a3654b 6
@@ -1144,7 +1150,7 @@
 @@ 2756 1 dc5d6233ceb755fd 1
 +         if(Boolean(this.m_fsCutscene) || Boolean(this.m_fsCutins > 0) || Boolean(this.m_timestop))
 ## private function tickObjects(_:*) : void
-## why: TODO
+## why: Pass 1-6 perf: C++ broadphase hook, >8 player array safety, and entrance zoom cap
 @@ 2849 1 4293dfe017970cc5 16
 +               var _altCh:Character = objects[i] as Character;
 +               if(_altCh)
@@ -1201,6 +1207,8 @@
 +                  catch(stageScriptErr:Error)
 =434
 =435
+@@ 3088 0 da39a3ee5e6b4b0d 1
++                  DxgiCompositorHost.buildCppBroadphase(this.CHARACTERS);
 @@ 3098 1 ad3a88c557fefc1c 1
 +               if(!this.m_fsCutscene && this.m_fsCutins <= 0 && !this.m_timestop)
 ## public function getCharacterByMC(_:MovieClip) : Character
@@ -1334,6 +1342,10 @@
 +            _loc5_.applyTimeFreeze(_loc7_);
 =369
 +         return _loc5_;
+## public function addPlayer(_:int, _:Character) : Character
+## why: Pass 1-6 perf: C++ broadphase hook, >8 player array safety, and entrance zoom cap
+@@ 3701 0 da39a3ee5e6b4b0d 1
++         while(this.PLAYERS.length < num) { this.PLAYERS.push(null); }
 ## public function removeCharacter(_:Character) : void
 ## why: timestop: release a removed character's time stop
 @@ 3792 0 da39a3ee5e6b4b0d 4

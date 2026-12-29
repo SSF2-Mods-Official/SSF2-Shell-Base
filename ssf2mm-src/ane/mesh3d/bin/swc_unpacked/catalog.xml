@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding ="utf-8"?>
+<swc xmlns="http://www.adobe.com/flash/swccatalog/9">
+  <versions>
+    <swc version="1.2" />
+    <flex version="4.16.1" build="20171115" minimumSupportedVersion="3.0.0" />
+  </versions>
+  <features>
+    <feature-script-deps />
+    <feature-files />
+  </features>
+  <libraries>
+    <library path="library.swf">
+      <script name="com/masterwex/ane/mesh3d/Mesh3DRenderer" mod="1798453179639" signatureChecksum="3292530671" >
+        <def id="com.masterwex.ane.mesh3d:Mesh3DRenderer" /> 
+        <dep id="flash.filesystem:File" type="s" /> 
+        <dep id="flash.display:BitmapData" type="s" /> 
+        <dep id="Error" type="s" /> 
+        <dep id="flash.filesystem:FileStream" type="s" /> 
+        <dep id="flash.external:ExtensionContext" type="s" /> 
+        <dep id="flash.filesystem:File" type="e" /> 
+        <dep id="Error" type="e" /> 
+        <dep id="flash.filesystem:FileStream" type="e" /> 
+        <dep id="flash.filesystem:FileMode" type="e" /> 
+        <dep id="flash.external:ExtensionContext" type="e" /> 
+        <dep id="Object" type="i" /> 
+        <dep id="AS3" type="n" /> 
+      </script>
+      <script name="_5bd2815421933eab96150c5761ef4cfa0c8c2ced54ab156c9f568869f2d2ec80_flash_display_Sprite" mod="1798453275541" signatureChecksum="2194569889" >
+        <def id="_5bd2815421933eab96150c5761ef4cfa0c8c2ced54ab156c9f568869f2d2ec80_flash_display_Sprite" /> 
+        <dep id="flash.system:Security" type="e" /> 
+        <dep id="flash.display:Sprite" type="i" /> 
+        <dep id="AS3" type="n" /> 
+      </script>
+      <digests>
+        <digest type="SHA-256" signed="false" value="771d0a13c7522b922edf086725d031661752399e31c6d50c189376fd1978f3bc"   />
+      </digests>
+    </library>
+  </libraries>
+  <files>
+  </files>
+</swc>

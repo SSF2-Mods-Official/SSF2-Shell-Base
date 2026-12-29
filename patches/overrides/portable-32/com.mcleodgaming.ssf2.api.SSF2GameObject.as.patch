@@ -1,7 +1,14 @@
 # com/mcleodgaming/ssf2/api/SSF2GameObject.as
-## public function setYSpeed(_:Number) : void
-## why: 0.9b TrophyStand releaseFoe calls setYSpeed(speed, absolute); setXSpeed already takes both
-@@ 410 3 b3a61cd5dbb37a2a 3
+## public function setYSpeed(_:Number, _:Boolean = true) : void
+## why: Pass 1-6 perf: skip redundant getBounds/API allocation in hot loop
+@@ 410 1 a0bf98ce20ba8ca7 1
 +      public function setYSpeed(value:Number, absolute:Boolean = true) : void
-+      {
+@@ 412 1 9d30f6c3349200ad 1
 +         this._ownerCastedBase.setYSpeed(value,absolute);
+## public function extraHitTests(_:Number, _:Number, _:InteractiveSprite) : Boolean
+## why: Pass 1-6 perf: skip redundant getBounds/API allocation in hot loop
+@@ 484 0 da39a3ee5e6b4b0d 1
++      public var hasExtraHitTests:int = -1;
+@@ 486 1 510239228af65d0b 2
++         if(this.hasExtraHitTests == -1) { this.hasExtraHitTests = (Boolean(_api) && ("extraHitTests" in _api)) ? 1 : 0; }
++         if(this.hasExtraHitTests == 1 && Boolean(caller.APIInstance))

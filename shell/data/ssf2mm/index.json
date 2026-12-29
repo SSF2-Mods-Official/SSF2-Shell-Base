@@ -174,6 +174,16 @@
       "swf": "roa_buddies.swf"
     },
     {
+      "id": "stage_builder",
+      "name": "Stage Builder (2D & 3D)",
+      "description": "Custom-Colors-styled 2D & 3D Stage Builder in Options (next to Mod Menu & My Jukebox) with textures, uploads, live 3D preview, and real expansions/stages/ export + src/StageScript.as.",
+      "version": "1.0.0",
+      "lifetime": "boot",
+      "entryClass": "StageBuilderMod",
+      "enabledByDefault": true,
+      "swf": "stage_builder.swf"
+    },
+    {
       "id": "rumble",
       "name": "Controller Rumble",
       "description": "Menu and match rumble. The engine only emits a RUMBLE hook.",
@@ -206,11 +216,11 @@
     {
       "id": "perf_boost",
       "name": "Performance & GPU Upscaler",
-      "description": "Adds GPU (Speed + Quality) fullscreen upscaler to the Quality Menu, plus cached shadows and static BG optimization.",
+      "description": "Adds GPU (Speed + Quality) fullscreen upscaler to the Quality Menu, plus cached shadows and static BG optimization. Disabled by default when DXGI Compositor ANE is active.",
       "version": "1.0.0",
       "lifetime": "boot",
       "entryClass": "PerfBoostMod",
-      "enabledByDefault": true,
+      "enabledByDefault": false,
       "swf": "perf_boost.swf"
     },
     {

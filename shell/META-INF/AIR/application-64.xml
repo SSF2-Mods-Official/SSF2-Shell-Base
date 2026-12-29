@@ -31,5 +31,7 @@
     <extensionID>com.jotard.ane.DiscordANE</extensionID>
     <extensionID>com.masterwex.ane.rumble</extensionID>
     <extensionID>com.masterwex.ane.upscaler</extensionID>
+    <extensionID>com.masterwex.ane.mesh3d</extensionID>
+    <extensionID>com.masterwex.ane.dxgicomp</extensionID>
   </extensions>
 </application>
