@@ -2,6 +2,7 @@ package
 {
 	import flash.display.Bitmap;
 	import flash.display.BitmapData;
+	import flash.display.DisplayObject;
 	import flash.display.GradientType;
 	import flash.display.Loader;
 	import flash.display.Shape;
@@ -11,6 +12,7 @@ package
 	import flash.filesystem.File;
 	import flash.geom.Matrix;
 	import flash.geom.Point;
+	import flash.geom.Rectangle;
 	import flash.net.FileFilter;
 	import flash.net.URLRequest;
 	import flash.system.System;
@@ -18,6 +20,7 @@ package
 	import flash.text.TextFieldType;
 	import flash.text.TextFormat;
 	import flash.utils.getDefinitionByName;
+	import ssf2mm.shared.EngineRefs;
 
 	/**
 	 * SSF2 Stage Builder v2 — Custom Colors metallic studio chrome x Smash Ultimate full-bleed canvas (640x360).
@@ -59,8 +62,8 @@ package
 		private static const BG_SWATCHES:Array = [0x55A8DC, 0x0F172A, 0xF97316, 0x5EEAD4, 0x334155, 0x050509, 0xC4B5FD, 0xFEF3C7];
 		private static const HUE_NAMES:Array = ["Off", "Stage", "BG", "Both"];
 		private static const FX_NAMES:Array = ["Shadow", "Glass", "Both", "Off"];
-		private static const MOVE_MODES:Array = ["off", "horiz", "vert", "circle"];
-		private static const MOVE_LABELS:Array = ["Static", "Side", "Lift", "Orbit"];
+		private static const MOVE_MODES:Array = ["off", "horiz", "vert", "diag", "circle"];
+		private static const MOVE_LABELS:Array = ["Static", "Side", "Lift", "Diag", "Orbit"];
 		private static const SIZE_NAMES:Array = ["Small", "Normal", "Large", "Small Town", "Big City", "Metropolis"];
 		private static const BOUND_KEYS:Array = ["camBounds", "deathBounds", "smashBallBounds", "itemBounds"];
 		private static const BOUND_LABELS:Array = ["Camera", "Death", "SmashBall", "Items"];
@@ -114,6 +117,14 @@ package
 		private var m_onPickBgm:Function;
 		private var m_onPickStageBg:Function;
 		private var m_onSaved:Function;
+		private var m_onPickFighter:Function;
+		private var m_onCycleCostume:Function;
+		private var m_testCharId:String = "mario";
+		private var m_testCostumeIdx:int = -1;
+		private var m_fighterCard:Sprite;
+		private var m_fighterIconWrap:Sprite;
+		private var m_fighterNameTf:TextField;
+		private var m_fighterCostTf:TextField;
 
 		// Project + editor state
 		private var m_doc:Object;
@@ -239,7 +250,7 @@ package
 		private var m_activeModal:String = "";
 		private var m_codeInput:TextField;
 
-		public function StageBuilderUi(onClose:Function, onTest:Function, onPickBgm:Function = null, onPickStageBg:Function = null, onSaved:Function = null)
+		public function StageBuilderUi(onClose:Function, onTest:Function, onPickBgm:Function = null, onPickStageBg:Function = null, onSaved:Function = null, onPickFighter:Function = null, onCycleCostume:Function = null)
 		{
 			super();
 			m_onClose = onClose;
@@ -247,6 +258,8 @@ package
 			m_onPickBgm = onPickBgm;
 			m_onPickStageBg = onPickStageBg;
 			m_onSaved = onSaved;
+			m_onPickFighter = onPickFighter;
+			m_onCycleCostume = onCycleCostume;
 			try { m_m3dCls = getDefinitionByName("com.masterwex.ane.mesh3d.Mesh3DRenderer"); }
 			catch (e:*) { m_m3dCls = null; }
 
@@ -286,6 +299,63 @@ package
 			showToast("Stage BG -> " + m_doc.stockBg);
 			refreshAll();
 			if (m_activeModal == "settings") openSettingsModal();
+		}
+
+		public function setTestFighter(charId:String, costumeIdx:int) : void
+		{
+			m_testCharId = (charId && charId.length > 0) ? charId : "mario";
+			m_testCostumeIdx = costumeIdx;
+			refreshFighterCard();
+		}
+
+		private function refreshFighterCard() : void
+		{
+			if (!m_fighterIconWrap || !m_fighterNameTf || !m_fighterCostTf) return;
+			while (m_fighterIconWrap.numChildren > 0) m_fighterIconWrap.removeChildAt(0);
+			var disp:String = m_testCharId.toUpperCase();
+			try
+			{
+				var RM:* = EngineRefs.ResourceManager;
+				var UtilsCls:* = EngineRefs.Utils;
+				var StatsCls:* = EngineRefs.ssf2("util.Stats");
+				if (StatsCls && StatsCls["getCharacterStats"] is Function)
+				{
+					var st:* = StatsCls["getCharacterStats"](m_testCharId);
+					if (st && st["DisplayName"]) disp = String(st["DisplayName"]).toUpperCase();
+				}
+				var icon:DisplayObject = (RM && RM["getLibraryMC"] is Function) ? (RM["getLibraryMC"](m_testCharId + "_stock") as DisplayObject) : null;
+				if (!icon && RM && RM["getLibraryMC"] is Function)
+				{
+					icon = RM["getLibraryMC"]("random_stock") as DisplayObject;
+				}
+				if (icon)
+				{
+					if (UtilsCls && UtilsCls["setColorFilterCharacter"] is Function)
+					{
+						try { UtilsCls["setColorFilterCharacter"](icon, -1, m_testCharId, m_testCostumeIdx, false, true); } catch (eCol:*) {}
+					}
+					var b:Rectangle = icon.getBounds(icon);
+					var bw:Number = (b && b.width > 1) ? b.width : Math.max(1, icon.width);
+					var bh:Number = (b && b.height > 1) ? b.height : Math.max(1, icon.height);
+					var sc:Number = Math.min(22.0 / bw, 22.0 / bh);
+					icon.scaleX = sc;
+					icon.scaleY = sc;
+					if (b)
+					{
+						icon.x = 12 - (b.x + bw * 0.5) * sc;
+						icon.y = 12 - (b.y + bh * 0.5) * sc;
+					}
+					else
+					{
+						icon.x = 12; icon.y = 12;
+					}
+					m_fighterIconWrap.addChild(icon);
+				}
+			}
+			catch (eIc:*) {}
+			if (disp.length > 9) disp = disp.substr(0, 9);
+			m_fighterNameTf.text = disp;
+			m_fighterCostTf.text = (m_testCostumeIdx < 0) ? "Default ▸" : ("Alt #" + (m_testCostumeIdx + 2) + " ▸");
 		}
 
 		public function getCurrentDoc() : Object
@@ -679,6 +749,46 @@ package
 			rightCol.addChild(btnSky);
 			rightCol.addChild(btnBgmFx);
 
+			// Test Fighter & Costume Selector Card (Real Stock Icon Preview — Click for 1P CSS, R-Click for Costume!)
+			m_fighterCard = new Sprite();
+			m_fighterCard.x = 0; m_fighterCard.y = 161; m_fighterCard.buttonMode = true;
+			m_fighterCard.graphics.beginFill(0x0D1B38, 0.95);
+			m_fighterCard.graphics.lineStyle(1.3, 0x60A5FA, 1);
+			m_fighterCard.graphics.drawRoundRect(0, 0, 88, 39, 5, 5);
+			m_fighterCard.graphics.endFill();
+			// Dark circular stock-icon well
+			m_fighterCard.graphics.lineStyle(1, 0x3B5E98, 1);
+			m_fighterCard.graphics.beginFill(0x060D1E, 1);
+			m_fighterCard.graphics.drawCircle(16, 19.5, 13);
+			m_fighterCard.graphics.endFill();
+
+			m_fighterIconWrap = new Sprite();
+			m_fighterIconWrap.x = 4; m_fighterIconWrap.y = 7.5;
+			m_fighterIconWrap.mouseEnabled = false;
+			m_fighterIconWrap.mouseChildren = false;
+			m_fighterCard.addChild(m_fighterIconWrap);
+
+			var p1Lbl:TextField = makeTf("TEST P1", 6.2, COL_MUTED, 54, 10, true, "left");
+			p1Lbl.x = 32; p1Lbl.y = 3; m_fighterCard.addChild(p1Lbl);
+
+			m_fighterNameTf = makeTf("MARIO", 7.8, 0xFFFFFF, 55, 13, true, "left");
+			m_fighterNameTf.x = 32; m_fighterNameTf.y = 13; m_fighterCard.addChild(m_fighterNameTf);
+
+			m_fighterCostTf = makeTf("Default ▸", 6.6, COL_GOLD_HI, 55, 12, true, "left");
+			m_fighterCostTf.x = 32; m_fighterCostTf.y = 25; m_fighterCard.addChild(m_fighterCostTf);
+
+			m_fighterCard.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void {
+				e.stopPropagation();
+				closeFlyouts();
+				if (m_onPickFighter != null) m_onPickFighter();
+			});
+			m_fighterCard.addEventListener(MouseEvent.RIGHT_CLICK, function(e:MouseEvent):void {
+				e.stopPropagation();
+				if (m_onCycleCostume != null) m_onCycleCostume();
+			});
+			rightCol.addChild(m_fighterCard);
+			refreshFighterCard();
+
 			// Bottom-Right Smash TEST / SAVE Buttons!
 			var btnTest:Sprite = makeSmashActionBtn("   TEST", 0, 206, 88, 24, 0x39DB70, 0x16A34A, 0x86EFAC, onTestClicked, true);
 			var btnSave:Sprite = makeSmashActionBtn("✓ SAVE", 0, 234, 88, 24, 0xFDE047, 0xCA8A04, 0xFEF08A, onSaveClicked, false);
@@ -760,7 +870,7 @@ package
 			m_outPillTf = m_outPill.getChildAt(0) as TextField;
 			m_dockPaneShape.addChild(m_outPill);
 
-			m_motPill = makeDockPill("Move: Static", 422, 29, 78, 19, false, onPropCycleMove);
+			m_motPill = makeDockPill("Move: Static", 422, 29, 78, 19, false, openMotionModal);
 			m_motPillTf = m_motPill.getChildAt(0) as TextField;
 			m_dockPaneShape.addChild(m_motPill);
 
@@ -793,7 +903,7 @@ package
 			m_ttOnPillTf = m_ttOnPill.getChildAt(0) as TextField;
 			m_dockPaneTarget.addChild(m_ttOnPill);
 
-			var tgMot:Sprite = makeDockPill("Move: Static", 322, 29, 82, 19, false, onPropCycleMove);
+			var tgMot:Sprite = makeDockPill("Move: Static", 322, 29, 82, 19, false, openMotionModal);
 			m_tgMotPillTf = tgMot.getChildAt(0) as TextField;
 			m_dockPaneTarget.addChild(tgMot);
 
@@ -1061,15 +1171,13 @@ package
 			{
 				var selObj:Object = selectedShape() || selectedTarget();
 				var curM:String = selObj ? String(selObj.moveMode || "off") : "off";
-				var curAmp:int = selObj ? Math.round(Number(selObj.moveAmp || 90)) : 90;
-				var curSpd:Number = selObj ? Number(selObj.moveSpeed || 0.9) : 0.9;
 				items = [
+					{ lbl: "TUNE...", active: (curM != "off"), cb: function():void { closeFlyouts(); openMotionModal(); } },
 					{ lbl: "STATIC", active: (curM == "off"), cb: function():void { setSelMotion("off"); } },
 					{ lbl: "<> SIDE", active: (curM == "horiz"), cb: function():void { setSelMotion("horiz"); } },
 					{ lbl: "^v LIFT", active: (curM == "vert"), cb: function():void { setSelMotion("vert"); } },
-					{ lbl: "O ORBIT", active: (curM == "circle"), cb: function():void { setSelMotion("circle"); } },
-					{ lbl: "D:" + curAmp + "+", active: false, cb: function():void { adjustPropAmp(25); toggleFlyout("move"); toggleFlyout("move"); } },
-					{ lbl: "S:" + curSpd.toFixed(1) + "+", active: false, cb: function():void { adjustPropSpd(0.2); toggleFlyout("move"); toggleFlyout("move"); } }
+					{ lbl: "/ DIAG", active: (curM == "diag"), cb: function():void { setSelMotion("diag"); } },
+					{ lbl: "O ORBIT", active: (curM == "circle"), cb: function():void { setSelMotion("circle"); } }
 				];
 			}
 
@@ -1114,15 +1222,359 @@ package
 
 		private function setSelMotion(mode:String) : void
 		{
-			var o:Object = selectedShape() || selectedTarget();
-			if (!o) { showToast("Select a shape or target first!"); closeFlyouts(); return; }
+			var targets:Array = selectedMotionObjects();
+			if (targets.length == 0) { showToast("Select a shape or target first!"); closeFlyouts(); return; }
 			pushUndo();
-			o.moveMode = mode;
-			if (!o.moveAmp) o.moveAmp = 85;
-			if (!o.moveSpeed) o.moveSpeed = 0.9;
+			for (var i:int = 0; i < targets.length; i++)
+			{
+				var o:Object = targets[i];
+				o.moveMode = mode;
+				if (!o.moveAmp) o.moveAmp = 85;
+				if (!o.moveAmpY) o.moveAmpY = (mode == "circle") ? Math.round(Number(o.moveAmp) * 0.65) : Number(o.moveAmp);
+				if (!o.moveSpeed) o.moveSpeed = 0.9;
+				if (o.movePhase === undefined) o.movePhase = 0;
+				if (!o.moveEase) o.moveEase = "sine";
+			}
 			closeFlyouts();
-			showToast("Motion -> " + mode.toUpperCase() + " (carries fighters!)");
+			showToast("Motion -> " + mode.toUpperCase() + " (click Move pill to fine-tune!)");
 			refreshAll();
+		}
+
+		private function selectedMotionObjects() : Array
+		{
+			var idxs:Array = selectedShapeIndices();
+			if (idxs.length > 0)
+			{
+				var out:Array = [];
+				for (var i:int = 0; i < idxs.length; i++) out.push(m_doc.shapes[int(idxs[i])]);
+				return out;
+			}
+			var tg:Object = selectedTarget();
+			return tg ? [tg] : [];
+		}
+
+		private function sbMotionWaveUi(ang:Number, ease:String) : Number
+		{
+			if (ease == "linear")
+			{
+				var u:Number = ((ang / (Math.PI * 2)) % 1 + 1) % 1;
+				if (u < 0.25) return u * 4.0;
+				if (u < 0.75) return 2.0 - u * 4.0;
+				return u * 4.0 - 4.0;
+			}
+			if (ease == "pause")
+			{
+				var s:Number = Math.sin(ang) * 1.45;
+				return s > 1.0 ? 1.0 : (s < -1.0 ? -1.0 : s);
+			}
+			return Math.sin(ang);
+		}
+
+		private function openMotionModal() : void
+		{
+			var objs:Array = selectedMotionObjects();
+			if (objs.length == 0)
+			{
+				showToast("Select a shape (or target) first to tune Movement!");
+				return;
+			}
+			closeFlyouts();
+			var first:Object = objs[0];
+			var curMode:String = String(first.moveMode || "off");
+			var curAmpX:Number = Math.max(10, Math.min(360, Number(first.moveAmp || 90)));
+			var curAmpY:Number = Math.max(10, Math.min(280, (first.moveAmpY !== undefined && Number(first.moveAmpY) > 0) ? Number(first.moveAmpY) : ((curMode == "circle") ? Math.round(curAmpX * 0.65) : curAmpX)));
+			var curSpd:Number = Math.max(0.1, Math.min(4.0, Number(first.moveSpeed || 0.9)));
+			var curPhase:Number = Math.max(0, Math.min(360, Number(first.movePhase || 0)));
+			var curRev:Boolean = Boolean(first.moveReverse);
+			var curEase:String = String(first.moveEase || "sine");
+
+			var titleStr:String = (objs.length > 1) ? ("MOVEMENT TUNER (" + objs.length + " SHAPES)") : "MOVEMENT TUNER";
+			var card:Sprite = beginModal("motion", titleStr, 412, 260);
+			var pushedOnce:Boolean = false;
+
+			var applyLive:Function = function():void
+			{
+				if (!pushedOnce) { pushUndo(); pushedOnce = true; }
+				for (var i:int = 0; i < objs.length; i++)
+				{
+					var o:Object = objs[i];
+					o.moveMode = curMode;
+					o.moveAmp = Math.round(curAmpX);
+					o.moveAmpY = Math.round(curAmpY);
+					o.moveSpeed = Math.round(curSpd * 10) / 10;
+					o.movePhase = Math.round(curPhase);
+					o.moveReverse = curRev;
+					o.moveEase = curEase;
+				}
+				refreshAll();
+			};
+
+			// Row 1: Motion pattern buttons
+			var patHdr:TextField = makeTf("PATTERN", 7.2, COL_MUTED, 70, 12, true, "left");
+			patHdr.x = 12; patHdr.y = 32; card.addChild(patHdr);
+			var patBtns:Array = [];
+			var patDefs:Array = [
+				{ id: "off",    lbl: "Static" },
+				{ id: "horiz",  lbl: "<> Side" },
+				{ id: "vert",   lbl: "^v Lift" },
+				{ id: "diag",   lbl: "/ Diag" },
+				{ id: "circle", lbl: "O Orbit" }
+			];
+			var refreshPatBtns:Function = function():void
+			{
+				for (var pi:int = 0; pi < patBtns.length; pi++)
+				{
+					paintDockPill(patBtns[pi] as Sprite, patDefs[pi].id == curMode, false);
+				}
+			};
+			for (var pIdx:int = 0; pIdx < patDefs.length; pIdx++)
+			{
+				var pd:Object = patDefs[pIdx];
+				var pb:Sprite = makeDockPill(pd.lbl, 12 + pIdx * 54, 45, 51, 20, pd.id == curMode, (function(mid:String):Function {
+					return function():void
+					{
+						curMode = mid;
+						applyLive();
+						refreshPatBtns();
+					};
+				})(pd.id));
+				patBtns.push(pb);
+				card.addChild(pb);
+			}
+
+			// Helper to build an interactive draggable slider row with - / + fine nudge buttons!
+			var activeSliderDrag:Function = null;
+			var onSliderMove:Function = function(e:MouseEvent):void
+			{
+				if (activeSliderDrag != null) activeSliderDrag(e.stageX);
+			};
+			var onSliderUp:Function = function(e:MouseEvent):void
+			{
+				activeSliderDrag = null;
+				if (stage)
+				{
+					stage.removeEventListener(MouseEvent.MOUSE_MOVE, onSliderMove);
+					stage.removeEventListener(MouseEvent.MOUSE_UP, onSliderUp);
+				}
+			};
+
+			var sliderRefreshers:Array = [];
+			var makeTunerSlider:Function = function(label:String, sy:Number, minV:Number, maxV:Number, stepV:Number, getVal:Function, setVal:Function, fmtVal:Function):void
+			{
+				var lTf:TextField = makeTf(label, 7.2, COL_MUTED, 118, 12, true, "left");
+				lTf.x = 12; lTf.y = sy; card.addChild(lTf);
+
+				var vTf:TextField = makeTf("", 7.8, 0xF8FAFC, 62, 13, true, "right");
+				vTf.x = 212; vTf.y = sy; card.addChild(vTf);
+
+				var track:Sprite = new Sprite();
+				track.x = 34; track.y = sy + 13; track.buttonMode = true;
+				card.addChild(track);
+				var trackW:Number = 214;
+
+				var drawTrack:Function = function():void
+				{
+					var v:Number = Number(getVal());
+					var frac:Number = Math.max(0, Math.min(1, (v - minV) / Math.max(0.001, maxV - minV)));
+					var kx:Number = frac * trackW;
+					track.graphics.clear();
+					// Invisible generous hit area
+					track.graphics.beginFill(0x000000, 0.001);
+					track.graphics.drawRect(-4, -5, trackW + 8, 18);
+					track.graphics.endFill();
+					// Background groove
+					track.graphics.lineStyle(1, 0x3B5E98, 1);
+					track.graphics.beginFill(0x060E20, 1);
+					track.graphics.drawRoundRect(0, 1, trackW, 6, 3, 3);
+					track.graphics.endFill();
+					// Active cyan/gold fill
+					track.graphics.lineStyle();
+					track.graphics.beginFill(0x38BDF8, 0.95);
+					track.graphics.drawRoundRect(1, 2, Math.max(2, kx), 4, 2, 2);
+					track.graphics.endFill();
+					// Draggable thumb knob
+					track.graphics.lineStyle(1.3, COL_INK, 1);
+					track.graphics.beginFill(COL_GOLD_HI, 1);
+					track.graphics.drawCircle(kx, 4, 5.2);
+					track.graphics.endFill();
+					vTf.text = fmtVal(v);
+				};
+
+				var applyFromStageX:Function = function(stX:Number):void
+				{
+					var localPt:Point = track.globalToLocal(new Point(stX, 0));
+					var frac:Number = Math.max(0, Math.min(1, localPt.x / trackW));
+					var raw:Number = minV + frac * (maxV - minV);
+					var snapped:Number = Math.round(raw / stepV) * stepV;
+					snapped = Math.max(minV, Math.min(maxV, snapped));
+					setVal(snapped);
+					if (curMode == "off") { curMode = "horiz"; refreshPatBtns(); }
+					applyLive();
+					drawTrack();
+				};
+
+				track.addEventListener(MouseEvent.MOUSE_DOWN, function(e:MouseEvent):void
+				{
+					e.stopPropagation();
+					activeSliderDrag = applyFromStageX;
+					applyFromStageX(e.stageX);
+					if (stage)
+					{
+						stage.addEventListener(MouseEvent.MOUSE_MOVE, onSliderMove);
+						stage.addEventListener(MouseEvent.MOUSE_UP, onSliderUp);
+					}
+				});
+
+				// Fine - / + nudge buttons
+				card.addChild(makeDockPill("-", 12, sy + 10, 18, 15, false, function():void
+				{
+					var nv:Number = Math.max(minV, Math.round((Number(getVal()) - stepV) / stepV) * stepV);
+					setVal(nv);
+					if (curMode == "off") { curMode = "horiz"; refreshPatBtns(); }
+					applyLive(); drawTrack();
+				}));
+				card.addChild(makeDockPill("+", 254, sy + 10, 18, 15, false, function():void
+				{
+					var nv:Number = Math.min(maxV, Math.round((Number(getVal()) + stepV) / stepV) * stepV);
+					setVal(nv);
+					if (curMode == "off") { curMode = "horiz"; refreshPatBtns(); }
+					applyLive(); drawTrack();
+				}));
+
+				drawTrack();
+				sliderRefreshers.push(drawTrack);
+			};
+
+			makeTunerSlider("DISTANCE X / TRAVEL", 71, 10, 360, 5,
+				function():Number { return curAmpX; },
+				function(v:Number):void { curAmpX = v; },
+				function(v:Number):String { return Math.round(v) + " px"; });
+
+			makeTunerSlider("DISTANCE Y / HEIGHT", 101, 10, 280, 5,
+				function():Number { return curAmpY; },
+				function(v:Number):void { curAmpY = v; },
+				function(v:Number):String { return Math.round(v) + " px"; });
+
+			makeTunerSlider("SPEED", 131, 0.1, 4.0, 0.1,
+				function():Number { return curSpd; },
+				function(v:Number):void { curSpd = Math.round(v * 10) / 10; },
+				function(v:Number):String { return v.toFixed(1) + "x"; });
+
+			makeTunerSlider("START OFFSET (PHASE)", 161, 0, 360, 15,
+				function():Number { return curPhase; },
+				function(v:Number):void { curPhase = Math.round(v); },
+				function(v:Number):String { return Math.round(v) + " deg"; });
+
+			// Easing & Direction toggles
+			var easeBtns:Array = [];
+			var easeDefs:Array = [
+				{ id: "sine",   lbl: "Smooth" },
+				{ id: "linear", lbl: "Linear" },
+				{ id: "pause",  lbl: "Pause Ends" }
+			];
+			var revBtn:Sprite = null;
+			var refreshStyleBtns:Function = function():void
+			{
+				for (var ei:int = 0; ei < easeBtns.length; ei++)
+					paintDockPill(easeBtns[ei] as Sprite, easeDefs[ei].id == curEase, false);
+				if (revBtn)
+				{
+					(revBtn.getChildAt(0) as TextField).text = curRev ? "Dir: Reverse" : "Dir: Normal";
+					paintDockPill(revBtn, curRev, false);
+				}
+			};
+			for (var eIdx:int = 0; eIdx < easeDefs.length; eIdx++)
+			{
+				var ed:Object = easeDefs[eIdx];
+				var eb:Sprite = makeDockPill(ed.lbl, 12 + eIdx * 62, 194, 59, 19, ed.id == curEase, (function(eid:String):Function {
+					return function():void { curEase = eid; applyLive(); refreshStyleBtns(); };
+				})(ed.id));
+				easeBtns.push(eb);
+				card.addChild(eb);
+			}
+			revBtn = makeDockPill(curRev ? "Dir: Reverse" : "Dir: Normal", 198, 194, 74, 19, curRev, function():void
+			{
+				curRev = !curRev; applyLive(); refreshStyleBtns();
+			});
+			card.addChild(revBtn);
+
+			// Live Animated Preview Viewport (right side)
+			var pHdr:TextField = makeTf("LIVE PREVIEW", 7.2, COL_MUTED, 118, 12, true, "center");
+			pHdr.x = 284; pHdr.y = 32; card.addChild(pHdr);
+
+			var prevSp:Sprite = new Sprite();
+			prevSp.x = 284; prevSp.y = 46;
+			card.addChild(prevSp);
+			var prevT:Number = 0;
+			var onPrevFrame:Function = function(e:Event):void
+			{
+				prevT += 1.0 / 30.0;
+				var g2:* = prevSp.graphics;
+				var pw:Number = 116, ph:Number = 116;
+				g2.clear();
+				g2.beginFill(0x060E20, 1);
+				g2.lineStyle(1.3, 0x3F66A1, 1);
+				g2.drawRoundRect(0, 0, pw, ph, 5, 5);
+				g2.endFill();
+
+				// Crosshair grid
+				var cx:Number = pw * 0.5, cy:Number = ph * 0.5;
+				g2.lineStyle(1, 0xFFFFFF, 0.1);
+				g2.moveTo(cx, 6); g2.lineTo(cx, ph - 6);
+				g2.moveTo(6, cy); g2.lineTo(pw - 6, cy);
+
+				var maxSpan:Number = Math.max(curAmpX, curAmpY, 60);
+				var scP:Number = 42.0 / maxSpan;
+				var rx:Number = curAmpX * scP;
+				var ry:Number = curAmpY * scP;
+
+				// Draw track path
+				if (curMode != "off")
+				{
+					g2.lineStyle(1.5, 0x22D3EE, 0.75);
+					if (curMode == "horiz") { g2.moveTo(cx - rx, cy); g2.lineTo(cx + rx, cy); }
+					else if (curMode == "vert") { g2.moveTo(cx, cy - ry); g2.lineTo(cx, cy + ry); }
+					else if (curMode == "diag") { g2.moveTo(cx - rx, cy - ry); g2.lineTo(cx + rx, cy + ry); }
+					else if (curMode == "circle") { g2.drawEllipse(cx - rx, cy - ry, rx * 2, ry * 2); }
+				}
+
+				// Animated block position
+				var dir:Number = curRev ? -1.0 : 1.0;
+				var ang:Number = prevT * curSpd * dir + (curPhase * Math.PI / 180.0);
+				var ox:Number = 0, oy:Number = 0;
+				if (curMode == "horiz") ox = sbMotionWaveUi(ang, curEase) * rx;
+				else if (curMode == "vert") oy = sbMotionWaveUi(ang, curEase) * ry;
+				else if (curMode == "diag") { var dw:Number = sbMotionWaveUi(ang, curEase); ox = dw * rx; oy = dw * ry; }
+				else if (curMode == "circle") { ox = Math.cos(ang) * rx; oy = Math.sin(ang) * ry; }
+
+				g2.lineStyle(1.2, COL_INK, 1);
+				g2.beginFill(curMode == "off" ? 0x64748B : COL_GOLD_HI, 1);
+				g2.drawRoundRect(cx + ox - 11, cy + oy - 5, 22, 10, 3, 3);
+				g2.endFill();
+			};
+			prevSp.addEventListener(Event.ENTER_FRAME, onPrevFrame);
+
+			// Quick presets below preview
+			var applyPreset:Function = function(m:String, ax:Number, ay:Number, sp:Number, ea:String):void
+			{
+				curMode = m; curAmpX = ax; curAmpY = ay; curSpd = sp; curEase = ea; curRev = false;
+				applyLive();
+				refreshPatBtns();
+				refreshStyleBtns();
+				for (var sri:int = 0; sri < sliderRefreshers.length; sri++) sliderRefreshers[sri]();
+			};
+			card.addChild(makeDockPill("Smashville", 284, 168, 56, 18, false, function():void { applyPreset("horiz", 110, 70, 0.7, "linear"); }));
+			card.addChild(makeDockPill("Elevator", 344, 168, 56, 18, false, function():void { applyPreset("vert", 90, 95, 0.8, "pause"); }));
+			card.addChild(makeDockPill("Fast Orbit", 284, 190, 56, 18, false, function():void { applyPreset("circle", 95, 60, 1.3, "sine"); }));
+			card.addChild(makeDockPill("Stop", 344, 190, 56, 18, false, function():void { applyPreset("off", curAmpX, curAmpY, curSpd, curEase); }, true));
+
+			var closeMotion:Function = function():void
+			{
+				prevSp.removeEventListener(Event.ENTER_FRAME, onPrevFrame);
+				onSliderUp(null);
+				closeModals();
+			};
+			card.addChild(makeCcBtn("DONE", 12, 222, 388, 26, 2, closeMotion));
 		}
 
 		private function onToggleScaleGhost() : void
@@ -2662,12 +3114,11 @@ package
 			};
 		}
 
-		// --- SHARE CODE MODAL (Copy & Paste in One Clean Dialog) ---
+		// --- SHARE CODE MODAL (Copy & Paste in One Clean Dialog — never overwrites clipboard on open!) ---
 		private function openShareChoiceModal() : void
 		{
 			var code:String = StageBuilderPresets.encodeStageCode(getCurrentDoc());
-			try { if (code) System.setClipboard(code); } catch (eC:*) {}
-			var card:Sprite = beginModal("code", "STAGE SHARE CODE (COPIED TO CLIPBOARD — OR PASTE BELOW)", 460, 218);
+			var card:Sprite = beginModal("code", "STAGE SHARE CODE — COPY OR PASTE TO IMPORT", 460, 218);
 
 			var box:Sprite = new Sprite();
 			box.x = 12; box.y = 32;
@@ -2686,15 +3137,46 @@ package
 			m_codeInput.text = code;
 			card.addChild(m_codeInput);
 
-			card.addChild(makeCcBtn("COPY CODE", 12, 180, 118, 24, 1, function():void {
-				try { System.setClipboard(m_codeInput.text); } catch (e2:*) {}
+			card.addChild(makeCcBtn("COPY CODE", 12, 180, 108, 24, 1, function():void {
+				try { System.setClipboard(code); } catch (e2:*) {}
+				m_codeInput.text = code;
 				showToast("Copied Share Code to clipboard!");
 			}));
-			card.addChild(makeDockPill("Clear Box to Paste", 138, 181, 128, 22, false, function():void {
+			card.addChild(makeDockPill("Paste & Import", 126, 181, 114, 22, true, function():void {
+				var clipStr:String = "";
+				try
+				{
+					var cbCls:* = getDefinitionByName("flash.desktop.Clipboard");
+					var cfCls:* = getDefinitionByName("flash.desktop.ClipboardFormats");
+					if (cbCls && cfCls && cbCls["generalClipboard"])
+					{
+						var raw:* = cbCls["generalClipboard"]["getData"](cfCls["TEXT_FORMAT"]);
+						if (raw) clipStr = String(raw);
+					}
+				}
+				catch (eClip:*) {}
+				if (clipStr && clipStr.indexOf("SSF2STAGE") >= 0)
+				{
+					m_codeInput.text = clipStr;
+					var decC:Object = StageBuilderPresets.decodeStageCode(clipStr);
+					if (decC)
+					{
+						pushUndo();
+						m_doc = ensureDocDefaults(decC);
+						m_nameInput.text = String(m_doc.name || "Imported Stage");
+						clearSelection();
+						closeModals();
+						if (m_preview3D) uploadPreviewScene();
+						showToast("Imported '" + m_doc.name + "' from clipboard!");
+						refreshAll();
+						return;
+					}
+				}
 				m_codeInput.text = "";
 				if (stage) stage.focus = m_codeInput;
+				showToast("Box cleared — press Ctrl+V then click IMPORT CODE!");
 			}));
-			card.addChild(makeCcBtn("IMPORT PASTED CODE", 274, 180, 174, 24, 2, function():void {
+			card.addChild(makeCcBtn("IMPORT CODE", 246, 180, 112, 24, 2, function():void {
 				var decoded:Object = StageBuilderPresets.decodeStageCode(m_codeInput.text);
 				if (!decoded) { showToast("Invalid code! Paste full SSF2STAGE1:... string."); return; }
 				pushUndo();
@@ -2705,6 +3187,10 @@ package
 				if (m_preview3D) uploadPreviewScene();
 				showToast("Imported '" + m_doc.name + "'!");
 				refreshAll();
+			}));
+			card.addChild(makeDockPill("Clear Box", 364, 181, 84, 22, false, function():void {
+				m_codeInput.text = "";
+				if (stage) stage.focus = m_codeInput;
 			}));
 		}
 
@@ -3062,10 +3548,36 @@ package
 						g.endFill();
 					}
 
-					// Moving platform indicator badge
+					// Moving platform path preview + badge directly on the 2D canvas!
 					if (sh.moveMode && sh.moveMode != "off")
 					{
-						addBadge(sh.moveMode == "horiz" ? "<>" : (sh.moveMode == "vert" ? "^v" : "O"), (minX + maxX) * 0.5, (minY + maxY) * 0.5, 0x0284C7, false);
+						var mcx:Number = (minX + maxX) * 0.5;
+						var mcy:Number = (minY + maxY) * 0.5;
+						var mSc:Number = viewScale();
+						var mRx:Number = Number(sh.moveAmp || 90) * mSc;
+						var mRy:Number = ((sh.moveAmpY !== undefined && Number(sh.moveAmpY) > 0) ? Number(sh.moveAmpY) : ((sh.moveMode == "circle") ? (Number(sh.moveAmp || 90) * 0.65) : Number(sh.moveAmp || 90))) * mSc;
+						g.lineStyle(isSel ? 2.0 : 1.3, isSel ? COL_GOLD_HI : 0x22D3EE, isSel ? 0.95 : 0.65);
+						if (sh.moveMode == "horiz")
+						{
+							g.moveTo(mcx - mRx, mcy); g.lineTo(mcx + mRx, mcy);
+							g.drawCircle(mcx - mRx, mcy, 2.5); g.drawCircle(mcx + mRx, mcy, 2.5);
+						}
+						else if (sh.moveMode == "vert")
+						{
+							g.moveTo(mcx, mcy - mRy); g.lineTo(mcx, mcy + mRy);
+							g.drawCircle(mcx, mcy - mRy, 2.5); g.drawCircle(mcx, mcy + mRy, 2.5);
+						}
+						else if (sh.moveMode == "diag")
+						{
+							g.moveTo(mcx - mRx, mcy - mRy); g.lineTo(mcx + mRx, mcy + mRy);
+							g.drawCircle(mcx - mRx, mcy - mRy, 2.5); g.drawCircle(mcx + mRx, mcy + mRy, 2.5);
+						}
+						else if (sh.moveMode == "circle")
+						{
+							g.drawEllipse(mcx - mRx, mcy - mRy, mRx * 2, mRy * 2);
+						}
+						var mSym:String = (sh.moveMode == "horiz") ? "<>" : ((sh.moveMode == "vert") ? "^v" : ((sh.moveMode == "diag") ? "/" : "O"));
+						addBadge(mSym, mcx, mcy, 0x0284C7, false);
 					}
 				}
 			}

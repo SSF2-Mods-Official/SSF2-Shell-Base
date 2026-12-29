@@ -2274,7 +2274,7 @@ static FREObject fnSetCustomScene(FREContext, void*, uint32_t argc, FREObject ar
             ti->push_back(sBase + 0); ti->push_back(sBase + 1); ti->push_back(sBase + 2);
             ti->push_back(sBase + 0); ti->push_back(sBase + 2); ti->push_back(sBase + 3);
 
-            if (outline != 0 || matName == "squiggle") {
+            if (outline != 0) {
                 float t = 0.052f;
                 int segs = std::clamp(static_cast<int>(len * 1.5f), 1, 5);
                 appendOrientedBeam(shapeInkV, shapeInkI, { a.x, a.y, wz1 }, { b.x, b.y, wz1 }, t, segs);

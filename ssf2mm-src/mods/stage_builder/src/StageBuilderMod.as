@@ -29,6 +29,11 @@ package
 		private var m_autoStockBgApplied:Boolean = false;
 		private var m_savedBgBeforeMatch:String = "";
 		private var m_targetAssetPreloaded:Boolean = false;
+		private var m_testChar:String = "mario";
+		private var m_testCostume:int = -1;
+		private var m_pickingFighter:Boolean = false;
+		private var m_cssPickBar:Sprite = null;
+		private var m_cssMenuRef:* = null;
 
 		public function StageBuilderMod()
 		{
@@ -319,8 +324,231 @@ package
 			if (!root) return;
 			try { if (m_optionsMenu && m_optionsMenu.removeSelf is Function) m_optionsMenu.removeSelf(); } catch (e0:*) {}
 			closeUi(false);
-			m_ui = new StageBuilderUi(function():void { closeUi(true); }, onTestStage, onPickBgmViaJukebox, onPickBgViaStageSelect, syncTargetTestStages);
+			m_ui = new StageBuilderUi(function():void { closeUi(true); }, onTestStage, onPickBgmViaJukebox, onPickBgViaStageSelect, syncTargetTestStages, onPickTestFighter, onQuickCycleTestCostume);
+			m_ui.setTestFighter(m_testChar, m_testCostume);
 			root.addChild(m_ui);
+		}
+
+		private function onQuickCycleTestCostume() : void
+		{
+			try
+			{
+				var RM:* = EngineRefs.ResourceManager;
+				var nextC:int = m_testCostume + 1;
+				if (m_host && m_host["door"] is Function)
+				{
+					var stepped:* = m_host["door"]("palette.stepCostumeCycle", [m_testChar, m_testCostume, 1], null);
+					if (stepped != null) nextC = int(stepped);
+				}
+				else
+				{
+					var cnt:int = (RM && RM["getCostumeCount"] is Function) ? int(RM["getCostumeCount"](m_testChar)) : 1;
+					if (nextC >= cnt - 1) nextC = -1;
+				}
+				m_testCostume = nextC;
+				if (m_ui) m_ui.setTestFighter(m_testChar, m_testCostume);
+			}
+			catch (eC:*)
+			{
+				m_testCostume = -1;
+				if (m_ui) m_ui.setTestFighter(m_testChar, m_testCostume);
+			}
+		}
+
+		private function onPickTestFighter() : void
+		{
+			try
+			{
+				var MC:* = EngineRefs.MenuController;
+				var MainCls:* = EngineRefs.Main;
+				var root:DisplayObjectContainer = (MainCls && MainCls["Root"]) ? (MainCls["Root"] as DisplayObjectContainer) : null;
+				if (!MC || !MC["homeRunContestMenu"] || !root) return;
+
+				var css:* = MC["homeRunContestMenu"];
+				m_cssMenuRef = css;
+				m_pickingFighter = true;
+				if (m_ui) m_ui.visible = false;
+
+				css["show"]();
+
+				// Pre-select current test fighter & costume on P1 if possible
+				try
+				{
+					if (css["GameObj"] && css["GameObj"]["PlayerSettings"] && css["GameObj"]["PlayerSettings"]["length"] >= 1)
+					{
+						if (css["setPlayer"] is Function) css["setPlayer"](1, m_testChar, true);
+						css["GameObj"]["PlayerSettings"][0]["costume"] = m_testCostume;
+						if (css["updateDisplay"] is Function) css["updateDisplay"]();
+					}
+				}
+				catch (ePre:*) {}
+
+				// Hide HRC-only labels/buttons so it looks like a clean 1-Player Fighter Select
+				try
+				{
+					var sub:* = css["SubMenu"];
+					if (sub)
+					{
+						var hideNames:Array = ["decLevel", "incLevel", "level_txt", "distance_txt", "record", "ready_mc", "ready_btn"];
+						for (var hi:int = 0; hi < hideNames.length; hi++)
+						{
+							if (hideNames[hi] in sub && sub[hideNames[hi]]) sub[hideNames[hi]].visible = false;
+						}
+					}
+				}
+				catch (eH:*) {}
+
+				// Top floating confirm bar on Main.Root
+				removeCssPickBar();
+				m_cssPickBar = new Sprite();
+				m_cssPickBar.x = 120; m_cssPickBar.y = 4;
+				m_cssPickBar.graphics.beginFill(0x0B162E, 0.96);
+				m_cssPickBar.graphics.lineStyle(1.8, 0x60A5FA, 1);
+				m_cssPickBar.graphics.drawRoundRect(0, 0, 400, 28, 6, 6);
+				m_cssPickBar.graphics.endFill();
+
+				var lbl:TextField = new TextField();
+				var lfmt:TextFormat = new TextFormat("_sans", 10, 0xF8FAFC, true);
+				lbl.defaultTextFormat = lfmt;
+				lbl.selectable = false; lbl.mouseEnabled = false;
+				lbl.x = 10; lbl.y = 6; lbl.width = 210; lbl.height = 18;
+				lbl.text = "TEST FIGHTER — Pick P1 & Costume";
+				m_cssPickBar.addChild(lbl);
+
+				var okBtn:Sprite = makeMiniBarBtn("USE FIGHTER ✓", 224, 3, 108, 22, 0x16A34A, 0x86EFAC, function():void {
+					finishFighterPick(true);
+				});
+				var cancelBtn:Sprite = makeMiniBarBtn("CANCEL", 336, 3, 58, 22, 0x334155, 0x94A3B8, function():void {
+					finishFighterPick(false);
+				});
+				m_cssPickBar.addChild(okBtn);
+				m_cssPickBar.addChild(cancelBtn);
+				root.addChild(m_cssPickBar);
+
+				root.addEventListener(Event.ENTER_FRAME, onFighterPickWatchFrame);
+			}
+			catch (e:*)
+			{
+				m_pickingFighter = false;
+				removeCssPickBar();
+				if (m_ui) m_ui.visible = true;
+				EngineRefs.gameLog("[StageBuilder] open 1P CSS err: " + e);
+			}
+		}
+
+		private function makeMiniBarBtn(text:String, bx:Number, by:Number, bw:Number, bh:Number, bg:uint, bd:uint, cb:Function) : Sprite
+		{
+			var sp:Sprite = new Sprite();
+			sp.x = bx; sp.y = by; sp.buttonMode = true;
+			sp.graphics.beginFill(bg, 1);
+			sp.graphics.lineStyle(1.4, bd, 1);
+			sp.graphics.drawRoundRect(0, 0, bw, bh, 5, 5);
+			sp.graphics.endFill();
+			var tf:TextField = new TextField();
+			var fmt:TextFormat = new TextFormat("_sans", 9.5, 0xFFFFFF, true);
+			fmt.align = "center";
+			tf.defaultTextFormat = fmt;
+			tf.selectable = false; tf.mouseEnabled = false;
+			tf.width = bw; tf.height = 16; tf.y = 3;
+			tf.text = text;
+			sp.addChild(tf);
+			sp.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void { e.stopPropagation(); cb(); });
+			return sp;
+		}
+
+		private function removeCssPickBar() : void
+		{
+			try
+			{
+				var MainCls:* = EngineRefs.Main;
+				if (MainCls && MainCls["Root"]) MainCls["Root"].removeEventListener(Event.ENTER_FRAME, onFighterPickWatchFrame);
+			}
+			catch (e0:*) {}
+			if (m_cssPickBar && m_cssPickBar.parent)
+			{
+				try { m_cssPickBar.parent.removeChild(m_cssPickBar); } catch (e1:*) {}
+			}
+			m_cssPickBar = null;
+		}
+
+		private function onFighterPickWatchFrame(ev:Event) : void
+		{
+			if (!m_pickingFighter) { removeCssPickBar(); return; }
+			try
+			{
+				var MC:* = EngineRefs.MenuController;
+				var css:* = m_cssMenuRef;
+				if (!css || !MC) { finishFighterPick(false); return; }
+				// Keep ready_mc hidden so clicking Ready never launches Home Run Contest
+				try
+				{
+					var sub:* = css["SubMenu"];
+					if (sub && ("ready_mc" in sub) && sub["ready_mc"]) sub["ready_mc"].visible = false;
+					if (sub && ("ready_btn" in sub) && sub["ready_btn"]) sub["ready_btn"].visible = false;
+				}
+				catch (eR:*) {}
+				// Keep confirm bar on top of CSS
+				if (m_cssPickBar && m_cssPickBar.parent)
+				{
+					m_cssPickBar.parent.setChildIndex(m_cssPickBar, m_cssPickBar.parent.numChildren - 1);
+				}
+				// If user clicked Back/Home inside CSS, return cleanly to Stage Builder!
+				if (MC["currentMenu"] && MC["currentMenu"] != css)
+				{
+					finishFighterPick(false);
+				}
+			}
+			catch (err:*) {}
+		}
+
+		private function finishFighterPick(applySelection:Boolean) : void
+		{
+			var css:* = m_cssMenuRef;
+			m_pickingFighter = false;
+			m_cssMenuRef = null;
+			removeCssPickBar();
+
+			if (applySelection && css)
+			{
+				try
+				{
+					if (css["GameObj"] && css["GameObj"]["PlayerSettings"] && css["GameObj"]["PlayerSettings"]["length"] >= 1)
+					{
+						var ps0:* = css["GameObj"]["PlayerSettings"][0];
+						var ch:String = ps0 && ps0["character"] ? String(ps0["character"]) : "";
+						if (ch && ch != "random" && ch != "null")
+						{
+							m_testChar = ch;
+							m_testCostume = int(ps0["costume"]);
+						}
+					}
+				}
+				catch (eRead:*) {}
+			}
+
+			// Restore hidden HRC sub-elements and close CSS cleanly
+			try
+			{
+				if (css && css["SubMenu"])
+				{
+					var sub:* = css["SubMenu"];
+					var restoreNames:Array = ["decLevel", "incLevel", "level_txt", "distance_txt", "record", "ready_mc", "ready_btn"];
+					for (var ri:int = 0; ri < restoreNames.length; ri++)
+					{
+						if (restoreNames[ri] in sub && sub[restoreNames[ri]]) sub[restoreNames[ri]].visible = true;
+					}
+				}
+				var MC:* = EngineRefs.MenuController;
+				if (css && css["removeSelf"] is Function) css["removeSelf"]();
+				if (MC && MC["disposeAllMenus"] is Function) MC["disposeAllMenus"]();
+			}
+			catch (eCl:*) {}
+
+			if (m_ui)
+			{
+				m_ui.visible = true;
+				m_ui.setTestFighter(m_testChar, m_testCostume);
+			}
 		}
 
 		private function onPickBgmViaJukebox() : void
@@ -663,8 +891,8 @@ package
 					if (ttGame["PlayerSettings"] && ttGame["PlayerSettings"]["length"] >= 1)
 					{
 						ttGame["PlayerSettings"][0]["exist"] = true;
-						ttGame["PlayerSettings"][0]["character"] = "mario";
-						ttGame["PlayerSettings"][0]["costume"] = -1;
+						ttGame["PlayerSettings"][0]["character"] = m_testChar || "mario";
+						ttGame["PlayerSettings"][0]["costume"] = m_testCostume;
 						ttGame["PlayerSettings"][0]["human"] = true;
 						ttGame["PlayerSettings"][0]["lives"] = 1;
 						ttGame["PlayerSettings"][0]["team"] = 1;
@@ -720,8 +948,8 @@ package
 				if (ps && ps["length"] >= 1)
 				{
 					ps[0]["exist"] = true;
-					ps[0]["character"] = "mario";
-					ps[0]["costume"] = -1;
+					ps[0]["character"] = m_testChar || "mario";
+					ps[0]["costume"] = m_testCostume;
 					ps[0]["human"] = true;
 					ps[0]["lives"] = 1;
 					ps[0]["team"] = 1;
