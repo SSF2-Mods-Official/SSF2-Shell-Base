@@ -385,7 +385,7 @@ static float                            gBloomStrength = 0.34f;
 static std::chrono::steady_clock::time_point gLastTickTime;
 
 static std::atomic<bool> gRunning{ false };
-static std::atomic<bool> gOverlayVisible{ true };
+static std::atomic<bool> gOverlayVisible{ false };
 static std::atomic<bool> gResizeNeeded{ false };
 static std::atomic<int>  gTargetW{ 1280 }, gTargetH{ 720 };
 static std::atomic<bool> gIsFullscreen{ false };
@@ -442,6 +442,7 @@ static void parkAirWindow(bool parkBehind) {
     if (!gParentHwnd || !IsWindow(gParentHwnd)) return;
     if (parkBehind) {
         if (!gSavedAirStylesValid) {
+            GetWindowRect(gParentHwnd, &gSavedAirRect);
             gSavedAirStyle   = GetWindowLongPtrW(gParentHwnd, GWL_STYLE);
             gSavedAirExStyle = GetWindowLongPtrW(gParentHwnd, GWL_EXSTYLE);
             gSavedAirStylesValid = true;
@@ -451,15 +452,19 @@ static void parkAirWindow(bool parkBehind) {
         if (gOverlayHwnd && IsWindow(gOverlayHwnd)) ClientToScreen(gOverlayHwnd, &pt);
         SetWindowPos(gParentHwnd, gOverlayHwnd ? gOverlayHwnd : HWND_BOTTOM, pt.x, pt.y, 1280, 720,
             SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
+        setAirTaskbarVisible(false);
     } else {
-        if (gSavedAirStylesValid) {
-            SetWindowLongPtrW(gParentHwnd, GWL_STYLE, gSavedAirStyle | WS_VISIBLE);
-            SetWindowLongPtrW(gParentHwnd, GWL_EXSTYLE, gSavedAirExStyle);
-        }
+        if (!gSavedAirStylesValid) return; // Already in native windowed mode — never touch AIR's rect!
+        SetWindowLongPtrW(gParentHwnd, GWL_STYLE, gSavedAirStyle | WS_VISIBLE);
+        SetWindowLongPtrW(gParentHwnd, GWL_EXSTYLE, gSavedAirExStyle);
+        gSavedAirStylesValid = false;
         setAirTaskbarVisible(true);
+        int ax = gSavedAirRect.left;
+        int ay = gSavedAirRect.top;
         int aw = std::max(656, static_cast<int>(gSavedAirRect.right - gSavedAirRect.left));
         int ah = std::max(399, static_cast<int>(gSavedAirRect.bottom - gSavedAirRect.top));
-        SetWindowPos(gParentHwnd, HWND_TOP, 100, 80, aw, ah, SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
+        SetWindowPos(gParentHwnd, HWND_TOP, ax, ay, aw, ah, SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
+        SetForegroundWindow(gParentHwnd);
     }
 }
 
@@ -568,31 +573,29 @@ static void applyNativeFullscreen(HWND hwnd, bool fs) {
     if (!hwnd || !IsWindow(hwnd)) return;
     if (fs == gIsFullscreen.load()) return;
     if (fs) {
-        GetWindowRect(hwnd, &gSavedWinRect);
-        HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        HWND refHwnd = (gParentHwnd && IsWindow(gParentHwnd)) ? gParentHwnd : hwnd;
+        HMONITOR mon = MonitorFromWindow(refHwnd, MONITOR_DEFAULTTONEAREST);
         MONITORINFO mi = { sizeof(mi) };
         GetMonitorInfoW(mon, &mi);
+        int mw = std::max(128, static_cast<int>(mi.rcMonitor.right - mi.rcMonitor.left));
+        int mh = std::max(128, static_cast<int>(mi.rcMonitor.bottom - mi.rcMonitor.top));
         SetWindowLongPtrW(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
         SetWindowPos(hwnd, HWND_TOP,
-            mi.rcMonitor.left, mi.rcMonitor.top,
-            mi.rcMonitor.right - mi.rcMonitor.left,
-            mi.rcMonitor.bottom - mi.rcMonitor.top,
+            mi.rcMonitor.left, mi.rcMonitor.top, mw, mh,
             SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        gTargetW.store(mw); gTargetH.store(mh); gResizeNeeded.store(true);
         gIsFullscreen.store(true);
+        gOverlayVisible.store(true);
+        parkAirWindow(true);
+        syncAirBehindDisplay();
+        SetForegroundWindow(hwnd);
     } else {
-        SetWindowLongPtrW(hwnd, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
-        SetWindowPos(hwnd, HWND_NOTOPMOST,
-            gSavedWinRect.left, gSavedWinRect.top,
-            std::max(640, static_cast<int>(gSavedWinRect.right - gSavedWinRect.left)),
-            std::max(360, static_cast<int>(gSavedWinRect.bottom - gSavedWinRect.top)),
-            SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         gIsFullscreen.store(false);
+        gOverlayVisible.store(false);
+        // Hide our own DXGI window immediately (same thread, zero block!), then restore AIR asynchronously!
+        ShowWindow(hwnd, SW_HIDE);
+        parkAirWindow(false);
     }
-    RECT cr{}; GetClientRect(hwnd, &cr);
-    int nw = std::max(128, static_cast<int>(cr.right - cr.left));
-    int nh = std::max(128, static_cast<int>(cr.bottom - cr.top));
-    gTargetW.store(nw); gTargetH.store(nh); gResizeNeeded.store(true);
-    syncAirBehindDisplay();
 }
 
 static LRESULT CALLBACK DisplayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -628,17 +631,10 @@ static LRESULT CALLBACK DisplayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         case WM_SYSKEYDOWN: {
             bool ctrlDown = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
             bool exitOnEsc = (wParam == VK_ESCAPE && gIsFullscreen.load());
-            // Intercept ESC (while fullscreen), F11, Alt+Enter, AND SSF2's Ctrl+F so AIR never fullscreens its hidden HWND!
+            // Intercept ESC (while fullscreen), F11, Alt+Enter, AND SSF2's Ctrl+F atomically!
             if (exitOnEsc || wParam == VK_F11 || (msg == WM_SYSKEYDOWN && wParam == VK_RETURN) || (ctrlDown && wParam == 'F')) {
                 bool wantFs = exitOnEsc ? false : !gIsFullscreen.load();
                 applyNativeFullscreen(hwnd, wantFs);
-                if (!wantFs) {
-                    // Sleep DXGI in Windowed mode for 0% background CPU overhead and restore AIR window focus.
-                    gOverlayVisible.store(false);
-                    ShowWindowAsync(hwnd, SW_HIDE);
-                    parkAirWindow(false);
-                    if (gParentHwnd && IsWindow(gParentHwnd)) SetForegroundWindow(gParentHwnd);
-                }
                 return 0;
             }
             if (gParentHwnd && IsWindow(gParentHwnd)) PostMessageW(gParentHwnd, msg, wParam, lParam);
@@ -859,10 +855,11 @@ static void renderLoopThread() {
     int scrW = GetSystemMetrics(SM_CXSCREEN), scrH = GetSystemMetrics(SM_CYSCREEN);
     int winX = std::max(0, (scrW - winW) / 2), winY = std::max(0, (scrH - winH) / 2);
 
+    // Create hidden until Fullscreen (or explicit F8) is requested — zero second window or border flash in Windowed mode!
     gOverlayHwnd = CreateWindowExW(
         0, L"SSF2DxgiNativeWindow", L"Super Smash Flash 2 Beta [DXGI Hardware]",
-        WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-        winX, winY, winW, winH, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        WS_POPUP,
+        winX, winY, initW, initH, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!gOverlayHwnd) {
         gLastError = "CreateWindowExW failed";
         logAne("[attach] FAIL: " + gLastError);
@@ -881,13 +878,8 @@ static void renderLoopThread() {
         return;
     }
 
-    GetWindowRect(gParentHwnd, &gSavedAirRect);
-    parkAirWindow(true);
     initWgcCapture();
-    // Hide AIR's second taskbar button AFTER WGC CreateForWindow succeeds!
-    setAirTaskbarVisible(false);
-    SetForegroundWindow(gOverlayHwnd);
-    logAne("[attach] OK NativeWindow " + std::to_string(gPhysW) + "x" + std::to_string(gPhysH) + (gIsWarp ? " (WARP)" : " (HW)") + (gWgcActive.load() ? " [WGC-GPU]" : " [BMD-CPU]"));
+    logAne("[attach] OK Hidden NativeWindow " + std::to_string(gPhysW) + "x" + std::to_string(gPhysH) + (gIsWarp ? " (WARP)" : " (HW)") + (gWgcActive.load() ? " [WGC-GPU]" : " [BMD-CPU]"));
     gInitState.store(1);
 
     auto startClock = std::chrono::steady_clock::now();
@@ -1293,8 +1285,21 @@ static FREObject fnPresentFrame(FREContext, void*, uint32_t argc, FREObject argv
 
 static FREObject fnSetOverlayVisible(FREContext, void*, uint32_t argc, FREObject argv[]) {
     bool v = argc >= 1 ? getBool(argv[0], true) : true;
+    if (v == gOverlayVisible.load()) return makeBool(true);
+    if (!v && gIsFullscreen.load()) {
+        gWantFsState.store(false);
+        gToggleFsPending.store(true);
+        return makeBool(true);
+    }
     gOverlayVisible.store(v);
-    if (gOverlayHwnd) ShowWindowAsync(gOverlayHwnd, v ? SW_SHOW : SW_HIDE);
+    if (gOverlayHwnd) {
+        if (v && !gIsFullscreen.load()) {
+            SetWindowLongPtrW(gOverlayHwnd, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
+            SetWindowPos(gOverlayHwnd, HWND_TOP, 120, 80, 1296, 759, SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
+        } else if (!v) {
+            ShowWindowAsync(gOverlayHwnd, SW_HIDE);
+        }
+    }
     parkAirWindow(v);
     return makeBool(true);
 }

@@ -25,6 +25,7 @@ package com.mcleodgaming.ssf2.modhost
    import flash.display.StageQuality;
    import flash.geom.Rectangle;
    import flash.events.Event;
+   import flash.events.FullScreenEvent;
    import flash.events.KeyboardEvent;
    import flash.events.MouseEvent;
    import flash.events.TimerEvent;
@@ -77,6 +78,7 @@ package com.mcleodgaming.ssf2.modhost
       private static var s_attached:Boolean = false;
       private static var s_enabled:Boolean = false; // Hybrid default: sleep in Windowed (0% CPU), auto-wake on Fullscreen!
       private static var s_fsAutoWoke:Boolean = false;
+      private static var s_lastFsToggleMs:int = 0;
       private static var s_lightingOn:Boolean = false; // Default OFF for razor-sharp pixel art; F9 toggles Bloom+Lighting!
       private static var s_panelOpen:Boolean = false;
       private static var s_stage:Stage = null;
@@ -445,7 +447,8 @@ package com.mcleodgaming.ssf2.modhost
                s_stage = Main.Root.stage;
                s_stage.addEventListener(Event.ENTER_FRAME, onEnterFrame, false, -100);
                s_stage.addEventListener(Event.RESIZE, onStageResize);
-               // Capture-phase max priority so Ctrl+F is always intercepted before SSF2's Main.as!
+               s_stage.addEventListener(FullScreenEvent.FULL_SCREEN, onAirFullScreen, false, 99999);
+               // Capture-phase max priority so Ctrl+F & ESC are always intercepted before SSF2's Main.as!
                s_stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyDown, true, 99999);
                s_stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyDown, false, 99999);
                s_lastTickMs = getTimer();
@@ -477,10 +480,55 @@ package com.mcleodgaming.ssf2.modhost
          if (ok)
          {
             s_attached = true;
-            DxgiCompositor.setOverlayVisible(s_enabled);
-            DxgiCompositor.syncSize();
-            GameLog.write("[DXGI] attached SwapChain (960x540 SHOW_ALL) on attempt " + s_attachRetries);
+            GameLog.write("[DXGI] attached Hidden NativeWindow (0% idle in Windowed) on attempt " + s_attachRetries);
+            // If SSF2 launched directly into AIR Fullscreen (saved Options setting), hand off seamlessly to DXGI Fullscreen!
+            if (s_stage != null && s_stage.displayState != StageDisplayState.NORMAL)
+            {
+               GameLog.write("[DXGI] Detected AIR Fullscreen on launch — handing off to DXGI GPU Fullscreen");
+               try { s_stage.displayState = StageDisplayState.NORMAL; } catch (eFs0:*) {}
+               enterDxgiFullscreen();
+            }
          }
+      }
+
+      private static function onAirFullScreen(ev:FullScreenEvent) : void
+      {
+         if (!ev || !ev.fullScreen || !s_attached) return;
+         if (s_testCfg != null && s_testCfg.suiteAneOff) return;
+         if (DxgiCompositor.isFullscreen()) return;
+         // Intercept AIR entering fullscreen (e.g. SSF2 Options menu or startup) -> hand off to DXGI GPU Fullscreen!
+         GameLog.write("[DXGI] Intercepted AIR FullScreenEvent — handing off to DXGI GPU Fullscreen");
+         try { if (s_stage != null) s_stage.displayState = StageDisplayState.NORMAL; } catch (eFs1:*) {}
+         enterDxgiFullscreen();
+      }
+
+      private static function enterDxgiFullscreen() : void
+      {
+         if (!s_attached) return;
+         s_fsAutoWoke = true;
+         s_enabled = true;
+         DxgiCompositor.setFullscreen(true);
+         updateButtonStyles();
+      }
+
+      private static function exitDxgiFullscreen() : void
+      {
+         if (s_stage != null && s_stage.displayState != StageDisplayState.NORMAL)
+         {
+            try { s_stage.displayState = StageDisplayState.NORMAL; } catch (eFs2:*) {}
+         }
+         if (s_attached && DxgiCompositor.isFullscreen())
+         {
+            DxgiCompositor.setFullscreen(false);
+         }
+         s_fsAutoWoke = false;
+         s_enabled = false;
+         if (Main.Root != null)
+         {
+            Main.Root.alpha = 1.0;
+            Main.Root.visible = true;
+         }
+         updateButtonStyles();
       }
 
       private static function onStageResize(ev:Event) : void
@@ -511,10 +559,10 @@ package com.mcleodgaming.ssf2.modhost
             toggleFullscreen();
             return;
          }
-         if (ev.keyCode == Keyboard.F8) { s_fsAutoWoke = false; setDxgiEnabled(!s_enabled); }
-         else if (ev.keyCode == Keyboard.F9) { s_lightingOn = !s_lightingOn; updateButtonStyles(); }
-         else if (ev.keyCode == Keyboard.F10) setPanelOpen(!s_panelOpen);
-         else if (ev.keyCode == Keyboard.F11) toggleFullscreen();
+         if (ev.keyCode == Keyboard.F8) { ev.stopImmediatePropagation(); s_fsAutoWoke = false; setDxgiEnabled(!s_enabled); }
+         else if (ev.keyCode == Keyboard.F9) { ev.stopImmediatePropagation(); s_lightingOn = !s_lightingOn; updateButtonStyles(); }
+         else if (ev.keyCode == Keyboard.F10) { ev.stopImmediatePropagation(); setPanelOpen(!s_panelOpen); }
+         else if (ev.keyCode == Keyboard.F11) { ev.stopImmediatePropagation(); ev.preventDefault(); toggleFullscreen(); }
       }
 
       public static function setDxgiEnabled(val:Boolean) : void
@@ -543,30 +591,28 @@ package com.mcleodgaming.ssf2.modhost
       {
          try
          {
+            var nowMs:int = getTimer();
+            if (nowMs - s_lastFsToggleMs < 200) return;
+            s_lastFsToggleMs = nowMs;
+            var isCurrentlyFs:Boolean = (s_attached && DxgiCompositor.isFullscreen())
+               || (s_stage != null && s_stage.displayState != StageDisplayState.NORMAL);
             if (s_attached)
             {
-               var wantFs:Boolean = !DxgiCompositor.isFullscreen();
-               if (wantFs)
+               if (isCurrentlyFs)
                {
-                  // Auto-wake DXGI GPU scaling in Fullscreen (0ms CPU upscale to 1440p/4K!)
-                  if (!s_enabled) { s_fsAutoWoke = true; setDxgiEnabled(true); }
-                  DxgiCompositor.setFullscreen(true);
+                  exitDxgiFullscreen();
                }
                else
                {
-                  DxgiCompositor.setFullscreen(false);
-                  // Sleep DXGI in Windowed mode for 0% background CPU overhead!
-                  s_fsAutoWoke = false;
-                  if (s_enabled) setDxgiEnabled(false);
+                  enterDxgiFullscreen();
                }
-               updateButtonStyles();
-               GameLog.write("[DXGI] Native Fullscreen=" + wantFs + " enabled=" + s_enabled);
+               GameLog.write("[DXGI] Native Fullscreen=" + (!isCurrentlyFs) + " enabled=" + s_enabled);
                return;
             }
             if (!s_stage) return;
-            s_stage.displayState = (s_stage.displayState == StageDisplayState.NORMAL)
-               ? StageDisplayState.FULL_SCREEN_INTERACTIVE
-               : StageDisplayState.NORMAL;
+            s_stage.displayState = isCurrentlyFs
+               ? StageDisplayState.NORMAL
+               : StageDisplayState.FULL_SCREEN_INTERACTIVE;
             updateButtonStyles();
          }
          catch (e:Error)
@@ -996,7 +1042,9 @@ package com.mcleodgaming.ssf2.modhost
          if (s_attached && s_enabled && s_fsAutoWoke && !DxgiCompositor.isFullscreen())
          {
             s_fsAutoWoke = false;
-            setDxgiEnabled(false);
+            s_enabled = false;
+            if (Main.Root != null) { Main.Root.alpha = 1.0; Main.Root.visible = true; }
+            updateButtonStyles();
          }
 
          var now:int = getTimer();
