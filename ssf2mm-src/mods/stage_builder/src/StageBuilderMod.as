@@ -362,34 +362,37 @@ package
 				var MC:* = EngineRefs.MenuController;
 				var MainCls:* = EngineRefs.Main;
 				var root:DisplayObjectContainer = (MainCls && MainCls["Root"]) ? (MainCls["Root"] as DisplayObjectContainer) : null;
-				if (!MC || !MC["homeRunContestMenu"] || !root) return;
+				if (!MC || !MC["classicMenu"] || !root) return;
 
-				var css:* = MC["homeRunContestMenu"];
+				var css:* = MC["classicMenu"];
 				m_cssMenuRef = css;
 				m_pickingFighter = true;
 				if (m_ui) m_ui.visible = false;
 
+				// ClassicModeMenu is a 1-player CSS with zero external mode-SWF dependencies!
+				// Always call reset() before show() so GameObj & selection boxes are initialized.
+				css["reset"]();
 				css["show"]();
 
-				// Pre-select current test fighter & costume on P1 if possible
+				// Pre-select current test fighter & costume on P1
 				try
 				{
+					if (css["setPlayer"] is Function) css["setPlayer"](1, m_testChar, -1);
 					if (css["GameObj"] && css["GameObj"]["PlayerSettings"] && css["GameObj"]["PlayerSettings"]["length"] >= 1)
 					{
-						if (css["setPlayer"] is Function) css["setPlayer"](1, m_testChar, true);
 						css["GameObj"]["PlayerSettings"][0]["costume"] = m_testCostume;
-						if (css["updateDisplay"] is Function) css["updateDisplay"]();
 					}
+					if (css["updateDisplay"] is Function) css["updateDisplay"]();
 				}
 				catch (ePre:*) {}
 
-				// Hide HRC-only labels/buttons so it looks like a clean 1-Player Fighter Select
+				// Hide Classic-only widgets + readyToFight bar so clicking Ready never launches Classic Mode
 				try
 				{
 					var sub:* = css["SubMenu"];
 					if (sub)
 					{
-						var hideNames:Array = ["decLevel", "incLevel", "level_txt", "distance_txt", "record", "ready_mc", "ready_btn"];
+						var hideNames:Array = ["decLives", "incLives", "decDifficulty", "incDifficulty", "lives_txt", "difficulty_txt", "readyToFight"];
 						for (var hi:int = 0; hi < hideNames.length; hi++)
 						{
 							if (hideNames[hi] in sub && sub[hideNames[hi]]) sub[hideNames[hi]].visible = false;
@@ -479,12 +482,11 @@ package
 				var MC:* = EngineRefs.MenuController;
 				var css:* = m_cssMenuRef;
 				if (!css || !MC) { finishFighterPick(false); return; }
-				// Keep ready_mc hidden so clicking Ready never launches Home Run Contest
+				// Keep readyToFight hidden so clicking Ready never launches Classic Mode
 				try
 				{
 					var sub:* = css["SubMenu"];
-					if (sub && ("ready_mc" in sub) && sub["ready_mc"]) sub["ready_mc"].visible = false;
-					if (sub && ("ready_btn" in sub) && sub["ready_btn"]) sub["ready_btn"].visible = false;
+					if (sub && ("readyToFight" in sub) && sub["readyToFight"]) sub["readyToFight"].visible = false;
 				}
 				catch (eR:*) {}
 				// Keep confirm bar on top of CSS
@@ -492,7 +494,7 @@ package
 				{
 					m_cssPickBar.parent.setChildIndex(m_cssPickBar, m_cssPickBar.parent.numChildren - 1);
 				}
-				// If user clicked Back/Home inside CSS, return cleanly to Stage Builder!
+				// If user clicked Back/Home inside CSS (another menu became active), return cleanly to Stage Builder!
 				if (MC["currentMenu"] && MC["currentMenu"] != css)
 				{
 					finishFighterPick(false);
@@ -526,13 +528,13 @@ package
 				catch (eRead:*) {}
 			}
 
-			// Restore hidden HRC sub-elements and close CSS cleanly
+			// Restore hidden Classic sub-elements and close CSS cleanly
 			try
 			{
 				if (css && css["SubMenu"])
 				{
 					var sub:* = css["SubMenu"];
-					var restoreNames:Array = ["decLevel", "incLevel", "level_txt", "distance_txt", "record", "ready_mc", "ready_btn"];
+					var restoreNames:Array = ["decLives", "incLives", "decDifficulty", "incDifficulty", "lives_txt", "difficulty_txt"];
 					for (var ri:int = 0; ri < restoreNames.length; ri++)
 					{
 						if (restoreNames[ri] in sub && sub[restoreNames[ri]]) sub[restoreNames[ri]].visible = true;
