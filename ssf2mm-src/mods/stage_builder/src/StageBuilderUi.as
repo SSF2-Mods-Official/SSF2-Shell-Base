@@ -148,9 +148,19 @@ package
 		// Selection & drawing state
 		private var m_selKind:String = "";
 		private var m_selIdx:int = -1;
+		private var m_selShapes:Array = []; // Multi-select shape indices!
+		private var m_marqueeActive:Boolean = false;
+		private var m_marqueeX0:Number = 0;
+		private var m_marqueeY0:Number = 0;
+		private var m_marqueeX1:Number = 0;
+		private var m_marqueeY1:Number = 0;
 		private var m_moveDrag:Boolean = false;
 		private var m_moveLastSx:Number = 0;
 		private var m_moveLastSy:Number = 0;
+		private var m_resizeHandle:String = "";
+		private var m_resizeOrigMap:Object = null; // shapeIdx -> deep copy of pts
+		private var m_resizeOrigBox:Object = null;
+		private var m_vertexDragIdx:int = -1;
 		private var m_dragging:Boolean = false;
 		private var m_dragX0:Number = 0;
 		private var m_dragY0:Number = 0;
@@ -385,6 +395,81 @@ package
 		{
 			m_selKind = "";
 			m_selIdx = -1;
+			m_selShapes = [];
+		}
+
+		private function selectedShapeIndices() : Array
+		{
+			var shs:Array = m_doc ? (m_doc.shapes as Array) : null;
+			if (!shs) return [];
+			var out:Array = [];
+			if (m_selKind == "shape")
+			{
+				if (m_selShapes && m_selShapes.length > 0)
+				{
+					for (var i:int = 0; i < m_selShapes.length; i++)
+					{
+						var idx:int = int(m_selShapes[i]);
+						if (idx >= 0 && idx < shs.length && out.indexOf(idx) < 0) out.push(idx);
+					}
+				}
+				if (out.length == 0 && m_selIdx >= 0 && m_selIdx < shs.length) out.push(m_selIdx);
+			}
+			return out;
+		}
+
+		private function isShapeSelected(idx:int) : Boolean
+		{
+			if (m_selKind != "shape") return false;
+			if (m_selShapes && m_selShapes.length > 0) return m_selShapes.indexOf(idx) >= 0;
+			return m_selIdx == idx;
+		}
+
+		private function setSingleShapeSelection(idx:int) : void
+		{
+			m_selKind = "shape";
+			m_selIdx = idx;
+			m_selShapes = (idx >= 0) ? [idx] : [];
+		}
+
+		private function selectionBounds(indices:Array) : Object
+		{
+			var minX:Number = 1e9, maxX:Number = -1e9, minY:Number = 1e9, maxY:Number = -1e9;
+			var shs:Array = m_doc.shapes as Array;
+			for (var s:int = 0; s < indices.length; s++)
+			{
+				var sh:Object = shs[int(indices[s])];
+				if (!sh || !(sh.pts is Array)) continue;
+				var pts:Array = sh.pts as Array;
+				for (var i:int = 0; i < pts.length; i++)
+				{
+					var px:Number = Number(pts[i].x);
+					var py:Number = Number(pts[i].y);
+					if (px < minX) minX = px;
+					if (px > maxX) maxX = px;
+					if (py < minY) minY = py;
+					if (py > maxY) maxY = py;
+				}
+			}
+			return { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+		}
+
+		private function hitTestShapeIndex(sx:Number, sy:Number) : int
+		{
+			var shs:Array = m_doc.shapes as Array;
+			for (var i:int = shs.length - 1; i >= 0; i--)
+			{
+				var lay:String = String(shs[i].layer || "play");
+				if (!m_layerVis[lay]) continue;
+				var pts:Array = shs[i].pts as Array;
+				if (!pts || pts.length < 3) continue;
+				var b:Object = shapeBounds(pts);
+				if (sx >= b.minX - 8 && sx <= b.maxX + 8 && sy >= b.minY - 8 && sy <= b.maxY + 8)
+				{
+					return i;
+				}
+			}
+			return -1;
 		}
 
 		private function pushUndo() : void
@@ -451,6 +536,7 @@ package
 			m_canvas.addEventListener(MouseEvent.MOUSE_DOWN, onCanvasDown);
 			m_canvas.addEventListener(MouseEvent.MOUSE_MOVE, onCanvasMove);
 			m_canvas.addEventListener(MouseEvent.MOUSE_UP, onCanvasUp);
+			m_canvas.addEventListener(MouseEvent.RIGHT_CLICK, onCanvasRightClick);
 			addChild(m_canvas);
 
 			m_badgeLayer = new Sprite();
@@ -1127,6 +1213,65 @@ package
 		// =========================================================================
 		// 4. CANVAS INTERACTION (SELECT, DRAW, FREEHAND, ERASE, PLACE, 3D ORBIT)
 		// =========================================================================
+		private function shapeBounds(pts:Array) : Object
+		{
+			var minX:Number = 1e9, maxX:Number = -1e9, minY:Number = 1e9, maxY:Number = -1e9;
+			for (var i:int = 0; i < pts.length; i++)
+			{
+				var px:Number = Number(pts[i].x);
+				var py:Number = Number(pts[i].y);
+				if (px < minX) minX = px;
+				if (px > maxX) maxX = px;
+				if (py < minY) minY = py;
+				if (py > maxY) maxY = py;
+			}
+			return { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+		}
+
+		private function getResizeHandlesScreen(b:Object) : Array
+		{
+			var fx0:Number = s2cx(b.minX) - 8;
+			var fy0:Number = s2cy(b.minY) - 8;
+			var fx1:Number = s2cx(b.maxX) + 8;
+			var fy1:Number = s2cy(b.maxY) + 8;
+			var mx:Number = (fx0 + fx1) * 0.5;
+			var my:Number = (fy0 + fy1) * 0.5;
+			return [
+				{ id: "nw", x: fx0, y: fy0 },
+				{ id: "n",  x: mx,  y: fy0 },
+				{ id: "ne", x: fx1, y: fy0 },
+				{ id: "e",  x: fx1, y: my  },
+				{ id: "se", x: fx1, y: fy1 },
+				{ id: "s",  x: mx,  y: fy1 },
+				{ id: "sw", x: fx0, y: fy1 },
+				{ id: "w",  x: fx0, y: my  }
+			];
+		}
+
+		private function onCanvasRightClick(e:MouseEvent) : void
+		{
+			if (m_preview3D || m_tool != T_SELECT) return;
+			var sh:Object = selectedShape();
+			if (!sh || !(sh.pts is Array)) return;
+			var pts:Array = sh.pts as Array;
+			if (pts.length <= 3) return;
+			var mx:Number = m_canvas.mouseX;
+			var my:Number = m_canvas.mouseY;
+			for (var i:int = 0; i < pts.length; i++)
+			{
+				var vx:Number = s2cx(pts[i].x);
+				var vy:Number = s2cy(pts[i].y);
+				if ((mx - vx) * (mx - vx) + (my - vy) * (my - vy) <= 64)
+				{
+					pushUndo();
+					pts.splice(i, 1);
+					showToast("Removed vertex (" + pts.length + " pts)");
+					refreshAll();
+					return;
+				}
+			}
+		}
+
 		private function onCanvasDown(e:MouseEvent) : void
 		{
 			closeFlyouts();
@@ -1136,19 +1281,164 @@ package
 				m_orbLastX = m_canvas.mouseX; m_orbLastY = m_canvas.mouseY;
 				return;
 			}
-			var sx:Number = c2sx(m_canvas.mouseX);
-			var sy:Number = c2sy(m_canvas.mouseY);
+			var mx:Number = m_canvas.mouseX;
+			var my:Number = m_canvas.mouseY;
+			var sx:Number = c2sx(mx);
+			var sy:Number = c2sy(my);
 
 			if (m_tool == T_SELECT)
 			{
+				var selIdxs:Array = selectedShapeIndices();
+				var shsAll:Array = m_doc.shapes as Array;
+
+				// 1. Check active selection handles FIRST (Flash 8-point Free Transform + single-shape poly vertex handles!)
+				if (selIdxs.length > 0)
+				{
+					// 1a. Single-shape polygon vertex & (+) edge midpoint handles
+					if (selIdxs.length == 1)
+					{
+						var curSh:Object = shsAll[int(selIdxs[0])];
+						if (curSh && curSh.pts is Array && (curSh.pts as Array).length >= 3)
+						{
+							var cpts:Array = curSh.pts as Array;
+							if (cpts.length <= 24)
+							{
+								for (var vi:int = 0; vi < cpts.length; vi++)
+								{
+									var vx:Number = s2cx(cpts[vi].x);
+									var vy:Number = s2cy(cpts[vi].y);
+									if ((mx - vx) * (mx - vx) + (my - vy) * (my - vy) <= 49)
+									{
+										if (e.shiftKey && cpts.length > 3)
+										{
+											pushUndo();
+											cpts.splice(vi, 1);
+											showToast("Removed vertex (" + cpts.length + " pts)");
+											refreshAll();
+											return;
+										}
+										pushUndo();
+										m_vertexDragIdx = vi;
+										showToast("Vertex #" + (vi + 1) + " — drag to reshape (Shift/R-Click removes)");
+										redrawCanvas();
+										return;
+									}
+								}
+								if (cpts.length < 24)
+								{
+									for (var ei:int = 0; ei < cpts.length; ei++)
+									{
+										var ej:int = (ei + 1) % cpts.length;
+										var emx:Number = (s2cx(cpts[ei].x) + s2cx(cpts[ej].x)) * 0.5;
+										var emy:Number = (s2cy(cpts[ei].y) + s2cy(cpts[ej].y)) * 0.5;
+										if ((mx - emx) * (mx - emx) + (my - emy) * (my - emy) <= 36)
+										{
+											pushUndo();
+											var nx:Number = Math.round(((Number(cpts[ei].x) + Number(cpts[ej].x)) * 0.5) / 4) * 4;
+											var ny:Number = Math.round(((Number(cpts[ei].y) + Number(cpts[ej].y)) * 0.5) / 4) * 4;
+											cpts.splice(ei + 1, 0, { x: nx, y: ny });
+											m_vertexDragIdx = ei + 1;
+											showToast("Added vertex #" + (ei + 2) + " — drag to shape!");
+											redrawCanvas();
+											return;
+										}
+									}
+								}
+							}
+						}
+					}
+
+					// 1b. Flash Free-Transform 8-point bounding-box resize handles (works for 1 shape OR multi-select group!)
+					var cbBox:Object = selectionBounds(selIdxs);
+					var rHandles:Array = getResizeHandlesScreen(cbBox);
+					for (var hi:int = 0; hi < rHandles.length; hi++)
+					{
+						var rh:Object = rHandles[hi];
+						if (Math.abs(mx - Number(rh.x)) <= 9 && Math.abs(my - Number(rh.y)) <= 9)
+						{
+							pushUndo();
+							m_resizeHandle = String(rh.id);
+							m_resizeOrigBox = cbBox;
+							m_resizeOrigMap = {};
+							for (var sri:int = 0; sri < selIdxs.length; sri++)
+							{
+								var sIdx:int = int(selIdxs[sri]);
+								var sPts:Array = shsAll[sIdx].pts as Array;
+								var copyPts:Array = [];
+								for (var ri:int = 0; ri < sPts.length; ri++)
+									copyPts.push({ x: Number(sPts[ri].x), y: Number(sPts[ri].y) });
+								m_resizeOrigMap[sIdx] = copyPts;
+							}
+							showToast(selIdxs.length > 1 ? ("Resizing " + selIdxs.length + " shapes (hold Shift to lock aspect)") : "Resizing shape (hold Shift to lock aspect)");
+							redrawCanvas();
+							return;
+						}
+					}
+				}
+
+				// 2. Shift+Click toggles shapes in/out of multi-selection!
+				if (e.shiftKey)
+				{
+					var hitSh:int = hitTestShapeIndex(sx, sy);
+					if (hitSh >= 0)
+					{
+						var nextSel:Array = selectedShapeIndices();
+						var posIn:int = nextSel.indexOf(hitSh);
+						if (posIn >= 0) nextSel.splice(posIn, 1);
+						else nextSel.push(hitSh);
+						if (nextSel.length > 0)
+						{
+							m_selKind = "shape";
+							m_selShapes = nextSel;
+							m_selIdx = int(nextSel[nextSel.length - 1]);
+							switchDock("shape");
+							showToast(nextSel.length + " shapes selected — drag to move or grab box handles to resize!");
+						}
+						else
+						{
+							clearSelection();
+						}
+						refreshAll();
+						return;
+					}
+				}
+
+				// 3. Clicking an ALREADY-selected shape in a multi-select group moves the whole group!
+				if (selIdxs.length > 1)
+				{
+					var hitInGroup:int = hitTestShapeIndex(sx, sy);
+					if (hitInGroup >= 0 && selIdxs.indexOf(hitInGroup) >= 0)
+					{
+						pushUndo();
+						m_moveDrag = true;
+						m_moveLastSx = sx; m_moveLastSy = sy;
+						showToast("Moving " + selIdxs.length + " selected shapes...");
+						redrawCanvas();
+						return;
+					}
+				}
+
+				// 4. Normal single-object pick OR drag marquee box on empty space for easy multi-select!
 				if (pickObjectAt(sx, sy))
 				{
+					if (m_selKind == "shape") m_selShapes = [m_selIdx];
+					else m_selShapes = [];
 					pushUndo();
 					m_moveDrag = true;
 					m_moveLastSx = sx; m_moveLastSy = sy;
 					if (m_selKind == "target") switchDock("target");
 					else if (m_selKind == "shape") switchDock("shape");
-					showToast("Selected " + m_selKind + " #" + (m_selIdx + 1) + " — drag to move");
+					if (m_selKind == "shape")
+						showToast("Shape #" + (m_selIdx + 1) + ": drag=move • squares=resize • dots=edit pts • Shift/drag empty=multi-select");
+					else
+						showToast("Selected " + m_selKind + " #" + (m_selIdx + 1) + " — drag to move");
+				}
+				else
+				{
+					// Start Flash-style marquee drag box on empty canvas!
+					m_marqueeActive = true;
+					m_marqueeX0 = m_marqueeX1 = mx;
+					m_marqueeY0 = m_marqueeY1 = my;
 				}
 				refreshAll();
 			}
@@ -1239,6 +1529,86 @@ package
 			var sx:Number = c2sx(m_canvas.mouseX);
 			var sy:Number = c2sy(m_canvas.mouseY);
 
+			if (m_marqueeActive)
+			{
+				m_marqueeX1 = m_canvas.mouseX;
+				m_marqueeY1 = m_canvas.mouseY;
+				redrawCanvas();
+				return;
+			}
+
+			if (m_vertexDragIdx >= 0 && m_selKind == "shape")
+			{
+				var vSh:Object = selectedShape();
+				if (vSh && vSh.pts is Array && m_vertexDragIdx < (vSh.pts as Array).length)
+				{
+					vSh.pts[m_vertexDragIdx].x = sx;
+					vSh.pts[m_vertexDragIdx].y = sy;
+					redrawCanvas();
+				}
+				return;
+			}
+
+			if (m_resizeHandle != "" && m_resizeOrigMap && m_resizeOrigBox && m_selKind == "shape")
+			{
+				var ob:Object = m_resizeOrigBox;
+				var nx0:Number = Number(ob.minX);
+				var nx1:Number = Number(ob.maxX);
+				var ny0:Number = Number(ob.minY);
+				var ny1:Number = Number(ob.maxY);
+				var minW:Number = 16;
+				var minH:Number = 12;
+				if (m_resizeHandle.indexOf("w") >= 0) nx0 = Math.min(nx1 - minW, sx);
+				if (m_resizeHandle.indexOf("e") >= 0) nx1 = Math.max(nx0 + minW, sx);
+				if (m_resizeHandle.indexOf("n") >= 0) ny0 = Math.min(ny1 - minH, sy);
+				if (m_resizeHandle.indexOf("s") >= 0) ny1 = Math.max(ny0 + minH, sy);
+
+				var ow:Number = Number(ob.maxX) - Number(ob.minX);
+				var oh:Number = Number(ob.maxY) - Number(ob.minY);
+
+				// Shift + corner handle = lock aspect ratio (Flash style!)
+				if (e.shiftKey && m_resizeHandle.length == 2 && ow > 1 && oh > 1)
+				{
+					var aspect:Number = ow / oh;
+					var candW:Number = nx1 - nx0;
+					var candH:Number = ny1 - ny0;
+					if (candW / aspect > candH)
+					{
+						var lockedH:Number = Math.max(minH, candW / aspect);
+						if (m_resizeHandle.indexOf("n") >= 0) ny0 = ny1 - lockedH;
+						else ny1 = ny0 + lockedH;
+					}
+					else
+					{
+						var lockedW:Number = Math.max(minW, candH * aspect);
+						if (m_resizeHandle.indexOf("w") >= 0) nx0 = nx1 - lockedW;
+						else nx1 = nx0 + lockedW;
+					}
+				}
+
+				var nw:Number = nx1 - nx0;
+				var nh:Number = ny1 - ny0;
+				var shsR:Array = m_doc.shapes as Array;
+				for (var keyStr:String in m_resizeOrigMap)
+				{
+					var sIdxR:int = int(keyStr);
+					var origArr:Array = m_resizeOrigMap[keyStr] as Array;
+					if (sIdxR < 0 || sIdxR >= shsR.length || !origArr) continue;
+					var rpts:Array = shsR[sIdxR].pts as Array;
+					if (!rpts || rpts.length != origArr.length) continue;
+					for (var k:int = 0; k < rpts.length; k++)
+					{
+						var op:Object = origArr[k];
+						var tx:Number = (ow > 0.01) ? ((Number(op.x) - Number(ob.minX)) / ow) : 0.5;
+						var ty:Number = (oh > 0.01) ? ((Number(op.y) - Number(ob.minY)) / oh) : 0.5;
+						rpts[k].x = Math.round((nx0 + tx * nw) / 4) * 4;
+						rpts[k].y = Math.round((ny0 + ty * nh) / 4) * 4;
+					}
+				}
+				redrawCanvas();
+				return;
+			}
+
 			if (m_moveDrag && m_selIdx >= 0)
 			{
 				var mx:Number = sx - m_moveLastSx;
@@ -1246,10 +1616,15 @@ package
 				if (mx != 0 || my != 0)
 				{
 					m_moveLastSx = sx; m_moveLastSy = sy;
-					if (m_selKind == "shape" && m_selIdx < (m_doc.shapes as Array).length)
+					if (m_selKind == "shape")
 					{
-						var pts:Array = m_doc.shapes[m_selIdx].pts as Array;
-						for (var i:int = 0; i < pts.length; i++) { pts[i].x += mx; pts[i].y += my; }
+						var mvIdxs:Array = selectedShapeIndices();
+						var shsM:Array = m_doc.shapes as Array;
+						for (var smi:int = 0; smi < mvIdxs.length; smi++)
+						{
+							var pts:Array = shsM[int(mvIdxs[smi])].pts as Array;
+							for (var i:int = 0; i < pts.length; i++) { pts[i].x += mx; pts[i].y += my; }
+						}
 					}
 					else if (m_selKind == "ledge" && m_selIdx < (m_doc.ledges as Array).length)
 					{
@@ -1291,7 +1666,57 @@ package
 		private function onCanvasUp(e:MouseEvent) : void
 		{
 			if (m_preview3D) { m_orbDrag = false; return; }
-			if (m_moveDrag) { m_moveDrag = false; return; }
+			if (m_marqueeActive)
+			{
+				m_marqueeActive = false;
+				var mqx0:Number = Math.min(m_marqueeX0, m_marqueeX1);
+				var mqx1:Number = Math.max(m_marqueeX0, m_marqueeX1);
+				var mqy0:Number = Math.min(m_marqueeY0, m_marqueeY1);
+				var mqy1:Number = Math.max(m_marqueeY0, m_marqueeY1);
+				if (mqx1 - mqx0 >= 6 || mqy1 - mqy0 >= 6)
+				{
+					var picked:Array = e.shiftKey ? selectedShapeIndices() : [];
+					var shsQ:Array = m_doc.shapes as Array;
+					for (var qi:int = 0; qi < shsQ.length; qi++)
+					{
+						var layQ:String = String(shsQ[qi].layer || "play");
+						if (!m_layerVis[layQ]) continue;
+						var ptsQ:Array = shsQ[qi].pts as Array;
+						if (!ptsQ || ptsQ.length < 3) continue;
+						var bq:Object = shapeBounds(ptsQ);
+						var sx0q:Number = s2cx(bq.minX), sx1q:Number = s2cx(bq.maxX);
+						var sy0q:Number = s2cy(bq.minY), sy1q:Number = s2cy(bq.maxY);
+						if (sx1q >= mqx0 && sx0q <= mqx1 && sy1q >= mqy0 && sy0q <= mqy1)
+						{
+							if (picked.indexOf(qi) < 0) picked.push(qi);
+						}
+					}
+					if (picked.length > 0)
+					{
+						m_selKind = "shape";
+						m_selShapes = picked;
+						m_selIdx = int(picked[picked.length - 1]);
+						switchDock("shape");
+						showToast("Selected " + picked.length + (picked.length == 1 ? " shape" : " shapes — drag to move or grab handles to resize!"));
+					}
+					else if (!e.shiftKey)
+					{
+						clearSelection();
+					}
+				}
+				refreshAll();
+				return;
+			}
+			if (m_vertexDragIdx >= 0 || m_resizeHandle != "")
+			{
+				m_vertexDragIdx = -1;
+				m_resizeHandle = "";
+				m_resizeOrigMap = null;
+				m_resizeOrigBox = null;
+				refreshAll();
+				return;
+			}
+			if (m_moveDrag) { m_moveDrag = false; refreshAll(); return; }
 			if (!m_dragging) return;
 			m_dragging = false;
 
@@ -1350,7 +1775,7 @@ package
 					moveMode: "off", moveAmp: 90, moveSpeed: 0.9, pts: cpts
 				});
 			}
-			m_selKind = "shape"; m_selIdx = (m_doc.shapes as Array).length - 1;
+			setSingleShapeSelection((m_doc.shapes as Array).length - 1);
 			refreshAll();
 		}
 
@@ -1368,7 +1793,7 @@ package
 					moveMode: "off", moveAmp: 90, moveSpeed: 0.9,
 					pts: m_polyPts.slice()
 				});
-				m_selKind = "shape"; m_selIdx = (m_doc.shapes as Array).length - 1;
+				setSingleShapeSelection((m_doc.shapes as Array).length - 1);
 			}
 			m_polyPts = [];
 			m_closePolyBtn.visible = false;
@@ -1392,15 +1817,24 @@ package
 		private function onCopySelected() : void
 		{
 			closeFlyouts();
-			if (m_selKind == "shape" && m_selIdx >= 0 && m_selIdx < (m_doc.shapes as Array).length)
+			var cIdxs:Array = selectedShapeIndices();
+			if (cIdxs.length > 0)
 			{
 				pushUndo();
-				var copy:Object = JSON.parse(JSON.stringify(m_doc.shapes[m_selIdx]));
-				var pts:Array = copy.pts as Array;
-				for (var i:int = 0; i < pts.length; i++) { pts[i].x += 20; pts[i].y -= 20; }
-				(m_doc.shapes as Array).push(copy);
-				m_selIdx = (m_doc.shapes as Array).length - 1;
-				showToast("Duplicated shape #" + (m_selIdx + 1));
+				var newSel:Array = [];
+				var shsC:Array = m_doc.shapes as Array;
+				for (var ci2:int = 0; ci2 < cIdxs.length; ci2++)
+				{
+					var copy:Object = JSON.parse(JSON.stringify(shsC[int(cIdxs[ci2])]));
+					var pts:Array = copy.pts as Array;
+					for (var i:int = 0; i < pts.length; i++) { pts[i].x += 20; pts[i].y -= 20; }
+					shsC.push(copy);
+					newSel.push(shsC.length - 1);
+				}
+				m_selKind = "shape";
+				m_selShapes = newSel;
+				m_selIdx = int(newSel[newSel.length - 1]);
+				showToast("Duplicated " + newSel.length + (newSel.length == 1 ? " shape" : " shapes"));
 				refreshAll();
 			}
 			else if (m_selKind == "ledge" && m_selIdx >= 0 && m_selIdx < (m_doc.ledges as Array).length)
@@ -1430,10 +1864,20 @@ package
 
 		private function onDeleteSelected() : void
 		{
+			var dIdxs:Array = selectedShapeIndices();
+			if (dIdxs.length > 0)
+			{
+				pushUndo();
+				dIdxs.sort(Array.NUMERIC | Array.DESCENDING);
+				for (var di:int = 0; di < dIdxs.length; di++) (m_doc.shapes as Array).splice(int(dIdxs[di]), 1);
+				clearSelection();
+				showToast("Deleted " + dIdxs.length + (dIdxs.length == 1 ? " shape" : " shapes"));
+				refreshAll();
+				return;
+			}
 			if (m_selIdx < 0) { showToast("Select an object first to Delete"); return; }
 			pushUndo();
-			if (m_selKind == "shape" && m_selIdx < (m_doc.shapes as Array).length) (m_doc.shapes as Array).splice(m_selIdx, 1);
-			else if (m_selKind == "ledge" && m_selIdx < (m_doc.ledges as Array).length) (m_doc.ledges as Array).splice(m_selIdx, 1);
+			if (m_selKind == "ledge" && m_selIdx < (m_doc.ledges as Array).length) (m_doc.ledges as Array).splice(m_selIdx, 1);
 			else if (m_selKind == "spawn" && m_selIdx < (m_doc.spawns as Array).length) (m_doc.spawns as Array).splice(m_selIdx, 1);
 			else if (m_selKind == "beacon" && m_selIdx < (m_doc.beacons as Array).length) (m_doc.beacons as Array).splice(m_selIdx, 1);
 			else if (m_selKind == "target" && m_doc.targets && m_selIdx < (m_doc.targets as Array).length) (m_doc.targets as Array).splice(m_selIdx, 1);
@@ -1453,22 +1897,25 @@ package
 
 		private function onPropToggleKind() : void
 		{
-			var sh:Object = selectedShape();
-			if (!sh) { showToast("Select a shape to toggle Solid / Pass-Thru"); return; }
+			var idxs:Array = selectedShapeIndices();
+			if (idxs.length == 0) { showToast("Select a shape to toggle Solid / Pass-Thru"); return; }
 			pushUndo();
-			sh.kind = (sh.kind == "plat") ? "solid" : "plat";
-			showToast("Collision -> " + (sh.kind == "plat" ? "Pass-Thru Platform" : "Solid Terrain"));
+			var firstKind:String = String(m_doc.shapes[int(idxs[0])].kind || "solid");
+			var nextKind:String = (firstKind == "plat") ? "solid" : "plat";
+			for (var i:int = 0; i < idxs.length; i++) m_doc.shapes[int(idxs[i])].kind = nextKind;
+			showToast("Collision -> " + (nextKind == "plat" ? "Pass-Thru Platform" : "Solid Terrain"));
 			refreshAll();
 		}
 
 		private function onToggleOutlineOrSel() : void
 		{
-			var sh:Object = selectedShape();
-			if (sh)
+			var idxs:Array = selectedShapeIndices();
+			if (idxs.length > 0)
 			{
 				pushUndo();
-				sh.outline = (sh.outline === false);
-				m_outlineOn = Boolean(sh.outline);
+				var nextOut:Boolean = (m_doc.shapes[int(idxs[0])].outline === false);
+				for (var i:int = 0; i < idxs.length; i++) m_doc.shapes[int(idxs[i])].outline = nextOut;
+				m_outlineOn = nextOut;
 			}
 			else
 			{
@@ -1479,7 +1926,24 @@ package
 
 		private function onPropCycleMove() : void
 		{
-			var o:Object = selectedShape() || selectedTarget();
+			var idxs:Array = selectedShapeIndices();
+			if (idxs.length > 0)
+			{
+				pushUndo();
+				var curM:int = MOVE_MODES.indexOf(String(m_doc.shapes[int(idxs[0])].moveMode || "off"));
+				var nextM:String = MOVE_MODES[(curM + 1) % MOVE_MODES.length];
+				for (var k:int = 0; k < idxs.length; k++)
+				{
+					var shM:Object = m_doc.shapes[int(idxs[k])];
+					shM.moveMode = nextM;
+					if (!shM.moveAmp) shM.moveAmp = 80;
+					if (!shM.moveSpeed) shM.moveSpeed = 1.0;
+				}
+				showToast("Move -> " + MOVE_LABELS[(curM + 1) % MOVE_MODES.length]);
+				refreshAll();
+				return;
+			}
+			var o:Object = selectedTarget();
 			if (!o) { showToast("Select a shape or target first!"); return; }
 			pushUndo();
 			var i:int = MOVE_MODES.indexOf(String(o.moveMode || "off"));
@@ -1511,12 +1975,11 @@ package
 		private function onMatPick(idx:int) : void
 		{
 			m_matIdx = idx;
-			var sh:Object = selectedShape();
-			if (sh)
+			var idxs:Array = selectedShapeIndices();
+			if (idxs.length > 0)
 			{
 				pushUndo();
-				sh.mat = MATS[idx];
-				// Keep custom texture if user is using faces3d on Front/Top only!
+				for (var i:int = 0; i < idxs.length; i++) m_doc.shapes[int(idxs[i])].mat = MATS[idx];
 			}
 			showToast("Material -> " + MAT_LABELS[idx]);
 			refreshAll();
@@ -1526,11 +1989,11 @@ package
 		{
 			m_colorIdx = idx;
 			m_activeColor = uint(SWATCHES[idx]);
-			var sh:Object = selectedShape();
-			if (sh)
+			var idxs:Array = selectedShapeIndices();
+			if (idxs.length > 0)
 			{
 				pushUndo();
-				sh.color = m_activeColor;
+				for (var i:int = 0; i < idxs.length; i++) m_doc.shapes[int(idxs[i])].color = m_activeColor;
 			}
 			refreshAll();
 		}
@@ -1544,11 +2007,11 @@ package
 				m_activeColor = picked;
 				var idx:int = SWATCHES.indexOf(picked);
 				if (idx >= 0) m_colorIdx = idx;
-				var cur:Object = selectedShape();
-				if (cur)
+				var idxs:Array = selectedShapeIndices();
+				if (idxs.length > 0)
 				{
 					pushUndo();
-					cur.color = picked;
+					for (var i:int = 0; i < idxs.length; i++) m_doc.shapes[int(idxs[i])].color = picked;
 				}
 				showToast("Color -> #" + hex6(picked));
 				refreshAll();
@@ -2525,7 +2988,7 @@ package
 					if (String(sh.layer || "play") != passLay) continue;
 					var pts:Array = sh.pts as Array;
 					if (!pts || pts.length < 3) continue;
-					var isSel:Boolean = (m_selKind == "shape" && m_selIdx == i);
+					var isSel:Boolean = isShapeSelected(i);
 					var isBg:Boolean = (passLay == "bg");
 					var col:uint = uint(sh.color);
 
@@ -2604,6 +3067,101 @@ package
 					{
 						addBadge(sh.moveMode == "horiz" ? "<>" : (sh.moveMode == "vert" ? "^v" : "O"), (minX + maxX) * 0.5, (minY + maxY) * 0.5, 0x0284C7, false);
 					}
+				}
+			}
+
+			// 4b. Flash-style Free Transform Box (8-point resize for 1 or N selected shapes) + Poly Vertex Handles!
+			if (m_tool == T_SELECT)
+			{
+				var selList:Array = selectedShapeIndices();
+				if (selList.length > 0)
+				{
+					var sb:Object = selectionBounds(selList);
+					var fx0:Number = s2cx(sb.minX) - 8;
+					var fy0:Number = s2cy(sb.minY) - 8;
+					var fx1:Number = s2cx(sb.maxX) + 8;
+					var fy1:Number = s2cy(sb.maxY) + 8;
+
+					// Crisp Flash-style outer bounding box (subtle dark shadow + bright white/blue box)
+					g.lineStyle(2.4, COL_INK, 0.7);
+					g.drawRect(fx0, fy0, Math.max(4, fx1 - fx0), Math.max(4, fy1 - fy0));
+					g.lineStyle(1.3, 0x93C5FD, 0.98);
+					g.drawRect(fx0, fy0, Math.max(4, fx1 - fx0), Math.max(4, fy1 - fy0));
+
+					// 8 easy-to-grab Flash Free Transform square handles (9x9)
+					var hs:Array = getResizeHandlesScreen(sb);
+					for (var hi2:int = 0; hi2 < hs.length; hi2++)
+					{
+						var hh:Object = hs[hi2];
+						var hAct:Boolean = (m_resizeHandle == String(hh.id));
+						g.lineStyle(1.4, COL_INK, 1);
+						g.beginFill(hAct ? COL_GOLD_HI : 0xFFFFFF, 1);
+						g.drawRect(Number(hh.x) - 4.5, Number(hh.y) - 4.5, 9, 9);
+						g.endFill();
+					}
+
+					// Live W x H (+ multi-select count) badge
+					var dimW:int = Math.round(Number(sb.maxX) - Number(sb.minX));
+					var dimH:int = Math.round(Number(sb.maxY) - Number(sb.minY));
+					var dimLbl:String = (selList.length > 1) ? (selList.length + " objs • " + dimW + "x" + dimH) : (dimW + "x" + dimH);
+					addBadge(dimLbl, (fx0 + fx1) * 0.5, Math.max(12, fy0 - 11), 0x1E3A8A, false);
+
+					// Direct polygon vertex handles (cyan dots) + edge midpoint (+) add handles (green dots) when 1 shape is selected
+					if (selList.length == 1)
+					{
+						var selSh:Object = m_doc.shapes[int(selList[0])];
+						if (selSh && selSh.pts is Array && (selSh.pts as Array).length >= 3)
+						{
+							var spts:Array = selSh.pts as Array;
+							if (spts.length <= 24)
+							{
+								if (spts.length < 24)
+								{
+									for (var ei2:int = 0; ei2 < spts.length; ei2++)
+									{
+										var ej2:int = (ei2 + 1) % spts.length;
+										var emx2:Number = (s2cx(spts[ei2].x) + s2cx(spts[ej2].x)) * 0.5;
+										var emy2:Number = (s2cy(spts[ei2].y) + s2cy(spts[ej2].y)) * 0.5;
+										var edDx:Number = s2cx(spts[ej2].x) - s2cx(spts[ei2].x);
+										var edDy:Number = s2cy(spts[ej2].y) - s2cy(spts[ei2].y);
+										if (edDx * edDx + edDy * edDy >= 256)
+										{
+											g.lineStyle(1, COL_INK, 0.95);
+											g.beginFill(0x22C55E, 0.95);
+											g.drawCircle(emx2, emy2, 3.4);
+											g.endFill();
+											g.lineStyle(1, 0xFFFFFF, 1);
+											g.moveTo(emx2 - 1.8, emy2); g.lineTo(emx2 + 1.8, emy2);
+											g.moveTo(emx2, emy2 - 1.8); g.lineTo(emx2, emy2 + 1.8);
+										}
+									}
+								}
+								for (var vi2:int = 0; vi2 < spts.length; vi2++)
+								{
+									var vpx:Number = s2cx(spts[vi2].x);
+									var vpy:Number = s2cy(spts[vi2].y);
+									var vAct:Boolean = (m_vertexDragIdx == vi2);
+									g.lineStyle(1.4, COL_INK, 1);
+									g.beginFill(vAct ? COL_GOLD_HI : 0x22D3EE, 1);
+									g.drawCircle(vpx, vpy, vAct ? 5.2 : 4.2);
+									g.endFill();
+								}
+							}
+						}
+					}
+				}
+
+				// Marquee selection box (Flash drag-to-select)
+				if (m_marqueeActive)
+				{
+					var mqX:Number = Math.min(m_marqueeX0, m_marqueeX1);
+					var mqY:Number = Math.min(m_marqueeY0, m_marqueeY1);
+					var mqW:Number = Math.abs(m_marqueeX1 - m_marqueeX0);
+					var mqH:Number = Math.abs(m_marqueeY1 - m_marqueeY0);
+					g.lineStyle(1.4, 0x93C5FD, 0.95);
+					g.beginFill(0x3B82F6, 0.2);
+					g.drawRect(mqX, mqY, mqW, mqH);
+					g.endFill();
 				}
 			}
 
