@@ -551,25 +551,50 @@ static ComPtr<ID3D11DepthStencilState> gDsAlpha;
 static std::map<int, std::unique_ptr<Scene3D>> gScenes;
 static std::map<std::string, ComPtr<ID3D11ShaderResourceView>> gMatTexCache;
 static int gNextHandle = 1;
+static bool gMeshLowPowerGpu = false;
+
+static bool meshEnvFlag(const char* name) {
+    char buf[16] = {};
+    DWORD n = GetEnvironmentVariableA(name, buf, sizeof(buf));
+    return n > 0 && (buf[0] == '1' || buf[0] == 't' || buf[0] == 'T' || buf[0] == 'y' || buf[0] == 'Y');
+}
 
 static bool ensureD3D11() {
     if (gDevice && gContext) return true;
 
     D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0 };
     D3D_FEATURE_LEVEL outLevel = D3D_FEATURE_LEVEL_11_0;
-    HRESULT hr = D3D11CreateDevice(
-        nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0,
-        levels, _countof(levels), D3D11_SDK_VERSION,
-        &gDevice, &outLevel, &gContext);
+    bool forceWarp = meshEnvFlag("SSF2_POTATO_WARP");
+    HRESULT hr = E_FAIL;
+    bool isWarp = false;
+    if (!forceWarp) {
+        hr = D3D11CreateDevice(
+            nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0,
+            levels, _countof(levels), D3D11_SDK_VERSION,
+            &gDevice, &outLevel, &gContext);
+    }
     if (FAILED(hr)) {
         hr = D3D11CreateDevice(
             nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0,
             levels, _countof(levels), D3D11_SDK_VERSION,
             &gDevice, &outLevel, &gContext);
+        isWarp = true;
     }
     if (FAILED(hr)) {
         gLastError = "D3D11CreateDevice failed";
         return false;
+    }
+    gMeshLowPowerGpu = isWarp || meshEnvFlag("SSF2_LOW_GPU");
+    if (!gMeshLowPowerGpu) {
+        ComPtr<IDXGIDevice> dxDev;
+        ComPtr<IDXGIAdapter> ad;
+        if (SUCCEEDED(gDevice.As(&dxDev)) && SUCCEEDED(dxDev->GetAdapter(&ad))) {
+            DXGI_ADAPTER_DESC desc = {};
+            if (SUCCEEDED(ad->GetDesc(&desc))) {
+                size_t vramMb = static_cast<size_t>(desc.DedicatedVideoMemory / (1024ULL * 1024ULL));
+                if (vramMb <= 512) gMeshLowPowerGpu = true;
+            }
+        }
     }
 
     ComPtr<ID3DBlob> vsBlob, psBlob, errBlob;
@@ -849,11 +874,18 @@ static int loadGlbInternal(const std::string& utf8Path, int width, int height) {
     scene->width = width;
     scene->height = height;
 
-    // Create offscreen RTV (4x MSAA if supported) + resolve RT + DSV + Staging texture
+    // Adaptive MSAA: 1x on low-power iGPUs/WARP (zero MSAA resolve stall!), 2x on heavy GLBs (>40 prims like FoD 3D), 4x on dedicated GPUs
+    size_t totalPrims = 0;
+    if (auto* meshesArr = root.get("meshes"); meshesArr && meshesArr->type == JVal::Arr) {
+        for (const auto& m : meshesArr->a) {
+            if (auto* ps = m.get("primitives"); ps && ps->type == JVal::Arr) totalPrims += ps->a.size();
+        }
+    }
+    UINT wantSamples = gMeshLowPowerGpu ? 1u : (totalPrims > 40 ? 2u : 4u);
     UINT msaaQuality = 0;
     UINT samples = 1;
-    if (SUCCEEDED(gDevice->CheckMultisampleQualityLevels(DXGI_FORMAT_B8G8R8A8_UNORM, 4, &msaaQuality)) && msaaQuality > 0) {
-        samples = 4;
+    if (wantSamples > 1 && SUCCEEDED(gDevice->CheckMultisampleQualityLevels(DXGI_FORMAT_B8G8R8A8_UNORM, wantSamples, &msaaQuality)) && msaaQuality > 0) {
+        samples = wantSamples;
     }
     scene->msaaSamples = samples;
 
@@ -1288,6 +1320,7 @@ static bool renderSceneToStaging(
             continue;
         }
 
+        int lastCullMode = -1;
         for (const auto& di : scene.drawItems) {
             if (di.meshIdx < 0 || static_cast<size_t>(di.meshIdx) >= scene.meshes.size()) continue;
             XMMATRIX world = XMLoadFloat4x4(&di.worldMat);
@@ -1305,7 +1338,11 @@ static bool renderSceneToStaging(
                 bool isBlend = (gm.alphaMode == 2);
                 if ((pass == 0 && isBlend) || (pass == 1 && !isBlend)) continue;
 
-                gContext->RSSetState(gm.doubleSided ? gRsNoCull.Get() : gRsCull.Get());
+                int wantCull = gm.doubleSided ? 0 : 1;
+                if (wantCull != lastCullMode) {
+                    gContext->RSSetState(gm.doubleSided ? gRsNoCull.Get() : gRsCull.Get());
+                    lastCullMode = wantCull;
+                }
 
                 bool applyTint = scene.hasTint && gm.fxType != 5;
                 ID3D11ShaderResourceView* srvs[2] = { nullptr, nullptr };

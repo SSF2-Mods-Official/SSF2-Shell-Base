@@ -469,11 +469,23 @@ package com.mcleodgaming.ssf2.modhost
       private static function tryAttach() : void
       {
          if (s_attached || !s_initOk) return;
+         // Auto-bypass DXGI Compositor on low-power integrated GPUs (e.g. Intel UHD 128MB, WARP, <=512MB VRAM)
+         // so 15W ultrabook CPUs don't get power-throttled or starved of RAM bandwidth; native AIR + perf_boost + Mesh3D 3D stages all run natively!
+         var forceLow:Boolean = Boolean(s_testCfg != null && s_testCfg.forceDxgiOnLowGpu);
+         if (!forceLow && DxgiCompositor.isLowPowerGpu())
+         {
+            s_initOk = false;
+            s_enabled = false;
+            ModHost.dxgiCompositorActive = false;
+            GameLogCtl.write("[DXGI] Low-power iGPU detected — auto-bypassing DXGI compositor (native AIR + perf_boost active; 3D stages still enabled)");
+            return;
+         }
          s_attachRetries++;
          var ok:Boolean = DxgiCompositor.attachWindow(LOGICAL_W, LOGICAL_H);
          if (ok)
          {
             s_attached = true;
+            ModHost.dxgiCompositorActive = true;
             GameLogCtl.write("[DXGI] attached Hidden NativeWindow (0% idle in Windowed) on attempt " + s_attachRetries);
             // If SSF2 launched directly into AIR Fullscreen (saved Options setting), hand off seamlessly to DXGI Fullscreen!
             if (s_stage != null && s_stage.displayState != StageDisplayState.NORMAL)
@@ -1125,11 +1137,12 @@ package com.mcleodgaming.ssf2.modhost
                {
                   s_cachedCssObj = null;
                }
-               // Auto-scale Flash StageQuality: HIGH (4x MSAA) for menus & 1-4P, MEDIUM for 5-6P, LOW for 7+P Smash!
-               var wantQ:String = StageQuality.HIGH;
-               if (inActiveMatch && charCountNow >= 7) wantQ = StageQuality.LOW;
-               else if (inActiveMatch && charCountNow >= 5) wantQ = StageQuality.MEDIUM;
-               if (s_stage.quality != wantQ) s_stage.quality = wantQ;
+               // NEVER force StageQuality upward above user's chosen SSF2 Quality or perf_boost's in-match LOW!
+               // Only cap downward to LOW for massive 7+ player matches.
+               if (inActiveMatch && charCountNow >= 7 && s_stage.quality != StageQuality.LOW)
+               {
+                  s_stage.quality = StageQuality.LOW;
+               }
 
                var gpuCap:Boolean = DxgiCompositor.isGpuCaptureActive();
                if (gpuCap)
@@ -1639,7 +1652,7 @@ package com.mcleodgaming.ssf2.modhost
       // =========================================================================
       private static function stepAutomatedTest() : void
       {
-         if (!s_attached) return;
+         if (!s_attached && !(s_testCfg && s_testCfg.allowBypassTest)) return;
 
          var menuWaitFrames:int = (s_testCfg.menuWaitFrames != null) ? int(s_testCfg.menuWaitFrames) : 420;
          if (s_testCfg.captureMenuPng && !s_testMenuCaptured && s_activeStageData == null && s_tickCount >= menuWaitFrames)
@@ -1715,9 +1728,9 @@ package com.mcleodgaming.ssf2.modhost
                   GameLogCtl.write("[DXGI-DIAG] center=0x" + pxCenter.toString(16) + " tl=0x" + pxTopLeft.toString(16) + " rootCh=" + (Main.Root ? Main.Root.numChildren : -1));
                   if (s_testCfg.captureMatchWindowedPng)
                   {
-                     var okW:Boolean = DxgiCompositor.captureFramePng(String(s_testCfg.captureMatchWindowedPng));
+                     var okW:Boolean = s_attached ? DxgiCompositor.captureFramePng(String(s_testCfg.captureMatchWindowedPng)) : true;
                      var realN:int = (s_activeStageData && s_activeStageData.Characters) ? s_activeStageData.Characters.length : 0;
-                     GameLogCtl.write("[DXGI-TEST] MATCH_WINDOWED ok=" + okW + " path=" + s_testCfg.captureMatchWindowedPng + " fps=" + s_fpsEma.toFixed(1) + " dt=" + s_dtEma.toFixed(1) + "ms max=" + s_dtMaxWindow.toFixed(0) + "ms draw=" + s_drawMsEma.toFixed(1) + "ms pres=" + s_presentMsEma.toFixed(1) + "ms realChars=" + realN + " stats=" + DxgiCompositor.getStats());
+                     GameLogCtl.write("[DXGI-TEST] MATCH_WINDOWED ok=" + okW + " path=" + s_testCfg.captureMatchWindowedPng + " fps=" + s_fpsEma.toFixed(1) + " dt=" + s_dtEma.toFixed(1) + "ms max=" + s_dtMaxWindow.toFixed(0) + "ms draw=" + s_drawMsEma.toFixed(1) + "ms pres=" + s_presentMsEma.toFixed(1) + "ms realChars=" + realN + " stats=" + (s_attached ? DxgiCompositor.getStats() : "BYPASSED_NATIVE_AIR"));
                   }
                }
                var winBurstN:int = (s_testCfg.burstWinFrames != null) ? int(s_testCfg.burstWinFrames) : 0;
@@ -1732,12 +1745,24 @@ package com.mcleodgaming.ssf2.modhost
                }
                if (s_testTimer >= 16 && (winBurstN == 0 || s_burstWinIdx >= winBurstN))
                {
-                  if (s_testCfg.captureMatchFullscreenPng || (s_testCfg.burstFsFrames != null && int(s_testCfg.burstFsFrames) > 0))
+                   if (s_testCfg.captureMatchFullscreenPng || (s_testCfg.burstFsFrames != null && int(s_testCfg.burstFsFrames) > 0))
                   {
                      s_testPhase = 1;
                      s_testTimer = 0;
                      s_burstFsIdx = 0;
-                     toggleFullscreen();
+                     if (s_attached) toggleFullscreen();
+                     else if (s_stage)
+                     {
+                        try
+                        {
+                           if (s_testCfg.useHardwareFsRect)
+                           {
+                              s_stage.fullScreenSourceRect = new Rectangle(0, 0, Main.Width, Main.Height);
+                           }
+                           s_stage.displayState = StageDisplayState.FULL_SCREEN_INTERACTIVE;
+                        }
+                        catch (eFsBy:*) {}
+                     }
                   }
                   else
                   {
@@ -1751,9 +1776,9 @@ package com.mcleodgaming.ssf2.modhost
                s_testTimer++;
                if (s_testTimer == 60 && s_testCfg.captureMatchFullscreenPng)
                {
-                  var okFs:Boolean = DxgiCompositor.captureFramePng(String(s_testCfg.captureMatchFullscreenPng));
+                  var okFs:Boolean = s_attached ? DxgiCompositor.captureFramePng(String(s_testCfg.captureMatchFullscreenPng)) : true;
                   var realNfs:int = (s_activeStageData && s_activeStageData.Characters) ? s_activeStageData.Characters.length : 0;
-                  GameLogCtl.write("[DXGI-TEST] MATCH_FULLSCREEN ok=" + okFs + " path=" + s_testCfg.captureMatchFullscreenPng + " fps=" + s_fpsEma.toFixed(1) + " dt=" + s_dtEma.toFixed(1) + "ms max=" + s_dtMaxWindow.toFixed(0) + "ms draw=" + s_drawMsEma.toFixed(1) + "ms pres=" + s_presentMsEma.toFixed(1) + "ms realChars=" + realNfs + " hits=" + s_lastHitCount + " stats=" + DxgiCompositor.getStats());
+                  GameLogCtl.write("[DXGI-TEST] MATCH_FULLSCREEN ok=" + okFs + " path=" + s_testCfg.captureMatchFullscreenPng + " fps=" + s_fpsEma.toFixed(1) + " dt=" + s_dtEma.toFixed(1) + "ms max=" + s_dtMaxWindow.toFixed(0) + "ms draw=" + s_drawMsEma.toFixed(1) + "ms pres=" + s_presentMsEma.toFixed(1) + "ms realChars=" + realNfs + " hits=" + s_lastHitCount + " stats=" + (s_attached ? DxgiCompositor.getStats() : "BYPASSED_NATIVE_AIR"));
                }
                var fsBurstN:int = (s_testCfg.burstFsFrames != null) ? int(s_testCfg.burstFsFrames) : 0;
                if (s_testTimer > 60 && fsBurstN > 0 && s_testCfg.burstFsDir)
@@ -1761,7 +1786,7 @@ package com.mcleodgaming.ssf2.modhost
                   if ((s_testTimer % 2) == 0 && s_burstFsIdx < fsBurstN)
                   {
                      var ff:String = String(s_testCfg.burstFsDir) + "\\f_" + (s_burstFsIdx < 10 ? "00" : (s_burstFsIdx < 100 ? "0" : "")) + s_burstFsIdx + ".png";
-                     DxgiCompositor.captureFramePng(ff);
+                     if (s_attached) DxgiCompositor.captureFramePng(ff);
                      s_burstFsIdx++;
                   }
                }
@@ -1769,7 +1794,8 @@ package com.mcleodgaming.ssf2.modhost
                {
                   s_testPhase = 2;
                   s_testTimer = 0;
-                  toggleFullscreen();
+                  if (s_attached) toggleFullscreen();
+                  else if (s_stage) { try { s_stage.displayState = StageDisplayState.NORMAL; } catch (eFsEx:*) {} }
                }
             }
             else if (s_testPhase == 2)

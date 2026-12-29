@@ -202,16 +202,35 @@ package
 				var q:Object = getSaveQuality();
 				if (q)
 				{
-					q.fullscreen_quality = FS_MODE_GPU_2X;
+					var isLowGpu:Boolean = false;
+					try
+					{
+						var dcCls:* = EngineRefs.cls("com.masterwex.ane.dxgicomp.DxgiCompositor");
+						if (dcCls && dcCls.isLowPowerGpu()) isLowGpu = true;
+					}
+					catch (eLg:*) {}
+					q.fullscreen_quality = isLowGpu ? FS_MODE_GPU_1X : FS_MODE_GPU_2X;
 					m_host.saveExtSet(SAVE_GPU_DEFAULT_KEY, true);
-					EngineRefs.gameLog("[perf_boost] defaulted Fullscreen Quality -> GPU 2x");
+					EngineRefs.gameLog("[perf_boost] defaulted Fullscreen Quality -> " + (isLowGpu ? "GPU 1x (low-power iGPU)" : "GPU 2x"));
 				}
 			}
 			catch (err:*) {}
 		}
 
+		private function isDxgiCompositorOwningFullscreen():Boolean
+		{
+			try
+			{
+				var mhCls:* = EngineRefs.ModHost;
+				return Boolean(mhCls && ("dxgiCompositorActive" in mhCls) && mhCls["dxgiCompositorActive"]);
+			}
+			catch (e:*) {}
+			return false;
+		}
+
 		private function isGpuFullscreenSelected():Boolean
 		{
+			if (isDxgiCompositorOwningFullscreen()) return false;
 			if (!m_upscalerSupported) return false;
 			var m:int = getFullscreenQualityMode();
 			return (m == FS_MODE_GPU_1X || m == FS_MODE_GPU_2X);
@@ -736,7 +755,7 @@ package
 				var grounded:Boolean = false;
 				try { grounded = Boolean(ch.OnTerrain || ch.OnPlatform); } catch (e1:*) {}
 
-				if (!mc || !mc.visible || mc.alpha <= 0.01 || !grounded)
+				if (!mc || !mc.visible || !mc.parent || mc.alpha <= 0.01 || !grounded)
 				{
 					if (bmp) bmp.visible = false;
 					continue;

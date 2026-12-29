@@ -458,65 +458,59 @@
 @@ 4182 1 7b430d0a60e040c1 1
 +               this.m_reflectionEffect.y = groundPoint.y + (groundPoint.y - this.m_sprite.y) * (_is3dRefl ? 0.34 : 0.72);
 ## protected function checkShadow(_:Number = 1) : void
-## why: Pass 1-6 perf: fast oval shadow (no per-frame BitmapData.draw) and collision caching
+## why: restore authentic SSF2 silhouette shadows (1-8P) + visibility guard for Training mode; keep oval fallback for 9+P only
 @@ 4195 0 da39a3ee5e6b4b0d 2
 +      private var __ovalShadowDrawn:Boolean = false;
 +      private var __shadowRayTo:Point = new Point();
-@@ 4197 0 da39a3ee5e6b4b0d 54
-+         // FAST_OVAL_SHADOW: smooth 3-ring soft grounded shadow + altitude projection (zero BitmapData.draw!)
-+         if(Boolean(this.m_shadowEffect) && Boolean(this.STAGEDATA) && Boolean(this.STAGEDATA.ShadowsRef) && Boolean(this.m_sprite))
-=238
-+            if(!this.__ovalShadowDrawn && this.m_shadowEffect.graphics)
-=393
-+               this.__ovalShadowDrawn = true;
-+               this.m_shadowEffect.graphics.clear();
-+               this.m_shadowEffect.graphics.beginFill(0x000000, 0.11);
-+               this.m_shadowEffect.graphics.drawEllipse(-24, -6, 48, 12);
-+               this.m_shadowEffect.graphics.endFill();
-+               this.m_shadowEffect.graphics.beginFill(0x000000, 0.18);
-+               this.m_shadowEffect.graphics.drawEllipse(-18, -4.5, 36, 9);
-+               this.m_shadowEffect.graphics.endFill();
-+               this.m_shadowEffect.graphics.beginFill(0x000000, 0.28);
-+               this.m_shadowEffect.graphics.drawEllipse(-12, -3, 24, 6);
-+               this.m_shadowEffect.graphics.endFill();
-=395
-+            if(Boolean(this.m_collision && this.m_collision.ground))
-=393
+@@ 4197 0 da39a3ee5e6b4b0d 48
++         // Only use ultra-fast oval shadow for massive 9+ player matches (keeps 1-8P 100% authentic SSF2 shadows + perf_boost cache!).
++         var _isMassiveMatch:Boolean = Boolean(this.STAGEDATA && this.STAGEDATA.Characters && this.STAGEDATA.Characters.length > 8);
++         if(_isMassiveMatch)
++         {
++            var _showOval:Boolean = Boolean(
++               this.m_baseStats && this.m_baseStats.Shadow
++               && this.m_shadowEffect && this.STAGEDATA && this.STAGEDATA.LightSource && this.STAGEDATA.ShadowsRef
++               && this.HasStance && this.STAGEDATA.getQualitySettings().shadows
++               && this.m_sprite && this.m_sprite.visible && this.m_sprite.parent && this.m_sprite.alpha > 0.01
++               && this.m_collision && this.m_collision.ground);
++            if(_showOval)
++            {
++               if(!this.__ovalShadowDrawn && this.m_shadowEffect.graphics)
++               {
++                  this.__ovalShadowDrawn = true;
++                  this.m_shadowEffect.graphics.clear();
++                  this.m_shadowEffect.graphics.beginFill(0x000000, 0.14);
++                  this.m_shadowEffect.graphics.drawEllipse(-22, -5.5, 44, 11);
++                  this.m_shadowEffect.graphics.endFill();
++                  this.m_shadowEffect.graphics.beginFill(0x000000, 0.24);
++                  this.m_shadowEffect.graphics.drawEllipse(-14, -3.5, 28, 7);
++                  this.m_shadowEffect.graphics.endFill();
++               }
 +               this.m_shadowEffect.x = this.m_sprite.x;
-=4272
++               this.m_shadowEffect.y = this.m_sprite.y;
 +               this.m_shadowEffect.scaleX = 1.0;
 +               this.m_shadowEffect.scaleY = 1.0;
-=4276
++               this.m_shadowEffect.alpha = this.m_sprite.alpha;
 +               this.m_shadowEffect.visible = true;
 +               if(this.m_shadowEffect.parent != this.STAGEDATA.ShadowsRef) { this.STAGEDATA.ShadowsRef.addChild(this.m_shadowEffect); }
-=395
-+            else if(this.STAGEDATA.Characters != null && this.STAGEDATA.Characters.length <= 8)
-=393
-+               this.__shadowRayTo.setTo(this.m_sprite.x, this.m_sprite.y + 115);
-+               var _gp:Point = this.STAGEDATA.getPlatformBetweenPointsAsPoint(this.Location, this.__shadowRayTo);
-+               if(_gp != null && _gp.y >= this.m_sprite.y - 4 && (_gp.y - this.m_sprite.y) <= 115)
-=432
-+                  var _h:Number = Math.max(0, _gp.y - this.m_sprite.y);
-+                  var _sc:Number = Math.max(0.32, 1.0 - _h / 145.0);
-+                  this.m_shadowEffect.x = this.m_sprite.x;
-+                  this.m_shadowEffect.y = _gp.y;
-+                  this.m_shadowEffect.scaleX = _sc;
-+                  this.m_shadowEffect.scaleY = _sc;
-+                  this.m_shadowEffect.alpha = this.m_sprite.alpha * Math.max(0.12, 1.0 - _h / 120.0);
-+                  this.m_shadowEffect.visible = true;
-+                  if(this.m_shadowEffect.parent != this.STAGEDATA.ShadowsRef) { this.STAGEDATA.ShadowsRef.addChild(this.m_shadowEffect); }
-=443
-=1474
-=432
-+                  this.m_shadowEffect.visible = false;
-=443
-=395
-=1078
-=393
++            }
++            else if(this.m_shadowEffect)
++            {
 +               this.m_shadowEffect.visible = false;
-=395
-=240
-+         return;
++            }
++            return;
++         }
++         if(this.__ovalShadowDrawn && this.m_shadowEffect && this.m_shadowEffect.graphics)
++         {
++            this.__ovalShadowDrawn = false;
++            this.m_shadowEffect.graphics.clear();
++         }
++         // Vanilla SSF2 real silhouette shadow (also respects invisible Training characters!)
++         if(!this.m_sprite || !this.m_sprite.visible || !this.m_sprite.parent || this.m_sprite.alpha <= 0.01)
++         {
++            if(this.m_shadowEffect) this.toggleEffect(this.m_shadowEffect,false);
++            return;
++         }
 ## private function augmentEffect(_:MovieClip, _:Object) : void
 ## why: unclear - inits parentLock/flipOnX/syncHitStun and drops a duplicate loop=0 (decompile fix)
 @@ 4480 1 769c218752461593 1

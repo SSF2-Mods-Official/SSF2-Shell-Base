@@ -10,13 +10,13 @@
   </features>
   <libraries>
     <library path="library.swf">
-      <script name="_be6f5f1f2c95ed046e1fd9dc305758be81292e8785e5bcd9c686431924f905a9_flash_display_Sprite" mod="1798536931671" signatureChecksum="3037624965" >
-        <def id="_be6f5f1f2c95ed046e1fd9dc305758be81292e8785e5bcd9c686431924f905a9_flash_display_Sprite" /> 
+      <script name="_509f724cc8411e219576b475c80ba790285b549bed80a5dd9dac82e501e6f4b0_flash_display_Sprite" mod="1798574865731" signatureChecksum="3890969053" >
+        <def id="_509f724cc8411e219576b475c80ba790285b549bed80a5dd9dac82e501e6f4b0_flash_display_Sprite" /> 
         <dep id="flash.system:Security" type="e" /> 
         <dep id="flash.display:Sprite" type="i" /> 
         <dep id="AS3" type="n" /> 
       </script>
-      <script name="com/masterwex/ane/dxgicomp/DxgiCompositor" mod="1798523091801" signatureChecksum="824417086" >
+      <script name="com/masterwex/ane/dxgicomp/DxgiCompositor" mod="1798574772781" signatureChecksum="1684383922" >
         <def id="com.masterwex.ane.dxgicomp:DxgiCompositor" /> 
         <dep id="flash.display:BitmapData" type="s" /> 
         <dep id="Error" type="s" /> 
@@ -28,7 +28,7 @@
         <dep id="AS3" type="n" /> 
       </script>
       <digests>
-        <digest type="SHA-256" signed="false" value="e820ce079ca5d69aeba51b899d02a72fb029bf72a1eff60f1ba888466cc69b8a"   />
+        <digest type="SHA-256" signed="false" value="52453f863f5b34929b6ca418db674a6b86e4c7556492729bddf80a6882c49177"   />
       </digests>
     </library>
   </libraries>

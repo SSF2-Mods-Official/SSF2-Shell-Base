@@ -808,10 +808,51 @@ static bool saveTextureToPng(ID3D11Texture2D* backBuf, const std::string& utf8Pa
     gContext->Unmap(stg.Get(), 0); return ok;
 }
 
+static bool envFlagOn(const char* name) {
+    char buf[16] = {};
+    DWORD n = GetEnvironmentVariableA(name, buf, sizeof(buf));
+    return n > 0 && (buf[0] == '1' || buf[0] == 't' || buf[0] == 'T' || buf[0] == 'y' || buf[0] == 'Y');
+}
+
+static bool probeLowPowerGpu() {
+    static int sCached = -1;
+    if (sCached >= 0) return sCached != 0;
+    if (envFlagOn("SSF2_LOW_GPU") || envFlagOn("SSF2_POTATO_WARP")) {
+        logAne("[gpu] lowPowerGpu=true (forced via env var)");
+        sCached = 1;
+        return true;
+    }
+    bool lowPower = false;
+    ComPtr<IDXGIFactory1> fac;
+    if (SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&fac)))) {
+        ComPtr<IDXGIAdapter1> ad;
+        if (SUCCEEDED(fac->EnumAdapters1(0, &ad))) {
+            DXGI_ADAPTER_DESC1 desc = {};
+            if (SUCCEEDED(ad->GetDesc1(&desc))) {
+                size_t vramMb = static_cast<size_t>(desc.DedicatedVideoMemory / (1024ULL * 1024ULL));
+                char nameUtf8[256] = {};
+                WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, nameUtf8, sizeof(nameUtf8), nullptr, nullptr);
+                std::string nm(nameUtf8);
+                bool isSw = (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0;
+                bool isIntelIntegrated = (nm.find("Intel") != std::string::npos) &&
+                    (nm.find("UHD") != std::string::npos || nm.find("HD Graphics") != std::string::npos || nm.find("Iris") != std::string::npos);
+                lowPower = isSw || (vramMb <= 512) || isIntelIntegrated;
+                logAne("[gpu] adapter='" + nm + "' vramMB=" + std::to_string(vramMb) + " lowPowerGpu=" + (lowPower ? "true" : "false"));
+            }
+        }
+    }
+    sCached = lowPower ? 1 : 0;
+    return lowPower;
+}
+
 static bool initD3D11AndSwapChain(HWND targetHwnd, int w, int h) {
     D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1 }; D3D_FEATURE_LEVEL outLvl;
-    HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, _countof(levels), D3D11_SDK_VERSION, &gDevice, &outLvl, &gContext);
+    bool forceWarp = envFlagOn("SSF2_POTATO_WARP");
+    HRESULT hr = E_FAIL;
     gIsWarp = false;
+    if (!forceWarp) {
+        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, _countof(levels), D3D11_SDK_VERSION, &gDevice, &outLvl, &gContext);
+    }
     if (FAILED(hr)) { hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, _countof(levels), D3D11_SDK_VERSION, &gDevice, &outLvl, &gContext); gIsWarp = true; }
     if (FAILED(hr)) { gLastError = "D3D11CreateDevice failed"; return false; }
 
@@ -1648,12 +1689,17 @@ static FREObject fnSubmitTexturedSprites(FREContext, void*, uint32_t argc, FREOb
     return makeInt(static_cast<int32_t>(gPendingTexSprites.size()));
 }
 
+static FREObject fnIsLowPowerGpu(FREContext, void*, uint32_t, FREObject[]) {
+    return makeBool(probeLowPowerGpu());
+}
+
 static const FRENamedFunction kFunctions[] = {
     { reinterpret_cast<const uint8_t*>("attachWindow"),          nullptr, fnAttachWindow },
     { reinterpret_cast<const uint8_t*>("syncSize"),              nullptr, fnSyncSize },
     { reinterpret_cast<const uint8_t*>("setFullscreen"),         nullptr, fnSetFullscreen },
     { reinterpret_cast<const uint8_t*>("isFullscreen"),          nullptr, fnIsFullscreen },
     { reinterpret_cast<const uint8_t*>("isGpuCaptureActive"),    nullptr, fnIsGpuCaptureActive },
+    { reinterpret_cast<const uint8_t*>("isLowPowerGpu"),         nullptr, fnIsLowPowerGpu },
     { reinterpret_cast<const uint8_t*>("presentFrame"),          nullptr, fnPresentFrame },
     { reinterpret_cast<const uint8_t*>("submitSprites"),         nullptr, fnSubmitSprites },
     { reinterpret_cast<const uint8_t*>("uploadSpriteTex"),       nullptr, fnUploadSpriteTex },

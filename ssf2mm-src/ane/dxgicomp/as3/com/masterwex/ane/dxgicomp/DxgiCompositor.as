@@ -60,6 +60,12 @@ package com.masterwex.ane.dxgicomp
          return Boolean(_ctx.call("isGpuCaptureActive"));
       }
 
+      public static function isLowPowerGpu() : Boolean
+      {
+         if (!_ctx && !initialize()) return false;
+         return Boolean(_ctx.call("isLowPowerGpu"));
+      }
+
       public static function presentFrame(bmd:BitmapData, lights:ByteArray = null, shadows:ByteArray = null, matchLightingOn:Boolean = false) : Boolean
       {
          if (!_ctx) return false;

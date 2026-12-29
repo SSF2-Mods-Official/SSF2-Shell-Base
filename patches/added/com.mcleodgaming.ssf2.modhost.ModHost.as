@@ -61,6 +61,8 @@ package com.mcleodgaming.ssf2.modhost
       
       private static var m_gameLogAbs:String = "";
       
+      public static var dxgiCompositorActive:Boolean = false;
+      
       public static var pendingStageOverride:String = "";
       
       private static var m_activateJobsStarted:Boolean = false;
@@ -3211,10 +3213,6 @@ package com.mcleodgaming.ssf2.modhost
             if(!info || !isModEnabled(id))
             {
                GameLog.write("[ModHost] skip disabled " + id);
-            }
-            else if(id == "perf_boost")
-            {
-               GameLog.write("[ModHost] skip perf_boost (replaced by DXGI Compositor ANE)");
             }
             else if(!info.swfPath)
             {
